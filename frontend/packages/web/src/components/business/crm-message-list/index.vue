@@ -50,7 +50,7 @@
                 <template v-else>
                   <template v-for="(part, index) in getMessageContentParts(item)" :key="index">
                     <n-button
-                      v-if="part.isResourceName && !isDeleteAction(item)"
+                      v-if="part.isResourceName && isResourceNameClickable(item)"
                       class="!h-auto !p-0"
                       type="primary"
                       text
@@ -456,6 +456,10 @@
 
   function isDeleteAction(item: MessageCenterItem) {
     return /(?:^|_)DELETE(?:D)?(?:_|$)/i.test(item.operation ?? '');
+  }
+
+  function isResourceNameClickable(item: MessageCenterItem) {
+    return !isDeleteAction(item) && item.operation?.toUpperCase() !== 'CUSTOMER_MOVED_HIGH_SEAS';
   }
 
   function getMessageContentParts(item: MessageCenterItem) {

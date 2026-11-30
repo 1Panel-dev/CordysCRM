@@ -92,6 +92,7 @@
   const activeFilter = ref('');
 
   const messageCount = ref<Record<string, number>>({});
+  let messageCountRequestId = 0;
 
   const messageButtons = computed(() => {
     const enabledModuleKeys = new Set(
@@ -145,6 +146,13 @@
   });
 
   async function initSystemMessageCount() {
+    if (activeName.value !== '') {
+      messageCountRequestId += 1;
+      messageCount.value = {};
+      return;
+    }
+
+    const requestId = ++messageCountRequestId;
     try {
       const result = await getNotificationCount({
         type: '',
@@ -154,10 +162,8 @@
         endTime: null,
       });
 
-      if (result) {
-        result.forEach(({ key, count }) => {
-          messageCount.value[key] = count || 0;
-        });
+      if (requestId === messageCountRequestId && activeName.value === '' && result) {
+        messageCount.value = Object.fromEntries(result.map(({ key, count }) => [key, count || 0]));
       }
     } catch (error) {
       // eslint-disable-next-line no-console
@@ -177,7 +183,11 @@
   }
 
   function changeResourceTab() {
-    refreshMessageList();
+    refreshMessageList(activeName.value === '');
+    if (activeName.value !== '') {
+      messageCountRequestId += 1;
+      messageCount.value = {};
+    }
   }
 
   watch(
