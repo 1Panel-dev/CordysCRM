@@ -165,7 +165,7 @@ class ApprovalCommentNoticeServiceTest {
     }
 
     @Test
-    void customFormUsesCustomTableAndApprovalResourceType() {
+    void customFormUsesCustomTableAndFormIdResourceType() {
         instance.setType("custom-form-a");
         stubInstance();
         when(instanceMapper.getResourceOwner("custom_form_data", "resource-a", "org-a")).thenReturn("owner");
@@ -173,13 +173,13 @@ class ApprovalCommentNoticeServiceTest {
         service.sendNotice(comment("comment-a"), List.of(), true);
 
         assertEquals(1, sent.size());
-        assertEquals("APPROVAL", sent.get(0).getParamMap().get("resourceType"));
+        assertEquals("custom-form-a", sent.get(0).getParamMap().get("resourceType"));
         verify(instanceMapper).getResourceOwner("custom_form_data", "resource-a", "org-a");
     }
 
     @ParameterizedTest
     @CsvSource({"clue,CLUE", "customer,CUSTOMER", "opportunity,OPPORTUNITY", "quotation,OPPORTUNITY",
-            "contract,CONTRACT", "invoice,CONTRACT", "order,ORDER", "custom-form-a,APPROVAL"})
+            "contract,CONTRACT", "invoice,CONTRACT", "order,ORDER", "custom-form-a,custom-form-a"})
     void resourceTypeMapsToBusinessModule(String formType, String resourceType) {
         instance.setType(formType);
         stubInstance();

@@ -839,7 +839,7 @@ public class ContractService implements ApprovalResourceHandler {
                 .organizationId(orgId)
                 .resourceId(contract.getId())
                 .resourceName(contract.getName())
-                .paramMap(Map.of("stage", Translator.get("log.contractStage"), "stageName",
+                .paramMap(Map.of("fieldId", Translator.get("log.contractStage"), "fieldValue",
                         stageNameMap.getOrDefault(request.getStage(), request.getStage())))
                 .oldValues(oldValues)
                 .newValues(newValue)
