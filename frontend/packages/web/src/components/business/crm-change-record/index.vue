@@ -84,6 +84,7 @@
     fetcher: ChangeRecordFetcher;
     title?: string;
     approvalTaskId?: string;
+    commentMentionId?: string;
   }>();
 
   const { t } = useI18n();
@@ -106,6 +107,7 @@
         current,
         pageSize,
         approvalTaskId: props.approvalTaskId,
+        commentMentionId: props.commentMentionId,
       });
       records.value = refresh ? page.list : [...records.value, ...page.list];
       pageNation.value = {
