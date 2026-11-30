@@ -280,6 +280,38 @@ public class IntegrationConfigService {
                 OrganizationConfigConstants.ConfigType.THIRD.name());
     }
 
+    public List<ThirdConfigBaseDTO<Map<String, Boolean>>> getOrgSyncConfig(String organizationId) {
+        OrganizationConfig config = getLatestSyncResource(organizationId);
+        if (config == null) {
+            return List.of();
+        }
+
+        String resource = StringUtils.defaultIfEmpty(config.getSyncResource(), ThirdConfigTypeConstants.WECOM.name());
+        String detailType = switch (resource) {
+            case "WECOM" -> ThirdDetailType.WECOM_SYNC.name();
+            case "DINGTALK" -> ThirdDetailType.DINGTALK_SYNC.name();
+            case "LARK" -> ThirdDetailType.LARK_SYNC.name();
+            default -> null;
+        };
+        if (detailType == null) {
+            return List.of();
+        }
+
+        List<OrganizationConfigDetail> details = extOrganizationConfigDetailMapper
+                .getOrgConfigDetailByType(config.getId(), null, List.of(detailType));
+        if (details.isEmpty()) {
+            return List.of();
+        }
+
+        OrganizationConfigDetail detail = details.getFirst();
+        var storedConfig = JSON.parseObject(new String(detail.getContent()), ThirdConfigBaseDTO.class);
+        var summary = new ThirdConfigBaseDTO<Map<String, Boolean>>();
+        summary.setType(resource);
+        summary.setVerify(storedConfig != null && BooleanUtils.isTrue(storedConfig.getVerify()));
+        summary.setConfig(Map.of("startEnable", BooleanUtils.isTrue(detail.getEnable())));
+        return List.of(summary);
+    }
+
     /**
      * 获取应用配置
      *

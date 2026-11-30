@@ -12,8 +12,13 @@ import cn.cordys.crm.system.mapper.ExtOrganizationConfigMapper;
 import cn.cordys.mybatis.BaseMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
@@ -39,6 +44,27 @@ class IntegrationConfigServiceTest {
         ReflectionTestUtils.setField(service, "organizationConfigBaseMapper", configBaseMapper);
         ReflectionTestUtils.setField(service, "organizationConfigDetailBaseMapper", detailBaseMapper);
         ReflectionTestUtils.setField(service, "scheduleService", scheduleService);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "true, true", "false, true", "true, false" })
+    void organizationSyncConfigReturnsOnlyActivePlatformSummary(boolean enabled, boolean verified) {
+        OrganizationConfig config = new OrganizationConfig();
+        config.setId("config-id");
+        config.setSyncResource("DINGTALK");
+        when(configMapper.getOrganizationConfig("org-id", "THIRD")).thenReturn(config);
+
+        OrganizationConfigDetail detail = new OrganizationConfigDetail();
+        detail.setEnable(enabled);
+        detail.setContent(("{\"verify\":" + verified + "}").getBytes(StandardCharsets.UTF_8));
+        when(detailMapper.getOrgConfigDetailByType("config-id", null, List.of("DINGTALK_SYNC")))
+                .thenReturn(List.of(detail));
+
+        var summary = service.getOrgSyncConfig("org-id").getFirst();
+
+        assertEquals("DINGTALK", summary.getType());
+        assertEquals(verified, summary.getVerify());
+        assertEquals(Map.of("startEnable", enabled), summary.getConfig());
     }
 
     @ParameterizedTest
