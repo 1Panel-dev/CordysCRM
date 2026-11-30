@@ -107,6 +107,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -420,11 +421,21 @@ public class CustomerContactService {
 
     @OperationLog(module = LogModule.CUSTOMER_CONTACT, type = LogType.UPDATE, resourceId = "{#request.id}")
     public CustomerContact update(CustomerContactUpdateRequest request, String userId, String orgId) {
+        CustomerContact originCustomerContact = customerContactMapper.selectByPrimaryKey(request.getId());
+        if (originCustomerContact == null) {
+            throw new GenericException(CrmHttpResultCode.NOT_FOUND);
+        }
+        checkContactWritePermission(originCustomerContact, userId, orgId,
+                PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE, PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE);
+        if (StringUtils.isNotBlank(request.getCustomerId())
+                && !request.getCustomerId().equals(originCustomerContact.getCustomerId())) {
+            getContactCustomer(request.getCustomerId(), orgId);
+        }
+
         CustomerContact customerContact = BeanUtils.copyBean(new CustomerContact(), request);
         customerContact.setUpdateTime(System.currentTimeMillis());
         customerContact.setUpdateUser(userId);
 
-        CustomerContact originCustomerContact = customerContactMapper.selectByPrimaryKey(customerContact.getId());
         // 获取模块字段
         List<BaseModuleFieldValue> originCustomerFields = customerContactFieldService
                 .getModuleFieldValuesByResourceId(request.getId());
@@ -474,19 +485,8 @@ public class CustomerContactService {
         if (originCustomerContact == null) {
             return;
         }
-        Customer customer = checkContactOrganization(originCustomerContact, userId, orgId);
-        String contactDelete = PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_DELETE;
-        String customerDelete = PermissionConstants.CUSTOMER_MANAGEMENT_DELETE;
-        if (!hasRoleDataPermission(contactDelete, originCustomerContact.getOwner(), userId, orgId)) {
-            if (customer == null) {
-                throw new GenericException(CrmHttpResultCode.FORBIDDEN);
-            }
-            if (!hasRoleDataPermission(customerDelete, customer.getOwner(), userId, orgId)) {
-                relatedResourcePermissionService.checkIsolatedData(FormKeyConstants.CONTACT, id, userId, orgId);
-                resourcePermissionService.checkResourcePermissionWithoutApprovalStatus(
-                        customerDelete, customer.getId(), FormKeyConstants.CUSTOMER, userId, orgId);
-            }
-        }
+        checkContactWritePermission(originCustomerContact, userId, orgId,
+                PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_DELETE, PermissionConstants.CUSTOMER_MANAGEMENT_DELETE);
         // 统计字段: 删除会一并带走关联字段的值, 宿主关系只能删前先捕; 重算要等删完才准
         StatisticHostScope statisticScope = statisticFieldService.captureRelatedHosts(
                 FormKey.CONTACT.getKey(), List.of(id), OrganizationContext.getOrganizationId());
@@ -547,14 +547,31 @@ public class CustomerContactService {
         return BatchAffectResponse.builder().success(contactIds.size()).fail(requestedCount - contactIds.size()).build();
     }
 
+    private void checkContactWritePermission(CustomerContact contact, String userId, String orgId,
+            String contactPermission, String customerPermission) {
+        Customer customer = checkContactOrganization(contact, userId, orgId);
+        if (hasRoleDataPermission(contactPermission, contact.getOwner(), userId, orgId)) {
+            return;
+        }
+        if (customer == null) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+        if (!hasRoleDataPermission(customerPermission, customer.getOwner(), userId, orgId)) {
+            relatedResourcePermissionService.checkIsolatedData(FormKeyConstants.CONTACT, contact.getId(), userId,
+                    orgId);
+            resourcePermissionService.checkResourcePermissionWithoutApprovalStatus(
+                    customerPermission, customer.getId(), FormKeyConstants.CUSTOMER, userId, orgId);
+        }
+    }
+
     private Customer checkContactOrganization(CustomerContact contact, String userId, String orgId) {
         if (StringUtils.isAnyBlank(userId, orgId) || !orgId.equals(contact.getOrganizationId())) {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
-        String customerId = contact.getCustomerId();
-        if (StringUtils.isBlank(customerId)) {
-            return null;
-        }
+        return StringUtils.isBlank(contact.getCustomerId()) ? null : getContactCustomer(contact.getCustomerId(), orgId);
+    }
+
+    private Customer getContactCustomer(String customerId, String orgId) {
         Customer customer = customerMapper.selectByPrimaryKey(customerId);
         if (customer == null || !orgId.equals(customer.getOrganizationId())) {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
@@ -568,15 +585,17 @@ public class CustomerContactService {
     }
 
     @OperationLog(module = LogModule.CUSTOMER_CONTACT, type = LogType.UPDATE, resourceId = "{#id}")
-    public void enable(String id) {
-        changeEnable(id, true, StringUtils.EMPTY);
+    public void enable(String id, String userId, String orgId) {
+        changeEnable(id, true, StringUtils.EMPTY, userId, orgId);
     }
 
-    private void changeEnable(String id, boolean enable, String reason) {
+    private void changeEnable(String id, boolean enable, String reason, String userId, String orgId) {
         CustomerContact originCustomerContact = customerContactMapper.selectByPrimaryKey(id);
         if (originCustomerContact == null) {
             throw new GenericException(CrmHttpResultCode.NOT_FOUND);
         }
+        checkContactWritePermission(originCustomerContact, userId, orgId,
+                PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE, PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE);
 
         CustomerContact customerContact = new CustomerContact();
         customerContact.setEnable(enable);
@@ -600,8 +619,8 @@ public class CustomerContactService {
     }
 
     @OperationLog(module = LogModule.CUSTOMER_CONTACT, type = LogType.UPDATE, resourceId = "{#id}")
-    public void disable(String id, CustomerContactDisableRequest request) {
-        changeEnable(id, false, request.getReason());
+    public void disable(String id, CustomerContactDisableRequest request, String userId, String orgId) {
+        changeEnable(id, false, request.getReason(), userId, orgId);
     }
 
     public CustomerContactListAllResponse listByCustomerId(String customerId, String userId, String orgId,
@@ -968,10 +987,10 @@ public class CustomerContactService {
 
     public BatchAffectReasonResponse batchUpdate(ResourceBatchEditRequest request, String userId,
             String organizationId) {
-        BaseField field = customerContactFieldService.getAndCheckField(request.getFieldId(), organizationId);
-
         List<String> requestedIds = request.getIds().stream().distinct().toList();
         List<CustomerContact> originCustomerContacts = customerContactMapper.selectByIds(requestedIds);
+        originCustomerContacts.forEach(contact -> checkContactOrganization(contact, userId, organizationId));
+        BaseField field = customerContactFieldService.getAndCheckField(request.getFieldId(), organizationId);
         List<String> contactIds = originCustomerContacts.stream().map(CustomerContact::getId).toList();
         int fail = requestedIds.size() - contactIds.size();
         if (contactIds.isEmpty()) {
@@ -982,6 +1001,13 @@ public class CustomerContactService {
         updateRequest.setIds(contactIds);
         updateRequest.setFieldId(request.getFieldId());
         updateRequest.setFieldValue(request.getFieldValue());
+        if (BusinessModuleField.CUSTOMER_CONTACT_CUSTOMER.getBusinessKey().equals(field.getBusinessKey())) {
+            String customerId = Objects.toString(updateRequest.getFieldValue(), null);
+            if (StringUtils.isNotBlank(customerId)) {
+                getContactCustomer(customerId, organizationId);
+                updateRequest.setFieldValue(customerId);
+            }
+        }
 
         // 统计字段: 批量编辑只改一个字段, 改的若是关联字段, 下面这批联系人的关联关系会整批换人 ——
         // 换之前它们指向的宿主得先捕下来, 否则那些宿主的统计值会一直偏大; 改的不是关联字段时

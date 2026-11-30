@@ -20,6 +20,13 @@
           and id != #{role.id} limit 1
     </select>
 
+    <select id="selectByIdForUpdate" resultType="cn.cordys.crm.system.domain.Role" useCache="false">
+        SELECT *
+        FROM sys_role
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
     <select id="getIdNameByIds" resultType="cn.cordys.common.dto.OptionDTO">
         select id, name
         from sys_role

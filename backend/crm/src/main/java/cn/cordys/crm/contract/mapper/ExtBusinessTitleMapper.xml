@@ -377,4 +377,14 @@
         </where>
     </update>
 
+    <update id="revokeApprovingTitle">
+        UPDATE business_title
+        SET approval_status = #{revokedStatus}, update_user = #{title.createUser}, update_time = #{updateTime}
+        WHERE id = #{title.id}
+          AND organization_id = #{title.organizationId}
+          AND create_user = #{title.createUser}
+          AND approval_status = #{title.approvalStatus}
+          AND update_time = #{title.updateTime}
+    </update>
+
 </mapper>

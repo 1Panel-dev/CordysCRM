@@ -1,5 +1,6 @@
 package cn.cordys.crm.system.controller;
 
+import cn.cordys.common.constants.InternalRole;
 import cn.cordys.common.dto.BaseTreeNode;
 import cn.cordys.common.dto.condition.CombineSearch;
 import cn.cordys.common.dto.condition.FilterCondition;
@@ -103,7 +104,7 @@ public class OrganizationUserControllerTests extends BaseTest {
         request.setEnable(true);
         request.setEmail("1@Cordys.com");
         request.setDepartmentId("9");
-        request.setRoleIds(List.of("1", "2"));
+        request.setRoleIds(List.of("r_1"));
         this.requestPost(USER_ADD, request)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").isNotEmpty())
@@ -111,6 +112,7 @@ public class OrganizationUserControllerTests extends BaseTest {
                 .andExpect(jsonPath("$.data.userName").value(request.getName()))
                 .andExpect(jsonPath("$.data.departmentId").value(request.getDepartmentId()))
                 .andExpect(jsonPath("$.data.enable").value(true))
+                .andExpect(jsonPath("$.data.roles[0].id").value("r_1"))
                 .andExpect(jsonPath("$.data.password").doesNotExist());
 
         //格式错误
@@ -140,9 +142,14 @@ public class OrganizationUserControllerTests extends BaseTest {
         request.setEnable(true);
         request.setEmail("221@Cordys.com");
         request.setDepartmentId("9");
-        request.setRoleIds(List.of("1", "2", "3"));
+        String roleId = InternalRole.SALES_STAFF.getValue();
+        request.setRoleIds(List.of(roleId));
         request.setId("u_1");
         this.requestPost(USER_UPDATE, request).andExpect(status().isOk());
+        this.requestGet(USER_DETAIL + request.getId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.roles.length()").value(1))
+                .andExpect(jsonPath("$.data.roles[0].id").value(roleId));
     }
 
     @Test

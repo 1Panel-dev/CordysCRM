@@ -3,10 +3,15 @@
 
 <mapper namespace="cn.cordys.crm.system.mapper.ExtUserRoleMapper">
 
-    <delete id="deleteUserRoleByUserId">
-        DELETE
-        FROM sys_user_role
-        WHERE user_id = #{userId}
+    <delete id="deleteUserRoleByUserIdAndRoleIds">
+        DELETE sur
+        FROM sys_user_role sur
+        JOIN sys_role sr ON sr.id = sur.role_id AND sr.organization_id = #{orgId}
+        WHERE sur.user_id = #{userId}
+          AND sur.role_id IN
+        <foreach collection="roleIds" item="roleId" open="(" close=")" separator=",">
+            #{roleId}
+        </foreach>
     </delete>
 
     <delete id="deleteByIds">

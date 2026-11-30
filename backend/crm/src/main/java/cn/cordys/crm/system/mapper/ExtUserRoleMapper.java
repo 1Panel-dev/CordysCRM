@@ -27,7 +27,8 @@ public interface ExtUserRoleMapper {
 
     List<RoleUserTreeNode> selectUserRoleForOrg(@Param("orgId") String orgId);
 
-    void deleteUserRoleByUserId(@Param("userId") String userId);
+    void deleteUserRoleByUserIdAndRoleIds(@Param("userId") String userId, @Param("orgId") String orgId,
+            @Param("roleIds") List<String> roleIds);
 
     void deleteUserRoleByUserIds(@Param("userIds") List<String> userIds);
 
