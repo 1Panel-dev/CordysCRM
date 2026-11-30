@@ -102,8 +102,9 @@ public class FollowUpRecordService extends BaseFollowUpService {
         FollowUpRecord followUpRecord = BeanUtils.copyBean(new FollowUpRecord(), request);
         if (opportunity != null && Strings.CS.equals(orgId, opportunity.getOrganizationId())
                 && StringUtils.isBlank(opportunity.getCustomerId())) {
-            // 未绑定客户的商机跟进忽略表单带来的客户和联系人。
-            followUpRecord.setCustomerId(null);
+            if (StringUtils.isBlank(followUpRecord.getCustomerId())) {
+                followUpRecord.setCustomerId(null);
+            }
             followUpRecord.setContactId(null);
         }
         long time = System.currentTimeMillis();
@@ -141,10 +142,16 @@ public class FollowUpRecordService extends BaseFollowUpService {
 
     private Opportunity checkAddResourcePermission(FollowUpRecordAddRequest request, String userId, String orgId) {
         String opportunityId = request.getOpportunityId();
-        if (Strings.CI.equals(userId, InternalUser.ADMIN.getValue())) {
-            return StringUtils.isBlank(opportunityId) ? null : opportunityMapper.selectByPrimaryKey(opportunityId);
-        }
         String customerId = request.getCustomerId();
+        if (Strings.CI.equals(userId, InternalUser.ADMIN.getValue())) {
+            Opportunity opportunity = StringUtils.isBlank(opportunityId) ? null
+                    : opportunityMapper.selectByPrimaryKey(opportunityId);
+            if (opportunity != null && Strings.CS.equals(orgId, opportunity.getOrganizationId())
+                    && StringUtils.isNotBlank(customerId) && !Strings.CS.equals(customerId, opportunity.getCustomerId())) {
+                getFollowCustomer(customerId, orgId);
+            }
+            return opportunity;
+        }
         String clueId = request.getClueId();
         if (StringUtils.isAnyBlank(userId, orgId) || StringUtils.isAllBlank(customerId, clueId, opportunityId)) {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
@@ -170,10 +177,11 @@ public class FollowUpRecordService extends BaseFollowUpService {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
 
-        // 商机跟进只核对客户关联和组织，保留对真实关联客户的最近跟进摘要更新。
-        if (StringUtils.isNotBlank(opportunity.getCustomerId()) && StringUtils.isNotBlank(customerId)) {
+        if (StringUtils.isNotBlank(customerId)) {
+            // 手选其他客户会在客户侧新增跟进，沿用客户跟进权限。
             if (!Strings.CS.equals(customerId, opportunity.getCustomerId())) {
-                throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+                checkCustomerFollowWritePermission(customerId, userId, orgId, true);
+                return opportunity;
             }
             Customer customer = customerMapper.selectByPrimaryKey(customerId);
             if (customer == null || !orgId.equals(customer.getOrganizationId())) {

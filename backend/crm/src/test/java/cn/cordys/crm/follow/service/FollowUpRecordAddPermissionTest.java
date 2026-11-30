@@ -21,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -128,6 +129,7 @@ class FollowUpRecordAddPermissionTest {
     @CsvSource({ "user-a,", "user-a,''", "admin," })
     void addsRecordForOpportunityWithoutCustomer(String userId, String boundCustomerId) {
         FollowUpRecordAddRequest request = customerRequest();
+        request.setCustomerId("");
         request.setOpportunityId(OPPORTUNITY);
         request.setContactId("contact-a");
         stubOpportunity(USER, boundCustomerId);
@@ -145,12 +147,30 @@ class FollowUpRecordAddPermissionTest {
         }
     }
 
-    @Test
-    void rejectsUnrelatedCustomerForOwnedOpportunity() {
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = "other-customer")
+    void preservesSelectedCustomerForOwnedOpportunity(String boundCustomerId) {
         FollowUpRecordAddRequest request = customerRequest();
         request.setOpportunityId(OPPORTUNITY);
-        stubOpportunity(USER, "other-customer");
+        stubOpportunity(USER, boundCustomerId);
         stubCustomer(USER, ORG, false);
+
+        FollowUpRecord result = assertRecordAdded(request);
+
+        assertEquals(CUSTOMER, result.getCustomerId());
+        verify(customers).update(argThat(customer -> CUSTOMER.equals(customer.getId())));
+        verify(opportunities).update(argThat(opportunity -> OPPORTUNITY.equals(opportunity.getId())
+                && opportunity.getCustomerId() == null));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "user-a,other-org", "other-user,org-a" })
+    void rejectsSelectedCustomerOutsideWriteScopeForUnboundOpportunity(String owner, String orgId) {
+        FollowUpRecordAddRequest request = customerRequest();
+        request.setOpportunityId(OPPORTUNITY);
+        stubOpportunity(USER, null);
+        stubCustomer(owner, orgId, false);
 
         assertForbiddenBeforeWrites(request);
     }
@@ -237,13 +257,14 @@ class FollowUpRecordAddPermissionTest {
         assertRecordAdded(request);
     }
 
-    private void assertRecordAdded(FollowUpRecordAddRequest request) {
+    private FollowUpRecord assertRecordAdded(FollowUpRecordAddRequest request) {
         try (var ids = mockStatic(IDGenerator.class)) {
             ids.when(IDGenerator::nextStr).thenReturn("record-a");
             FollowUpRecord result = service.add(request, USER, ORG);
 
             assertEquals(request.getOwner() == null ? USER : request.getOwner(), result.getOwner());
             verify(records).insert(result);
+            return result;
         }
     }
 
