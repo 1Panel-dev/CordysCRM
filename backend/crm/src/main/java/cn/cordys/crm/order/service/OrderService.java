@@ -124,6 +124,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -1332,7 +1333,7 @@ public class OrderService implements ApprovalResourceHandler {
                 return;
             }
             HitApprovalAspect.executeSnapshotRevert(() ->
-                    CommonBeanFactory.getBean(OrderService.class).update(request, userId, orgId));
+                    Objects.requireNonNull(CommonBeanFactory.getBean(OrderService.class)).update(request, userId, orgId));
             // 阶段变更不走编辑接口, 需按快照单独回退
             revertStage(request, userId);
         } catch (Exception e) {
@@ -1503,9 +1504,7 @@ public class OrderService implements ApprovalResourceHandler {
                     CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
 
                     if (CollectionUtils.isNotEmpty(orders)) {
-                        orders.forEach(order -> {
-                            batchMapper.updateOrder(order);
-                        });
+                        orders.forEach(batchMapper::updateOrder);
                     }
 
                     if (CollectionUtils.isNotEmpty(orderFields)) {
