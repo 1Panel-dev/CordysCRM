@@ -40,8 +40,8 @@ import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.approval.annotation.HitApproval;
+import cn.cordys.crm.approval.aspect.HitApprovalAspect;
 import cn.cordys.crm.approval.constants.ApprovalFormTypeEnum;
-import cn.cordys.crm.approval.constants.ApprovalResourceUpdateType;
 import cn.cordys.crm.approval.constants.ApprovalStatus;
 import cn.cordys.crm.approval.constants.ExecuteTimingEnum;
 import cn.cordys.crm.approval.dto.ResourceApprovalFieldUpdateParam;
@@ -419,7 +419,7 @@ public class OrderService implements ApprovalResourceHandler {
      * 编辑订单
      */
     @OperationLog(module = LogModule.ORDER_INDEX, type = LogType.UPDATE, resourceId = "{#request.id}")
-    @HitApproval(formKey = FormKey.ORDER, executeType = ExecuteTimingEnum.UPDATE, resourceId = "{#request.id}", updateType = "{#request.updateType}", operatorId = "{#userId}", comment = "{#request.comment}")
+    @HitApproval(formKey = FormKey.ORDER, executeType = ExecuteTimingEnum.UPDATE, resourceId = "{#request.id}", operatorId = "{#userId}", comment = "{#request.comment}")
     public Order update(OrderUpdateRequest request, String userId, String orgId) {
         Order oldOrder = orderMapper.selectByPrimaryKey(request.getId());
         List<BaseModuleFieldValue> moduleFields = request.getModuleFields();
@@ -1318,7 +1318,6 @@ public class OrderService implements ApprovalResourceHandler {
         List<BaseModuleFieldValue> orderFields = orderFieldService.getModuleFieldValuesByResourceId(resourceId);
         OrderApprovalSnapshotRequest snapshotReq = BeanUtils.copyBean(new OrderApprovalSnapshotRequest(), order);
         snapshotReq.setAmount(order.getAmount() != null ? order.getAmount().toString() : null);
-        snapshotReq.setUpdateType(ApprovalResourceUpdateType.APPROVAL.getValue());
         ModuleFormConfigDTO orderFormConfig = getFormConfig(order.getOrganizationId());
         snapshotReq.setModuleFormConfigDTO(orderFormConfig);
         moduleFormService.processBusinessFieldValues(snapshotReq, orderFields, orderFormConfig);
@@ -1332,7 +1331,8 @@ public class OrderService implements ApprovalResourceHandler {
             if (request == null) {
                 return;
             }
-            CommonBeanFactory.getBean(OrderService.class).update(request, userId, orgId);
+            HitApprovalAspect.executeSnapshotRevert(() ->
+                    CommonBeanFactory.getBean(OrderService.class).update(request, userId, orgId));
             // 阶段变更不走编辑接口, 需按快照单独回退
             revertStage(request, userId);
         } catch (Exception e) {

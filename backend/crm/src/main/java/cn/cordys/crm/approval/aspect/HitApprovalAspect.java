@@ -4,12 +4,14 @@ import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.dto.JsonDifferenceDTO;
+import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.permission.ResourcePermissionService;
+import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.FieldSourceServiceProvider;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.approval.annotation.HitApproval;
-import cn.cordys.crm.approval.constants.ApprovalResourceUpdateType;
 import cn.cordys.crm.approval.constants.ApprovalStatus;
 import cn.cordys.crm.approval.constants.ExecuteTimingEnum;
 import cn.cordys.crm.approval.domain.ApprovalFlow;
@@ -23,7 +25,6 @@ import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.Strings;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
@@ -40,8 +41,10 @@ import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.UndeclaredThrowableException;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -60,9 +63,9 @@ public class HitApprovalAspect {
             new StandardReflectionParameterNameDiscoverer();
 
     /**
-     * 跳过审批检查的标记，用于审批通过后调用实际删除逻辑时避免再次触发审批
+     * 仅在服务端执行审批删除或快照回滚时跳过对应的审批检查。
      */
-    private static final ThreadLocal<Boolean> SKIP_APPROVAL = new ThreadLocal<>();
+    private static final ThreadLocal<ExecuteTimingEnum> SKIP_APPROVAL = new ThreadLocal<>();
 
     @Resource
     private ApprovalFlowService approvalFlowService;
@@ -70,6 +73,10 @@ public class HitApprovalAspect {
     private ApprovalResourceService approvalResourceService;
     @Resource
     private SysOperationLogService sysOperationLogService;
+    @Resource
+    private ResourcePermissionService resourcePermissionService;
+    @Resource
+    private TransactionTemplate transactionTemplate;
 
     @Pointcut("@annotation(cn.cordys.crm.approval.annotation.HitApproval)")
     public void pointcut() {
@@ -81,7 +88,7 @@ public class HitApprovalAspect {
         Method method = signature.getMethod();
         HitApproval annotation = method.getAnnotation(HitApproval.class);
 
-        if (annotation == null || Boolean.TRUE.equals(SKIP_APPROVAL.get())) {
+        if (annotation == null || annotation.executeType() == SKIP_APPROVAL.get()) {
             return joinPoint.proceed();
         }
 
@@ -101,17 +108,17 @@ public class HitApprovalAspect {
         }
         String organizationId = OrganizationContext.getOrganizationId();
 
-        // UPDATE 时提前解析更新类型，approval回退直接放行
-        String updateType = null;
-        if (annotation.executeType() == ExecuteTimingEnum.UPDATE) {
-            updateType = resolveParamFromArgs(method, joinPoint.getArgs(), annotation.updateType());
-        }
-        if (Strings.CI.equals(updateType, ApprovalResourceUpdateType.APPROVAL.getValue())
-                || StringUtils.isBlank(organizationId)) {
+        if (StringUtils.isBlank(organizationId)) {
             return joinPoint.proceed();
         }
 
         String resourceId = resolveParamFromArgs(method, joinPoint.getArgs(), annotation.resourceId());
+        if (annotation.executeType() == ExecuteTimingEnum.UPDATE) {
+            String taskId = ResourcePermissionService.resolveApprovalTaskId();
+            if (taskId != null) {
+                return updateDuringApproval(joinPoint, taskId, resourceId, formKeyStr, operator, organizationId);
+            }
+        }
         ExecuteTimingEnum executeTiming = getExecuteTimingEnum(enumKey, annotation.executeType(), resourceId);
         // 检查是否命中审批流
         boolean hit = checkHitApprovalFlow(formKeyStr, executeTiming, organizationId);
@@ -163,6 +170,27 @@ public class HitApprovalAspect {
         }
 
         return retValue;
+    }
+
+    private Object updateDuringApproval(ProceedingJoinPoint joinPoint, String taskId, String resourceId,
+            String formKey, String userId, String orgId) throws Throwable {
+        try {
+            return transactionTemplate.execute(status -> {
+                // 与通过、驳回等操作共用实例行锁，直到业务更新提交。
+                if (!resourcePermissionService.canEditDuringApproval(taskId, resourceId, formKey, userId, orgId, true)) {
+                    throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+                }
+                try {
+                    return joinPoint.proceed();
+                } catch (RuntimeException | Error e) {
+                    throw e;
+                } catch (Throwable e) {
+                    throw new UndeclaredThrowableException(e);
+                }
+            });
+        } catch (UndeclaredThrowableException e) {
+            throw e.getUndeclaredThrowable();
+        }
     }
 
     /**
@@ -410,11 +438,24 @@ public class HitApprovalAspect {
      * @param deleteAction 删除操作
      */
     public static void executeDeleteSkipApproval(Runnable deleteAction) {
-        SKIP_APPROVAL.set(true);
+        executeSkipApproval(ExecuteTimingEnum.DELETE, deleteAction);
+    }
+
+    public static void executeSnapshotRevert(Runnable updateAction) {
+        executeSkipApproval(ExecuteTimingEnum.UPDATE, updateAction);
+    }
+
+    private static void executeSkipApproval(ExecuteTimingEnum timing, Runnable action) {
+        ExecuteTimingEnum previous = SKIP_APPROVAL.get();
+        SKIP_APPROVAL.set(timing);
         try {
-            deleteAction.run();
+            action.run();
         } finally {
-            SKIP_APPROVAL.remove();
+            if (previous == null) {
+                SKIP_APPROVAL.remove();
+            } else {
+                SKIP_APPROVAL.set(previous);
+            }
         }
     }
 }

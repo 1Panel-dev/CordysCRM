@@ -27,7 +27,7 @@
         )
     </select>
 
-    <select id="selectByTaskIdForUpdate" resultType="cn.cordys.crm.approval.domain.ApprovalInstance">
+    <sql id="approvalInstanceByTaskInOrganization">
         SELECT ai.*
         FROM approval_instance ai
         WHERE ai.id = (SELECT instance_id FROM approval_task WHERE id = #{taskId})
@@ -35,6 +35,14 @@
               SELECT 1 FROM approval_flow_version afv
               WHERE afv.id = ai.flow_version_id AND afv.organization_id = #{organizationId}
           )
+    </sql>
+
+    <select id="selectByTaskId" resultType="cn.cordys.crm.approval.domain.ApprovalInstance">
+        <include refid="approvalInstanceByTaskInOrganization"/>
+    </select>
+
+    <select id="selectByTaskIdForUpdate" resultType="cn.cordys.crm.approval.domain.ApprovalInstance">
+        <include refid="approvalInstanceByTaskInOrganization"/>
         FOR UPDATE
     </select>
 

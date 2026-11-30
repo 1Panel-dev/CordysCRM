@@ -43,8 +43,8 @@ import cn.cordys.common.util.Translator;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.approval.annotation.HitApproval;
+import cn.cordys.crm.approval.aspect.HitApprovalAspect;
 import cn.cordys.crm.approval.constants.ApprovalFormTypeEnum;
-import cn.cordys.crm.approval.constants.ApprovalResourceUpdateType;
 import cn.cordys.crm.approval.constants.ApprovalStatus;
 import cn.cordys.crm.approval.constants.ExecuteTimingEnum;
 import cn.cordys.crm.approval.dto.ResourceApprovalFieldUpdateParam;
@@ -417,7 +417,7 @@ public class OpportunityService implements ApprovalResourceHandler {
      * 更新商机
      */
     @OperationLog(module = LogModule.OPPORTUNITY_INDEX, type = LogType.UPDATE, resourceId = "{#request.id}")
-    @HitApproval(formKey = FormKey.OPPORTUNITY, executeType = ExecuteTimingEnum.UPDATE, resourceId = "{#request.id}", updateType = "{#request.updateType}", operatorId = "{#userId}", comment = "{#request.comment}")
+    @HitApproval(formKey = FormKey.OPPORTUNITY, executeType = ExecuteTimingEnum.UPDATE, resourceId = "{#request.id}", operatorId = "{#userId}", comment = "{#request.comment}")
     public Opportunity update(OpportunityUpdateRequest request, String userId, String orgId) {
         Opportunity oldOpportunity = opportunityMapper.selectByPrimaryKey(request.getId());
         Optional.ofNullable(oldOpportunity).ifPresentOrElse(item -> {
@@ -1487,7 +1487,6 @@ public class OpportunityService implements ApprovalResourceHandler {
                 .getModuleFieldValuesByResourceId(resourceId);
         OpportunityApprovalSnapshotRequest snapshotReq = BeanUtils.copyBean(new OpportunityApprovalSnapshotRequest(),
                 opportunity);
-        snapshotReq.setUpdateType(ApprovalResourceUpdateType.APPROVAL.getValue());
         ModuleFormConfigDTO opportunityFormConfig = getFormConfig(opportunity.getOrganizationId());
         // 获取模块字段
         moduleFormService.processBusinessFieldValues(snapshotReq, opportunityFields, opportunityFormConfig);
@@ -1502,7 +1501,8 @@ public class OpportunityService implements ApprovalResourceHandler {
             if (request == null) {
                 return;
             }
-            Objects.requireNonNull(CommonBeanFactory.getBean(OpportunityService.class)).update(request, userId, orgId);
+            HitApprovalAspect.executeSnapshotRevert(() ->
+                    Objects.requireNonNull(CommonBeanFactory.getBean(OpportunityService.class)).update(request, userId, orgId));
             // 阶段变更不走编辑接口, 需按快照单独回退
             revertStage(request, userId, orgId);
         } catch (Exception e) {

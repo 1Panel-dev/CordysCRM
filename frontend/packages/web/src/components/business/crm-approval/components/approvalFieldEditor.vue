@@ -125,7 +125,6 @@
   const formCreateRef = ref<InstanceType<typeof CrmFormCreate>>();
   const formDescriptionRef = ref<InstanceType<typeof CrmFormDescription>>();
   const otherSaveParams = computed(() => ({
-    updateType: 'approval',
     approvalTaskId: props.approvalTaskId || props.taskNode?.taskId,
     commentMentionId: props.commentMentionId,
     ...(props.customFormId ? { customFormId: props.customFormId } : {}),
