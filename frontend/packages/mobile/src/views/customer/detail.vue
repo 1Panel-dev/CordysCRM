@@ -6,7 +6,12 @@
         class="flex cursor-pointer items-center -space-x-[4px]"
         @click="activeTab = 'collaborator'"
       >
-        <CrmAvatar :size="24" :text="ownerName" class="customer-owner-avatar ring-2 ring-[var(--text-n10)]" />
+        <CrmAvatar
+          :avatar="detail.ownerAvatar ?? undefined"
+          :size="24"
+          :text="ownerName"
+          class="customer-owner-avatar ring-2 ring-[var(--text-n10)]"
+        />
         <CrmAvatar
           v-for="person in displayedCollaborators"
           :key="person.id"
