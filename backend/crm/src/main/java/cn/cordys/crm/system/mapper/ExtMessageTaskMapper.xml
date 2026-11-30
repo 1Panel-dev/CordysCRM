@@ -167,6 +167,12 @@
                     <property name="column" value="smtc.trigger_type"/>
                 </include>
             </when>
+            <when test="condition.name == 'formType'">
+                <include refid="cn.cordys.common.mapper.CommonMapper.condition">
+                    <property name="condition" value="condition"/>
+                    <property name="column" value="smt.form_type"/>
+                </include>
+            </when>
             <when test="condition.name == 'updateUser'">
                 <include refid="cn.cordys.common.mapper.CommonMapper.condition">
                     <property name="condition" value="condition"/>
