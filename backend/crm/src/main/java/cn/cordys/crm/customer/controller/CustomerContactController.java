@@ -139,14 +139,15 @@ public class CustomerContactController {
     @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE, resourceId = "{#id}", formType = FormKeyConstants.CONTACT)
     @Operation(summary = "启用联系人")
     public void enable(@PathVariable String id) {
-        customerContactService.enable(id);
+        customerContactService.enable(id, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 
     @PostMapping("/disable/{id}")
     @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE, resourceId = "{#id}", formType = FormKeyConstants.CONTACT)
     @Operation(summary = "禁用联系人")
     public void disable(@PathVariable String id, @RequestBody CustomerContactDisableRequest request) {
-        customerContactService.disable(id, request);
+        customerContactService.disable(id, request, SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId());
     }
 
     @GetMapping("/delete/{id}")

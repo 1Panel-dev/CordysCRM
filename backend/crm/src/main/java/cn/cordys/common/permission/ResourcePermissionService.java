@@ -100,16 +100,13 @@ public class ResourcePermissionService {
         // 从HTTP请求中获取待办任务ID
         String approvalTaskId = resolveApprovalTaskId();
         if (StringUtils.isNotBlank(approvalTaskId)) {
-            // 历史任务仍可查看业务数据，编辑必须是当前处理中且匹配该资源的待办。
-            boolean allowed = permission != null && permission.endsWith(":UPDATE")
-                    ? canEditDuringApproval(approvalTaskId, resourceId, formType, userId, orgId, false)
-                    : isTaskOwner(approvalTaskId, resourceId, userId);
-            if (!allowed) {
+            boolean canEditFromTask = permission != null && permission.endsWith(":UPDATE")
+                    && canEditDuringApproval(approvalTaskId, resourceId, formType, userId, orgId, false);
+            if (!canEditFromTask && !isTaskOwner(approvalTaskId, resourceId, userId)) {
                 throw new GenericException(CrmHttpResultCode.FORBIDDEN);
             }
-            // 审批待办只能替代审批过程中查看、编辑资源的权限;
-            // 删除、转移等业务操作仍须按角色权限位和数据权限校验
-            if (isApprovalTaskReviewPermission(permission)) {
+            // 历史任务仍可查看业务数据，其他未获待办授权的操作继续校验角色权限。
+            if (canEditFromTask || (permission != null && permission.endsWith(":READ"))) {
                 checkApprovalGrantIsolation(permission, resourceId, formType, userId, orgId);
                 return;
             }
@@ -287,18 +284,11 @@ public class ResourcePermissionService {
         return task != null && userId.equals(task.getApproverId()) && instance.getId().equals(task.getInstanceId())
                 && ApprovalStatus.APPROVING.name().equals(task.getStatus())
                 && !ApprovalTaskType.CC.name().equals(task.getType())
+                && StringUtils.isBlank(task.getAction())
                 && StringUtils.isNotBlank(task.getNodeId()) && task.getNodeId().equals(instance.getCurrentNodeId())
                 && task.getNodeRound() != null && task.getNodeRound() >= 0
                 && Objects.equals(task.getNodeRound(),
                         extApprovalInstanceMapper.getNodeRound(task.getInstanceId(), task.getNodeId()));
-    }
-
-    /**
-     * 审批待办可以替代的资源权限：查看(READ)与编辑(UPDATE)。
-     * 其他操作(删除、转移、回收等)不能凭待办 ID 跳过正常的权限校验。
-     */
-    private boolean isApprovalTaskReviewPermission(String permission) {
-        return permission != null && (permission.endsWith(":READ") || permission.endsWith(":UPDATE"));
     }
 
     /**

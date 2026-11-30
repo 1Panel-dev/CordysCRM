@@ -1,7 +1,6 @@
 package cn.cordys.crm.system.controller;
 
 import cn.cordys.common.constants.InternalRole;
-import cn.cordys.common.constants.InternalUser;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.constants.RoleDataScope;
 import cn.cordys.common.dto.DeptUserTreeNode;
@@ -15,24 +14,29 @@ import cn.cordys.crm.system.domain.OrganizationUser;
 import cn.cordys.crm.system.domain.Role;
 import cn.cordys.crm.system.domain.RolePermission;
 import cn.cordys.crm.system.domain.RoleScopeDept;
+import cn.cordys.crm.system.domain.User;
 import cn.cordys.crm.system.domain.UserRole;
 import cn.cordys.crm.system.dto.request.PermissionUpdateRequest;
 import cn.cordys.crm.system.dto.request.RoleAddRequest;
 import cn.cordys.crm.system.dto.request.RoleUpdateRequest;
 import cn.cordys.crm.system.dto.request.RoleUserPageRequest;
 import cn.cordys.crm.system.dto.request.RoleUserRelateRequest;
+import cn.cordys.crm.system.dto.request.UserAddRequest;
 import cn.cordys.crm.system.dto.response.RoleGetResponse;
 import cn.cordys.crm.system.dto.response.RoleListResponse;
 import cn.cordys.crm.system.dto.response.RoleUserListResponse;
 import cn.cordys.crm.system.dto.response.RoleUserOptionResponse;
+import cn.cordys.crm.system.dto.response.UserResponse;
 import cn.cordys.mybatis.BaseMapper;
 import jakarta.annotation.Resource;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.Strings;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -47,9 +51,11 @@ import java.util.stream.Collectors;
 
 import static cn.cordys.crm.system.constants.SystemResultCode.INTERNAL_ROLE_PERMISSION;
 import static cn.cordys.crm.system.constants.SystemResultCode.ROLE_EXIST;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class RoleControllerTests extends BaseTest {
     private static final String BASE_PATH = "/role/";
@@ -66,8 +72,9 @@ class RoleControllerTests extends BaseTest {
     /**
      * 记录创建的角色
      */
-    private static Role addRole;
-    private static Role anotherUserRole;
+    private Role addRole;
+    private Role anotherUserRole;
+    private UserResponse roleMember;
 
     @Resource
     private BaseMapper<Role> roleMapper;
@@ -79,6 +86,20 @@ class RoleControllerTests extends BaseTest {
     private BaseMapper<RoleScopeDept> roleScopeDeptMapper;
     @Resource
     private BaseMapper<OrganizationUser> organizationUserMapper;
+    @Resource
+    private BaseMapper<User> userMapper;
+
+    @AfterAll
+    void removeRoleMember() {
+        if (roleMember == null) {
+            return;
+        }
+        UserRole example = new UserRole();
+        example.setUserId(roleMember.getUserId());
+        userRoleMapper.delete(example);
+        organizationUserMapper.deleteByPrimaryKey(roleMember.getId());
+        userMapper.deleteByPrimaryKey(roleMember.getUserId());
+    }
 
     private static void assertInternalRole(RoleListResponse role) {
         Assertions.assertEquals(role.getName(), Translator.get("role." + role.getId()));
@@ -137,7 +158,7 @@ class RoleControllerTests extends BaseTest {
         // 添加另一条数据，配置权限
         request.setName("other name");
         request.setDataScope(RoleDataScope.DEPT_CUSTOM.name());
-        request.setDeptIds(List.of("deptId"));
+        request.setDeptIds(List.of(DEFAULT_ORGANIZATION_ID));
         request.setPermissions(new ArrayList<>() {
             {
                 PermissionUpdateRequest permission1 = new PermissionUpdateRequest();
@@ -154,7 +175,7 @@ class RoleControllerTests extends BaseTest {
         anotherUserRole = roleMapper.selectByPrimaryKey(getResultData(mvcResult, Role.class).getId());
         // 校验组织
         RoleScopeDept example = new RoleScopeDept();
-        example.setDepartmentId("deptId");
+        example.setDepartmentId(DEFAULT_ORGANIZATION_ID);
         example.setRoleId(anotherUserRole.getId());
         Assertions.assertFalse(roleScopeDeptMapper.select(example).isEmpty());
 
@@ -167,7 +188,8 @@ class RoleControllerTests extends BaseTest {
         // 校验请求成功数据
         Assertions.assertEquals(requestPermissionIds, permissionIds);
 
-        // 校验权限
+        // 入口权限检查单独验证创建角色，授予其他权限由上面的请求验证。
+        request.setPermissions(List.of());
         requestPostPermissionTest(PermissionConstants.SYSTEM_ROLE_ADD, DEFAULT_ADD, request);
     }
 
@@ -334,20 +356,34 @@ class RoleControllerTests extends BaseTest {
     @Test
     @Order(7)
     void testUserRelate() throws Exception {
+        UserAddRequest memberRequest = new UserAddRequest();
+        memberRequest.setName("角色测试成员");
+        memberRequest.setPhone("10000042481");
+        memberRequest.setEmail("role-member@cordys-crm.io");
+        memberRequest.setDepartmentId(DEFAULT_ORGANIZATION_ID);
+        memberRequest.setGender(false);
+        memberRequest.setEnable(true);
+        MvcResult memberResult = mockMvc.perform(getPostRequestBuilder(DEFAULT_ADD, memberRequest).uri("/user/add"))
+                .andExpect(status().isOk())
+                .andReturn();
+        roleMember = getResultData(memberResult, UserResponse.class);
+
         // 请求成功
         RoleUserRelateRequest request = new RoleUserRelateRequest();
         request.setRoleId(addRole.getId());
-        request.setUserIds(List.of(InternalUser.ADMIN.getValue()));
+        request.setUserIds(List.of(roleMember.getUserId()));
         this.requestPostWithOk(USER_RELATE, request);
 
         // 校验数据
         UserRole userRole = new UserRole();
         userRole.setRoleId(addRole.getId());
-        userRole.setUserId(InternalUser.ADMIN.getValue());
+        userRole.setUserId(roleMember.getUserId());
         Assertions.assertFalse(CollectionUtils.isEmpty(userRoleMapper.select(userRole)));
 
-        // 校验权限
-        requestPostPermissionTest(PermissionConstants.SYSTEM_ROLE_ADD_USER, USER_RELATE, request);
+        // 使用权限测试用户已持有的角色，单独校验接口的关联用户权限。
+        RoleUserRelateRequest permissionRequest = new RoleUserRelateRequest();
+        permissionRequest.setRoleId(PERMISSION_USER_NAME);
+        requestPostPermissionTest(PermissionConstants.SYSTEM_ROLE_ADD_USER, USER_RELATE, permissionRequest);
     }
 
     @Test
@@ -454,7 +490,7 @@ class RoleControllerTests extends BaseTest {
         // 先关联，再删除
         RoleUserRelateRequest request = new RoleUserRelateRequest();
         request.setRoleId(addRole.getId());
-        request.setUserIds(List.of(InternalUser.ADMIN.getValue()));
+        request.setUserIds(List.of(roleMember.getUserId()));
         this.requestPostWithOk(USER_RELATE, request);
 
         UserRole example = new UserRole();

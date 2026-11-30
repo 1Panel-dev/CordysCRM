@@ -26,7 +26,8 @@ import java.util.stream.Collectors;
 @Component
 public class PermissionCache {
 
-    @Cacheable(value = "permission_cache", key = "#userId + ':' +  #orgId")
+    // 权限缓存同步填充，避免先前请求的异步写入覆盖后续权限变更的缓存清除。
+    @Cacheable(value = "permission_cache", key = "#userId + ':' +  #orgId", sync = true)
     public List<RolePermissionDTO> getRolePermissions(String userId, String orgId) {
         RoleService roleService = CommonBeanFactory.getBean(RoleService.class);
         // 获取角色

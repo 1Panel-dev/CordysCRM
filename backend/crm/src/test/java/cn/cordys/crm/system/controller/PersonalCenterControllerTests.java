@@ -1,5 +1,6 @@
 package cn.cordys.crm.system.controller;
 
+import cn.cordys.common.constants.InternalRole;
 import cn.cordys.common.pager.Pager;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.CodingUtils;
@@ -90,7 +91,7 @@ public class PersonalCenterControllerTests extends BaseTest {
         request.setEnable(true);
         request.setEmail("3Gyq3@Cordys.com");
         request.setDepartmentId("221");
-        request.setRoleIds(List.of("1", "2"));
+        request.setRoleIds(List.of(InternalRole.SALES_STAFF.getValue()));
         this.requestPostWithOkAndReturn("/user/add", request);
 
         UserPageRequest pageRequest = new UserPageRequest();

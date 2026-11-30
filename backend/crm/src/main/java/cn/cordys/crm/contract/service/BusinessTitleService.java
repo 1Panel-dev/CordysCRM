@@ -19,7 +19,6 @@ import cn.cordys.common.util.CodingUtils;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
 import cn.cordys.common.utils.BeanCopyUtils;
-import cn.cordys.crm.approval.constants.ApprovalState;
 import cn.cordys.crm.contract.constants.BusinessTitleType;
 import cn.cordys.crm.contract.constants.ContractApprovalStatus;
 import cn.cordys.crm.contract.domain.BusinessTitle;
@@ -157,7 +156,7 @@ public class BusinessTitleService {
      */
     @OperationLog(module = LogModule.CONTRACT_BUSINESS_TITLE, type = LogType.UPDATE, resourceId = "{#request.id}")
     public BusinessTitle update(BusinessTitleUpdateRequest request, String userId, String orgId) {
-        BusinessTitle oldTitle = checkTitle(request.getId());
+        BusinessTitle oldTitle = checkTitle(request.getId(), orgId);
         checkName(request.getName(), orgId, request.getId());
 
         BusinessTitle newTitle = BeanUtils.copyBean(new BusinessTitle(), request);
@@ -179,10 +178,10 @@ public class BusinessTitleService {
         return newTitle;
     }
 
-    private BusinessTitle checkTitle(String id) {
+    private BusinessTitle checkTitle(String id, String orgId) {
         BusinessTitle title = businessTitleMapper.selectByPrimaryKey(id);
-        if (title == null) {
-            throw new GenericException(Translator.get("business_title.not.exist"));
+        if (title == null || StringUtils.isBlank(orgId) || !orgId.equals(title.getOrganizationId())) {
+            throw new GenericException(CrmHttpResultCode.NOT_FOUND);
         }
         return title;
     }
@@ -191,8 +190,8 @@ public class BusinessTitleService {
      * 删除
      */
     @OperationLog(module = LogModule.CONTRACT_BUSINESS_TITLE, type = LogType.DELETE, resourceId = "{#id}")
-    public void delete(String id) {
-        BusinessTitle businessTitle = checkTitle(id);
+    public void delete(String id, String orgId) {
+        BusinessTitle businessTitle = checkTitle(id, orgId);
         if (!checkHasInvoice(id)) {
             businessTitleMapper.deleteByPrimaryKey(id);
             OperationLogContext.setResourceName(businessTitle.getName());
@@ -275,7 +274,7 @@ public class BusinessTitleService {
      * 审核通过/不通过
      */
     public void approvalContract(BusinessTitleApprovalRequest request, String userId, String orgId) {
-        BusinessTitle businessTitle = checkTitle(request.getId());
+        BusinessTitle businessTitle = checkTitle(request.getId(), orgId);
 
         String state = businessTitle.getApprovalStatus();
         businessTitle.setApprovalStatus(request.getApprovalStatus());
@@ -304,21 +303,24 @@ public class BusinessTitleService {
      * 撤销审核
      */
     public String revoke(String id, String userId, String orgId) {
-        BusinessTitle businessTitle = checkTitle(id);
+        if (StringUtils.isBlank(userId)) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+        BusinessTitle businessTitle = checkTitle(id, orgId);
+        if (!userId.equals(businessTitle.getCreateUser())) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
 
-        String originApprovalStatus = businessTitle.getApprovalStatus();
+        String approving = ContractApprovalStatus.APPROVING.name();
+        String revoked = ContractApprovalStatus.REVOKED.name();
+        if (!approving.equals(businessTitle.getApprovalStatus())
+                || extBusinessTitleMapper.revokeApprovingTitle(businessTitle, revoked, System.currentTimeMillis()) != 1) {
+            throw new GenericException(Translator.get("no.revoke.approval"));
+        }
 
-        businessTitle.setApprovalStatus(ApprovalState.REVOKED.toString());
-        businessTitle.setUpdateUser(userId);
-        businessTitle.setUpdateTime(System.currentTimeMillis());
-        businessTitleMapper.update(businessTitle);
-
-        // 添加日志上下文
-        LogDTO logDTO = getApprovalLogDTO(orgId, id, userId, businessTitle.getName(), originApprovalStatus,
-                ApprovalState.REVOKED.toString());
+        LogDTO logDTO = getApprovalLogDTO(orgId, id, userId, businessTitle.getName(), approving, revoked);
         logService.add(logDTO);
-
-        return businessTitle.getApprovalStatus();
+        return revoked;
     }
 
     /**

@@ -20,4 +20,7 @@ public interface ExtBusinessTitleMapper {
     List<BusinessTitle> selectByNames(@Param("names") List<String> names);
 
     void updateById(@Param("title") BusinessTitle title);
+
+    int revokeApprovingTitle(@Param("title") BusinessTitle title, @Param("revokedStatus") String revokedStatus,
+            @Param("updateTime") long updateTime);
 }

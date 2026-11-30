@@ -50,7 +50,6 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.test.web.servlet.MvcResult;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -75,7 +74,6 @@ class CustomerControllerTests extends BaseTest {
     protected static final String CONTRACT_PAGE = "contract/page";
     protected static final String CONTRACT_PAYMENT_PLAN_PAGE = "contract/payment-plan/page";
     private static final String BASE_PATH = "/account/";
-    private static final List<String> batchIds = new ArrayList<>();
     private static Customer addCustomer;
     private static Customer anotherCustomer;
     private static ModuleFormConfigDTO moduleFormConfig;
@@ -401,19 +399,19 @@ class CustomerControllerTests extends BaseTest {
             "/dml/cleanup_customer_test.sql" }, config = @SqlConfig(encoding = "utf-8", transactionMode = SqlConfig.TransactionMode.ISOLATED), executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testPageReservedDay() throws Exception {
         CustomerAddRequest addRequest = new CustomerAddRequest();
-        addRequest.setName("aa");
-        addRequest.setOwner("admin");
-        this.requestPostWithOk(DEFAULT_ADD, addRequest);
+        addRequest.setName("reserved-day-customer");
+        addRequest.setOwner(InternalUser.ADMIN.getValue());
+        Customer customer = getResultData(requestPostWithOkAndReturn(DEFAULT_ADD, addRequest), Customer.class);
         CustomerPageRequest request = new CustomerPageRequest();
         request.setCurrent(1);
         request.setPageSize(10);
         request.setViewId(InternalUserView.ALL.name());
+        request.setKeyword(customer.getName());
         MvcResult mvcResult = this.requestPostWithOkAndReturn(DEFAULT_PAGE, request);
         Pager<List<CustomerListResponse>> pageResult = getPageResult(mvcResult, CustomerListResponse.class);
-        List<CustomerListResponse> customerList = pageResult.getList();
-        customerList.forEach(customerListResponse -> batchIds.add(customerListResponse.getId()));
+        Assertions.assertTrue(pageResult.getList().stream().anyMatch(item -> customer.getId().equals(item.getId())));
         BatchPoolReasonRequest reasonRequest = new BatchPoolReasonRequest();
-        reasonRequest.setIds(batchIds);
+        reasonRequest.setIds(List.of(customer.getId()));
         this.requestPostWithOk(BATCH_TO_POOL, reasonRequest);
     }
 

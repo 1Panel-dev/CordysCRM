@@ -740,7 +740,7 @@ class ResourcePermissionServiceTest {
         bindApprovalTask(task, instance);
         withApprovalTaskHeader(task.getId());
 
-        try (MockedStatic<PermissionUtils> ignored = mockPermissions()) {
+        try (MockedStatic<PermissionUtils> roles = mockPermissions()) {
             Runnable edit = () -> service.checkResourcePermission(PermissionConstants.CLUE_MANAGEMENT_UPDATE,
                     clue.getId(), FormKeyConstants.CLUE, "sales", "org");
             assertDoesNotThrow(edit::run);
@@ -750,6 +750,12 @@ class ResourcePermissionServiceTest {
                     "sales", "org", true));
             assertFalse(service.canEditDuringApproval(task.getId(), clue.getId(), FormKeyConstants.CLUE,
                     "sales", "other-org", true));
+
+            task.setAction("APPROVE");
+            assertFalse(service.canEditDuringApproval(task.getId(), clue.getId(), FormKeyConstants.CLUE,
+                    "sales", "org", true));
+            assertThrows(GenericException.class, edit::run);
+            task.setAction(null);
 
             task.setNodeRound(0);
             assertThrows(GenericException.class, edit::run);
@@ -762,6 +768,10 @@ class ResourcePermissionServiceTest {
             task.setStatus(ApprovalStatus.APPROVING.name());
             instance.setApprovalStatus(ApprovalStatus.APPROVED.name());
             assertThrows(GenericException.class, edit::run);
+
+            roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.CLUE_MANAGEMENT_UPDATE))
+                    .thenReturn(true);
+            assertDoesNotThrow(edit::run);
         } finally {
             RequestContextHolder.resetRequestAttributes();
         }
