@@ -27,10 +27,8 @@ import cn.cordys.crm.system.domain.MessageTaskConfig;
 import cn.cordys.crm.system.domain.ModuleField;
 import cn.cordys.crm.system.dto.MessageTaskConfigWithNameDTO;
 import cn.cordys.crm.system.dto.ScopeNameDTO;
-import cn.cordys.crm.system.dto.log.MessageTaskLogDTO;
 import cn.cordys.crm.system.dto.message.MessageAddRequest;
 import cn.cordys.crm.system.dto.message.MessageBatchRequest;
-import cn.cordys.crm.system.dto.message.MessageLogDTO;
 import cn.cordys.crm.system.dto.message.MessageRequest;
 import cn.cordys.crm.system.dto.message.MessageTaskCountDTO;
 import cn.cordys.crm.system.dto.message.MessageTaskResponse;
@@ -54,6 +52,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -298,9 +297,6 @@ public class MessageNotificationService {
         MessageTaskConfig oldConfig = messageTaskConfigMapper.selectListByLambda(
                 new LambdaQueryWrapper<MessageTaskConfig>()
                         .eq(MessageTaskConfig::getMessageTaskId, request.getId())).getFirst();
-        MessageLogDTO messageLogDTO = new MessageLogDTO();
-        messageLogDTO.setTask(oldTask);
-        messageLogDTO.setTaskConfig(oldConfig);
 
         MessageTask task = BeanUtils.copyBean(new MessageTask(), request);
         // 接收人在请求里是 List<String>，与实体 scopeId(String) 类型不一致，copyBean 不会拷贝，需显式序列化
@@ -334,17 +330,30 @@ public class MessageNotificationService {
         MessageTaskConfig newConfig = messageTaskConfigMapper.selectListByLambda(
                 new LambdaQueryWrapper<MessageTaskConfig>()
                         .eq(MessageTaskConfig::getMessageTaskId, request.getId())).getFirst();
-        MessageLogDTO newLogDTO = new MessageLogDTO();
-        newLogDTO.setTask(newTask);
-        newLogDTO.setTaskConfig(newConfig);
 
         //添加日志上下文
         OperationLogContext.setContext(LogContextInfo.builder()
-                .originalValue(messageLogDTO)
+                .originalValue(toLogValue(oldTask, oldConfig))
                 .resourceName(oldTask.getName())
-                .modifiedValue(newLogDTO)
+                .modifiedValue(toLogValue(newTask, newConfig))
                 .resourceId(oldTask.getId())
                 .build());
+    }
+
+    /**
+     * 构建通知场景的可编辑业务字段快照。
+     * 仅保留用户可编辑的字段，避免 id/创建时间/更新时间等噪音字段产生干扰，使日志详情能按字段级粒度对比。
+     */
+    private Map<String, Object> toLogValue(MessageTask task, MessageTaskConfig config) {
+        Map<String, Object> value = new LinkedHashMap<>();
+        value.put("name", task.getName());
+        value.put("triggerType", config == null ? null : config.getTriggerType());
+        value.put("triggerConfig", config == null ? null : config.getValue());
+        value.put("receiveMethod", task.getReceiveMethod());
+        value.put("scopeId", task.getScopeId());
+        value.put("template", task.getTemplate());
+        value.put("enable", task.getEnable());
+        return value;
     }
 
     /**
