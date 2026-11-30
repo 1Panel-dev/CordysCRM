@@ -27,8 +27,10 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -120,6 +122,27 @@ class FollowUpRecordAddPermissionTest {
 
         assertRecordAdded(request);
         verifyNoInteractions(collaborations);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "user-a,", "user-a,''", "admin," })
+    void addsRecordForOpportunityWithoutCustomer(String userId, String boundCustomerId) {
+        FollowUpRecordAddRequest request = customerRequest();
+        request.setOpportunityId(OPPORTUNITY);
+        request.setContactId("contact-a");
+        stubOpportunity(USER, boundCustomerId);
+
+        try (var ids = mockStatic(IDGenerator.class)) {
+            ids.when(IDGenerator::nextStr).thenReturn("record-a");
+            FollowUpRecord result = service.add(request, userId, ORG);
+
+            assertEquals(OPPORTUNITY, result.getOpportunityId());
+            assertNull(result.getCustomerId());
+            assertNull(result.getContactId());
+            verify(records).insert(result);
+            verify(opportunities).update(argThat(opportunity -> OPPORTUNITY.equals(opportunity.getId())));
+            verifyNoInteractions(customers, collaborations);
+        }
     }
 
     @Test

@@ -98,8 +98,14 @@ public class FollowUpRecordService extends BaseFollowUpService {
      * 添加跟进记录
      */
     public FollowUpRecord add(FollowUpRecordAddRequest request, String userId, String orgId) {
-        checkAddResourcePermission(request, userId, orgId);
+        Opportunity opportunity = checkAddResourcePermission(request, userId, orgId);
         FollowUpRecord followUpRecord = BeanUtils.copyBean(new FollowUpRecord(), request);
+        if (opportunity != null && Strings.CS.equals(orgId, opportunity.getOrganizationId())
+                && StringUtils.isBlank(opportunity.getCustomerId())) {
+            // 未绑定客户的商机跟进忽略表单带来的客户和联系人。
+            followUpRecord.setCustomerId(null);
+            followUpRecord.setContactId(null);
+        }
         long time = System.currentTimeMillis();
         followUpRecord.setCreateTime(time);
         followUpRecord.setUpdateTime(time);
@@ -121,8 +127,8 @@ public class FollowUpRecordService extends BaseFollowUpService {
         statisticFieldService.refreshDataStatisticFields(FormKey.FOLLOW_RECORD.getKey(), followUpRecord.getId(), orgId);
         // 统计字段: 新数据可能关联到了别的表单记录, 被关联记录的统计值要跟着重算
         statisticFieldService.refreshByRelatedDataChange(FormKey.FOLLOW_RECORD.getKey(), followUpRecord.getId(), orgId);
-        handleFollowTimeAndFollower(request.getCustomerId(), request.getOpportunityId(), request.getClueId(),
-                request.getFollowTime(), request.getOwner());
+        handleFollowTimeAndFollower(followUpRecord.getCustomerId(), followUpRecord.getOpportunityId(),
+                followUpRecord.getClueId(), request.getFollowTime(), request.getOwner());
 
         // 消息通知: 模板中的 ${name} 取关联的客户/商机/线索名称
         commonNoticeSendService.sendNoticeByConfig(NotificationConstants.Module.FOLLOW_UP,
@@ -133,13 +139,13 @@ public class FollowUpRecordService extends BaseFollowUpService {
         return followUpRecord;
     }
 
-    private void checkAddResourcePermission(FollowUpRecordAddRequest request, String userId, String orgId) {
+    private Opportunity checkAddResourcePermission(FollowUpRecordAddRequest request, String userId, String orgId) {
+        String opportunityId = request.getOpportunityId();
         if (Strings.CI.equals(userId, InternalUser.ADMIN.getValue())) {
-            return;
+            return StringUtils.isBlank(opportunityId) ? null : opportunityMapper.selectByPrimaryKey(opportunityId);
         }
         String customerId = request.getCustomerId();
         String clueId = request.getClueId();
-        String opportunityId = request.getOpportunityId();
         if (StringUtils.isAnyBlank(userId, orgId) || StringUtils.isAllBlank(customerId, clueId, opportunityId)) {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
@@ -154,7 +160,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
         }
         if (StringUtils.isBlank(opportunityId)) {
             checkCustomerFollowWritePermission(customerId, userId, orgId, true);
-            return;
+            return null;
         }
 
         Opportunity opportunity = opportunityMapper.selectByPrimaryKey(opportunityId);
@@ -165,7 +171,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
         }
 
         // 商机跟进只核对客户关联和组织，保留对真实关联客户的最近跟进摘要更新。
-        if (StringUtils.isNotBlank(customerId)) {
+        if (StringUtils.isNotBlank(opportunity.getCustomerId()) && StringUtils.isNotBlank(customerId)) {
             if (!Strings.CS.equals(customerId, opportunity.getCustomerId())) {
                 throw new GenericException(CrmHttpResultCode.FORBIDDEN);
             }
@@ -174,6 +180,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
                 throw new GenericException(CrmHttpResultCode.FORBIDDEN);
             }
         }
+        return opportunity;
     }
 
     /**
