@@ -54,7 +54,12 @@ public class CsPermissionAspect {
             // 从方法参数中解析资源ID
             String resourceId = resolveResourceId(method, joinPoint.getArgs(), resourceIdExpr);
             // 校验 (1 && 2 && 3)
-            resourcePermissionService.checkResourcePermission(permission, resourceId, formType, userId, orgId);
+            if (annotation.allowApprovalTask()) {
+                resourcePermissionService.checkResourcePermission(permission, resourceId, formType, userId, orgId);
+            } else {
+                resourcePermissionService.checkResourcePermissionWithoutApprovalTask(
+                        permission, resourceId, formType, userId, orgId);
+            }
         }
     }
 

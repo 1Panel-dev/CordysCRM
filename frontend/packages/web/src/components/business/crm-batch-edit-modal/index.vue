@@ -426,7 +426,7 @@
               : result.fieldValue ?? '',
           });
           batchResult.value = { ...initBatchResult };
-          if (props.showApprovalTip) {
+          if (props.showApprovalTip || props.formKey === FormDesignKeyEnum.CUSTOMER_CONTACT) {
             batchResult.value = res;
             resultVisible.value = true;
           } else {

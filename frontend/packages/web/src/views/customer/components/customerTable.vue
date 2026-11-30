@@ -758,7 +758,13 @@
     } else {
       searchData();
     }
-    if (activeFormKey.value === FormDesignKeyEnum.CUSTOMER && !needInitDetail.value && !isContinue && !isUpdateReview) {
+    if (
+      activeFormKey.value === FormDesignKeyEnum.CUSTOMER &&
+      !needInitDetail.value &&
+      !isContinue &&
+      !isUpdateReview &&
+      hasAnyPermission(['CUSTOMER_MANAGEMENT_CONTACT:ADD'])
+    ) {
       // 新建客户后打开新建联系人
       activeSourceId.value = res.id;
       initialSourceName.value = res.name;

@@ -27,6 +27,8 @@ import cn.cordys.crm.approval.service.ApprovalFlowService;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.domain.CustomerContact;
+import cn.cordys.crm.customer.dto.request.CustomerContactDisableRequest;
+import cn.cordys.crm.customer.dto.request.CustomerContactUpdateRequest;
 import cn.cordys.crm.customer.dto.response.CustomerContactGetResponse;
 import cn.cordys.crm.customer.dto.response.CustomerContactListResponse;
 import cn.cordys.crm.customer.mapper.ExtCustomerContactMapper;
@@ -192,7 +194,9 @@ class CustomerContactPermissionTest {
         ReflectionTestUtils.setField(resourcePermissions, "dataScopeService", dataScope);
         ReflectionTestUtils.setField(resourcePermissions, "relatedResourcePermissionService", relatedPermissions);
         ReflectionTestUtils.setField(resourcePermissions, "approvalFlowService", approvals);
-        ReflectionTestUtils.setField(resourcePermissions, "contextProviders", List.of(provider));
+        CustomerContactResourceAccessContextProvider contactProvider = new CustomerContactResourceAccessContextProvider();
+        ReflectionTestUtils.setField(contactProvider, "contactMapper", contactRecords);
+        ReflectionTestUtils.setField(resourcePermissions, "contextProviders", List.of(provider, contactProvider));
         ReflectionTestUtils.invokeMethod(resourcePermissions, "initializeProviders");
         ReflectionTestUtils.setField(service, "customerMapper", customers);
         ReflectionTestUtils.setField(service, "customerContactMapper", contactRecords);
@@ -219,10 +223,9 @@ class CustomerContactPermissionTest {
         controller = factory.getProxy();
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { DELETE, CONTACT_DELETE })
-    void 只读协作人有删除权限和数据范围时可以删除联系人(String permission) {
-        when(permissions.getPermissionIds(USER, ORG)).thenReturn(Set.of(permission));
+    @Test
+    void 只读协作人有联系人删除权限和数据范围时可以删除联系人() {
+        when(permissions.getPermissionIds(USER, ORG)).thenReturn(Set.of(CONTACT_DELETE));
         scope.setAll(true);
         configureCollaboration("READ_ONLY");
         CustomerContact record = detail("owner", "owner");
@@ -349,15 +352,17 @@ class CustomerContactPermissionTest {
         List<String> ids = List.of(standalone.getId(), linked.getId());
         configureBatchDelete(List.of(standalone, linked));
 
-        controller.batchDelete(ids);
+        var result = controller.batchDelete(ids);
 
+        assertEquals(2, result.getSuccess());
+        assertEquals(0, result.getFail());
         verify(contactRecords).deleteByIds(ids);
         verify(contactFields).deleteByResourceIds(ids);
     }
 
     @ParameterizedTest
     @ValueSource(strings = { "CONTACT", "CUSTOMER", "BOTH" })
-    void 删除联系人保留两种角色各自的数据范围(String access) {
+    void 删除联系人仅使用联系人的角色数据范围(String access) {
         when(permissions.getPermissionIds(USER, ORG)).thenReturn(switch (access) {
         case "CONTACT" -> Set.of(CONTACT_DELETE);
         case "CUSTOMER" -> Set.of(DELETE);
@@ -366,6 +371,12 @@ class CustomerContactPermissionTest {
         CustomerContact record = detail("example", "CONTACT".equals(access) ? USER : "owner");
         if (!"CONTACT".equals(access)) {
             customer.setOwner(USER);
+        }
+
+        if (!"CONTACT".equals(access)) {
+            assertForbidden(() -> controller.delete(record.getId()));
+            verify(contactRecords, never()).deleteByPrimaryKey(anyString());
+            return;
         }
 
         OperationLogContext.putEmptySpan();
@@ -379,13 +390,47 @@ class CustomerContactPermissionTest {
         verify(contactFields).deleteByResourceId(record.getId());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = { "CUSTOMER_ONLY", "OUTSIDE_SCOPE", "FOREIGN_ORG" })
+    void 更新及启停拒绝缺少联系人更新权限或越界的记录(String access) {
+        when(permissions.getPermissionIds(USER, ORG)).thenReturn(Set.of(
+                "CUSTOMER_ONLY".equals(access) ? PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE
+                        : PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE));
+        CustomerContact record = detail("target", "OUTSIDE_SCOPE".equals(access) ? "owner" : USER);
+        if ("FOREIGN_ORG".equals(access)) {
+            record.setOrganizationId("foreign-org");
+            scope.setAll(true);
+        }
+        CustomerContactUpdateRequest request = new CustomerContactUpdateRequest();
+        request.setId(record.getId());
+
+        assertForbidden(() -> controller.update(request));
+        assertForbidden(() -> controller.enable(record.getId()));
+        assertForbidden(() -> controller.disable(record.getId(), new CustomerContactDisableRequest()));
+
+        verify(contactRecords, never()).update(any(CustomerContact.class));
+        verify(contactRecords, never()).updateById(any(CustomerContact.class));
+        verifyNoInteractions(contactFields, statistics, notices);
+    }
+
+    @Test
+    void 批量删除包含其他组织的联系人时整批拒绝() {
+        when(permissions.getPermissionIds(USER, ORG)).thenReturn(Set.of(CONTACT_DELETE));
+        scope.setAll(true);
+        CustomerContact local = detail("local", USER);
+        CustomerContact foreign = detail("foreign", USER);
+        foreign.setOrganizationId("foreign-org");
+        configureBatchDelete(List.of(local, foreign));
+
+        assertForbidden(() -> controller.batchDelete(List.of(local.getId(), foreign.getId())));
+
+        verify(contactRecords, never()).deleteByIds(anyList());
+        verifyNoInteractions(contactFields, statistics, notices);
+    }
+
     private void configureBatchDelete(List<CustomerContact> records) {
         List<String> ids = records.stream().map(CustomerContact::getId).toList();
         when(contactRecords.selectByIds(ids)).thenReturn(records);
-        CustomerContactResourceAccessContextProvider contactProvider = new CustomerContactResourceAccessContextProvider();
-        ReflectionTestUtils.setField(contactProvider, "contactMapper", contactRecords);
-        ReflectionTestUtils.setField(resourcePermissions, "contextProviders", List.of(provider, contactProvider));
-        ReflectionTestUtils.invokeMethod(resourcePermissions, "initializeProviders");
         ReflectionTestUtils.setField(service, "opportunityMapper", mock(BaseMapper.class));
         ReflectionTestUtils.setField(service, "logService", mock(LogService.class));
     }

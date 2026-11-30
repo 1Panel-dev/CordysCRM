@@ -28,7 +28,7 @@
           {{ t('crmImportButton.countNumber') }}；
         </span>
       </div>
-      <div v-if="props.result.fail" class="text-[var(--text-n4)]">
+      <div v-if="props.result.fail && props.result.errorMessages" class="text-[var(--text-n4)]">
         <span>{{ t('opportunity.failureReason') }}：</span> <span>{{ t(props.result?.errorMessages ?? '') }}</span>
       </div>
     </div>

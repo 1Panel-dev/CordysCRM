@@ -35,4 +35,9 @@ public @interface CsPermission {
      * 为空时跳过审批状态权限校验
      */
     String formType() default "";
+
+    /**
+     * 是否允许审批待办授权替代角色与资源权限。
+     */
+    boolean allowApprovalTask() default true;
 }
