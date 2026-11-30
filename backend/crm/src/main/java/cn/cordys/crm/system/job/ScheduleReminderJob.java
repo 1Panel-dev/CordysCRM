@@ -2,7 +2,6 @@ package cn.cordys.crm.system.job;
 
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.TimeUtils;
-import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.constants.message.TriggerTypeEnum;
 import cn.cordys.crm.system.domain.MessageTask;
 import cn.cordys.crm.system.domain.MessageTaskConfig;
@@ -53,7 +52,22 @@ public class ScheduleReminderJob {
     @Resource
     private CommonNoticeSendService commonNoticeSendService;
 
-    @QuartzScheduled(cron = "0 0 * * * ?")
+    /***
+     *
+     *
+     *
+     *
+     *
+     * TODO   测测测测测测测测测测测测测测测测测测测测测测
+     * TODO   测测测测测测测测测测测测测测测测测测测测测测
+     * TODO   测测测测测测测测测测测测测测测测测测测测测测
+     * TODO   测测测测测测测测测测测测测测测测测测测测测测
+     *
+     *
+     *
+     */
+    //@QuartzScheduled(cron = "0 0 * * * ?")
+    @QuartzScheduled(cron = "0 17 18 * * ?")
     public void onEvent() {
         try {
             process();
@@ -137,10 +151,9 @@ public class ScheduleReminderJob {
         paramMap.put("customerName", hit.resourceName());
         paramMap.put("expireDays", expireDays);
         paramMap.put("resourceId", hit.id());
-        if (NotificationConstants.Event.FOLLOW_UP_PLAN_DUE.equals(task.getEvent())) {
-            paramMap.put("field", "预计开始时间");
-            paramMap.put("value", TimeUtils.getDateTimeStr(hit.dueTime()));
-        }
+        // 锚点字段名与到期时间，供模板 ${fieldId}/${fieldValue} 渲染
+        paramMap.put("fieldId", hit.fieldLabel());
+        paramMap.put("fieldValue", TimeUtils.getDateTimeStr(hit.dueTime()));
 
         NoticeSendContext context = NoticeSendContext.builder()
                 .taskType(task.getTaskType())
