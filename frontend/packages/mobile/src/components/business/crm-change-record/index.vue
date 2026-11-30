@@ -80,6 +80,8 @@
     sourceId: string;
     formKey: string;
     title?: string;
+    approvalTaskId?: string;
+    commentMentionId?: string;
   }>();
 
   const { t } = useI18n();
@@ -90,6 +92,8 @@
     return getChangeLogPage(props.formKey, {
       ...params,
       sourceId: props.sourceId,
+      approvalTaskId: props.approvalTaskId,
+      commentMentionId: props.commentMentionId,
     });
   }
 

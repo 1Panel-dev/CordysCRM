@@ -7,10 +7,11 @@ import type { OperationLogDetail } from '@lib/shared/models/system/log';
 export default function useChangeLogApi(CDR: CordysAxios) {
   function getChangeLogPage(formKey: string, data: ChangeRecordQueryParams) {
     const { sourceId, ...params } = data;
+    const query = new URLSearchParams();
+    if (data.approvalTaskId) query.set('approvalTaskId', data.approvalTaskId);
+    if (data.commentMentionId) query.set('commentMentionId', data.commentMentionId);
     return CDR.post<CommonList<OperationLogDetail>>({
-      url: `${ChangeLogPageUrl}/${formKey}/${sourceId}/page?${
-        data.approvalTaskId ? `approvalTaskId=${data.approvalTaskId}` : ''
-      }`,
+      url: `${ChangeLogPageUrl}/${formKey}/${sourceId}/page${query.size ? `?${query.toString()}` : ''}`,
       data: params,
     });
   }

@@ -83,6 +83,7 @@
           v-if="activeTab === 'changeRecord' && isChangeRecordEnabled"
           :source-id="props.sourceId"
           :approval-task-id="props.approvalTaskId"
+          :comment-mention-id="props.commentMentionId"
           :fetcher="(params) => getChangeLogPage(props.customFormId, params)"
         />
         <template v-for="item in customDetailTabTableList" :key="String(item.tab.name)">

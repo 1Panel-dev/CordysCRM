@@ -47,6 +47,8 @@
           :source-id="sourceId"
           :form-key="approvalFormKey"
           :title="tab.title"
+          :approval-task-id="route.query.taskId?.toString()"
+          :comment-mention-id="route.query.commentMentionId?.toString()"
         />
       </van-tab>
     </van-tabs>
