@@ -106,9 +106,9 @@ export default function useFormDetailTabTable() {
       return undefined;
     }
 
+    const onDataChanged = () => notifyRelatedDataChanged(pageFormId, resourceId);
     const commonProps = {
       readonly: false,
-      onDataChanged: () => notifyRelatedDataChanged(pageFormId, resourceId),
       hideOperationColumn: false,
       detailTabResourceId: resourceId,
       detailTabPageFormId: pageFormId,
@@ -135,6 +135,8 @@ export default function useFormDetailTabTable() {
       component: CustomFormTable,
       props: {
         ...commonProps,
+        // 自定义表格显式声明并触发 dataChanged；系统表格改用 useRelatedTableChanges 通知。
+        onDataChanged,
         formKey: relatedFormId,
         formKeyName: detailTab.relatedForm!.name,
       },

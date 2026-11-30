@@ -97,52 +97,60 @@
           </CrmApprovalDetail>
         </div>
         <div v-if="activeTab === 'payment'" class="h-full px-[24px] pt-[24px]">
-          <PaymentTable
-            :form-key="FormDesignKeyEnum.CONTRACT_CONTRACT_PAYMENT"
-            :sourceId="props.sourceId"
-            :sourceName="title"
-            :readonly="props.readonly"
-            isContractTab
-            :parent-resource-id="props.sourceId"
-            :parent-form-id="FormDesignKeyEnum.CONTRACT"
-          />
+          <Suspense>
+            <PaymentTable
+              :form-key="FormDesignKeyEnum.CONTRACT_CONTRACT_PAYMENT"
+              :sourceId="props.sourceId"
+              :sourceName="title"
+              :readonly="props.readonly"
+              isContractTab
+              :parent-resource-id="props.sourceId"
+              :parent-form-id="FormDesignKeyEnum.CONTRACT"
+            />
+          </Suspense>
         </div>
         <div v-if="activeTab === 'paymentRecord'" class="h-full px-[24px] pt-[24px]">
-          <PaymentRecordTable
-            :form-key="FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD"
-            :sourceId="props.sourceId"
-            :sourceName="title"
-            :readonly="props.readonly"
-            isContractTab
-            :parent-resource-id="props.sourceId"
-            :parent-form-id="FormDesignKeyEnum.CONTRACT"
-            @refresh="handleSaved()"
-          />
+          <Suspense>
+            <PaymentRecordTable
+              :form-key="FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD"
+              :sourceId="props.sourceId"
+              :sourceName="title"
+              :readonly="props.readonly"
+              isContractTab
+              :parent-resource-id="props.sourceId"
+              :parent-form-id="FormDesignKeyEnum.CONTRACT"
+              @refresh="handleSaved()"
+            />
+          </Suspense>
         </div>
         <div v-if="activeTab === 'invoice'" class="h-full px-[24px] pt-[24px]">
-          <InvoiceTable
-            :sourceId="props.sourceId"
-            :sourceName="title"
-            :readonly="props.readonly"
-            is-contract-tab
-            :parent-resource-id="props.sourceId"
-            :parent-form-id="FormDesignKeyEnum.CONTRACT"
-            @open-business-title-drawer="showBusinessTitleDetail"
-          />
+          <Suspense>
+            <InvoiceTable
+              :sourceId="props.sourceId"
+              :sourceName="title"
+              :readonly="props.readonly"
+              is-contract-tab
+              :parent-resource-id="props.sourceId"
+              :parent-form-id="FormDesignKeyEnum.CONTRACT"
+              @open-business-title-drawer="showBusinessTitleDetail"
+            />
+          </Suspense>
         </div>
         <div v-if="activeTab === 'order'" class="h-full px-[24px] pt-[24px]">
-          <OrderTable
-            :formKey="FormDesignKeyEnum.CONTRACT_ORDER"
-            :sourceId="props.sourceId"
-            :sourceName="title"
-            :readonly="props.readonly"
-            is-contract-tab
-            :detail-tab-statistic-form-key="FormDesignKeyEnum.CONTRACT"
-            :detail-tab-statistic-query="orderTabStatisticQuery"
-            :parent-resource-id="props.sourceId"
-            :parent-form-id="FormDesignKeyEnum.CONTRACT"
-            @open-customer-drawer="emit('showCustomerDrawer', $event)"
-          />
+          <Suspense>
+            <OrderTable
+              :formKey="FormDesignKeyEnum.CONTRACT_ORDER"
+              :sourceId="props.sourceId"
+              :sourceName="title"
+              :readonly="props.readonly"
+              is-contract-tab
+              :detail-tab-statistic-form-key="FormDesignKeyEnum.CONTRACT"
+              :detail-tab-statistic-query="orderTabStatisticQuery"
+              :parent-resource-id="props.sourceId"
+              :parent-form-id="FormDesignKeyEnum.CONTRACT"
+              @open-customer-drawer="emit('showCustomerDrawer', $event)"
+            />
+          </Suspense>
         </div>
         <CrmChangeRecord
           v-if="activeTab === 'changeRecord'"
@@ -152,7 +160,9 @@
         />
         <template v-for="item in customDetailTabTableList" :key="String(item.tab.name)">
           <div v-if="activeTab === item.tab.name" class="h-full px-[24px] pt-[24px]">
-            <component :is="item.table.component" v-bind="item.table.props" :readonly="props.readonly" hideBoard />
+            <Suspense>
+              <component :is="item.table.component" v-bind="item.table.props" :readonly="props.readonly" hideBoard />
+            </Suspense>
           </div>
         </template>
       </CrmCard>

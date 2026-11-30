@@ -87,13 +87,17 @@
           :parentFormKey="FormDesignKeyEnum.CLUE"
         />
         <div v-else-if="activeTab === 'headRecord'" class="h-full px-[24px] pt-[24px]">
-          <CrmHeaderTable
-            :form-key="FormDesignKeyEnum.CLUE_POOL"
-            :source-id="sourceId"
-            :load-list-api="getClueHeaderList"
-          />
+          <Suspense>
+            <CrmHeaderTable
+              :form-key="FormDesignKeyEnum.CLUE_POOL"
+              :source-id="sourceId"
+              :load-list-api="getClueHeaderList"
+            />
+          </Suspense>
         </div>
-        <transformRecord v-else-if="activeTab === 'transformRecord'" :resource-id="sourceId" />
+        <Suspense v-else-if="activeTab === 'transformRecord'">
+          <transformRecord :resource-id="sourceId" />
+        </Suspense>
         <CrmChangeRecord
           v-else-if="activeTab === 'changeRecord'"
           :source-id="sourceId"
@@ -102,7 +106,7 @@
         />
         <template v-for="item in customDetailTabTableList" :key="String(item.tab.name)">
           <div v-if="activeTab === item.tab.name" class="h-full px-[24px] pt-[24px]">
-            <component :is="item.table.component" v-bind="item.table.props" hideBoard />
+            <Suspense><component :is="item.table.component" v-bind="item.table.props" hideBoard /></Suspense>
           </div>
         </template>
       </CrmCard>

@@ -141,18 +141,20 @@
         </div>
         <div v-if="activeTab === 'contact'" class="h-full px-[24px] pt-[24px]">
           <!-- 协作权限变化后重新生成列表列配置，避免保留初始化时的操作列。 -->
-          <ContactTable
-            :key="String(detailReadonly)"
-            :refresh-key="refreshKey"
-            :source-id="props.sourceId"
-            :initial-source-name="sourceName"
-            :readonly="detailReadonly"
-            :hide-create="collaborationReadonly"
-            :independent-detail="!props.readonly"
-            :form-key="FormDesignKeyEnum.CUSTOMER_CONTACT"
-            :parent-resource-id="props.sourceId"
-            :parent-form-id="FormDesignKeyEnum.CUSTOMER"
-          />
+          <Suspense>
+            <ContactTable
+              :key="String(detailReadonly)"
+              :refresh-key="refreshKey"
+              :source-id="props.sourceId"
+              :initial-source-name="sourceName"
+              :readonly="detailReadonly"
+              :hide-create="collaborationReadonly"
+              :independent-detail="!props.readonly"
+              :form-key="FormDesignKeyEnum.CUSTOMER_CONTACT"
+              :parent-resource-id="props.sourceId"
+              :parent-form-id="FormDesignKeyEnum.CUSTOMER"
+            />
+          </Suspense>
         </div>
         <FollowDetail
           v-if="['followRecord', 'followPlan'].includes(activeTab) && show"
@@ -172,29 +174,33 @@
           :parentFormKey="FormDesignKeyEnum.CUSTOMER"
         />
         <div v-if="activeTab === 'headRecord'" class="h-full px-[24px] pt-[24px]">
-          <CrmHeaderTable
-            :form-key="FormDesignKeyEnum.CUSTOMER_OPEN_SEA"
-            :source-id="props.sourceId"
-            :load-list-api="getCustomerHeaderList"
-          />
+          <Suspense>
+            <CrmHeaderTable
+              :form-key="FormDesignKeyEnum.CUSTOMER_OPEN_SEA"
+              :source-id="props.sourceId"
+              :load-list-api="getCustomerHeaderList"
+            />
+          </Suspense>
         </div>
         <div v-if="activeTab === 'relation'" class="h-full px-[24px] pt-[24px]">
           <customerRelation :source-id="props.sourceId" :readonly="customerReadonly" />
         </div>
         <div v-if="activeTab === 'opportunityInfo'" class="h-full px-[24px] pt-[24px]">
-          <opportunityTable
-            :key="String(detailReadonly)"
-            :source-id="props.sourceId"
-            :customer-name="sourceName"
-            is-customer-tab
-            :form-key="FormDesignKeyEnum.CUSTOMER_OPPORTUNITY"
-            :readonly="detailReadonly"
-            :parent-resource-id="props.sourceId"
-            :parent-form-id="FormDesignKeyEnum.CUSTOMER"
-            :hide-create="collaborationReadonly"
-            hideBoard
-            @open-customer-drawer="handleOpenRelatedCustomerDrawer"
-          />
+          <Suspense>
+            <opportunityTable
+              :key="String(detailReadonly)"
+              :source-id="props.sourceId"
+              :customer-name="sourceName"
+              is-customer-tab
+              :form-key="FormDesignKeyEnum.CUSTOMER_OPPORTUNITY"
+              :readonly="detailReadonly"
+              :parent-resource-id="props.sourceId"
+              :parent-form-id="FormDesignKeyEnum.CUSTOMER"
+              :hide-create="collaborationReadonly"
+              hideBoard
+              @open-customer-drawer="handleOpenRelatedCustomerDrawer"
+            />
+          </Suspense>
         </div>
         <div v-if="activeTab === 'collaborator'" class="h-full px-[24px] pt-[24px]">
           <collaborator
@@ -206,74 +212,84 @@
           />
         </div>
         <div v-if="activeTab === 'contract'" class="h-full p-[24px]">
-          <ContractTable
-            :key="String(detailReadonly)"
-            :customer-id="props.sourceId"
-            :parent-resource-id="props.sourceId"
-            :parent-form-id="FormDesignKeyEnum.CUSTOMER"
-            :detail-tab-query="contractTabStatisticQuery"
-            :readonly="detailReadonly"
-            :hide-create="collaborationReadonly"
-            disable-customer-link
-            hide-board
-          />
+          <Suspense>
+            <ContractTable
+              :key="String(detailReadonly)"
+              :customer-id="props.sourceId"
+              :parent-resource-id="props.sourceId"
+              :parent-form-id="FormDesignKeyEnum.CUSTOMER"
+              :detail-tab-query="contractTabStatisticQuery"
+              :readonly="detailReadonly"
+              :hide-create="collaborationReadonly"
+              disable-customer-link
+              hide-board
+            />
+          </Suspense>
         </div>
         <div v-if="activeTab === 'contractPayment'" class="h-full p-[24px]">
-          <PaymentTable
-            :key="String(detailReadonly)"
-            :form-key="FormDesignKeyEnum.CONTRACT_PAYMENT"
-            :customer-id="props.sourceId"
-            :readonly="detailReadonly"
-            :hide-create="collaborationReadonly"
-            :independent-detail="!props.readonly"
-            :parent-resource-id="props.sourceId"
-            :parent-form-id="FormDesignKeyEnum.CUSTOMER"
-            @open-contract-drawer="handleOpenContractDrawer"
-          />
+          <Suspense>
+            <PaymentTable
+              :key="String(detailReadonly)"
+              :form-key="FormDesignKeyEnum.CONTRACT_PAYMENT"
+              :customer-id="props.sourceId"
+              :readonly="detailReadonly"
+              :hide-create="collaborationReadonly"
+              :independent-detail="!props.readonly"
+              :parent-resource-id="props.sourceId"
+              :parent-form-id="FormDesignKeyEnum.CUSTOMER"
+              @open-contract-drawer="handleOpenContractDrawer"
+            />
+          </Suspense>
         </div>
         <div v-if="activeTab === 'contractPaymentRecord'" class="h-full p-[24px]">
-          <PaymentRecordTable
-            :key="String(detailReadonly)"
-            :form-key="FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD"
-            :customer-id="props.sourceId"
-            :readonly="detailReadonly"
-            :hide-create="collaborationReadonly"
-            :independent-detail="!props.readonly"
-            :parent-resource-id="props.sourceId"
-            :parent-form-id="FormDesignKeyEnum.CUSTOMER"
-            @open-contract-drawer="handleOpenContractDrawer"
-          />
+          <Suspense>
+            <PaymentRecordTable
+              :key="String(detailReadonly)"
+              :form-key="FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD"
+              :customer-id="props.sourceId"
+              :readonly="detailReadonly"
+              :hide-create="collaborationReadonly"
+              :independent-detail="!props.readonly"
+              :parent-resource-id="props.sourceId"
+              :parent-form-id="FormDesignKeyEnum.CUSTOMER"
+              @open-contract-drawer="handleOpenContractDrawer"
+            />
+          </Suspense>
         </div>
         <div v-if="activeTab === 'invoice'" class="h-full p-[24px]">
-          <InvoiceTable
-            :key="String(detailReadonly)"
-            :customer-id="props.sourceId"
-            :readonly="detailReadonly"
-            :hide-create="collaborationReadonly"
-            :independent-detail="!props.readonly"
-            :parent-resource-id="props.sourceId"
-            :parent-form-id="FormDesignKeyEnum.CUSTOMER"
-            @open-contract-drawer="handleOpenContractDrawer"
-            @open-business-title-drawer="handleOpenBusinessTitleDrawer"
-            @open-customer-drawer="handleOpenRelatedCustomerDrawer"
-          />
+          <Suspense>
+            <InvoiceTable
+              :key="String(detailReadonly)"
+              :customer-id="props.sourceId"
+              :readonly="detailReadonly"
+              :hide-create="collaborationReadonly"
+              :independent-detail="!props.readonly"
+              :parent-resource-id="props.sourceId"
+              :parent-form-id="FormDesignKeyEnum.CUSTOMER"
+              @open-contract-drawer="handleOpenContractDrawer"
+              @open-business-title-drawer="handleOpenBusinessTitleDrawer"
+              @open-customer-drawer="handleOpenRelatedCustomerDrawer"
+            />
+          </Suspense>
         </div>
         <div v-if="activeTab === 'order'" class="h-full px-[24px] pt-[24px]">
-          <OrderTable
-            :key="String(detailReadonly)"
-            :formKey="FormDesignKeyEnum.CUSTOMER_ORDER"
-            :sourceId="props.sourceId"
-            isCustomerTab
-            :detail-tab-query="orderTabStatisticQuery"
-            :detail-tab-statistic-form-key="FormDesignKeyEnum.CUSTOMER"
-            :detail-tab-statistic-query="orderTabStatisticQuery"
-            :detail-tab-resource-id="props.sourceId"
-            :detail-tab-page-form-id="FormDesignKeyEnum.CUSTOMER"
-            :readonly="detailReadonly"
-            :hide-create="collaborationReadonly"
-            :independent-detail="!props.readonly"
-            @open-contract-drawer="handleOpenContractDrawer"
-          />
+          <Suspense>
+            <OrderTable
+              :key="String(detailReadonly)"
+              :formKey="FormDesignKeyEnum.CUSTOMER_ORDER"
+              :sourceId="props.sourceId"
+              isCustomerTab
+              :detail-tab-query="orderTabStatisticQuery"
+              :detail-tab-statistic-form-key="FormDesignKeyEnum.CUSTOMER"
+              :detail-tab-statistic-query="orderTabStatisticQuery"
+              :detail-tab-resource-id="props.sourceId"
+              :detail-tab-page-form-id="FormDesignKeyEnum.CUSTOMER"
+              :readonly="detailReadonly"
+              :hide-create="collaborationReadonly"
+              :independent-detail="!props.readonly"
+              @open-contract-drawer="handleOpenContractDrawer"
+            />
+          </Suspense>
         </div>
         <CrmChangeRecord
           v-if="activeTab === 'changeRecord'"
@@ -283,14 +299,16 @@
         />
         <template v-for="item in customDetailTabTableList" :key="String(item.tab.name)">
           <div v-if="activeTab === item.tab.name" class="h-full px-[24px] pt-[24px]">
-            <component
-              :is="item.table.component"
-              :key="String(detailReadonly)"
-              v-bind="item.table.props"
-              :readonly="detailReadonly"
-              :hide-create="collaborationReadonly"
-              hideBoard
-            />
+            <Suspense>
+              <component
+                :is="item.table.component"
+                :key="String(detailReadonly)"
+                v-bind="item.table.props"
+                :readonly="detailReadonly"
+                :hide-create="collaborationReadonly"
+                hideBoard
+              />
+            </Suspense>
           </div>
         </template>
       </CrmCard>
