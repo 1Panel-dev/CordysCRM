@@ -10,6 +10,7 @@ import {
   departmentTypes,
   formatFormulaResultValue,
   formatNumberValueToString,
+  getDisplayFieldText,
   getNormalFieldValue,
   linkAllAcceptTypes,
   memberTypes,
@@ -492,10 +493,15 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
         props.otherSaveParams?.commentMentionId
       );
       detail.value = res;
+      formDetail.value = {};
       collaborationType.value = res.collaborationType;
       sourceName.value = res.name;
       fieldList.value = fieldList.value.map((item) => {
-        if (item.businessKey) {
+        if (item.resourceFieldId) {
+          // 数据源引用字段使用映射后的展示值；未返回值时清空，避免保留字段默认值。
+          const fieldValue = parseFormDetailValue(item, res);
+          formDetail.value[item.id] = getDisplayFieldText(item, fieldValue) ?? '';
+        } else if (item.businessKey) {
           // 业务标准字段读取最外层
           formDetail.value[item.id] = initFieldValue(item, res[item.businessKey]);
           const options = res.optionMap?.[item.businessKey];

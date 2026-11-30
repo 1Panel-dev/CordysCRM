@@ -470,7 +470,7 @@
     () => mobileFieldList.value,
     () => {
       mobileFieldList.value.forEach((item) => {
-        if (!formDetail.value[item.id]) {
+        if (!isEdit.value && !formDetail.value[item.id]) {
           let defaultValue = item.defaultValue || '';
           if ([FieldTypeEnum.DATE_TIME, FieldTypeEnum.INPUT_NUMBER].includes(item.type)) {
             defaultValue = Number(defaultValue) || null;
