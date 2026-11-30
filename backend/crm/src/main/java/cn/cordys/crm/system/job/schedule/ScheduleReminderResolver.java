@@ -7,18 +7,24 @@ import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.domain.MessageTask;
 import cn.cordys.crm.system.domain.ModuleField;
 import cn.cordys.crm.system.domain.ModuleForm;
+import cn.cordys.crm.system.dto.field.base.BaseField;
+import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.mapper.ExtScheduleReminderMapper;
 import cn.cordys.crm.system.service.ModuleFieldService;
+import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.mybatis.BaseMapper;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 定时提醒通用解析器
@@ -65,6 +71,8 @@ public class ScheduleReminderResolver {
     @Resource
     private ModuleFieldService moduleFieldService;
     @Resource
+    private ModuleFormCacheService moduleFormCacheService;
+    @Resource
     private ExtScheduleReminderMapper extScheduleReminderMapper;
 
     public List<ScheduleHit> findDue(MessageTask task, String fieldId, long start, long end) {
@@ -88,14 +96,59 @@ public class ScheduleReminderResolver {
         List<String> hitIds = rows.stream().map(row -> str(row.get(ID)))
                 .filter(StringUtils::isNotBlank).distinct().toList();
         Map<String, Map<String, Object>> fieldValues = loadFieldValues(target, hitIds);
+        // 锚点字段的显示名，供通知模板 ${fieldId} 渲染
+        String fieldLabel = resolveFieldLabel(task, fieldId);
         List<ScheduleHit> hits = new ArrayList<>();
         for (Map<String, Object> row : rows) {
-            ScheduleHit hit = toHit(row, target, fieldValues.getOrDefault(str(row.get(ID)), Map.of()));
+            ScheduleHit hit = toHit(row, target, fieldValues.getOrDefault(str(row.get(ID)), Map.of()), fieldLabel);
             if (hit != null) {
                 hits.add(hit);
             }
         }
         return hits;
+    }
+
+    /**
+     * 解析提醒锚点字段的显示名称，供通知模板 ${fieldId} 渲染：
+     * fieldId 命中 sys_module_field 时取字段配置名称；
+     * 旧格式(fieldId 为内置业务字段 key，如 endTime/untilTime)时按表单字段配置取名称，解析失败回退 fieldId。
+     */
+    private String resolveFieldLabel(MessageTask task, String fieldId) {
+        if (StringUtils.isBlank(fieldId)) {
+            return null;
+        }
+        ModuleField moduleField = moduleFieldMapper.selectByPrimaryKey(fieldId);
+        if (moduleField != null) {
+            return StringUtils.defaultIfBlank(moduleField.getName(), fieldId);
+        }
+        FormKey formKey = resolveFormKeyByBusinessKey(fieldId);
+        if (formKey != null) {
+            try {
+                ModuleFormConfigDTO formConfig = moduleFormCacheService.getBusinessFormConfig(formKey.getKey(),
+                        task.getOrganizationId());
+                return formConfig.getFields().stream()
+                        .filter(field -> Strings.CS.equals(field.getBusinessKey(), fieldId))
+                        .map(BaseField::getName)
+                        .filter(StringUtils::isNotBlank)
+                        .findFirst()
+                        .orElse(fieldId);
+            } catch (Exception e) {
+                log.warn("解析定时提醒字段名称失败, fieldId:{}", fieldId, e);
+            }
+        }
+        return fieldId;
+    }
+
+    /**
+     * 旧格式 fieldId 为内置业务字段 key(如 endTime/untilTime)，按 businessKey 反查所属表单。
+     */
+    private FormKey resolveFormKeyByBusinessKey(String businessKey) {
+        return Arrays.stream(BusinessModuleField.values())
+                .filter(field -> Strings.CS.equals(businessKey, field.getBusinessKey()) && field.getFormKey() != null)
+                .map(field -> FormKey.ofKey(field.getFormKey()))
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
     }
 
     /**
@@ -176,7 +229,8 @@ public class ScheduleReminderResolver {
         return null;
     }
 
-    private ScheduleHit toHit(Map<String, Object> row, Target target, Map<String, Object> fieldValues) {
+    private ScheduleHit toHit(Map<String, Object> row, Target target, Map<String, Object> fieldValues,
+            String fieldLabel) {
         String id = str(row.get(ID));
         if (StringUtils.isBlank(id) || isInactive(row)) {
             return null;
@@ -196,7 +250,7 @@ public class ScheduleReminderResolver {
         if (StringUtils.isBlank(owner)) {
             owner = str(row.get(CREATE_USER));
         }
-        return new ScheduleHit(id, name, owner, str(row.get(CREATE_USER)), due, fieldValues);
+        return new ScheduleHit(id, name, owner, str(row.get(CREATE_USER)), due, fieldValues, fieldLabel);
     }
 
     /**
