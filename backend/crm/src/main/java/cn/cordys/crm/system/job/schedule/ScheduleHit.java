@@ -11,7 +11,8 @@ import java.util.Map;
  * @param createUser   创建人id（作为通知操作人）
  * @param dueTime      到期时间戳(毫秒)
  * @param fieldValues  记录的字段值(fieldId -> value)，供成员字段接收人取人
+ * @param fieldLabel   提醒锚点字段的显示名称(如 结束时间/有效期)，供模板 ${fieldId} 渲染
  */
 public record ScheduleHit(String id, String resourceName, String owner, String createUser, long dueTime,
-        Map<String, Object> fieldValues) {
+        Map<String, Object> fieldValues, String fieldLabel) {
 }
