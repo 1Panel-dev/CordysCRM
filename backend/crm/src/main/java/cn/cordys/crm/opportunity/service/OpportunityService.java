@@ -732,7 +732,9 @@ public class OpportunityService implements ApprovalResourceHandler {
                         FormKey.OPPORTUNITY.getKey(), userId, orgId);
                 operationPermissions.add(permission);
             } catch (GenericException exception) {
-                if (exception.getErrorCode() != CrmHttpResultCode.FORBIDDEN) {
+                var errorCode = exception.getErrorCode();
+                if (errorCode != CrmHttpResultCode.FORBIDDEN
+                        && errorCode != CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR) {
                     throw exception;
                 }
             }
