@@ -24,6 +24,7 @@ import cn.cordys.crm.system.constants.message.TemplateEnum;
 import cn.cordys.crm.system.constants.message.TriggerTypeEnum;
 import cn.cordys.crm.system.domain.MessageTask;
 import cn.cordys.crm.system.domain.MessageTaskConfig;
+import cn.cordys.crm.system.domain.ModuleField;
 import cn.cordys.crm.system.dto.MessageTaskConfigWithNameDTO;
 import cn.cordys.crm.system.dto.ScopeNameDTO;
 import cn.cordys.crm.system.dto.log.MessageTaskLogDTO;
@@ -37,6 +38,7 @@ import cn.cordys.crm.system.dto.message.MessageUpdateRequest;
 import cn.cordys.crm.system.dto.message.ScheduleTypeConfig;
 import cn.cordys.crm.system.dto.message.TriggerTypeConfigDTO;
 import cn.cordys.crm.system.mapper.ExtMessageTaskMapper;
+import cn.cordys.crm.system.utils.MessageReceiverUtils;
 import cn.cordys.crm.system.utils.MessageTemplateUtils;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
@@ -82,6 +84,8 @@ public class MessageNotificationService {
     private LogService logService;
     @Resource
     private BaseMapper<CustomForm> customFormMapper;
+    @Resource
+    private BaseMapper<ModuleField> moduleFieldMapper;
     @Resource
     private UserExtendService userExtendService;
     @Resource
@@ -156,7 +160,8 @@ public class MessageNotificationService {
     }
 
     /**
-     * 接收人转换：特殊接收人(负责人/协作人...)直接取枚举翻译，其余按用户/角色/部门解析
+     * 接收人转换：特殊接收人(负责人/协作人...)直接取枚举翻译，成员字段取字段名，
+     * 其余按用户/角色/部门解析
      */
     private List<ScopeNameDTO> buildMembers(String scopeId) {
         List<String> scopeIds = JSON.parseArray(scopeId, String.class);
@@ -168,11 +173,13 @@ public class MessageNotificationService {
                 .getScope(scopeIds.stream().filter(id -> ScopeIdTypeEnum.get(id) == null).toList())
                 .stream()
                 .collect(Collectors.toMap(ScopeNameDTO::getId, Function.identity(), (a, b) -> b));
+        Map<String, ModuleField> memberFields = loadMemberFields(scopeIds);
 
         List<ScopeNameDTO> members = new ArrayList<>();
 
         for (String id : scopeIds) {
             ScopeIdTypeEnum scopeIdType = ScopeIdTypeEnum.get(id);
+            ModuleField memberField = memberFields.get(id);
             if (scopeIdType != null) {
                 members.add(ScopeNameDTO.builder()
                         .id(id)
@@ -181,10 +188,32 @@ public class MessageNotificationService {
                         .build());
             } else if (scopeMap.containsKey(id)) {
                 members.add(scopeMap.get(id));
+            } else if (memberField != null) {
+                members.add(ScopeNameDTO.builder()
+                        .id(id)
+                        .scope(ScopeKey.USER.name())
+                        .name(memberField.getName())
+                        .build());
             }
         }
 
         return members;
+    }
+
+    /**
+     * 识别接收人配置里哪些是成员字段(排除枚举与普通用户/角色/部门id)
+     */
+    private Map<String, ModuleField> loadMemberFields(List<String> scopeIds) {
+        List<String> candidates = scopeIds.stream()
+                .filter(id -> StringUtils.isNotBlank(id) && ScopeIdTypeEnum.get(id) == null)
+                .distinct()
+                .toList();
+        if (CollectionUtils.isEmpty(candidates)) {
+            return Map.of();
+        }
+        return moduleFieldMapper.selectByIds(candidates).stream()
+                .filter(field -> MessageReceiverUtils.isMemberFieldType(field.getType()))
+                .collect(Collectors.toMap(ModuleField::getId, Function.identity(), (a, b) -> a));
     }
 
     /**
@@ -251,6 +280,7 @@ public class MessageNotificationService {
         if (request.getScopeId() != null) {
             task.setScopeId(JSON.toJSONString(request.getScopeId()));
         }
+        task.setTaskType(oldTask.getTaskType());
         task.setUpdateTime(System.currentTimeMillis());
         task.setUpdateUser(userId);
         messageTaskMapper.update(task);

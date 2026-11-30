@@ -36,4 +36,10 @@ public interface ExtScheduleReminderMapper {
             @Param("end") long end,
             @Param("formColumn") String formColumn,
             @Param("formValue") String formValue);
+
+    /**
+     * 查询指定记录的字段值(field_id/field_value)，供成员字段接收人取人
+     */
+    List<Map<String, Object>> selectFieldValues(@Param("fieldTable") String fieldTable,
+            @Param("resourceIds") List<String> resourceIds);
 }

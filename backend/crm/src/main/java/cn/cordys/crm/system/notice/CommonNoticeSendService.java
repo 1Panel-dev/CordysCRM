@@ -20,6 +20,7 @@ import cn.cordys.crm.system.constants.message.TriggerTypeEnum;
 import cn.cordys.crm.system.domain.DepartmentCommander;
 import cn.cordys.crm.system.domain.MessageTask;
 import cn.cordys.crm.system.domain.MessageTaskConfig;
+import cn.cordys.crm.system.domain.ModuleField;
 import cn.cordys.crm.system.domain.OrganizationUser;
 import cn.cordys.crm.system.domain.User;
 import cn.cordys.crm.system.dto.MessageDetailDTO;
@@ -34,6 +35,7 @@ import cn.cordys.crm.system.notice.common.NoticeSendContext;
 import cn.cordys.crm.system.notice.common.Receiver;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.UserExtendService;
+import cn.cordys.crm.system.utils.MessageReceiverUtils;
 import cn.cordys.crm.system.utils.MessageTemplateUtils;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
@@ -90,6 +92,8 @@ public class CommonNoticeSendService {
     private BaseMapper<CluePool> cluePoolMapper;
     @Resource
     private BaseMapper<ApprovalInstance> approvalInstanceMapper;
+    @Resource
+    private BaseMapper<ModuleField> moduleFieldMapper;
 
     private static final int RANGE_SIZE = 2;
     private static final String OWNER_FIELD = "owner";
@@ -533,18 +537,25 @@ public class CommonNoticeSendService {
         if (CollectionUtils.isEmpty(scopeIds)) {
             return List.of();
         }
+        Map<String, ModuleField> memberFields = loadMemberFields(scopeIds);
         Map<ScopeIdTypeEnum, List<String>> specialGroups = new LinkedHashMap<>();
         List<String> normalIds = new ArrayList<>();
+        List<String> fieldReceiverIds = new ArrayList<>();
         for (String scopeId : scopeIds) {
             ScopeIdTypeEnum scopeType = ScopeIdTypeEnum.get(scopeId);
-            if (scopeType == null) {
-                if (StringUtils.isNotBlank(scopeId)) {
-                    normalIds.add(scopeId);
-                }
+            if (scopeType != null) {
+                specialGroups.computeIfAbsent(scopeType, k -> new ArrayList<>())
+                        .addAll(resolveSpecialReceivers(scopeType, context));
                 continue;
             }
-            specialGroups.computeIfAbsent(scopeType, k -> new ArrayList<>())
-                    .addAll(resolveSpecialReceivers(scopeType, context));
+            ModuleField memberField = memberFields.get(scopeId);
+            if (memberField != null) {
+                fieldReceiverIds.addAll(resolveMemberFieldReceivers(memberField, context));
+                continue;
+            }
+            if (StringUtils.isNotBlank(scopeId)) {
+                normalIds.add(scopeId);
+            }
         }
         List<ReceiverGroup> groups = new ArrayList<>();
         specialGroups.forEach((scopeType, ids) -> {
@@ -553,14 +564,82 @@ public class CommonNoticeSendService {
                 groups.add(new ReceiverGroup(scopeType, receivers));
             }
         });
+        List<String> normalReceivers = new ArrayList<>(fieldReceiverIds);
         if (CollectionUtils.isNotEmpty(normalIds)) {
-            List<String> receivers = userExtendService.getScopeOwnerIds(normalIds, context.getOrganizationId())
-                    .stream().filter(StringUtils::isNotBlank).distinct().toList();
-            if (CollectionUtils.isNotEmpty(receivers)) {
-                groups.add(new ReceiverGroup(null, receivers));
-            }
+            normalReceivers.addAll(userExtendService.getScopeOwnerIds(normalIds, context.getOrganizationId()));
+        }
+        List<String> receivers = normalReceivers.stream().filter(StringUtils::isNotBlank).distinct().toList();
+        if (CollectionUtils.isNotEmpty(receivers)) {
+            groups.add(new ReceiverGroup(null, receivers));
         }
         return groups;
+    }
+
+    /**
+     * 批量识别接收人配置里哪些是表单成员字段(排除枚举与普通用户/角色/部门id)
+     */
+    private Map<String, ModuleField> loadMemberFields(List<String> scopeIds) {
+        List<String> candidates = scopeIds.stream()
+                .filter(id -> StringUtils.isNotBlank(id) && ScopeIdTypeEnum.get(id) == null)
+                .distinct()
+                .toList();
+        if (CollectionUtils.isEmpty(candidates)) {
+            return Map.of();
+        }
+        try {
+            return moduleFieldMapper.selectByIds(candidates).stream()
+                    .filter(field -> MessageReceiverUtils.isMemberFieldType(field.getType()))
+                    .collect(Collectors.toMap(ModuleField::getId, Function.identity(), (a, b) -> a));
+        } catch (Exception e) {
+            log.warn("消息接收人成员字段解析失败", e);
+            return Map.of();
+        }
+    }
+
+    /**
+     * 接收人配置的是表单成员字段时，取这条记录中该字段保存的成员作为接收人。
+     * 优先用本次携带的字段值，取不到再回退：先按记录id加载当前表单记录，
+     * 子对象事件(如客户下新建联系人)则按关联父记录加载。
+     */
+    private List<String> resolveMemberFieldReceivers(ModuleField field, NoticeSendContext context) {
+        String key = MessageReceiverUtils.memberFieldValueKey(field);
+        Map<String, Object> values = context.getNewValues();
+        if (values == null || values.isEmpty()) {
+            values = context.getOldValues();
+        }
+        Object value = values == null ? null : values.get(key);
+        if (value == null) {
+            value = getFallbackValues(context).get(key);
+        }
+        return MessageReceiverUtils.toUserIds(value);
+    }
+
+    private Map<String, Object> getFallbackValues(NoticeSendContext context) {
+        Map<String, Object> fallback = context.getFallbackValues();
+        if (fallback == null) {
+            fallback = loadFallbackValues(context);
+            context.setFallbackValues(fallback);
+        }
+        return fallback;
+    }
+
+    private Map<String, Object> loadFallbackValues(NoticeSendContext context) {
+        FormKey formKey = FormKey.ofKey(context.getTaskType());
+        if (formKey == null) {
+            // 自定义表单当前记录即表单数据，字段值以本次携带为准
+            return Map.of();
+        }
+        Map<String, Object> values = context.getNewValues();
+        if (values == null || values.isEmpty()) {
+            values = context.getOldValues();
+        }
+        // 子对象事件的记录属于子表单，真正的父记录id在其关联字段(如 customerId)上
+        String hostId = values == null ? null : getStringValue(values, formKey.getKey() + "Id");
+        if (StringUtils.isNotBlank(hostId)) {
+            return MessageReceiverUtils.loadRecordValues(formKey.getKey(), hostId, context.getOrganizationId());
+        }
+        return MessageReceiverUtils.loadRecordValues(formKey.getKey(), context.getResourceId(),
+                context.getOrganizationId());
     }
 
     private record ReceiverGroup(ScopeIdTypeEnum scopeType, List<String> receiverIds) {
