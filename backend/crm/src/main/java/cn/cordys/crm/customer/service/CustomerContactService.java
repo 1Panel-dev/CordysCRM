@@ -64,6 +64,8 @@ import cn.cordys.crm.system.domain.ModuleForm;
 import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.request.ImportRequest;
 import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
+import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
+import cn.cordys.crm.system.dto.response.BatchAffectResponse;
 import cn.cordys.crm.system.dto.response.ImportResponse;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.excel.CustomImportAfterDoConsumer;
@@ -500,14 +502,15 @@ public class CustomerContactService {
         OperationLogContext.setResourceName(originCustomerContact.getName());
     }
 
-    public void batchDelete(List<String> ids, String userId, String orgId) {
+    public BatchAffectResponse batchDelete(List<String> ids, String userId, String orgId) {
         if (CollectionUtils.isEmpty(ids)) {
-            return;
+            return BatchAffectResponse.builder().success(0).fail(0).build();
         }
 
+        int requestedCount = Math.toIntExact(ids.stream().distinct().count());
         List<CustomerContact> contacts = customerContactMapper.selectByIds(ids);
         if (CollectionUtils.isEmpty(contacts)) {
-            return;
+            return BatchAffectResponse.builder().success(0).fail(0).build();
         }
         contacts.forEach(contact -> checkContactOrganization(contact, userId, orgId));
 
@@ -541,6 +544,7 @@ public class CustomerContactService {
                 })
                 .toList();
         logService.batchAdd(logs);
+        return BatchAffectResponse.builder().success(contactIds.size()).fail(requestedCount - contactIds.size()).build();
     }
 
     private Customer checkContactOrganization(CustomerContact contact, String userId, String orgId) {
@@ -962,20 +966,33 @@ public class CustomerContactService {
         return StringUtils.EMPTY;
     }
 
-    public void batchUpdate(ResourceBatchEditRequest request, String userId, String organizationId) {
+    public BatchAffectReasonResponse batchUpdate(ResourceBatchEditRequest request, String userId,
+            String organizationId) {
         BaseField field = customerContactFieldService.getAndCheckField(request.getFieldId(), organizationId);
 
-        List<CustomerContact> originCustomerContacts = customerContactMapper.selectByIds(request.getIds());
+        List<String> requestedIds = request.getIds().stream().distinct().toList();
+        List<CustomerContact> originCustomerContacts = customerContactMapper.selectByIds(requestedIds);
+        List<String> contactIds = originCustomerContacts.stream().map(CustomerContact::getId).toList();
+        int fail = requestedIds.size() - contactIds.size();
+        if (contactIds.isEmpty()) {
+            return BatchAffectReasonResponse.builder().success(0).fail(fail).skip(0).build();
+        }
+
+        ResourceBatchEditRequest updateRequest = new ResourceBatchEditRequest();
+        updateRequest.setIds(contactIds);
+        updateRequest.setFieldId(request.getFieldId());
+        updateRequest.setFieldValue(request.getFieldValue());
 
         // 统计字段: 批量编辑只改一个字段, 改的若是关联字段, 下面这批联系人的关联关系会整批换人 ——
         // 换之前它们指向的宿主得先捕下来, 否则那些宿主的统计值会一直偏大; 改的不是关联字段时
         // 这一步在服务内部直接短路, 只多一次反查
         StatisticHostScope statisticScope = statisticFieldService.captureRelatedHostsForFieldChange(
-                FormKey.CONTACT.getKey(), request.getFieldId(), request.getIds(), organizationId);
-        customerContactFieldService.batchUpdate(request, field, originCustomerContacts, CustomerContact.class,
+                FormKey.CONTACT.getKey(), request.getFieldId(), contactIds, organizationId);
+        customerContactFieldService.batchUpdate(updateRequest, field, originCustomerContacts, CustomerContact.class,
                 LogModule.CUSTOMER_CONTACT, extCustomerContactMapper::batchUpdate, userId, organizationId, true);
         // 统计字段: 改前改后关联到的宿主记录都要重算(关联没动时这两批是同一批, 去重后只算一次)
-        statisticFieldService.refreshAfterRelatedChange(statisticScope, request.getIds());
+        statisticFieldService.refreshAfterRelatedChange(statisticScope, contactIds);
+        return BatchAffectReasonResponse.builder().success(contactIds.size()).fail(fail).skip(0).build();
     }
 
     public List<ChartResult> chart(ChartAnalysisRequest request, String userId, String orgId,

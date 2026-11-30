@@ -30,6 +30,8 @@ import cn.cordys.crm.customer.service.CustomerContactService;
 import cn.cordys.crm.system.constants.ExportConstants;
 import cn.cordys.crm.system.dto.request.ImportRequest;
 import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
+import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
+import cn.cordys.crm.system.dto.response.BatchAffectResponse;
 import cn.cordys.crm.system.dto.response.ImportResponse;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
@@ -119,16 +121,14 @@ public class CustomerContactController {
     }
 
     @PostMapping("/add")
-    @RequiresPermissions(value = { PermissionConstants.CUSTOMER_MANAGEMENT_ADD,
-            PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_ADD }, logical = Logical.OR)
+    @CsPermission(PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_ADD)
     @Operation(summary = "添加客户联系人")
     public CustomerContact add(@Validated @RequestBody CustomerContactAddRequest request) {
         return customerContactService.add(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 
     @PostMapping("/update")
-    @RequiresPermissions(value = { PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE,
-            PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE }, logical = Logical.OR)
+    @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE, resourceId = "{#request.id}", formType = FormKeyConstants.CONTACT)
     @Operation(summary = "更新客户联系人")
     public CustomerContact update(@Validated @RequestBody CustomerContactUpdateRequest request) {
         return customerContactService.update(request, SessionUtils.getUserId(),
@@ -136,24 +136,21 @@ public class CustomerContactController {
     }
 
     @GetMapping("/enable/{id}")
-    @RequiresPermissions(value = { PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE,
-            PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE }, logical = Logical.OR)
+    @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE, resourceId = "{#id}", formType = FormKeyConstants.CONTACT)
     @Operation(summary = "启用联系人")
     public void enable(@PathVariable String id) {
         customerContactService.enable(id);
     }
 
     @PostMapping("/disable/{id}")
-    @RequiresPermissions(value = { PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE,
-            PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE }, logical = Logical.OR)
+    @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE, resourceId = "{#id}", formType = FormKeyConstants.CONTACT)
     @Operation(summary = "禁用联系人")
     public void disable(@PathVariable String id, @RequestBody CustomerContactDisableRequest request) {
         customerContactService.disable(id, request);
     }
 
     @GetMapping("/delete/{id}")
-    @RequiresPermissions(value = { PermissionConstants.CUSTOMER_MANAGEMENT_DELETE,
-            PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_DELETE }, logical = Logical.OR)
+    @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_DELETE, resourceId = "{#id}", formType = FormKeyConstants.CONTACT)
     @Operation(summary = "删除客户联系人")
     public void delete(@PathVariable String id) {
         customerContactService.delete(id, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
@@ -162,8 +159,8 @@ public class CustomerContactController {
     @PostMapping("/batch/delete")
     @CsBatchPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_DELETE, resourceId = "{#ids}", formType = FormKeyConstants.CONTACT)
     @Operation(summary = "批量删除客户联系人")
-    public void batchDelete(@RequestBody @NotEmpty List<String> ids) {
-        customerContactService.batchDelete(ids, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
+    public BatchAffectResponse batchDelete(@RequestBody @NotEmpty List<String> ids) {
+        return customerContactService.batchDelete(ids, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 
     @GetMapping("/opportunity/check/{id}")
@@ -255,7 +252,7 @@ public class CustomerContactController {
     @PostMapping("/batch/update")
     @CsBatchPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE, resourceId = "{#request.ids}", formType = FormKeyConstants.CONTACT)
     @Operation(summary = "批量更新客户联系人")
-    public void batchUpdate(@Validated @RequestBody ResourceBatchEditRequest request) {
-        customerContactService.batchUpdate(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
+    public BatchAffectReasonResponse batchUpdate(@Validated @RequestBody ResourceBatchEditRequest request) {
+        return customerContactService.batchUpdate(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 }

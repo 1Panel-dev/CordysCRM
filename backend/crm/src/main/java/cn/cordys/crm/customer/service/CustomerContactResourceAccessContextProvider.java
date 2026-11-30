@@ -6,6 +6,7 @@ import cn.cordys.common.permission.ResourceAccessContextProvider;
 import cn.cordys.crm.customer.domain.CustomerContact;
 import cn.cordys.mybatis.BaseMapper;
 import jakarta.annotation.Resource;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -26,7 +27,7 @@ public class CustomerContactResourceAccessContextProvider implements ResourceAcc
     @Override
     public ResourceAccessContext getAccessContext(String resourceId, String orgId) {
         var customerContact = contactMapper.selectByPrimaryKey(resourceId);
-        if (customerContact == null) {
+        if (customerContact == null || StringUtils.isBlank(orgId) || !orgId.equals(customerContact.getOrganizationId())) {
             return null;
         }
         var context = new ResourceAccessContext();
@@ -36,11 +37,12 @@ public class CustomerContactResourceAccessContextProvider implements ResourceAcc
 
     @Override
     public Map<String, String> batchGetOwnerIds(List<String> resourceIds, String orgId) {
-        if (resourceIds == null || resourceIds.isEmpty()) {
+        if (resourceIds == null || resourceIds.isEmpty() || StringUtils.isBlank(orgId)) {
             return Map.of();
         }
         return contactMapper.selectByIds(resourceIds).stream()
-                .filter(customer -> customer.getOwner() != null)
+                .filter(contact -> orgId.equals(contact.getOrganizationId()))
+                .filter(contact -> contact.getOwner() != null)
                 .collect(Collectors.toMap(CustomerContact::getId, CustomerContact::getOwner, (a, b) -> a));
     }
 }
