@@ -16,6 +16,7 @@
           :value="customFormName"
           :permission="[]"
           click-to-edit
+          exit-editing-on-invalid-blur
           :emptyTextTip="t('common.notNull', { value: t('customForm.name') })"
           @input="customFormNameDraft = $event"
           @handle-edit="handleEditTitle"

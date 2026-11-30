@@ -24,7 +24,6 @@ export default {
   'system.message.confirmCloseSystemNotifyContent': '关闭后，成员将不再接收该功能通知',
   'system.message.allMessages': '全部',
   'system.message.atMe': "{'@'}我的",
-  'system.message.public': '公共',
   'system.message.triggerType.all': '全部触发方式',
   'system.message.triggerType.action': '动作',
   'system.message.triggerType.condition': '条件',

@@ -46,6 +46,7 @@
     permission: string[];
     clickToEdit?: boolean;
     emptyTextTip?: string;
+    exitEditingOnInvalidBlur?: boolean;
     placeholder?: string;
     disabled?: boolean;
   }>();
@@ -81,7 +82,7 @@
     });
   }
 
-  function confirmEdit() {
+  function confirmEdit(onBlur = false) {
     if (!inputValue.value.trim().length) {
       const message = props.emptyTextTip ?? t('common.value.notNull');
       if (messageApi) {
@@ -89,6 +90,12 @@
       } else {
         // eslint-disable-next-line no-console
         console.warn(message);
+      }
+      if (props.exitEditingOnInvalidBlur && onBlur) {
+        inputValue.value = props.value;
+        emit('input', props.value);
+        isEditing.value = false;
+        return;
       }
       nextTick(() => {
         inputRef.value?.focus();
@@ -123,7 +130,7 @@
       return;
     }
 
-    confirmEdit();
+    confirmEdit(true);
   }
 
   function handleInput(value: string) {

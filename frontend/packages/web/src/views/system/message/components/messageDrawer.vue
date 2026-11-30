@@ -138,7 +138,7 @@
     },
     {
       name: 'PUBLIC',
-      tab: t('system.message.public'),
+      tab: t('system.message.announcement'),
     },
   ];
 

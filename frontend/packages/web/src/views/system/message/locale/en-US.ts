@@ -25,7 +25,6 @@ export default {
     'After closing, members will no longer receive notifications for this feature',
   'system.message.allMessages': 'All',
   'system.message.atMe': 'Mentions',
-  'system.message.public': 'Public',
   'system.message.triggerType.all': 'All trigger types',
   'system.message.triggerType.action': 'Action',
   'system.message.triggerType.condition': 'Condition',
