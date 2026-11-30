@@ -212,6 +212,7 @@
 </template>
 
 <script setup lang="ts">
+  import { useRoute } from 'vue-router';
   import { DataTableRowKey, NButton, NSpin, NTabPane, NTabs, useMessage } from 'naive-ui';
   import dayjs from 'dayjs';
 
@@ -249,7 +250,7 @@
   import OpenSeaOverviewDrawer from '@/views/customer/components/openSeaOverviewDrawer.vue';
   import OptOverviewDrawer from '@/views/opportunity/components/optOverviewDrawer.vue';
 
-  import { deleteFollowPlan, updateFollowPlanStatus } from '@/api/modules';
+  import { deleteFollowPlan, getFollowPlanDetail, updateFollowPlanStatus } from '@/api/modules';
   import { baseFilterConfigList } from '@/config/clue';
   import { followPlanStatus } from '@/config/follow';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
@@ -272,6 +273,7 @@
   }>();
 
   const { t } = useI18n();
+  const route = useRoute();
   const Message = useMessage();
   const { setItem, getItem } = useLocalForage();
   const { openModal } = useModal();
@@ -888,6 +890,19 @@
     if (props.detailTabResourceId) {
       activeShowType.value = 'table';
       searchData();
+      return;
+    }
+    const routeId = typeof route.query.id === 'string' ? route.query.id : '';
+    if (routeId) {
+      activeShowType.value = 'table';
+      searchData();
+      try {
+        const detail = await getFollowPlanDetail(routeId);
+        if (detail) handleDetail(detail);
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.error(error);
+      }
       return;
     }
     const showType = (await getItem<'timeline' | 'table'>(`plan-active-show-type`)) ?? 'table';
