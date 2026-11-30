@@ -529,6 +529,7 @@ class ResourcePermissionServiceTest {
         CustomerContact contact = new CustomerContact();
         contact.setId("contact-id");
         contact.setOwner("sales");
+        contact.setOrganizationId("org");
         when(contactMapper.selectByIds(List.of(contact.getId()))).thenReturn(List.of(contact));
         DeptDataPermissionDTO self = new DeptDataPermissionDTO();
         self.setSelf(true);
@@ -539,6 +540,9 @@ class ResourcePermissionServiceTest {
             roles.when(() -> PermissionUtils.hasPermission(annotation.value())).thenReturn(true);
             assertDoesNotThrow(check::run);
             contact.setOwner("other-sales");
+            assertThrows(GenericException.class, check::run);
+            contact.setOwner("sales");
+            contact.setOrganizationId("other-org");
             assertThrows(GenericException.class, check::run);
             when(contactMapper.selectByIds(List.of(contact.getId()))).thenReturn(List.of());
             assertThrows(GenericException.class, check::run);

@@ -156,6 +156,11 @@
       :form-key="FormDesignKeyEnum.CUSTOMER_CONTACT"
       @refresh="handleRefresh"
     />
+    <BatchOperationResultModal
+      v-model:visible="showDeleteResult"
+      :result="deleteResult"
+      :name="t('common.batchDelete')"
+    />
   </CrmCard>
 </template>
 
@@ -179,6 +184,7 @@
   import { characterLimit } from '@lib/shared/method';
   import { ExportTableColumnItem } from '@lib/shared/models/common';
   import type { CustomerContractListItem } from '@lib/shared/models/customer';
+  import type { BatchOperationResult } from '@lib/shared/models/opportunity';
   import { FormDetailTabQuery } from '@lib/shared/models/system/module';
 
   import CrmAdvanceFilter from '@/components/pure/crm-advance-filter/index.vue';
@@ -191,6 +197,7 @@
   import CrmTable from '@/components/pure/crm-table/index.vue';
   import { BatchActionConfig } from '@/components/pure/crm-table/type';
   import CrmTableButton from '@/components/pure/crm-table-button/index.vue';
+  import BatchOperationResultModal from '@/components/business/crm-batch-edit-modal/components/batchOperationResultModal.vue';
   import CrmBatchEditModal from '@/components/business/crm-batch-edit-modal/index.vue';
   import CrmFormCreateDrawer from '@/components/business/crm-form-create-drawer/index.vue';
   import CrmImportButton from '@/components/business/crm-import-button/index.vue';
@@ -530,6 +537,8 @@
     showEditModal.value = true;
   }
 
+  const showDeleteResult = ref(false);
+  const deleteResult = ref<BatchOperationResult>({ success: 0, fail: 0 });
   function handleBatchDelete() {
     openModal({
       type: 'error',
@@ -539,10 +548,10 @@
       negativeText: t('common.cancel'),
       onPositiveClick: async () => {
         try {
-          await batchDeleteCustomerContact(checkedRowKeys.value.map(String));
+          deleteResult.value = await batchDeleteCustomerContact(checkedRowKeys.value.map(String));
           checkedRowKeys.value = [];
           tableRefreshId.value += 1;
-          Message.success(t('common.deleteSuccess'));
+          showDeleteResult.value = true;
         } catch (error) {
           // eslint-disable-next-line no-console
           console.error(error);

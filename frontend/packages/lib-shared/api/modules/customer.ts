@@ -201,6 +201,7 @@ import type {
   UpdateCustomerRelationItemParams,
   UpdateFollowPlanStatusParams,
 } from '@lib/shared/models/customer';
+import type { BatchOperationResult } from '@lib/shared/models/opportunity';
 import type { OrderItem } from '@lib/shared/models/order';
 import type { CluePoolItem, FormDesignConfigDetailParams, OpportunityItem } from '@lib/shared/models/system/module';
 import { ValidateInfo } from '@lib/shared/models/system/org';
@@ -276,7 +277,7 @@ export default function useProductApi(CDR: CordysAxios) {
 
   // 批量更新联系人
   function batchUpdateContact(data: BatchUpdatePoolAccountParams) {
-    return CDR.post({ url: BatchUpdateContactUrl, data });
+    return CDR.post<BatchOperationResult>({ url: BatchUpdateContactUrl, data });
   }
 
   // 生成客户图表
@@ -416,7 +417,7 @@ export default function useProductApi(CDR: CordysAxios) {
 
   // 批量删除客户联系人
   function batchDeleteCustomerContact(ids: string[]) {
-    return CDR.post({ url: BatchDeleteCustomerContactUrl, data: ids });
+    return CDR.post<BatchOperationResult>({ url: BatchDeleteCustomerContactUrl, data: ids });
   }
 
   // 生成客户联系人图表

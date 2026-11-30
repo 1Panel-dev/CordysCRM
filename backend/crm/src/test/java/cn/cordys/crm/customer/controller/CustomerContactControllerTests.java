@@ -22,6 +22,7 @@ import cn.cordys.crm.customer.dto.response.CustomerContactListAllResponse;
 import cn.cordys.crm.customer.dto.response.CustomerContactListResponse;
 import cn.cordys.crm.customer.service.CustomerService;
 import cn.cordys.crm.system.dto.field.base.BaseField;
+import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
 import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.mybatis.BaseMapper;
@@ -115,10 +116,7 @@ class CustomerContactControllerTests extends BaseTest {
         Assertions.assertEquals(request.getPhone(), customerContact.getPhone());
 
         // 校验权限
-        requestPostPermissionsTest(
-                List.of(PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_ADD,
-                        PermissionConstants.CUSTOMER_MANAGEMENT_ADD),
-                DEFAULT_ADD, request);
+        requestPostPermissionTest(PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_ADD, DEFAULT_ADD, request);
     }
 
     @Test
@@ -141,10 +139,7 @@ class CustomerContactControllerTests extends BaseTest {
         this.requestPostWithOk(DEFAULT_UPDATE, emptyRequest);
 
         // 校验权限
-        requestPostPermissionsTest(
-                List.of(PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE,
-                        PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE),
-                DEFAULT_UPDATE, request);
+        requestPostPermissionTest(PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE, DEFAULT_UPDATE, request);
     }
 
     @Test
@@ -156,10 +151,18 @@ class CustomerContactControllerTests extends BaseTest {
             request.setFieldId(field.getId());
             if (Strings.CS.equals(field.getName(), BusinessModuleField.CUSTOMER_CONTACT_OWNER.name())) {
                 request.setFieldValue(InternalUser.ADMIN.getValue());
-                this.requestPostWithOk(BATCH_UPDATE, request);
+                var result = getResultData(this.requestPostWithOkAndReturn(BATCH_UPDATE, request),
+                        BatchAffectReasonResponse.class);
+                Assertions.assertEquals(1, result.getSuccess());
+                Assertions.assertEquals(0, result.getFail());
+                Assertions.assertEquals(0, result.getSkip());
             } else if (Strings.CS.equals(field.getName(), BusinessModuleField.CUSTOMER_CONTACT_PHONE.name())) {
                 request.setFieldValue("16116161611");
-                this.requestPostWithOk(BATCH_UPDATE, request);
+                var result = getResultData(this.requestPostWithOkAndReturn(BATCH_UPDATE, request),
+                        BatchAffectReasonResponse.class);
+                Assertions.assertEquals(1, result.getSuccess());
+                Assertions.assertEquals(0, result.getFail());
+                Assertions.assertEquals(0, result.getSkip());
             }
         }
         // 校验权限
@@ -290,10 +293,7 @@ class CustomerContactControllerTests extends BaseTest {
         this.requestPostWithOk(DISABLE, request, addCustomerContact.getId());
 
         // 校验权限
-        requestPostPermissionsTest(
-                List.of(PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE,
-                        PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE),
-                DISABLE, request, addCustomerContact.getId());
+        requestPostPermissionTest(PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE, DISABLE, request, addCustomerContact.getId());
     }
 
     @Test
@@ -308,10 +308,7 @@ class CustomerContactControllerTests extends BaseTest {
         //  Assertions.assertTrue(customerContact.getEnable());
 
         // 校验权限
-        requestGetPermissionsTest(
-                List.of(PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE,
-                        PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE),
-                ENABLE, addCustomerContact.getId());
+        requestGetPermissionTest(PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE, ENABLE, addCustomerContact.getId());
     }
 
     @Test
@@ -327,7 +324,7 @@ class CustomerContactControllerTests extends BaseTest {
         requestGetPermissionsTest(
                 List.of(PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_DELETE,
                         PermissionConstants.CUSTOMER_MANAGEMENT_DELETE),
-                DEFAULT_DELETE, addCustomerContact.getId());
+                OPPORTUNITY_CHECK, addCustomerContact.getId());
     }
 
     @Test
@@ -337,9 +334,12 @@ class CustomerContactControllerTests extends BaseTest {
         CustomerContact customerContact = customerContactMapper.selectByPrimaryKey(addCustomerContact.getId());
         Assertions.assertNull(customerContact);
         // 校验权限
-        requestGetPermissionsTest(
-                List.of(PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_DELETE,
-                        PermissionConstants.CUSTOMER_MANAGEMENT_DELETE),
-                DEFAULT_DELETE, addCustomerContact.getId());
+        CustomerContactAddRequest request = new CustomerContactAddRequest();
+        request.setName(UUID.randomUUID().toString());
+        request.setCustomerId(customerId);
+        request.setOwner(PERMISSION_USER_NAME);
+        var contact = getResultData(this.requestPostWithOkAndReturn(DEFAULT_ADD, request), CustomerContact.class);
+        requestGetPermissionTest(PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_DELETE, DEFAULT_DELETE, contact.getId());
+        Assertions.assertNull(customerContactMapper.selectByPrimaryKey(contact.getId()));
     }
 }
