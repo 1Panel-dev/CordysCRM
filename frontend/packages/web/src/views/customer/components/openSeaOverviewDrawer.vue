@@ -85,11 +85,13 @@
           :refresh-key="refreshKey"
         />
         <div v-if="activeTab === 'headRecord'" class="h-full px-[24px] pt-[24px]">
-          <CrmHeaderTable
-            :form-key="FormDesignKeyEnum.CUSTOMER_OPEN_SEA"
-            :source-id="props.sourceId"
-            :load-list-api="getCustomerHeaderList"
-          />
+          <Suspense>
+            <CrmHeaderTable
+              :form-key="FormDesignKeyEnum.CUSTOMER_OPEN_SEA"
+              :source-id="props.sourceId"
+              :load-list-api="getCustomerHeaderList"
+            />
+          </Suspense>
         </div>
       </CrmCard>
     </div>

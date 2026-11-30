@@ -122,25 +122,29 @@
           :parentFormKey="FormDesignKeyEnum.BUSINESS"
         />
         <div v-if="activeTab === 'contact'" class="h-full px-[24px] pt-[24px]">
-          <ContactTable
-            :form-key="FormDesignKeyEnum.BUSINESS_CONTACT"
-            :refresh-key="refreshKey"
-            readonly
-            :source-id="sourceId"
-            :parent-resource-id="sourceId"
-            :parent-form-id="FormDesignKeyEnum.BUSINESS"
-          />
+          <Suspense>
+            <ContactTable
+              :form-key="FormDesignKeyEnum.BUSINESS_CONTACT"
+              :refresh-key="refreshKey"
+              readonly
+              :source-id="sourceId"
+              :parent-resource-id="sourceId"
+              :parent-form-id="FormDesignKeyEnum.BUSINESS"
+            />
+          </Suspense>
         </div>
         <div v-if="activeTab === 'quotation'" class="h-full px-[24px] pt-[24px]">
-          <quotationTable
-            :form-key="FormDesignKeyEnum.OPPORTUNITY_QUOTATION"
-            :source-id="sourceId"
-            :refresh-key="refreshKey"
-            :source-name="titleName"
-            :readonly="props.readonly"
-            :parent-resource-id="sourceId"
-            :parent-form-id="FormDesignKeyEnum.BUSINESS"
-          />
+          <Suspense>
+            <quotationTable
+              :form-key="FormDesignKeyEnum.OPPORTUNITY_QUOTATION"
+              :source-id="sourceId"
+              :refresh-key="refreshKey"
+              :source-name="titleName"
+              :readonly="props.readonly"
+              :parent-resource-id="sourceId"
+              :parent-form-id="FormDesignKeyEnum.BUSINESS"
+            />
+          </Suspense>
         </div>
         <CrmChangeRecord
           v-if="activeTab === 'changeRecord'"
@@ -150,7 +154,9 @@
         />
         <template v-for="item in customDetailTabTableList" :key="String(item.tab.name)">
           <div v-if="activeTab === item.tab.name" class="h-full px-[24px] pt-[24px]">
-            <component :is="item.table.component" v-bind="item.table.props" :readonly="props.readonly" hideBoard />
+            <Suspense>
+              <component :is="item.table.component" v-bind="item.table.props" :readonly="props.readonly" hideBoard />
+            </Suspense>
           </div>
         </template>
       </CrmCard>
