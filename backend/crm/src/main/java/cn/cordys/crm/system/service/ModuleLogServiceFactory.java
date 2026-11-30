@@ -52,6 +52,7 @@ public class ModuleLogServiceFactory {
         logServiceMap.put(LogModule.APPROVAL_FLOW, CommonBeanFactory.getBean(ApprovalFlowLogService.class));
         logServiceMap.put(LogModule.CUSTOM_FORM, CommonBeanFactory.getBean(CustomFormLogService.class));
         logServiceMap.put(LogModule.CUSTOM_FORM_DATA, CommonBeanFactory.getBean(CustomFormDataLogService.class));
+        logServiceMap.put(LogModule.SYSTEM_MESSAGE_MESSAGE, CommonBeanFactory.getBean(MessageTaskLogService.class));
         registerAgentLogService();
     }
 
