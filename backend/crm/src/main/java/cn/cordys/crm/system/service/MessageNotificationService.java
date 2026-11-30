@@ -45,6 +45,7 @@ import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import jakarta.annotation.Resource;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -223,9 +224,11 @@ public class MessageNotificationService {
     public void add(MessageAddRequest request, String userId, String orgId) {
         checkNameUnique(orgId, request.getTaskType(), request.getName(), null);
         String taskId = IDGenerator.nextStr();
+        String event = StringUtils.defaultIfBlank(
+                resolveActionEvent(request.getTriggerType(), request.getConfig()), "CUSTOM_EVENT_" + taskId);
         MessageTask task = new MessageTask();
         task.setId(taskId);
-        task.setEvent("CUSTOM_EVENT_" + taskId);
+        task.setEvent(event);
         task.setName(request.getName());
         task.setTaskType(request.getTaskType());
         task.setSysEnable(false);
@@ -245,7 +248,7 @@ public class MessageNotificationService {
         MessageTaskConfig taskConfig = new MessageTaskConfig();
         taskConfig.setId(IDGenerator.nextStr());
         taskConfig.setOrganizationId(orgId);
-        taskConfig.setEvent("CUSTOM_EVENT_" + taskId);
+        taskConfig.setEvent(event);
         taskConfig.setTriggerType(request.getTriggerType());
         taskConfig.setMessageTaskId(taskId);
         taskConfig.setValue(JSON.toJSONString(request.getConfig()));
@@ -258,6 +261,30 @@ public class MessageNotificationService {
                 .resourceId(task.getId())
                 .build());
 
+    }
+
+    /**
+     * 动作触发的事件即动作标识(actionTypeConfig)，便于按事件直发时命中；非动作类型返回 null。
+     */
+    private String resolveActionEvent(String triggerType, TriggerTypeConfigDTO config) {
+        if (Strings.CI.equals(triggerType, TriggerTypeEnum.ACTION.name())
+                && config != null
+                && StringUtils.isNotBlank(config.getActionTypeConfig())) {
+            return config.getActionTypeConfig();
+        }
+        return null;
+    }
+
+    /**
+     * 旧任务的事件是否来源于动作类型(事件等于原动作标识)
+     */
+    private boolean isActionEventDerived(MessageTask oldTask, MessageTaskConfig oldConfig) {
+        if (oldConfig == null || !Strings.CI.equals(oldConfig.getTriggerType(), TriggerTypeEnum.ACTION.name())) {
+            return false;
+        }
+        TriggerTypeConfigDTO oldTriggerConfig = JSON.parseObject(oldConfig.getValue(), TriggerTypeConfigDTO.class);
+        return oldTriggerConfig != null
+                && Strings.CS.equals(oldTask.getEvent(), oldTriggerConfig.getActionTypeConfig());
     }
 
     /**
@@ -283,6 +310,14 @@ public class MessageNotificationService {
         task.setTaskType(oldTask.getTaskType());
         task.setUpdateTime(System.currentTimeMillis());
         task.setUpdateUser(userId);
+        String event = resolveActionEvent(request.getTriggerType(), request.getConfig());
+        if (StringUtils.isBlank(event) && isActionEventDerived(oldTask, oldConfig)) {
+            // 由动作类型改为其他触发类型：事件退回自定义占位，避免后续按动作直发时被误命中
+            event = "CUSTOM_EVENT_" + request.getId();
+        }
+        if (StringUtils.isNotBlank(event)) {
+            task.setEvent(event);
+        }
         messageTaskMapper.update(task);
 
         MessageTaskConfig config = messageTaskConfigMapper.selectListByLambda(
@@ -290,6 +325,9 @@ public class MessageNotificationService {
                         .eq(MessageTaskConfig::getMessageTaskId, request.getId())).getFirst();
         config.setValue(JSON.toJSONString(request.getConfig()));
         config.setTriggerType(request.getTriggerType());
+        if (StringUtils.isNotBlank(event)) {
+            config.setEvent(event);
+        }
         messageTaskConfigMapper.update(config);
 
         MessageTask newTask = messageTaskMapper.selectByPrimaryKey(request.getId());
