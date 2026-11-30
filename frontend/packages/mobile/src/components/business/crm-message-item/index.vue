@@ -3,13 +3,12 @@
     <div class="mb-[4px] flex flex-nowrap items-center justify-between">
       <div class="flex w-[calc(100%-60px)] flex-nowrap items-center gap-[4px]">
         <van-tag
-          :color="isSystemMessage ? 'var(--info-5)' : 'var(--warning-5)'"
-          :text-color="isSystemMessage ? 'var(--info-blue)' : 'var(--warning-yellow)'"
+          v-if="messageTag"
+          :color="tagColorMap[messageTag.type].background"
+          :text-color="tagColorMap[messageTag.type].text"
           class="flex-shrink-0 !p-[2px_8px]"
         >
-          {{
-            item.type === SystemMessageTypeEnum.COMMENT_MENTIONED ? t('common.system') : t('common.announcementMessage')
-          }}
+          {{ messageTag.label }}
         </van-tag>
         <div class="flex max-w-[calc(100%-40px)] items-center">
           <van-badge :dot="item.status === SystemMessageStatusEnum.UNREAD" class="w-full">
@@ -77,7 +76,37 @@
     (e: 'loadList'): void;
   }>();
 
-  const isSystemMessage = computed(() => props.item.type === SystemMessageTypeEnum.COMMENT_MENTIONED);
+  type MessageTagType = 'primary' | 'warning' | 'info' | 'success';
+
+  const tagColorMap: Record<MessageTagType, { background: string; text: string }> = {
+    primary: { background: 'var(--primary-7)', text: 'var(--primary-8)' },
+    warning: { background: 'var(--warning-5)', text: 'var(--warning-yellow)' },
+    info: { background: 'var(--info-5)', text: 'var(--info-blue)' },
+    success: { background: 'var(--success-5)', text: 'var(--success-green)' },
+  };
+
+  function getMessageTag(item: MessageCenterItem) {
+    if (item.type === SystemMessageTypeEnum.ANNOUNCEMENT_NOTICE) {
+      return { label: t('system.message.announcement'), type: 'warning' as const };
+    }
+    if (item.operation.toUpperCase().includes('MENTION') || item.triggerType?.toUpperCase() === 'MENTION') {
+      return { label: t('system.message.atMe'), type: 'primary' as const };
+    }
+
+    const triggerType = item.triggerType?.toUpperCase();
+    if (triggerType === 'ACTION') {
+      return { label: t('system.message.triggerType.action'), type: 'info' as const };
+    }
+    if (triggerType === 'SCHEDULE') {
+      return { label: t('system.message.triggerType.schedule'), type: 'warning' as const };
+    }
+    if (triggerType === 'FIELD' || triggerType === 'CONDITION') {
+      return { label: t('system.message.triggerType.condition'), type: 'success' as const };
+    }
+    return undefined;
+  }
+
+  const messageTag = computed(() => getMessageTag(props.item));
 
   const parseMessageContent = computed(() => {
     try {
