@@ -26,4 +26,13 @@
           and cast(f.field_value as signed) <![CDATA[<]]> #{end}
     </select>
 
+    <select id="selectFieldValues" resultType="java.util.Map">
+        select resource_id, field_id, field_value
+        from ${fieldTable}
+        where resource_id in
+        <foreach collection="resourceIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
 </mapper>

@@ -127,7 +127,7 @@ public class ScheduleReminderJob {
         LocalDate dueDate = Instant.ofEpochMilli(hit.dueTime()).atZone(zone).toLocalDate();
         long expireDays = ChronoUnit.DAYS.between(today, dueDate);
 
-        Map<String, Object> newValues = new HashMap<>();
+        Map<String, Object> newValues = new HashMap<>(hit.fieldValues());
         newValues.put("owner", hit.owner());
         newValues.put("name", hit.resourceName());
         newValues.put("id", hit.id());

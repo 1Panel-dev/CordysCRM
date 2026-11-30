@@ -11,10 +11,12 @@ import cn.cordys.crm.system.mapper.ExtScheduleReminderMapper;
 import cn.cordys.crm.system.service.ModuleFieldService;
 import cn.cordys.mybatis.BaseMapper;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -31,6 +33,7 @@ import java.util.Map;
  * 通知展示名称统一取业务记录自身名称（无 name 时取 content/id）。
  * </p>
  */
+@Slf4j
 @Component
 public class ScheduleReminderResolver {
 
@@ -82,14 +85,44 @@ public class ScheduleReminderResolver {
         if (rows == null || rows.isEmpty()) {
             return List.of();
         }
+        List<String> hitIds = rows.stream().map(row -> str(row.get(ID)))
+                .filter(StringUtils::isNotBlank).distinct().toList();
+        Map<String, Map<String, Object>> fieldValues = loadFieldValues(target, hitIds);
         List<ScheduleHit> hits = new ArrayList<>();
         for (Map<String, Object> row : rows) {
-            ScheduleHit hit = toHit(row, target);
+            ScheduleHit hit = toHit(row, target, fieldValues.getOrDefault(str(row.get(ID)), Map.of()));
             if (hit != null) {
                 hits.add(hit);
             }
         }
         return hits;
+    }
+
+    /**
+     * 批量加载命中记录的字段值(fieldId -> value)，供成员字段接收人取人；失败不影响提醒发送
+     */
+    private Map<String, Map<String, Object>> loadFieldValues(Target target, List<String> resourceIds) {
+        if (resourceIds.isEmpty()) {
+            return Map.of();
+        }
+        String fieldTable = target.fieldTable() != null ? target.fieldTable()
+                : (target.formColumn() == null ? target.mainTable() + "_field" : CUSTOM_FORM_FIELD_TABLE);
+        try {
+            Map<String, Map<String, Object>> result = new HashMap<>(8);
+            for (Map<String, Object> row : extScheduleReminderMapper.selectFieldValues(fieldTable, resourceIds)) {
+                String resourceId = str(row.get("resource_id"));
+                String fieldId = str(row.get("field_id"));
+                Object value = row.get("field_value");
+                if (StringUtils.isAnyBlank(resourceId, fieldId) || value == null) {
+                    continue;
+                }
+                result.computeIfAbsent(resourceId, k -> new HashMap<>()).put(fieldId, value);
+            }
+            return result;
+        } catch (Exception e) {
+            log.warn("定时提醒加载记录字段值失败, fieldTable:{}", fieldTable, e);
+            return Map.of();
+        }
     }
 
     private Target resolveTarget(MessageTask task, String fieldId) {
@@ -143,7 +176,7 @@ public class ScheduleReminderResolver {
         return null;
     }
 
-    private ScheduleHit toHit(Map<String, Object> row, Target target) {
+    private ScheduleHit toHit(Map<String, Object> row, Target target, Map<String, Object> fieldValues) {
         String id = str(row.get(ID));
         if (StringUtils.isBlank(id) || isInactive(row)) {
             return null;
@@ -163,7 +196,7 @@ public class ScheduleReminderResolver {
         if (StringUtils.isBlank(owner)) {
             owner = str(row.get(CREATE_USER));
         }
-        return new ScheduleHit(id, name, owner, str(row.get(CREATE_USER)), due);
+        return new ScheduleHit(id, name, owner, str(row.get(CREATE_USER)), due, fieldValues);
     }
 
     /**

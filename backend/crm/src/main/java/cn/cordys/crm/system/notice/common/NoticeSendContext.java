@@ -95,6 +95,12 @@ public class NoticeSendContext implements Serializable {
     private Map<String, Object> newValues;
 
     /**
+     * 成员字段接收人取不到当前记录值时的回退值：同一表单但本次未携带字段值时按记录id加载，
+     * 子对象事件(如客户下新建联系人)按关联父记录加载。仅作发送期缓存。
+     */
+    private Map<String, Object> fallbackValues;
+
+    /**
      * 是否排除操作人本人
      */
     @Builder.Default
