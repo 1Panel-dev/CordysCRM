@@ -523,18 +523,33 @@
 
   const expirationDateFieldAliases = ['estimatedTime', 'estimated_time', 'untilTime', 'until_time'];
 
+  function getScheduleFieldOptions(categoryType: string, fields = triggerFields.value) {
+    const showExpirationDate = isFollowPlanCategory(categoryType);
+    return [
+      ...(showExpirationDate
+        ? [{ label: t('system.message.settings.dateField.expiration'), value: 'estimatedTime' }]
+        : []),
+      ...fields
+        .filter(
+          (field) =>
+            [FieldTypeEnum.DATE_TIME, FieldTypeEnum.TIME_RANGE_PICKER].includes(field.type) &&
+            !expirationDateFieldAliases.includes(field.businessKey || field.id)
+        )
+        .map((field) => ({ label: field.name, value: field.businessKey || field.id })),
+    ];
+  }
+
   function getDefaultScheduleFieldId(categoryType: string, fields = triggerFields.value) {
-    if (isFollowPlanCategory(categoryType)) return 'estimatedTime';
-    return (
-      fields.find((field) => [FieldTypeEnum.DATE_TIME, FieldTypeEnum.TIME_RANGE_PICKER].includes(field.type))?.id ?? ''
-    );
+    return getScheduleFieldOptions(categoryType, fields)[0]?.value ?? '';
   }
 
   function normalizeScheduleFieldId(fieldId: string | undefined, categoryType: string, fields = triggerFields.value) {
+    let normalizedFieldId = fieldId;
     if (expirationDateFieldAliases.includes(fieldId ?? '')) {
-      return isFollowPlanCategory(categoryType) ? 'estimatedTime' : getDefaultScheduleFieldId(categoryType, fields);
+      normalizedFieldId = isFollowPlanCategory(categoryType) ? 'estimatedTime' : undefined;
     }
-    return fieldId || getDefaultScheduleFieldId(categoryType, fields);
+    const options = getScheduleFieldOptions(categoryType, fields);
+    return options.some((option) => option.value === normalizedFieldId) ? normalizedFieldId! : options[0]?.value ?? '';
   }
 
   const groupTabs = computed(() => [
@@ -1217,31 +1232,7 @@
     }
   );
   const dateFieldOptions = computed(() => {
-    const showExpirationDate = isFollowPlanCategory(editorFormType.value || editor.formType || editor.taskType);
-    const options = [
-      ...(showExpirationDate
-        ? [{ label: t('system.message.settings.dateField.expiration'), value: 'estimatedTime' }]
-        : []),
-      ...triggerFields.value
-        .filter(
-          (field) =>
-            [FieldTypeEnum.DATE_TIME, FieldTypeEnum.TIME_RANGE_PICKER].includes(field.type) &&
-            !expirationDateFieldAliases.includes(field.businessKey || field.id)
-        )
-        .map((field) => ({ label: field.name, value: field.businessKey || field.id })),
-    ];
-    const isExpirationField = expirationDateFieldAliases.includes(editor.scheduleFieldId);
-    if (
-      editor.scheduleFieldId &&
-      (!isExpirationField || showExpirationDate) &&
-      !options.some((option) => option.value === editor.scheduleFieldId)
-    ) {
-      options.unshift({
-        label: isExpirationField ? t('system.message.settings.dateField.expiration') : editor.scheduleFieldId,
-        value: editor.scheduleFieldId,
-      });
-    }
-    return options;
+    return getScheduleFieldOptions(editorFormType.value || editor.formType || editor.taskType);
   });
   const reminderTypeOptions = computed(() => {
     const options = [
@@ -1522,26 +1513,11 @@
   async function fetchMessageTasks(params?: Record<string, any>) {
     const request = params as MessageTaskPageParams;
     const requestedTaskType = String(request?.taskType ?? activeCategory.value);
-    const tableFilters = Array.isArray(request?.filters)
-      ? (request.filters as { name?: string; value?: unknown }[])
-      : [];
-    const formTypeFilter = tableFilters.find((filter) => filter.name === 'formType');
-    const selectedFormType = Array.isArray(formTypeFilter?.value) ? formTypeFilter.value[0] : formTypeFilter?.value;
-    const filters = tableFilters.filter((filter) => filter.name !== 'formType');
-    let formType = request?.formType ? String(request.formType) : '';
-    if (
-      activeGroup.value !== 'custom' &&
-      selectedFormType !== undefined &&
-      selectedFormType !== null &&
-      selectedFormType !== ''
-    ) {
-      formType = String(selectedFormType);
-    }
+    const filters = Array.isArray(request?.filters) ? request.filters : [];
     const result = await getMessageTaskPage({
       current: Number(request?.current ?? 1),
       pageSize: Number(request?.pageSize ?? 20),
       taskType: requestedTaskType,
-      ...(activeGroup.value === 'custom' ? {} : { formType: getNotificationSubcategory(formType) }),
       sort: request?.sort ?? {},
       combineSearch: request?.combineSearch ?? { searchMode: 'AND', conditions: [] },
       keyword: String(request?.keyword ?? ''),
