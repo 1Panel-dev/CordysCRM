@@ -120,10 +120,39 @@
         fur.comment_count,
         ctc.phone,
         if (fur.type = 'CLUE', c.pool_id, cu.pool_id) as poolId
+        <include refid="totalListFromWhere">
+            <property name="countQuery" value="false"/>
+        </include>
+        <include refid="sort">
+            <property name="sort" value="request.sort"/>
+        </include>
+    </select>
+
+    <select id="selectTotalList_COUNT" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        <include refid="totalListFromWhere">
+            <property name="countQuery" value="true"/>
+        </include>
+    </select>
+
+    <sql id="totalListFromWhere">
+        <!-- 无筛选的全量计数可一次生成已转客户的线索集合，减少逐行关联。 -->
+        <bind name="useTransitionSubquery" value="${countQuery}
+                and (request.keyword == null or request.keyword == '')
+                and (request.filters == null or request.filters.isEmpty())
+                and (request.combineSearch == null or request.combineSearch.conditions == null
+                    or request.combineSearch.conditions.isEmpty())
+                and (request.viewCombineSearch == null or request.viewCombineSearch.conditions == null
+                    or request.viewCombineSearch.conditions.isEmpty())
+                and (request.sort == null or !request.sort.valid())
+                and dataPermission != null and !dataPermission.self and !dataPermission.invisible
+                and (dataPermission.deptIds == null or dataPermission.deptIds.isEmpty())"/>
         FROM follow_up_record fur
-        LEFT JOIN clue c ON c.id = fur.clue_id
-        LEFT JOIN customer cu ON cu.id = fur.customer_id
-        LEFT JOIN customer_contact ctc on ctc.id = fur.contact_id
+        <if test="!useTransitionSubquery">
+            LEFT JOIN clue c ON c.id = fur.clue_id
+            LEFT JOIN customer cu ON cu.id = fur.customer_id
+            LEFT JOIN customer_contact ctc ON ctc.id = fur.contact_id
+        </if>
         <include refid="fieldConditionJoin">
             <property name="conditions" value="request.filters"/>
             <property name="tablePrefix" value="filter"/>
@@ -143,7 +172,18 @@
             join sys_organization_user souu on fur.owner = souu.user_id
         </if>
 
-        WHERE fur.organization_id = #{orgId} and (c.transition_type is null or c.transition_type != 'CUSTOMER')
+        WHERE fur.organization_id = #{orgId}
+        <choose>
+            <when test="useTransitionSubquery">
+                AND NOT EXISTS (
+                    SELECT 1 FROM clue c
+                    WHERE c.id = fur.clue_id AND c.transition_type = 'CUSTOMER'
+                )
+            </when>
+            <otherwise>
+                AND (c.transition_type IS NULL OR c.transition_type != 'CUSTOMER')
+            </otherwise>
+        </choose>
         <!-- 业务数据权限条件 -->
 
         AND (
@@ -208,10 +248,7 @@
         <include refid="viewCombine">
             <property name="combineSearch" value="request.viewCombineSearch"/>
         </include>
-        <include refid="sort">
-            <property name="sort" value="request.sort"/>
-        </include>
-    </select>
+    </sql>
 
 
     <select id="selectRecord" resultType="cn.cordys.crm.follow.domain.FollowUpRecord">
