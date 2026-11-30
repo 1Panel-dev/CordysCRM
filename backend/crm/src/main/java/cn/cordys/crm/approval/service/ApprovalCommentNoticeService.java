@@ -82,8 +82,8 @@ public class ApprovalCommentNoticeService {
     private void sendCommentNotice(String event, ApprovalComment comment, ApprovalInstance instance, FormKey formKey,
             NoticeSendContext.NoticeSendContextBuilder builder) {
         Map<String, Object> paramMap = new HashMap<>(3);
-        // 站内通知按业务模块分类与跳转，resourceId 保持评论维度。
-        paramMap.put("resourceType", resolveResourceType(formKey));
+        // 站内通知按业务模块分类与跳转，resourceId 保持评论维度；自定义表单以表单ID作为资源类型，便于跳转到具体表单。
+        paramMap.put("resourceType", resolveResourceType(formKey, instance.getType()));
         paramMap.put("resourceId", comment.getId());
         paramMap.put("name", StringUtils.defaultString(instance.getResourceName()));
         commonNoticeSendService.sendNoticeByConfig(builder
@@ -98,14 +98,15 @@ public class ApprovalCommentNoticeService {
                 .build());
     }
 
-    private String resolveResourceType(FormKey formKey) {
+    private String resolveResourceType(FormKey formKey, String formType) {
         return switch (formKey) {
             case CLUE -> NotificationConstants.Module.CLUE;
             case CUSTOMER -> NotificationConstants.Module.CUSTOMER;
             case OPPORTUNITY, QUOTATION -> NotificationConstants.Module.OPPORTUNITY;
             case CONTRACT, INVOICE -> NotificationConstants.Module.CONTRACT;
             case ORDER -> NotificationConstants.Module.ORDER;
-            case null, default -> NotificationConstants.Module.APPROVAL;
+            // 自定义表单（FormKey 为 null）以表单ID作为资源类型，而非 APPROVAL
+            case null, default -> StringUtils.isNotBlank(formType) ? formType : NotificationConstants.Module.APPROVAL;
         };
     }
 }
