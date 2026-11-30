@@ -56,10 +56,10 @@
           <div class="flex items-center gap-[8px]">
             <CrmSearchInput v-model:value="keyword" class="!w-[240px]" @search="searchData" />
             <n-select
+              v-if="activeTab === ''"
               v-model:value="triggerType"
               class="w-[160px]"
               :options="triggerTypeOptions"
-              :disabled="activeTab === 'PUBLIC'"
               @update:value="refresh(true)"
             />
             <n-select
