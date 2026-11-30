@@ -104,7 +104,6 @@
   import { getNotificationList, setNotificationRead } from '@/api/modules';
   import useOpenNewPage from '@/hooks/useOpenNewPage';
   import useAppStore from '@/store/modules/app';
-  import { hasAnyPermission } from '@/utils/permission';
 
   import { AppRouteEnum } from '@/enums/routeEnum';
 
@@ -396,7 +395,6 @@
     CONTRACT_INVOICE: { permission: ['CONTRACT_INVOICE:READ'], action: openNewPageContractInvoice },
     INVOICE: { permission: ['CONTRACT_INVOICE:READ'], action: openNewPageContractInvoice },
     BUSINESS_TITLE: { permission: ['CONTRACT_BUSINESS_TITLE:READ'], action: openNewPageContractBusinessTitle },
-    CUSTOM_FORM: { permission: ['CUSTOM_FORM_DATA:READ'], action: openNewPageCustomForm },
   };
 
   function getMessageDetailAction(operation: string) {
@@ -405,27 +403,28 @@
     );
   }
 
-  function openResourceDetail(item: MessageCenterItem) {
+  function getResourceDetailAction(item: MessageCenterItem): MessageDetailAction | undefined {
     const resourceTypes = [item.formType, item.resourceType].map((type) => type?.toUpperCase() ?? '').filter(Boolean);
+
     if (resourceTypes.includes('APPROVAL')) {
-      openNewPagePendingTodo(item);
-      return;
+      return { permission: [], action: openNewPagePendingTodo };
     }
     const subcategory = getNotificationSubcategory(item.formType);
     const formTypeAction = subcategory ? formTypeDetailConfig[subcategory] : undefined;
-    if (formTypeAction) {
-      if (hasAnyPermission(formTypeAction.permission)) formTypeAction.action(item);
-      return;
+    if (formTypeAction) return formTypeAction;
+    const formType = String(item.formType || '');
+    if (formType && item.operation.toUpperCase().includes(formType.toUpperCase())) {
+      return { permission: [], action: openNewPageCustomForm };
     }
     const resourceTypeAction = item.resourceType
       ? resourceTypeDetailConfig[item.resourceType.toUpperCase()]
       : undefined;
-    if (resourceTypeAction) {
-      if (hasAnyPermission(resourceTypeAction.permission)) resourceTypeAction.action(item);
-      return;
-    }
-    const detailAction = getMessageDetailAction(item.operation);
-    if (detailAction && hasAnyPermission(detailAction.permission)) detailAction.action(item);
+    return resourceTypeAction || getMessageDetailAction(item.operation);
+  }
+
+  function openResourceDetail(item: MessageCenterItem) {
+    const detailAction = getResourceDetailAction(item);
+    detailAction?.action(item);
   }
 
   const innerKeyword = defineModel<string>('keyword', {
@@ -467,19 +466,16 @@
     const resourceName = item.resourceName?.trim();
     if (!resourceName) return [{ text: content }];
 
+    const matchIndex = content.lastIndexOf(resourceName);
+    if (matchIndex < 0) {
+      return [{ text: content }, { text: ` ${resourceName}`, isResourceName: true }];
+    }
+
     const parts: { text: string; isResourceName?: boolean }[] = [];
-    let remainingContent = content;
-    let matchIndex = remainingContent.indexOf(resourceName);
-    while (matchIndex >= 0) {
-      if (matchIndex > 0) parts.push({ text: remainingContent.slice(0, matchIndex) });
-      parts.push({ text: resourceName, isResourceName: true });
-      remainingContent = remainingContent.slice(matchIndex + resourceName.length);
-      matchIndex = remainingContent.indexOf(resourceName);
-    }
+    if (matchIndex > 0) parts.push({ text: content.slice(0, matchIndex) });
+    parts.push({ text: resourceName, isResourceName: true });
+    const remainingContent = content.slice(matchIndex + resourceName.length);
     if (remainingContent) parts.push({ text: remainingContent });
-    if (!parts.some((part) => part.isResourceName)) {
-      parts.push({ text: ` ${resourceName}`, isResourceName: true });
-    }
     return parts;
   }
 

@@ -517,39 +517,19 @@
   const tableTriggerFields = ref(new Map<string, FormCreateField[]>());
   const tableTriggerFieldLoads = new Map<string, Promise<FormCreateField[]>>();
 
-  function isFollowPlanCategory(categoryType: string) {
-    return ['FOLLOW_UP_PLAN', 'FOLLOW_PLAN'].includes(categoryType.toUpperCase());
+  function getScheduleFieldOptions(fields = triggerFields.value) {
+    return fields
+      .filter((field) => [FieldTypeEnum.DATE_TIME, FieldTypeEnum.TIME_RANGE_PICKER].includes(field.type))
+      .map((field) => ({ label: field.name, value: field.businessKey || field.id }));
   }
 
-  const expirationDateFieldAliases = ['estimatedTime', 'estimated_time', 'untilTime', 'until_time'];
-
-  function getScheduleFieldOptions(categoryType: string, fields = triggerFields.value) {
-    const showExpirationDate = isFollowPlanCategory(categoryType);
-    return [
-      ...(showExpirationDate
-        ? [{ label: t('system.message.settings.dateField.expiration'), value: 'estimatedTime' }]
-        : []),
-      ...fields
-        .filter(
-          (field) =>
-            [FieldTypeEnum.DATE_TIME, FieldTypeEnum.TIME_RANGE_PICKER].includes(field.type) &&
-            !expirationDateFieldAliases.includes(field.businessKey || field.id)
-        )
-        .map((field) => ({ label: field.name, value: field.businessKey || field.id })),
-    ];
+  function getDefaultScheduleFieldId(fields = triggerFields.value) {
+    return getScheduleFieldOptions(fields)[0]?.value ?? '';
   }
 
-  function getDefaultScheduleFieldId(categoryType: string, fields = triggerFields.value) {
-    return getScheduleFieldOptions(categoryType, fields)[0]?.value ?? '';
-  }
-
-  function normalizeScheduleFieldId(fieldId: string | undefined, categoryType: string, fields = triggerFields.value) {
-    let normalizedFieldId = fieldId;
-    if (expirationDateFieldAliases.includes(fieldId ?? '')) {
-      normalizedFieldId = isFollowPlanCategory(categoryType) ? 'estimatedTime' : undefined;
-    }
-    const options = getScheduleFieldOptions(categoryType, fields);
-    return options.some((option) => option.value === normalizedFieldId) ? normalizedFieldId! : options[0]?.value ?? '';
+  function normalizeScheduleFieldId(fieldId: string | undefined, fields = triggerFields.value) {
+    const options = getScheduleFieldOptions(fields);
+    return options.some((option) => option.value === fieldId) ? fieldId! : options[0]?.value ?? '';
   }
 
   const groupTabs = computed(() => [
@@ -1232,7 +1212,7 @@
     }
   );
   const dateFieldOptions = computed(() => {
-    return getScheduleFieldOptions(editorFormType.value || editor.formType || editor.taskType);
+    return getScheduleFieldOptions();
   });
   const reminderTypeOptions = computed(() => {
     const options = [
@@ -1475,7 +1455,7 @@
     } catch {
       triggerFields.value = [];
     }
-    editor.scheduleFieldId = normalizeScheduleFieldId(editor.scheduleFieldId, editor.formType);
+    editor.scheduleFieldId = normalizeScheduleFieldId(editor.scheduleFieldId);
   }
 
   watch([showEditor, () => editor.taskType, () => editor.formType], async ([visible]) => {
@@ -1710,7 +1690,7 @@
       triggerType: task.triggerType,
       config,
       actionTypeConfig: config.actionTypeConfig ?? getDefaultActionTypeConfig(),
-      scheduleFieldId: normalizeScheduleFieldId(config.scheduleTypeConfig?.fieldId, editor.formType),
+      scheduleFieldId: normalizeScheduleFieldId(config.scheduleTypeConfig?.fieldId),
       scheduleDay: Number(config.scheduleTypeConfig?.day ?? 0),
       scheduleTime: parseScheduleTime(config.scheduleTypeConfig?.time),
       remindType: config.scheduleTypeConfig?.remindType ?? 'ONLY_ONE',
@@ -2157,7 +2137,7 @@
   function handleTriggerTypeChange() {
     editor.config = {};
     editor.actionTypeConfig = getDefaultActionTypeConfig();
-    editor.scheduleFieldId = getDefaultScheduleFieldId(editor.formType);
+    editor.scheduleFieldId = getDefaultScheduleFieldId();
     editor.scheduleDay = 0;
     editor.scheduleTime = parseScheduleTime();
     editor.remindType = 'ONLY_ONE';

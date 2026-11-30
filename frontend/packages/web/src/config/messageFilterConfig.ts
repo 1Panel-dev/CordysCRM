@@ -5,6 +5,7 @@ import type { FilterFormItem } from '@/components/pure/crm-advance-filter/type';
 
 import { baseFilterConfigList } from '@/config/clue';
 import { contractPaymentPlanStatusOptions } from '@/config/contract';
+import { followPlanStatus } from '@/config/follow';
 import { quotationStatus } from '@/config/opportunity';
 
 const { t } = useI18n();
@@ -54,6 +55,38 @@ function followFilterConfigs(): FilterFormItem[] {
   return [
     { title: t('customer.lastFollowUps'), dataIndex: 'follower', type: FieldTypeEnum.USER_SELECT },
     { title: t('customer.lastFollowUpDate'), dataIndex: 'followTime', type: FieldTypeEnum.TIME_RANGE_PICKER },
+  ];
+}
+
+function followTriggerFilterConfigs(isPlan: boolean): FilterFormItem[] {
+  return [
+    departmentFilterConfig(),
+    { title: t('common.phoneNumber'), dataIndex: 'phone', type: FieldTypeEnum.INPUT },
+    { title: t('eventDrawer.record.content'), dataIndex: 'content', type: FieldTypeEnum.INPUT },
+    ...(isPlan
+      ? [
+          {
+            title: t('eventDrawer.record.converted'),
+            dataIndex: 'converted',
+            type: FieldTypeEnum.SELECT,
+            selectProps: {
+              options: [
+                { label: t('common.yes'), value: 'true' },
+                { label: t('common.no'), value: 'false' },
+              ],
+            },
+          },
+          {
+            dataIndex: 'status',
+            title: 'system.message.settings.conditionField.status',
+            type: FieldTypeEnum.SELECT,
+            selectProps: {
+              options: followPlanStatus.value.map(({ label, value }) => ({ label, value })),
+            },
+          },
+        ]
+      : []),
+    ...auditFilterConfigs(),
   ];
 }
 
@@ -161,15 +194,10 @@ function moduleFilterConfigs(module: string, options: ModuleFilterOptions = {}):
         ...audit,
       ];
     case 'follow':
-      return [
-        ...audit,
-        {
-          dataIndex: 'followResult',
-          title: 'system.message.settings.conditionField.followResult',
-          type: FieldTypeEnum.INPUT,
-        },
-        { dataIndex: 'status', title: 'system.message.settings.conditionField.status', type: FieldTypeEnum.INPUT },
-      ];
+    case 'followRecord':
+      return followTriggerFilterConfigs(false);
+    case 'followPlan':
+      return followTriggerFilterConfigs(true);
     case 'clue':
       return [
         ...approval,
@@ -218,11 +246,11 @@ export function getNotificationTriggerFilterConfigList(
     CONTRACT_PAYMENT_PLAN: 'paymentPlan',
     CONTRACT_PAYMENT: 'paymentPlan',
     CONTRACT_INVOICE: 'invoice',
-    FOLLOW_UP: 'follow',
-    FOLLOW_RECORD: 'follow',
-    FOLLOW_UP_RECORD: 'follow',
-    FOLLOW_PLAN: 'follow',
-    FOLLOW_UP_PLAN: 'follow',
+    FOLLOW_UP: 'followRecord',
+    FOLLOW_RECORD: 'followRecord',
+    FOLLOW_UP_RECORD: 'followRecord',
+    FOLLOW_PLAN: 'followPlan',
+    FOLLOW_UP_PLAN: 'followPlan',
     CLUE: 'clue',
     ORDER: 'order',
   };

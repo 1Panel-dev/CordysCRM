@@ -237,6 +237,7 @@
     changeContractStatus,
     deleteContract,
     getAccountContract,
+    getAccountContractStatistic,
     getContractStatistic,
     getContractStatusConfig,
     getFormDetailTabStatistic,
@@ -776,7 +777,10 @@
     tableRefreshId.value += 1;
   }
 
-  const statisticInfo = ref({ amount: 0, averageAmount: 0 });
+  const statisticInfo = ref<{ amount: number; averageAmount: number; totalAmount?: number }>({
+    amount: 0,
+    averageAmount: 0,
+  });
   async function getStatistic(_keyword?: string) {
     try {
       if (props.detailTabResourceId) {
@@ -788,6 +792,10 @@
           filters: filterItem.value,
           ...props.detailTabQuery,
         });
+        return;
+      }
+      if (props.customerId) {
+        statisticInfo.value = await getAccountContractStatistic(props.customerId);
         return;
       }
       const res = await getContractStatistic({
@@ -816,8 +824,10 @@
       };
     }
     return {
-      averageAmount: statisticInfo.value?.averageAmount ?? 0,
-      amount: statisticInfo.value?.amount ?? 0,
+      averageAmount: props.customerId
+        ? (statisticInfo.value?.totalAmount ?? 0) / (propsRes.value.crmPagination?.itemCount || 1)
+        : statisticInfo.value?.averageAmount ?? 0,
+      amount: props.customerId ? statisticInfo.value?.totalAmount ?? 0 : statisticInfo.value?.amount ?? 0,
     };
   });
 
