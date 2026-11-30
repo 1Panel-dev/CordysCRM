@@ -39,7 +39,7 @@ class OpportunityDetailOperationPermissionTest {
 
     @Test
     void returnsOnlyAllowedOperationPermissions() {
-        denyPermission(PermissionConstants.OPPORTUNITY_MANAGEMENT_TRANSFER);
+        denyPermission(PermissionConstants.OPPORTUNITY_MANAGEMENT_TRANSFER, CrmHttpResultCode.FORBIDDEN);
 
         OpportunityDetailResponse detail = service.getWithDataPermissionCheck(OPPORTUNITY_ID, USER_ID, ORGANIZATION_ID);
 
@@ -49,9 +49,10 @@ class OpportunityDetailOperationPermissionTest {
 
     @Test
     void preservesReadableDetailWhenNoOperationIsAllowed() {
-        denyPermission(PermissionConstants.OPPORTUNITY_MANAGEMENT_UPDATE);
-        denyPermission(PermissionConstants.OPPORTUNITY_MANAGEMENT_TRANSFER);
-        denyPermission(PermissionConstants.OPPORTUNITY_MANAGEMENT_DELETE);
+        denyPermission(PermissionConstants.OPPORTUNITY_MANAGEMENT_UPDATE,
+                CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
+        denyPermission(PermissionConstants.OPPORTUNITY_MANAGEMENT_TRANSFER, CrmHttpResultCode.FORBIDDEN);
+        denyPermission(PermissionConstants.OPPORTUNITY_MANAGEMENT_DELETE, CrmHttpResultCode.FORBIDDEN);
 
         OpportunityDetailResponse detail = service.getWithDataPermissionCheck(OPPORTUNITY_ID, USER_ID, ORGANIZATION_ID);
 
@@ -70,8 +71,8 @@ class OpportunityDetailOperationPermissionTest {
                 () -> service.getWithDataPermissionCheck(OPPORTUNITY_ID, USER_ID, ORGANIZATION_ID)));
     }
 
-    private void denyPermission(String permission) {
-        doThrow(new GenericException(CrmHttpResultCode.FORBIDDEN)).when(permissionService)
+    private void denyPermission(String permission, CrmHttpResultCode errorCode) {
+        doThrow(new GenericException(errorCode)).when(permissionService)
                 .checkResourcePermissionWithoutApprovalTask(
                         permission, OPPORTUNITY_ID, FormKeyConstants.OPPORTUNITY, USER_ID, ORGANIZATION_ID);
     }
