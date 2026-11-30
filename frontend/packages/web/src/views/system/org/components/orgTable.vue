@@ -141,6 +141,7 @@
     deleteUser,
     deleteUserCheck,
     getConfigSynchronization,
+    getOrgSyncConfig,
     getUserList,
     importUserPreCheck,
     importUsers,
@@ -858,7 +859,9 @@
     });
   }
 
-  const isHasConfigPermission = computed(() => hasAnyPermission(['SYSTEM_SETTING:UPDATE'])); // 有配置权限
+  const isHasConfigPermission = computed(
+    () => hasAnyPermission(['SYSTEM_SETTING:READ']) && hasAnyPermission(['SYSTEM_SETTING:UPDATE'])
+  );
   const hasSyncPermission = computed(() => hasAnyPermission(['SYS_ORGANIZATION:SYNC'])); // 有同步权限
   const isHasConfig = ref<boolean>(false); // 已配置
   const renderSyncResult = ref<VNode<RendererElement, { [key: string]: any }> | null>(null);
@@ -1148,9 +1151,7 @@
       'div',
       {
         class: `flex items-center ${
-          isHasConfigPermission.value && isHasConfig.value && !isSyncing.value
-            ? 'text-[var(--text-n1)]'
-            : 'text-[var(--text-n6)]'
+          isHasConfig.value && !isSyncing.value ? 'text-[var(--text-n1)]' : 'text-[var(--text-n6)]'
         }`,
         onClick: () => handleSync(),
       },
@@ -1160,7 +1161,7 @@
           {
             delay: 300,
             flip: true,
-            disabled: isHasConfigPermission.value && isHasConfig.value && !isSyncing.value,
+            disabled: isHasConfig.value && !isSyncing.value,
           },
           {
             trigger: () => {
@@ -1191,16 +1192,19 @@
   }
 
   async function updateShow(show: boolean) {
-    if (show && hasSyncPermission.value && isHasConfigPermission.value && isHasConfig.value) {
+    if (show && hasSyncPermission.value && isHasConfig.value) {
       await checkSyncing();
       renderSyncResult.value = renderSync();
     }
   }
 
   // 初始化三方平台配置
-  async function initIntegration() {
+  async function initIntegration(loadDetails = false) {
+    if (loadDetails ? !isHasConfigPermission.value : !hasSyncPermission.value) {
+      return;
+    }
     try {
-      const res = await getConfigSynchronization();
+      const res = await (loadDetails ? getConfigSynchronization() : getOrgSyncConfig());
       if (res) {
         const platFormConfig = res.find(
           (item) => platformType.includes(item.type) && item.type === activeSyncResource.value
@@ -1226,17 +1230,13 @@
     () => showSyncWeChatModal.value,
     (val) => {
       if (val) {
-        initIntegration();
+        initIntegration(true);
       }
     }
   );
 
   onBeforeMount(async () => {
     await appStore.initThirdPartyResource();
-    // TODO license 先放开
-    // if (isHasConfigPermission.value && licenseStore.hasLicense()) {
-    //   initIntegration();
-    // }
     initIntegration();
   });
 

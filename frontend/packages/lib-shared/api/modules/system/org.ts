@@ -7,14 +7,15 @@ import {
   batchEnableUserUrl,
   batchResetPasswordUrl,
   checkDeleteDepartmentUrl,
+  CheckSyncUrl,
   checkSyncUserFromThirdUrl,
   deleteDepartmentUrl,
   deleteUserCheckUrl,
   deleteUserUrl,
-  getDepartmentTreeUrl,
   getAdminOptionsUrl,
+  getDepartmentTreeUrl,
   getOrgDepartmentUserUrl,
-  CheckSyncUrl,
+  GetOrgSyncConfigUrl,
   getRoleOptionsUrl,
   getUserDetailUrl,
   getUserListUrl,
@@ -32,6 +33,7 @@ import {
   updateUserUrl,
 } from '@lib/shared/api/requrls/system/org';
 import type { CommonList } from '@lib/shared/models/common';
+import type { ThirdPartyResourceConfig } from '@lib/shared/models/system/business';
 import type {
   DepartmentItemParams,
   DragNodeParams,
@@ -190,6 +192,12 @@ export default function useProductApi(CDR: CordysAxios) {
     return CDR.get<DeptUserTreeNode[]>({ url: `${getOrgDepartmentUserUrl}/${data.id}` });
   }
 
+  function getOrgSyncConfig() {
+    return CDR.get<(Pick<ThirdPartyResourceConfig, 'type' | 'verify'> & { config: { startEnable: boolean } })[]>({
+      url: GetOrgSyncConfigUrl,
+    });
+  }
+
   function checkSync() {
     return CDR.get<boolean>({ url: CheckSyncUrl });
   }
@@ -224,6 +232,7 @@ export default function useProductApi(CDR: CordysAxios) {
     sortDepartment,
     updateOrgUserName,
     getOrgDepartmentUser,
+    getOrgSyncConfig,
     checkSync,
   };
 }

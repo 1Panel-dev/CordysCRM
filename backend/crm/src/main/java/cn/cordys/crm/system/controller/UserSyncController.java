@@ -2,11 +2,13 @@ package cn.cordys.crm.system.controller;
 
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.context.OrganizationContext;
+import cn.cordys.crm.integration.common.dto.ThirdConfigBaseDTO;
 import cn.cordys.crm.integration.sync.dto.ThirdDepartment;
 import cn.cordys.crm.integration.sync.service.ThirdDepartmentService;
 import cn.cordys.crm.system.dto.request.SyncUserRequest;
 import cn.cordys.crm.system.dto.request.schedule.SyncUserScheduleConfigRequest;
 import cn.cordys.crm.system.dto.response.SyncUserScheduleConfigResponse;
+import cn.cordys.crm.system.service.IntegrationConfigService;
 import cn.cordys.security.SessionUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/user/sync")
@@ -30,6 +33,16 @@ public class UserSyncController {
 
     @Resource
     private ThirdDepartmentService thirdDepartmentService;
+
+    @Resource
+    private IntegrationConfigService integrationConfigService;
+
+    @GetMapping("/config")
+    @RequiresPermissions(PermissionConstants.SYS_ORGANIZATION_SYNC)
+    @Operation(summary = "获取当前第三方组织架构同步配置摘要")
+    public List<ThirdConfigBaseDTO<Map<String, Boolean>>> getOrgSyncConfig() {
+        return integrationConfigService.getOrgSyncConfig(OrganizationContext.getOrganizationId());
+    }
 
     @PostMapping("/operation")
     @RequiresPermissions(PermissionConstants.SYS_ORGANIZATION_SYNC)

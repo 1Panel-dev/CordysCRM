@@ -862,6 +862,7 @@ export const {
   updateOrgUserName,
   importUserPreCheck,
   getOrgDepartmentUser,
+  getOrgSyncConfig,
   checkSync,
   batchToggleStatusUser,
   checkDeleteDepartment,
