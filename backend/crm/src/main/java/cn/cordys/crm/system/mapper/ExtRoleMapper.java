@@ -15,6 +15,8 @@ public interface ExtRoleMapper {
 
     boolean checkUpdateExist(@Param("role") Role role);
 
+    Role selectByIdForUpdate(@Param("id") String id);
+
     List<String> getInternalRoleIds();
 
     List<OptionDTO> getIdNameByIds(@Param("ids") List<String> ids);

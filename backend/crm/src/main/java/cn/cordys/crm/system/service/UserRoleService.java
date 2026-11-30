@@ -14,6 +14,7 @@ import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.SubListUtils;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.system.domain.Department;
+import cn.cordys.crm.system.domain.OrganizationUser;
 import cn.cordys.crm.system.domain.Role;
 import cn.cordys.crm.system.domain.UserExtend;
 import cn.cordys.crm.system.domain.UserRole;
@@ -27,6 +28,7 @@ import cn.cordys.crm.system.mapper.ExtDepartmentMapper;
 import cn.cordys.crm.system.mapper.ExtUserMapper;
 import cn.cordys.crm.system.mapper.ExtUserRoleMapper;
 import cn.cordys.mybatis.BaseMapper;
+import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import jakarta.annotation.Resource;
 import jodd.util.StringUtil;
 import org.apache.commons.collections4.CollectionUtils;
@@ -67,6 +69,8 @@ public class UserRoleService {
     private PermissionCache permissionCache;
     @Resource
     private BaseMapper<Role> roleMapper;
+    @Resource
+    private BaseMapper<OrganizationUser> organizationUserMapper;
     @Resource
     private BaseService baseService;
     @Resource
@@ -181,6 +185,7 @@ public class UserRoleService {
     }
 
     public void relateUser(RoleUserRelateRequest request, String operator, String orgId) {
+        roleService.checkRoleAssignment(List.of(request.getRoleId()), operator, orgId);
         Set<String> userSet = new HashSet<>();
         if (CollectionUtils.isNotEmpty(request.getRoleIds())) {
             userSet.addAll(extUserRoleMapper.getUserIdsByRoleIds(request.getRoleIds()));
@@ -195,9 +200,16 @@ public class UserRoleService {
         List<String> userIds = new ArrayList<>(userSet);
         SubListUtils.dealForSubList(userIds, 50, (subUserIds) -> {
             Map<String, String> userNameMap = baseService.getUserNameMap(subUserIds);
-            // 过滤掉已删除的用户
+            Set<String> orgUserIds = organizationUserMapper.selectListByLambda(
+                            new LambdaQueryWrapper<OrganizationUser>()
+                                    .eq(OrganizationUser::getOrganizationId, orgId)
+                                    .in(OrganizationUser::getUserId, subUserIds))
+                    .stream()
+                    .map(OrganizationUser::getUserId)
+                    .collect(Collectors.toSet());
+            // 过滤已删除或不属于当前组织的用户
             subUserIds = subUserIds.stream()
-                    .filter(userId -> userNameMap.get(userId) != null)
+                    .filter(userId -> orgUserIds.contains(userId) && userNameMap.get(userId) != null)
                     .toList();
 
             List<String> currentRoleUserIds = extUserRoleMapper.getUserIdsByRoleIds(List.of(request.getRoleId()));
@@ -215,6 +227,9 @@ public class UserRoleService {
                         return userRole;
                     })
                     .collect(Collectors.toList());
+            if (userRoles.isEmpty()) {
+                return;
+            }
             userRoleMapper.batchInsert(userRoles);
 
             Role role = roleMapper.selectByPrimaryKey(request.getRoleId());

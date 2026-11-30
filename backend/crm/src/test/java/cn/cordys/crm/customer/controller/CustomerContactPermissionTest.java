@@ -1,6 +1,7 @@
 package cn.cordys.crm.customer.controller;
 
 import cn.cordys.aspectj.context.OperationLogContext;
+import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.InternalUser;
 import cn.cordys.common.constants.PermissionConstants;
@@ -27,6 +28,8 @@ import cn.cordys.crm.approval.service.ApprovalFlowService;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.domain.CustomerContact;
+import cn.cordys.crm.customer.dto.request.CustomerContactDisableRequest;
+import cn.cordys.crm.customer.dto.request.CustomerContactUpdateRequest;
 import cn.cordys.crm.customer.dto.response.CustomerContactGetResponse;
 import cn.cordys.crm.customer.dto.response.CustomerContactListResponse;
 import cn.cordys.crm.customer.mapper.ExtCustomerContactMapper;
@@ -37,6 +40,8 @@ import cn.cordys.crm.customer.service.CustomerContactService;
 import cn.cordys.crm.customer.service.CustomerResourceAccessContextProvider;
 import cn.cordys.crm.opportunity.domain.Opportunity;
 import cn.cordys.crm.opportunity.service.OpportunityResourceAccessContextProvider;
+import cn.cordys.crm.system.dto.field.DatasourceField;
+import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.mapper.ExtStatisticMapper;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
@@ -81,6 +86,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -98,6 +104,8 @@ import static org.mockito.Mockito.when;
 class CustomerContactPermissionTest {
     private static final String READ = PermissionConstants.CUSTOMER_MANAGEMENT_READ;
     private static final String CONTACT_READ = PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_READ;
+    private static final String UPDATE = PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE;
+    private static final String CONTACT_UPDATE = PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE;
     private static final String DELETE = PermissionConstants.CUSTOMER_MANAGEMENT_DELETE;
     private static final String CONTACT_DELETE = PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_DELETE;
     private static final String USER = "reader";
@@ -217,6 +225,108 @@ class CustomerContactPermissionTest {
         AspectJProxyFactory factory = new AspectJProxyFactory(target);
         factory.addAspect(aspect);
         controller = factory.getProxy();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { UPDATE, CONTACT_UPDATE })
+    void 编辑和启停联系人须有对应的数据范围(String permission) {
+        when(permissions.getPermissionIds(USER, ORG)).thenReturn(Set.of(permission));
+        CustomerContact record = detail("contact", "owner");
+        CustomerContactUpdateRequest request = new CustomerContactUpdateRequest();
+        request.setId(record.getId());
+        request.setName("更新名称");
+        assertForbidden(() -> controller.update(request));
+        assertForbidden(() -> controller.enable(record.getId()));
+        assertForbidden(() -> controller.disable(record.getId(), new CustomerContactDisableRequest()));
+
+        verify(contactRecords, never()).update(any());
+        verify(contactRecords, never()).updateById(any());
+        verifyNoInteractions(contactFields, statistics, notices);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { UPDATE, CONTACT_UPDATE })
+    void 有对应数据范围时可以编辑和启停联系人(String permission) {
+        when(permissions.getPermissionIds(USER, ORG)).thenReturn(Set.of(permission));
+        CustomerContact record = detail("contact", CONTACT_UPDATE.equals(permission) ? USER : "owner");
+        record.setEnable(true);
+        if (UPDATE.equals(permission)) {
+            customer.setOwner(USER);
+        }
+        CustomerContactUpdateRequest request = new CustomerContactUpdateRequest();
+        request.setId(record.getId());
+        request.setName("更新名称");
+        request.setOwner("collaborator");
+        controller.update(request);
+        OperationLogContext.putEmptySpan();
+        try {
+            controller.disable(record.getId(), new CustomerContactDisableRequest());
+            record.setEnable(false);
+            controller.enable(record.getId());
+        } finally {
+            OperationLogContext.clear();
+        }
+
+        verify(contactRecords).update(argThat(change -> request.getName().equals(change.getName())
+                && request.getOwner().equals(change.getOwner())));
+        verify(contactRecords).updateById(argThat(change -> Boolean.FALSE.equals(change.getEnable())));
+        verify(contactRecords).updateById(argThat(change -> Boolean.TRUE.equals(change.getEnable())));
+    }
+
+    @Test
+    void 编辑联系人仍校验修改前后客户的组织归属() {
+        when(permissions.getPermissionIds(USER, ORG)).thenReturn(Set.of(CONTACT_UPDATE));
+        CustomerContact record = detail("contact", USER);
+        CustomerContactUpdateRequest request = new CustomerContactUpdateRequest();
+        request.setId(record.getId());
+        customer.setOrganizationId("other-org");
+        assertForbidden(() -> controller.update(request));
+
+        customer.setOrganizationId(ORG);
+        Customer target = new Customer();
+        target.setId("other-customer");
+        target.setOrganizationId("other-org");
+        when(customers.selectByPrimaryKey(target.getId())).thenReturn(target);
+        request.setCustomerId(target.getId());
+        assertForbidden(() -> controller.update(request));
+
+        verify(contactRecords, never()).update(any());
+        verifyNoInteractions(contactFields, statistics, notices);
+    }
+
+    @Test
+    void 批量编辑包含其他组织联系人时整批拒绝() {
+        CustomerContact local = detail("local-contact", USER);
+        CustomerContact foreign = detail("other-contact", USER);
+        foreign.setOrganizationId("other-org");
+        ResourceBatchEditRequest request = new ResourceBatchEditRequest();
+        request.setIds(List.of(local.getId(), foreign.getId()));
+        when(contactRecords.selectByIds(request.getIds())).thenReturn(List.of(local, foreign));
+
+        assertForbidden(() -> service.batchUpdate(request, USER, ORG));
+
+        verifyNoInteractions(contactFields, statistics, notices);
+    }
+
+    @Test
+    void 批量修改所属客户仍校验目标客户组织归属() {
+        CustomerContact record = detail("contact", USER);
+        Customer target = new Customer();
+        target.setId("other-customer");
+        target.setOrganizationId("other-org");
+        when(customers.selectByPrimaryKey(target.getId())).thenReturn(target);
+        DatasourceField field = new DatasourceField();
+        field.setBusinessKey(BusinessModuleField.CUSTOMER_CONTACT_CUSTOMER.getBusinessKey());
+        ResourceBatchEditRequest request = new ResourceBatchEditRequest();
+        request.setIds(List.of(record.getId()));
+        request.setFieldId("customer-field");
+        request.setFieldValue(target.getId());
+        when(contactRecords.selectByIds(request.getIds())).thenReturn(List.of(record));
+        when(contactFields.getAndCheckField(request.getFieldId(), ORG)).thenReturn(field);
+
+        assertForbidden(() -> service.batchUpdate(request, USER, ORG));
+
+        verifyNoInteractions(statistics, notices);
     }
 
     @ParameterizedTest

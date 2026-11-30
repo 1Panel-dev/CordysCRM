@@ -75,7 +75,7 @@ public class BusinessTitleController {
     @RequiresPermissions(PermissionConstants.CONTRACT_BUSINESS_TITLE_DELETE)
     @Operation(summary = "删除")
     public void delete(@PathVariable("id") String id) {
-        businessTitleService.delete(id);
+        businessTitleService.delete(id, OrganizationContext.getOrganizationId());
     }
 
     @GetMapping("/invoice/check/{id}")
@@ -109,6 +109,7 @@ public class BusinessTitleController {
     }
 
     @GetMapping("/revoke/{id}")
+    @RequiresPermissions(PermissionConstants.CONTRACT_BUSINESS_TITLE_UPDATE)
     @Operation(summary = "撤销审批")
     public String revoke(@PathVariable("id") String id) {
         return businessTitleService.revoke(id, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());

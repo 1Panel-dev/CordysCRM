@@ -5,12 +5,15 @@ import cn.cordys.aspectj.constants.LogModule;
 import cn.cordys.aspectj.constants.LogType;
 import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.aspectj.dto.LogContextInfo;
+import cn.cordys.common.constants.InternalRole;
+import cn.cordys.common.constants.InternalUser;
 import cn.cordys.common.constants.RoleDataScope;
 import cn.cordys.common.dto.RoleDataScopeDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.permission.Permission;
 import cn.cordys.common.permission.PermissionCache;
 import cn.cordys.common.permission.PermissionDefinitionItem;
+import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.UserQueryService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.BeanUtils;
@@ -38,19 +41,18 @@ import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -157,6 +159,7 @@ public class RoleService {
 
     @OperationLog(module = LogModule.SYSTEM_ROLE, type = LogType.ADD, resourceName = "{#request.name}")
     public Role add(RoleAddRequest request, String userId, String orgId) {
+        checkGrantPermissions(getEnabledPermissionIds(request.getPermissions()), userId, orgId);
         Role role = BeanUtils.copyBean(new Role(), request);
         Long nextPos = getNextPos(orgId);
         role.setId(IDGenerator.nextStr());
@@ -207,11 +210,24 @@ public class RoleService {
     }
 
     @OperationLog(module = LogModule.SYSTEM_ROLE, type = LogType.UPDATE, resourceId = "{#request.id}")
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public Role update(RoleUpdateRequest request, String userId, String orgId) {
-        Role originRole = roleMapper.selectByPrimaryKey(request.getId());
+        // 锁定角色后读取原权限，避免并发编辑重新写回已经撤销的权限。
+        Role originRole = extRoleMapper.selectByIdForUpdate(request.getId());
         if (originRole == null) {
             throw new GenericException(Translator.get("role.not_exist"));
         }
+        if (!Strings.CS.equals(originRole.getOrganizationId(), orgId)) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+
+        Set<String> originPermissionIds = request.getPermissions() == null
+                ? Set.of()
+                : getPermissionIdSetByRoleId(originRole.getId());
+        Set<String> newPermissionIds = getEnabledPermissionIds(request.getPermissions());
+        Set<String> addedPermissionIds = new HashSet<>(newPermissionIds);
+        addedPermissionIds.removeAll(originPermissionIds);
+        checkGrantPermissions(addedPermissionIds, userId, orgId);
 
         Role role = BeanUtils.copyBean(new Role(), request);
         // 校验名称重复
@@ -239,11 +255,6 @@ public class RoleService {
             originDeptIds = getDeptIdsByRoleId(request.getId());
         }
 
-        List<String> originPermissionIds = null;
-        if (request.getPermissions() != null) {
-            originPermissionIds = getPermissionIds(List.of(role.getId())).stream().toList();
-        }
-
         // 配置指定部门权限
         if (Strings.CS.equals(dataScope, RoleDataScope.DEPT_CUSTOM.name()) && request.getDeptIds() != null) {
             // 先删除
@@ -268,21 +279,10 @@ public class RoleService {
             originRoleLogDTO.setDeptIds(originDeptIds);
         }
 
-        if (request.getPermissions() != null) {
-            final Set<String> newPermissionIdSet = request.getPermissions().stream()
-                    .filter(p -> BooleanUtils.isTrue(p.getEnable()))
-                    .map(PermissionUpdateRequest::getId)
-                    .collect(Collectors.toSet());
-
-            final Set<String> originPermissionIdSet = originPermissionIds == null
-                    ? Collections.emptySet()
-                    : new HashSet<>(originPermissionIds);
-
-            if (!Objects.equals(newPermissionIdSet, originPermissionIdSet)) {
-                // 如果权限有变更，则记录权限
-                modifiedRoleLogDTO.setPermissions(new ArrayList<>(newPermissionIdSet));
-                originRoleLogDTO.setPermissions(new ArrayList<>(originPermissionIdSet));
-            }
+        if (request.getPermissions() != null && !newPermissionIds.equals(originPermissionIds)) {
+            // 如果权限有变更，则记录权限
+            modifiedRoleLogDTO.setPermissions(new ArrayList<>(newPermissionIds));
+            originRoleLogDTO.setPermissions(new ArrayList<>(originPermissionIds));
         }
 
         OperationLogContext.setContext(
@@ -478,6 +478,63 @@ public class RoleService {
                 .collect(Collectors.toSet());
     }
 
+    private Set<String> getEnabledPermissionIds(List<PermissionUpdateRequest> permissions) {
+        if (CollectionUtils.isEmpty(permissions)) {
+            return Set.of();
+        }
+        return permissions.stream()
+                .filter(permission -> BooleanUtils.isTrue(permission.getEnable()))
+                .map(PermissionUpdateRequest::getId)
+                .collect(Collectors.toSet());
+    }
+
+    private void checkGrantPermissions(Set<String> permissionIds, String operator, String orgId) {
+        if (permissionIds.isEmpty()) {
+            return;
+        }
+        if (StringUtils.isAnyBlank(operator, orgId)
+                || (!Strings.CS.equals(InternalUser.ADMIN.getValue(), operator)
+                        && !getPermissionIds(getOrganizationRoleIds(operator, orgId)).containsAll(permissionIds))) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+    }
+
+    public void checkRoleAssignment(List<String> roleIds, String operator, String orgId) {
+        if (CollectionUtils.isEmpty(roleIds)) {
+            return;
+        }
+        if (StringUtils.isAnyBlank(operator, orgId)) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+        List<Role> roles = getByIds(roleIds);
+        Set<String> foundRoleIds = roles.stream().map(Role::getId).collect(Collectors.toSet());
+        if (!foundRoleIds.equals(new HashSet<>(roleIds))
+                || roles.stream().anyMatch(role -> !Strings.CS.equals(role.getOrganizationId(), orgId))) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+        if (Strings.CS.equals(InternalUser.ADMIN.getValue(), operator)) {
+            return;
+        }
+        List<String> operatorRoleIds = getOrganizationRoleIds(operator, orgId);
+        String adminRoleId = InternalRole.ORG_ADMIN.getValue();
+        if ((roleIds.contains(adminRoleId) && !operatorRoleIds.contains(adminRoleId))
+                || !getPermissionIds(operatorRoleIds).containsAll(getPermissionIds(roleIds))) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+    }
+
+    private List<String> getOrganizationRoleIds(String userId, String orgId) {
+        return getOrganizationRoles(userId, orgId).stream()
+                .map(Role::getId)
+                .toList();
+    }
+
+    private List<Role> getOrganizationRoles(String userId, String orgId) {
+        return getByIds(getRoleIdsByUserId(userId)).stream()
+                .filter(role -> Strings.CS.equals(role.getOrganizationId(), orgId))
+                .toList();
+    }
+
     public List<RolePermission> getPermissions(List<String> roleIds) {
         if (CollectionUtils.isEmpty(roleIds)) {
             return List.of();
@@ -506,7 +563,7 @@ public class RoleService {
     /**
      * 更新单个用户组的配置项
      */
-    public void updatePermissionSetting(List<PermissionUpdateRequest> permissions, String roleId) {
+    private void updatePermissionSetting(List<PermissionUpdateRequest> permissions, String roleId) {
         if (permissions == null) {
             return;
         }
@@ -542,13 +599,7 @@ public class RoleService {
     }
 
     public List<RoleDataScopeDTO> getRoleOptions(String userId, String orgId) {
-        List<String> roleIds = getRoleIdsByUserId(userId);
-        if (CollectionUtils.isEmpty(roleIds)) {
-            return List.of();
-        }
-        List<Role> roles = getByIds(roleIds);
-        return roles.stream()
-                .filter(role -> Strings.CS.equals(role.getOrganizationId(), orgId))
+        return getOrganizationRoles(userId, orgId).stream()
                 .map(role -> {
                     role = translateInternalRole(role);
                     return BeanUtils.copyBean(new RoleDataScopeDTO(), role);

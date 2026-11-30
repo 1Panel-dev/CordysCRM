@@ -76,6 +76,7 @@ import org.apache.ibatis.session.SqlSessionFactory;
 import org.mybatis.spring.SqlSessionUtils;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -258,6 +259,7 @@ public class OrganizationUserService {
      */
     @OperationLog(module = LogModule.SYSTEM_ORGANIZATION, type = LogType.ADD, operator = "{#operatorId}")
     public UserResponse addUser(UserAddRequest request, String organizationId, String operatorId) {
+        roleService.checkRoleAssignment(request.getRoleIds(), operatorId, organizationId);
         String id = IDGenerator.nextStr();
         //邮箱和手机号唯一性校验
         checkEmailAndPhone(request.getEmail(), request.getPhone(), id);
@@ -371,8 +373,12 @@ public class OrganizationUserService {
      * 更新用户
      */
     @OperationLog(module = LogModule.SYSTEM_ORGANIZATION, type = LogType.UPDATE, operator = "{#operatorId}")
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void updateUser(UserUpdateRequest request, String operatorId, String orgId) {
         UserResponse oldUser = getUserDetail(request.getId());
+        if (!Strings.CS.equals(oldUser.getOrganizationId(), orgId)) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
         //邮箱和手机号唯一性校验
         checkEmailAndPhone(request.getEmail(), request.getPhone(), oldUser.getUserId());
         //update user info
@@ -399,9 +405,23 @@ public class OrganizationUserService {
      * 更新用户角色
      */
     private void updateUserRole(List<String> roleIds, UserResponse oldUser, String operatorId, String orgId) {
-        Optional.ofNullable(roleIds).ifPresent(ids -> extUserRoleMapper.deleteUserRoleByUserId(oldUser.getUserId()));
-        if (CollectionUtils.isNotEmpty(roleIds)) {
-            addUserRole(roleIds, oldUser.getUserId(), operatorId);
+        if (roleIds != null) {
+            // 员工记录已锁定，只写入当前组织下真正新增或移除的角色。
+            Set<String> currentRoleIds = extUserMapper.getUserRole(List.of(oldUser.getUserId()), orgId).stream()
+                    .map(UserRoleConvert::getIdAsString)
+                    .collect(Collectors.toSet());
+            List<String> addedRoleIds = roleIds.stream()
+                    .filter(roleId -> !currentRoleIds.contains(roleId))
+                    .distinct()
+                    .toList();
+            roleService.checkRoleAssignment(addedRoleIds, operatorId, orgId);
+            List<String> removedRoleIds = currentRoleIds.stream()
+                    .filter(roleId -> !roleIds.contains(roleId))
+                    .toList();
+            if (!removedRoleIds.isEmpty()) {
+                extUserRoleMapper.deleteUserRoleByUserIdAndRoleIds(oldUser.getUserId(), orgId, removedRoleIds);
+            }
+            addUserRole(addedRoleIds, oldUser.getUserId(), operatorId);
         }
         permissionCache.clearCache(oldUser.getUserId(), orgId);
     }
