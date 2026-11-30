@@ -17,6 +17,7 @@ import cn.cordys.crm.approval.domain.ApprovalTask;
 import cn.cordys.crm.approval.dto.StatusPermissionDTO;
 import cn.cordys.crm.approval.dto.response.StatusPermissionSettingResponse;
 import cn.cordys.crm.approval.mapper.ExtApprovalCommentMapper;
+import cn.cordys.crm.approval.mapper.ExtApprovalInstanceMapper;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
 import cn.cordys.crm.clue.domain.Clue;
 import cn.cordys.crm.clue.dto.request.ClueTransitionCustomerRequest;
@@ -697,24 +698,8 @@ class ResourcePermissionServiceTest {
     @ParameterizedTest
     @ValueSource(strings = { "role", "scope", "status" })
     void approvalTaskCannotReplaceClueConversionPermission(String deniedReason) {
-        @SuppressWarnings("unchecked")
-        BaseMapper<ApprovalTask> taskMapper = mock(BaseMapper.class);
-        @SuppressWarnings("unchecked")
-        BaseMapper<ApprovalInstance> instanceMapper = mock(BaseMapper.class);
-        ApprovalTask task = new ApprovalTask();
-        task.setApproverId("sales");
-        task.setInstanceId("instance-id");
-        task.setNodeId("node-id");
-        task.setStatus(ApprovalStatus.APPROVING.name());
-        task.setType(ApprovalTaskType.NL.name());
-        ApprovalInstance instance = new ApprovalInstance();
-        instance.setResourceId(clue.getId());
-        instance.setApprovalStatus(ApprovalStatus.APPROVING.name());
-        instance.setCurrentNodeId("node-id");
-        when(taskMapper.selectByPrimaryKey("task-id")).thenReturn(task);
-        when(instanceMapper.selectByPrimaryKey("instance-id")).thenReturn(instance);
-        ReflectionTestUtils.setField(service, "approvalTaskMapper", taskMapper);
-        ReflectionTestUtils.setField(service, "approvalInstanceMapper", instanceMapper);
+        ApprovalTask task = pendingTask("task-id");
+        bindApprovalTask(task, pendingInstance(task));
         if ("scope".equals(deniedReason)) {
             clue.setOwner("other-sales");
         } else if ("status".equals(deniedReason)) {
@@ -729,9 +714,7 @@ class ResourcePermissionServiceTest {
             when(approvals.getStatusPermissionsByFormType(FormKeyConstants.CLUE, "org")).thenReturn(setting);
             ReflectionTestUtils.setField(service, "approvalFlowService", approvals);
         }
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addHeader("Approval-Task-Id", "task-id");
-        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        withApprovalTaskHeader(task.getId());
         try (MockedStatic<PermissionUtils> roles = mockPermissions()) {
             roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.CUSTOMER_MANAGEMENT_ADD))
                     .thenReturn(true);
@@ -747,7 +730,41 @@ class ResourcePermissionServiceTest {
     }
 
     @Test
-    void completedApprovalTaskCannotGrantResourcePermission() {
+    void onlyCurrentPendingTaskAuthorizesApprovalEdit() {
+        ApprovalTask task = pendingTask("task-id");
+        ApprovalInstance instance = pendingInstance(task);
+        bindApprovalTask(task, instance);
+        withApprovalTaskHeader(task.getId());
+
+        try (MockedStatic<PermissionUtils> ignored = mockPermissions()) {
+            Runnable edit = () -> service.checkResourcePermission(PermissionConstants.CLUE_MANAGEMENT_UPDATE,
+                    clue.getId(), FormKeyConstants.CLUE, "sales", "org");
+            assertDoesNotThrow(edit::run);
+            assertTrue(service.canEditDuringApproval(task.getId(), clue.getId(), FormKeyConstants.CLUE,
+                    "sales", "org", true));
+            assertFalse(service.canEditDuringApproval(task.getId(), clue.getId(), FormKeyConstants.CUSTOMER,
+                    "sales", "org", true));
+            assertFalse(service.canEditDuringApproval(task.getId(), clue.getId(), FormKeyConstants.CLUE,
+                    "sales", "other-org", true));
+
+            task.setNodeRound(0);
+            assertThrows(GenericException.class, edit::run);
+            task.setNodeRound(1);
+            task.setType(ApprovalTaskType.CC.name());
+            assertThrows(GenericException.class, edit::run);
+            task.setType(ApprovalTaskType.NL.name());
+            task.setStatus(ApprovalStatus.APPROVED.name());
+            assertThrows(GenericException.class, edit::run);
+            task.setStatus(ApprovalStatus.APPROVING.name());
+            instance.setApprovalStatus(ApprovalStatus.APPROVED.name());
+            assertThrows(GenericException.class, edit::run);
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
+    @Test
+    void approvalHistoryStillGrantsReadPermission() {
         ApprovalTask task = pendingTask("task-id");
         ApprovalInstance instance = pendingInstance(task);
         bindApprovalTask(task, instance);
@@ -762,7 +779,7 @@ class ResourcePermissionServiceTest {
             assertTrue(service.hasApprovalTaskPermission(clue.getId(), "sales"));
             assertDoesNotThrow(check::run);
 
-            // 已处理的待办 ID 不能再用于放权
+            // 已处理的待办仍可用于查看审批历史关联的业务数据
             task.setStatus(ApprovalStatus.APPROVED.name());
             assertTrue(service.hasApprovalTaskPermission(clue.getId(), "sales"));
             assertDoesNotThrow(check::run);
@@ -971,6 +988,7 @@ class ResourcePermissionServiceTest {
         task.setApproverId("sales");
         task.setInstanceId("instance-id");
         task.setNodeId("node-id");
+        task.setNodeRound(1);
         task.setStatus(ApprovalStatus.APPROVING.name());
         task.setType(ApprovalTaskType.NL.name());
         return task;
@@ -979,6 +997,7 @@ class ResourcePermissionServiceTest {
     private ApprovalInstance pendingInstance(ApprovalTask task) {
         ApprovalInstance instance = new ApprovalInstance();
         instance.setId(task.getInstanceId());
+        instance.setType(FormKeyConstants.CLUE);
         instance.setResourceId(clue.getId());
         instance.setApprovalStatus(ApprovalStatus.APPROVING.name());
         instance.setCurrentNodeId(task.getNodeId());
@@ -994,6 +1013,11 @@ class ResourcePermissionServiceTest {
         when(instanceMapper.selectByPrimaryKey(instance.getId())).thenReturn(instance);
         ReflectionTestUtils.setField(service, "approvalTaskMapper", taskMapper);
         ReflectionTestUtils.setField(service, "approvalInstanceMapper", instanceMapper);
+        ExtApprovalInstanceMapper instances = mock(ExtApprovalInstanceMapper.class);
+        when(instances.selectByTaskId(task.getId(), "org")).thenReturn(instance);
+        when(instances.selectByTaskIdForUpdate(task.getId(), "org")).thenReturn(instance);
+        when(instances.getNodeRound(instance.getId(), task.getNodeId())).thenReturn(task.getNodeRound());
+        ReflectionTestUtils.setField(service, "extApprovalInstanceMapper", instances);
     }
 
     private void withApprovalTaskHeader(String taskId) {

@@ -30,8 +30,8 @@ import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.approval.annotation.HitApproval;
+import cn.cordys.crm.approval.aspect.HitApprovalAspect;
 import cn.cordys.crm.approval.constants.ApprovalFormTypeEnum;
-import cn.cordys.crm.approval.constants.ApprovalResourceUpdateType;
 import cn.cordys.crm.approval.constants.ApprovalState;
 import cn.cordys.crm.approval.constants.ApprovalStatus;
 import cn.cordys.crm.approval.constants.ExecuteTimingEnum;
@@ -875,7 +875,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
      * @return 更新后的报价单实体
      */
     @OperationLog(module = LogModule.OPPORTUNITY_QUOTATION, type = LogType.UPDATE, resourceName = "{#request.name}", operator = "{#userId}")
-    @HitApproval(formKey = FormKey.QUOTATION, executeType = ExecuteTimingEnum.UPDATE, resourceId = "{#request.id}", updateType = "{#request.updateType}", operatorId = "{#userId}", comment = "{#request.comment}")
+    @HitApproval(formKey = FormKey.QUOTATION, executeType = ExecuteTimingEnum.UPDATE, resourceId = "{#request.id}", operatorId = "{#userId}", comment = "{#request.comment}")
     public OpportunityQuotation update(OpportunityQuotationEditRequest request, String userId, String orgId) {
         String id = request.getId();
         List<BaseModuleFieldValue> moduleFields = request.getModuleFields() == null ? new ArrayList<>()
@@ -1469,7 +1469,6 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
         OpportunityQuotationEditRequest snapshotReq = BeanUtils.copyBean(new OpportunityQuotationEditRequest(),
                 quotation);
         snapshotReq.setAmount(quotation.getAmount() != null ? quotation.getAmount().toString() : null);
-        snapshotReq.setUpdateType(ApprovalResourceUpdateType.APPROVAL.getValue());
         ModuleFormConfigDTO quotationFormConfig = getFormConfig(quotation.getOrganizationId());
         snapshotReq.setModuleFormConfigDTO(quotationFormConfig);
         // 获取模块字段
@@ -1485,7 +1484,8 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
             if (request == null) {
                 return;
             }
-            CommonBeanFactory.getBean(OpportunityQuotationService.class).update(request, userId, orgId);
+            HitApprovalAspect.executeSnapshotRevert(() ->
+                    CommonBeanFactory.getBean(OpportunityQuotationService.class).update(request, userId, orgId));
         } catch (Exception e) {
             log.error("审批回退还原业务数据失败, resourceId:{}", resourceId, e);
         }

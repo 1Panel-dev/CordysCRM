@@ -39,8 +39,8 @@ import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.approval.annotation.HitApproval;
+import cn.cordys.crm.approval.aspect.HitApprovalAspect;
 import cn.cordys.crm.approval.constants.ApprovalFormTypeEnum;
-import cn.cordys.crm.approval.constants.ApprovalResourceUpdateType;
 import cn.cordys.crm.approval.constants.ApprovalStatus;
 import cn.cordys.crm.approval.constants.ExecuteTimingEnum;
 import cn.cordys.crm.approval.dto.ResourceApprovalFieldUpdateParam;
@@ -434,7 +434,7 @@ public class ContractService implements ApprovalResourceHandler {
      * 编辑合同
      */
     @OperationLog(module = LogModule.CONTRACT_INDEX, type = LogType.UPDATE, resourceId = "{#request.id}")
-    @HitApproval(formKey = FormKey.CONTRACT, executeType = ExecuteTimingEnum.UPDATE, resourceId = "{#request.id}", updateType = "{#request.updateType}", operatorId = "{#userId}", comment = "{#request.comment}")
+    @HitApproval(formKey = FormKey.CONTRACT, executeType = ExecuteTimingEnum.UPDATE, resourceId = "{#request.id}", operatorId = "{#userId}", comment = "{#request.comment}")
     public Contract update(ContractUpdateRequest request, String userId, String orgId) {
         Contract oldContract = contractMapper.selectByPrimaryKey(request.getId());
         List<BaseModuleFieldValue> moduleFields = request.getModuleFields() == null ? new ArrayList<>()
@@ -955,7 +955,6 @@ public class ContractService implements ApprovalResourceHandler {
         ContractApprovalSnapshotRequest snapshotReq = BeanUtils.copyBean(new ContractApprovalSnapshotRequest(),
                 contract);
         snapshotReq.setAmount(contract.getAmount() != null ? contract.getAmount().toString() : null);
-        snapshotReq.setUpdateType(ApprovalResourceUpdateType.APPROVAL.getValue());
         ModuleFormConfigDTO contractFormConfig = getFormConfig(contract.getOrganizationId());
         snapshotReq.setModuleFormConfigDTO(contractFormConfig);
         // 获取模块字段
@@ -977,7 +976,8 @@ public class ContractService implements ApprovalResourceHandler {
                 snapshotFields.stream()
                         .map(field -> new BaseModuleFieldValue(field.getFieldId(), field.getFieldValue()))
                         .toList());
-        CommonBeanFactory.getBean(ContractService.class).update(request, userId, orgId);
+        HitApprovalAspect.executeSnapshotRevert(() ->
+                CommonBeanFactory.getBean(ContractService.class).update(request, userId, orgId));
         // 阶段变更不走编辑接口, 需按快照单独回退
         revertStage(request, userId);
     }

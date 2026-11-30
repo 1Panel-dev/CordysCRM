@@ -97,8 +97,8 @@ public class CustomFormDataController {
     @Operation(summary = "更新表单数据")
     @CsPermission(PermissionConstants.CUSTOM_FORM_READ)
     public CustomFormData update(@Validated @RequestBody CustomFormDataUpdateRequest request) {
-        return customFormDataService.update(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId(),
-                true);
+        return customFormDataService.updateFromRequest(request, SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId());
     }
 
     @GetMapping("/delete/{id}")

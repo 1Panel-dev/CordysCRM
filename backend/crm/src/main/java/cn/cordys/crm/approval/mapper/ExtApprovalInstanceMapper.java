@@ -14,6 +14,8 @@ public interface ExtApprovalInstanceMapper {
     boolean existsApprovingResource(@Param("sourceTable") String sourceTable, @Param("formKey") String formKey,
             @Param("organizationId") String organizationId, @Param("poolId") String poolId);
 
+    ApprovalInstance selectByTaskId(@Param("taskId") String taskId, @Param("organizationId") String organizationId);
+
     /**
      * 根据任务锁定所属实例，使同一实例的审批推进按顺序执行。
      */

@@ -127,12 +127,12 @@ class ContractAttachmentSnapshotTest {
     }
 
     @Test
-    void restoreNormalizesTrustedSnapshotBeforeUpdatingContract() {
+    void restoreNormalizesLegacySnapshotBeforeUpdatingContract() {
         ContractService updater = mock(ContractService.class);
-        ContractApprovalSnapshotRequest snapshot = new ContractApprovalSnapshotRequest();
-        snapshot.setId("contract-1");
-        snapshot.setUpdateType("approval");
-        snapshot.setModuleFields(List.of(new BaseModuleFieldValue("files", List.of("file-stale", "file-kept"))));
+        String legacySnapshot = """
+                {"id":"contract-1","updateType":"approval",
+                 "moduleFields":[{"fieldId":"files","fieldValue":["file-stale","file-kept"]}]}
+                """;
         doAnswer(invocation -> {
             List<BaseModuleFieldValue> values = invocation.getArgument(2);
             List<BaseModuleFieldValue> originals = invocation.getArgument(3);
@@ -144,7 +144,7 @@ class ContractAttachmentSnapshotTest {
         try (MockedStatic<CommonBeanFactory> beans = mockStatic(CommonBeanFactory.class)) {
             beans.when(() -> CommonBeanFactory.getBean(ContractService.class)).thenReturn(updater);
 
-            service.revertToSnapshot("contract-1", "user-1", "org-1", JSON.toJSONString(snapshot));
+            service.revertToSnapshot("contract-1", "user-1", "org-1", legacySnapshot);
         }
 
         ArgumentCaptor<ContractUpdateRequest> restored = ArgumentCaptor.forClass(ContractUpdateRequest.class);
@@ -152,7 +152,6 @@ class ContractAttachmentSnapshotTest {
         order.verify(fields).normalizeAttachmentReferences(eq("org-1"), eq("contract-1"), anyList(), anyList());
         order.verify(updater).update(restored.capture(), eq("user-1"), eq("org-1"));
         assertEquals("contract-1", restored.getValue().getId());
-        assertEquals("approval", restored.getValue().getUpdateType());
         assertEquals(List.of("file-kept"), restored.getValue().getModuleFields().getFirst().getFieldValue());
     }
 

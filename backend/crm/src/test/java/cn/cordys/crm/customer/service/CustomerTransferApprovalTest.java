@@ -8,7 +8,6 @@ import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.approval.constants.ApprovalFormTypeEnum;
-import cn.cordys.crm.approval.constants.ApprovalResourceUpdateType;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
 import cn.cordys.crm.approval.service.ApprovalResourceService;
 import cn.cordys.crm.customer.domain.Customer;
@@ -256,7 +255,6 @@ class CustomerTransferApprovalTest {
         snapshot.setId("customer-1");
         snapshot.setOwner("old-owner");
         snapshot.setCollectionTime(1_000L);
-        snapshot.setUpdateType(ApprovalResourceUpdateType.APPROVAL.getValue());
 
         try (MockedStatic<CommonBeanFactory> beanFactory = mockStatic(CommonBeanFactory.class)) {
             beanFactory.when(() -> CommonBeanFactory.getBean(CustomerService.class)).thenReturn(service);
@@ -278,7 +276,6 @@ class CustomerTransferApprovalTest {
         snapshot.setId("customer-1");
         snapshot.setOwner("old-owner");
         snapshot.setCollectionTime(1_000L);
-        snapshot.setUpdateType(ApprovalResourceUpdateType.APPROVAL.getValue());
 
         try (MockedStatic<CommonBeanFactory> beanFactory = mockStatic(CommonBeanFactory.class)) {
             beanFactory.when(() -> CommonBeanFactory.getBean(CustomerService.class)).thenReturn(service);
@@ -317,7 +314,6 @@ class CustomerTransferApprovalTest {
         snapshot.setId("customer-1");
         snapshot.setOwner("old-owner");
         snapshot.setContactIds(List.of("contact-1", "contact-2"));
-        snapshot.setUpdateType(ApprovalResourceUpdateType.APPROVAL.getValue());
 
         runRevert(snapshot);
 
@@ -337,7 +333,6 @@ class CustomerTransferApprovalTest {
         snapshot.setOwner("old-owner");
         // 空集合是有效信息: 这次改派没有牵连任何联系人
         snapshot.setContactIds(List.of());
-        snapshot.setUpdateType(ApprovalResourceUpdateType.APPROVAL.getValue());
 
         runRevert(snapshot);
 
@@ -355,7 +350,6 @@ class CustomerTransferApprovalTest {
         snapshot.setId("customer-1");
         snapshot.setOwner("old-owner");
         // 升级前落库的旧快照没有 contactIds
-        snapshot.setUpdateType(ApprovalResourceUpdateType.APPROVAL.getValue());
 
         runRevert(snapshot);
 
@@ -374,7 +368,6 @@ class CustomerTransferApprovalTest {
         snapshot.setId("customer-1");
         snapshot.setOwner("old-owner");
         snapshot.setCollectionTime(1_000L);
-        snapshot.setUpdateType(ApprovalResourceUpdateType.APPROVAL.getValue());
 
         runRevert(snapshot);
 

@@ -42,8 +42,8 @@ import cn.cordys.common.util.Translator;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.approval.annotation.HitApproval;
+import cn.cordys.crm.approval.aspect.HitApprovalAspect;
 import cn.cordys.crm.approval.constants.ApprovalFormTypeEnum;
-import cn.cordys.crm.approval.constants.ApprovalResourceUpdateType;
 import cn.cordys.crm.approval.constants.ApprovalStatus;
 import cn.cordys.crm.approval.constants.ExecuteTimingEnum;
 import cn.cordys.crm.approval.dto.ResourceApprovalFieldUpdateParam;
@@ -619,13 +619,13 @@ public class CustomerService implements ApprovalResourceHandler {
     }
 
     @OperationLog(module = LogModule.CUSTOMER_INDEX, type = LogType.UPDATE, resourceId = "{#request.id}")
-    @HitApproval(formKey = FormKey.CUSTOMER, executeType = ExecuteTimingEnum.UPDATE, resourceId = "{#request.id}", updateType = "{#request.updateType}", operatorId = "{#userId}", comment = "{#request.comment}")
+    @HitApproval(formKey = FormKey.CUSTOMER, executeType = ExecuteTimingEnum.UPDATE, resourceId = "{#request.id}", operatorId = "{#userId}", comment = "{#request.comment}")
     public Customer update(CustomerUpdateRequest request, String userId, String orgId) {
         Customer originCustomer = customerMapper.selectByPrimaryKey(request.getId());
         // 审批回退是把客户还给原负责人, 不是一次新的分配, 不该受负责人容量限制;
         // 若在这里抛异常, 会被 revertToSnapshot 的 catch 吞掉, 业务数据会原地不动
         if (!Strings.CS.equals(originCustomer.getOwner(), request.getOwner())
-                && !isApprovalRevert(request.getUpdateType())) {
+                && !(request instanceof CustomerApprovalSnapshotRequest)) {
             poolCustomerService.validateCapacity(1, request.getOwner(), orgId);
         }
 
@@ -643,7 +643,7 @@ public class CustomerService implements ApprovalResourceHandler {
 
                 // 如果责任人有修改，则添加责任人历史
                 // 审批回退的负责人变更是回退动作本身, 不再记一条, 否则历史里会残留一次并未真正发生的负责人变更
-                if (!isApprovalRevert(request.getUpdateType())) {
+                if (!(request instanceof CustomerApprovalSnapshotRequest)) {
                     customerOwnerHistoryService.add(originCustomer, userId, false);
                 }
                 // 负责人变更单独发送转移通知：原负责人取 originCustomer、新负责人取 customer
@@ -863,19 +863,6 @@ public class CustomerService implements ApprovalResourceHandler {
     }
 
     /**
-     * 是否为审批驳回/撤回触发的回退更新
-     * <p>
-     * 回退复用的是编辑接口, 但语义是"把数据还原回去"而非一次新的编辑:
-     * 不该占用负责人容量, 也不该再产生一条负责人变更记录。
-     *
-     * @param updateType 更新类型
-     * @return true 表示这是回退
-     */
-    private boolean isApprovalRevert(String updateType) {
-        return ApprovalResourceUpdateType.APPROVAL.getValue().equals(updateType);
-    }
-
-    /**
      * 客户负责人变更时同步联系人负责人
      * <p>
      * 正常编辑/转移是把原负责人名下的联系人整批改派给新负责人, 按负责人反查即可;
@@ -887,7 +874,7 @@ public class CustomerService implements ApprovalResourceHandler {
      * @param orgId          组织ID
      */
     private void syncContactOwnerOnOwnerChange(CustomerUpdateRequest request, Customer originCustomer, String orgId) {
-        if (isApprovalRevert(request.getUpdateType()) && request instanceof CustomerApprovalSnapshotRequest snapshot
+        if (request instanceof CustomerApprovalSnapshotRequest snapshot
                 && snapshot.getContactIds() != null) {
             // 快照已经记下这次改派了谁(空集合表示一个都没有), 只按 id 还原; 空集合不生成 in () 这种非法 SQL
             if (CollectionUtils.isNotEmpty(snapshot.getContactIds())) {
@@ -1832,7 +1819,6 @@ public class CustomerService implements ApprovalResourceHandler {
         List<BaseModuleFieldValue> customerFields = customerFieldService.getModuleFieldValuesByResourceId(resourceId);
         CustomerApprovalSnapshotRequest snapshotReq = BeanUtils.copyBean(new CustomerApprovalSnapshotRequest(),
                 customer);
-        snapshotReq.setUpdateType(ApprovalResourceUpdateType.APPROVAL.getValue());
         // 负责人变更会把这批联系人整批改派, 回退要按 id 精确还原, 先记下当前挂在负责人名下的联系人
         snapshotReq.setContactIds(customerContactService.listOwnedContactIds(
                 customer.getId(), customer.getOwner(), customer.getOrganizationId()));
@@ -1850,7 +1836,8 @@ public class CustomerService implements ApprovalResourceHandler {
             if (request == null) {
                 return;
             }
-            CommonBeanFactory.getBean(CustomerService.class).update(request, userId, orgId);
+            HitApprovalAspect.executeSnapshotRevert(() ->
+                    CommonBeanFactory.getBean(CustomerService.class).update(request, userId, orgId));
             // 编辑回退的负责人变更分支会把领取时间重置为回退时间, 转移前的领取时间只能按快照单独还原
             revertTransfer(request);
             // 转移时 batchAdd 按转移前的负责人+领取时间写了一条变更记录, 回退要把它删掉,

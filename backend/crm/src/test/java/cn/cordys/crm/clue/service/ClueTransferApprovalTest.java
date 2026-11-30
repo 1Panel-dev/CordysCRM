@@ -8,7 +8,6 @@ import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.approval.constants.ApprovalFormTypeEnum;
-import cn.cordys.crm.approval.constants.ApprovalResourceUpdateType;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
 import cn.cordys.crm.approval.service.ApprovalResourceService;
 import cn.cordys.crm.clue.domain.Clue;
@@ -251,7 +250,6 @@ class ClueTransferApprovalTest {
         snapshot.setId("clue-1");
         snapshot.setOwner("old-owner");
         snapshot.setCollectionTime(1_000L);
-        snapshot.setUpdateType(ApprovalResourceUpdateType.APPROVAL.getValue());
 
         try (MockedStatic<CommonBeanFactory> beanFactory = mockStatic(CommonBeanFactory.class)) {
             beanFactory.when(() -> CommonBeanFactory.getBean(ClueService.class)).thenReturn(service);

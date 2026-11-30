@@ -42,8 +42,8 @@ import cn.cordys.common.util.Translator;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.approval.annotation.HitApproval;
+import cn.cordys.crm.approval.aspect.HitApprovalAspect;
 import cn.cordys.crm.approval.constants.ApprovalFormTypeEnum;
-import cn.cordys.crm.approval.constants.ApprovalResourceUpdateType;
 import cn.cordys.crm.approval.constants.ApprovalStatus;
 import cn.cordys.crm.approval.constants.ExecuteTimingEnum;
 import cn.cordys.crm.approval.dto.ResourceApprovalFieldUpdateParam;
@@ -567,14 +567,14 @@ public class ClueService implements ApprovalResourceHandler {
     }
 
     @OperationLog(module = LogModule.CLUE_INDEX, type = LogType.UPDATE, resourceId = "{#request.id}")
-    @HitApproval(formKey = FormKey.CLUE, executeType = ExecuteTimingEnum.UPDATE, resourceId = "{#request.id}", updateType = "{#request.updateType}", operatorId = "{#userId}", comment = "{#request.comment}")
+    @HitApproval(formKey = FormKey.CLUE, executeType = ExecuteTimingEnum.UPDATE, resourceId = "{#request.id}", operatorId = "{#userId}", comment = "{#request.comment}")
     public Clue update(ClueUpdateRequest request, String userId, String orgId) {
         productService.checkProductList(request.getProducts());
         Clue originClue = clueMapper.selectByPrimaryKey(request.getId());
         // 审批回退是把线索还给原负责人, 不是一次新的分配, 不该受负责人容量限制;
         // 若在这里抛异常, 会被 revertToSnapshot 的 catch 吞掉, 业务数据会原地不动
         if (!Strings.CS.equals(originClue.getOwner(), request.getOwner())
-                && !isApprovalRevert(request.getUpdateType())) {
+                && !(request instanceof ClueApprovalSnapshotRequest)) {
             poolClueService.validateCapacity(1, request.getOwner(), orgId);
         }
 
@@ -589,7 +589,7 @@ public class ClueService implements ApprovalResourceHandler {
             if (!Strings.CS.equals(request.getOwner(), originClue.getOwner())) {
                 // 如果责任人有修改，则添加责任人历史
                 // 审批回退的负责人变更是回退动作本身, 不再记一条, 否则历史里会残留一次并未真正发生的负责人变更
-                if (!isApprovalRevert(request.getUpdateType())) {
+                if (!(request instanceof ClueApprovalSnapshotRequest)) {
                     clueOwnerHistoryService.add(originClue, userId, false);
                 }
                 // 负责人变更单独发送转移通知：原负责人取 originCustomer、新负责人取 customer
@@ -953,19 +953,6 @@ public class ClueService implements ApprovalResourceHandler {
                 .skip(transferableClues.size() - (int) processCount)
                 .errorMessages(Translator.get("batch.operate.reason"))
                 .build();
-    }
-
-    /**
-     * 是否为审批驳回/撤回触发的回退更新
-     * <p>
-     * 回退复用的是编辑接口, 但语义是"把数据还原回去"而非一次新的编辑:
-     * 不该占用负责人容量, 也不该再产生一条负责人变更记录。
-     *
-     * @param updateType 更新类型
-     * @return true 表示这是回退
-     */
-    private boolean isApprovalRevert(String updateType) {
-        return ApprovalResourceUpdateType.APPROVAL.getValue().equals(updateType);
     }
 
     public void batchDelete(List<String> ids, String userId, String orgId) {
@@ -2066,7 +2053,6 @@ public class ClueService implements ApprovalResourceHandler {
         }
         List<BaseModuleFieldValue> clueFields = clueFieldService.getModuleFieldValuesByResourceId(resourceId);
         ClueApprovalSnapshotRequest snapshotReq = BeanUtils.copyBean(new ClueApprovalSnapshotRequest(), clue);
-        snapshotReq.setUpdateType(ApprovalResourceUpdateType.APPROVAL.getValue());
         ModuleFormConfigDTO clueFormConfig = getFormConfig(clue.getOrganizationId());
         // 获取模块字段
         moduleFormService.processBusinessFieldValues(snapshotReq, clueFields, clueFormConfig);
@@ -2080,7 +2066,8 @@ public class ClueService implements ApprovalResourceHandler {
             if (request == null) {
                 return;
             }
-            CommonBeanFactory.getBean(ClueService.class).update(request, userId, orgId);
+            HitApprovalAspect.executeSnapshotRevert(() ->
+                    CommonBeanFactory.getBean(ClueService.class).update(request, userId, orgId));
             // 阶段与领取时间不需要单独回退: 快照子类多出的这两个字段会被 update() 的 BeanUtils 拷贝带进实体,
             // 随 clueMapper.update() 一起写回。改动 update() 的字段拷贝方式时须留意这里。
             // 转移时 batchAdd 按转移前的负责人+领取时间写了一条变更记录, 回退要把它删掉,

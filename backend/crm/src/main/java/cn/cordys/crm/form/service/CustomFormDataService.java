@@ -37,7 +37,7 @@ import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.approval.annotation.HitApproval;
-import cn.cordys.crm.approval.constants.ApprovalResourceUpdateType;
+import cn.cordys.crm.approval.aspect.HitApprovalAspect;
 import cn.cordys.crm.approval.constants.ApprovalStatus;
 import cn.cordys.crm.approval.constants.ExecuteTimingEnum;
 import cn.cordys.crm.approval.dto.ResourceApprovalFieldUpdateParam;
@@ -664,8 +664,20 @@ public class CustomFormDataService implements ApprovalResourceHandler {
         }
     }
 
+    public CustomFormData updateFromRequest(CustomFormDataUpdateRequest request, String userId, String orgId) {
+        if (StringUtils.isBlank(request.getCustomFormId())) {
+            CustomFormData data = customFormDataMapper.selectByPrimaryKey(request.getId());
+            if (data == null) {
+                throw new GenericException(CrmHttpResultCode.NOT_FOUND);
+            }
+            checkCurrentOrganization(data, orgId);
+            request.setCustomFormId(data.getCustomFormId());
+        }
+        return CommonBeanFactory.getBean(CustomFormDataService.class).update(request, userId, orgId, true);
+    }
+
     @OperationLog(module = LogModule.CUSTOM_FORM_DATA, type = LogType.UPDATE, resourceId = "{#request.id}")
-    @HitApproval(formKeyExpr = "{#request.customFormId}", executeType = ExecuteTimingEnum.UPDATE, resourceId = "{#request.id}", updateType = "{#request.updateType}", operatorId = "{#userId}", comment = "{#request.comment}")
+    @HitApproval(formKeyExpr = "{#request.customFormId}", executeType = ExecuteTimingEnum.UPDATE, resourceId = "{#request.id}", operatorId = "{#userId}", comment = "{#request.comment}")
     public CustomFormData update(CustomFormDataUpdateRequest request, String userId, String orgId,
             boolean checkPermission) {
         CustomFormData originData = customFormDataMapper.selectByPrimaryKey(request.getId());
@@ -923,7 +935,6 @@ public class CustomFormDataService implements ApprovalResourceHandler {
                 customFormData.getCustomFormId(),
                 () -> customFormDataFieldService.getModuleFieldValuesByResourceId(resourceId));
         CustomFormDataUpdateRequest snapshotReq = BeanUtils.copyBean(new CustomFormDataUpdateRequest(), customFormData);
-        snapshotReq.setUpdateType(ApprovalResourceUpdateType.APPROVAL.getValue());
         snapshotReq.setCustomFormId(customFormData.getCustomFormId());
         snapshotReq.setModuleFields(customFormDataFields);
         return JSON.toJSONString(snapshotReq);
@@ -939,7 +950,8 @@ public class CustomFormDataService implements ApprovalResourceHandler {
             if (request == null) {
                 return;
             }
-            CommonBeanFactory.getBean(CustomFormDataService.class).update(request, userId, orgId, false);
+            HitApprovalAspect.executeSnapshotRevert(() ->
+                    CommonBeanFactory.getBean(CustomFormDataService.class).update(request, userId, orgId, false));
         } catch (Exception e) {
             log.error("审批回退还原业务数据失败, resourceId:{}", resourceId, e);
             throw e;

@@ -5,9 +5,11 @@ import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.crm.approval.constants.ApprovalStatus;
+import cn.cordys.crm.approval.constants.ApprovalTaskType;
 import cn.cordys.crm.approval.domain.ApprovalInstance;
 import cn.cordys.crm.approval.domain.ApprovalTask;
 import cn.cordys.crm.approval.mapper.ExtApprovalCommentMapper;
+import cn.cordys.crm.approval.mapper.ExtApprovalInstanceMapper;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
 import cn.cordys.mybatis.BaseMapper;
 import jakarta.annotation.PostConstruct;
@@ -22,6 +24,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 资源权限校验服务
@@ -41,6 +44,8 @@ public class ResourcePermissionService {
     private BaseMapper<ApprovalTask> approvalTaskMapper;
     @Resource
     private BaseMapper<ApprovalInstance> approvalInstanceMapper;
+    @Resource
+    private ExtApprovalInstanceMapper extApprovalInstanceMapper;
     @Resource(name = "extApprovalCommentMapper")
     private ExtApprovalCommentMapper extApprovalCommentMapper;
 
@@ -95,8 +100,11 @@ public class ResourcePermissionService {
         // 从HTTP请求中获取待办任务ID
         String approvalTaskId = resolveApprovalTaskId();
         if (StringUtils.isNotBlank(approvalTaskId)) {
-            // 只有当前用户处理中(待审批)的任务才能作为权限来源, 已完成/已失效的任务不得继续放权
-            if (!isTaskOwner(approvalTaskId, resourceId, userId)) {
+            // 历史任务仍可查看业务数据，编辑必须是当前处理中且匹配该资源的待办。
+            boolean allowed = permission != null && permission.endsWith(":UPDATE")
+                    ? canEditDuringApproval(approvalTaskId, resourceId, formType, userId, orgId, false)
+                    : isTaskOwner(approvalTaskId, resourceId, userId);
+            if (!allowed) {
                 throw new GenericException(CrmHttpResultCode.FORBIDDEN);
             }
             // 审批待办只能替代审批过程中查看、编辑资源的权限;
@@ -263,6 +271,28 @@ public class ResourcePermissionService {
         return true;
     }
 
+    public boolean canEditDuringApproval(String taskId, String resourceId, String formType, String userId,
+            String orgId, boolean lockInstance) {
+        if (StringUtils.isAnyBlank(taskId, resourceId, formType, userId, orgId)) {
+            return false;
+        }
+        ApprovalInstance instance = lockInstance
+                ? extApprovalInstanceMapper.selectByTaskIdForUpdate(taskId, orgId)
+                : extApprovalInstanceMapper.selectByTaskId(taskId, orgId);
+        if (instance == null || !resourceId.equals(instance.getResourceId()) || !formType.equals(instance.getType())
+                || !ApprovalStatus.APPROVING.name().equals(instance.getApprovalStatus())) {
+            return false;
+        }
+        ApprovalTask task = approvalTaskMapper.selectByPrimaryKey(taskId);
+        return task != null && userId.equals(task.getApproverId()) && instance.getId().equals(task.getInstanceId())
+                && ApprovalStatus.APPROVING.name().equals(task.getStatus())
+                && !ApprovalTaskType.CC.name().equals(task.getType())
+                && StringUtils.isNotBlank(task.getNodeId()) && task.getNodeId().equals(instance.getCurrentNodeId())
+                && task.getNodeRound() != null && task.getNodeRound() >= 0
+                && Objects.equals(task.getNodeRound(),
+                        extApprovalInstanceMapper.getNodeRound(task.getInstanceId(), task.getNodeId()));
+    }
+
     /**
      * 审批待办可以替代的资源权限：查看(READ)与编辑(UPDATE)。
      * 其他操作(删除、转移、回收等)不能凭待办 ID 跳过正常的权限校验。
@@ -273,9 +303,9 @@ public class ResourcePermissionService {
 
     /**
      * 从HTTP请求中提取待办任务ID
-     * 优先从请求头 X-Pending-Task-Id 获取，其次从查询参数 pendingTaskId 获取
+     * 优先从请求头 Approval-Task-Id 获取，其次从查询参数 approvalTaskId 获取
      */
-    private String resolveApprovalTaskId() {
+    public static String resolveApprovalTaskId() {
         ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
         if (attributes == null) {
             return null;
