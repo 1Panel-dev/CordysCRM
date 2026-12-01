@@ -60,6 +60,7 @@ export type CrmDataTableColumn<T = any> = (
 
 export type CrmTableProps<T> = Omit<DataTableProps, 'columns'> & {
   'columns': CrmDataTableColumn[];
+  'hiddenColumnKeys'?: string[]; // 仅运行时隐藏，不影响表头配置缓存
   'tableKey'?: TableKeyEnum | string; // 表格key, 用于存储表格列配置,pageSize等
   'tableRowKey'?: string; // 表格行的key
   'data': CrmTableDataItem<T>[];

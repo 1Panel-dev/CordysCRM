@@ -23,6 +23,7 @@
             v-if="attrs.showSetting && props.actionConfig"
             :table-key="realTableKey"
             :disabled="!!notShowTable"
+            :hidden-column-keys="props.hiddenColumnKeys"
             :no-pagination="props.noPagination"
             @change-columns-setting="changeColumnsSetting"
           />
@@ -59,6 +60,7 @@
         <ColumnSetting
           v-if="attrs.showSetting && !props.actionConfig"
           :table-key="realTableKey"
+          :hidden-column-keys="props.hiddenColumnKeys"
           :no-pagination="props.noPagination"
           :disabled="!!notShowTable"
           @change-columns-setting="changeColumnsSetting"
@@ -214,6 +216,7 @@
     fullscreenTargetRef?: HTMLElement | null;
     class?: string; // 自定义样式类
     childrenKey?: string; // 子节点字段名
+    hiddenColumnKeys?: string[]; // 仅运行时隐藏，不影响表头配置缓存
     noPagination?: boolean; // 不使用分页功能
     tableKey?: TableKeyEnum | string;
   }>();
@@ -427,6 +430,8 @@
         width: storedWidths.get(String(column.key)) ?? column.width,
       }));
     }
+    const hiddenColumnKeys = new Set(props.hiddenColumnKeys);
+    columns = columns.filter((column) => !hiddenColumnKeys.has(String(column.key)));
 
     currentColumns.value = columns.map((column) => {
       const defaultRender = (row: Record<string, any>) =>
@@ -657,6 +662,12 @@
       initPaginationType();
     },
     { deep: true, immediate: true }
+  );
+
+  watch(
+    () => props.hiddenColumnKeys,
+    () => initColumn(),
+    { deep: true }
   );
 
   onMounted(() => window.addEventListener('mouseup', saveResizedColumnWidths));

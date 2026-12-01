@@ -20,7 +20,7 @@ const customer: AppRouteRecordRaw = {
         locale: 'menu.customer',
         depth: 1,
         isCache: true,
-        permissions: ['CUSTOMER_MANAGEMENT:READ'],
+        permissions: ['CUSTOMER_MANAGEMENT:READ', 'CUSTOMER_MANAGEMENT_POOL:READ', 'CUSTOMER_MANAGEMENT_CONTACT:READ'],
       },
     },
     {
