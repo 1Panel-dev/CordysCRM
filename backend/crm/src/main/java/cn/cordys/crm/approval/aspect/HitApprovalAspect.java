@@ -25,6 +25,7 @@ import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
@@ -182,10 +183,8 @@ public class HitApprovalAspect {
                 }
                 try {
                     return joinPoint.proceed();
-                } catch (RuntimeException | Error e) {
-                    throw e;
                 } catch (Throwable e) {
-                    throw new UndeclaredThrowableException(e);
+                    return ExceptionUtils.wrapAndThrow(e);
                 }
             });
         } catch (UndeclaredThrowableException e) {

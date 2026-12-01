@@ -24,7 +24,6 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 /**
  * 资源权限校验服务
@@ -281,14 +280,17 @@ public class ResourcePermissionService {
             return false;
         }
         ApprovalTask task = approvalTaskMapper.selectByPrimaryKey(taskId);
-        return task != null && userId.equals(task.getApproverId()) && instance.getId().equals(task.getInstanceId())
-                && ApprovalStatus.APPROVING.name().equals(task.getStatus())
-                && !ApprovalTaskType.CC.name().equals(task.getType())
-                && StringUtils.isBlank(task.getAction())
-                && StringUtils.isNotBlank(task.getNodeId()) && task.getNodeId().equals(instance.getCurrentNodeId())
-                && task.getNodeRound() != null && task.getNodeRound() >= 0
-                && Objects.equals(task.getNodeRound(),
-                        extApprovalInstanceMapper.getNodeRound(task.getInstanceId(), task.getNodeId()));
+        if (task == null || !userId.equals(task.getApproverId()) || !instance.getId().equals(task.getInstanceId())
+                || !ApprovalStatus.APPROVING.name().equals(task.getStatus())
+                || ApprovalTaskType.CC.name().equals(task.getType()) || StringUtils.isNotBlank(task.getAction())) {
+            return false;
+        }
+
+        String nodeId = task.getNodeId();
+        Integer nodeRound = task.getNodeRound();
+        return StringUtils.isNotBlank(nodeId) && nodeId.equals(instance.getCurrentNodeId())
+                && nodeRound != null && nodeRound >= 0
+                && nodeRound.equals(extApprovalInstanceMapper.getNodeRound(instance.getId(), nodeId));
     }
 
     /**
