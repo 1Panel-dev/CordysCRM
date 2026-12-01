@@ -4,8 +4,8 @@
     resizable
     no-padding
     :width="1200"
+    :min-width="1200"
     :footer="false"
-    class="min-w-[1200px]"
     :title="t('settings.navbar.event')"
   >
     <div class="flex h-full flex-col bg-[var(--text-n9)] px-[16px] pt-[16px]">
