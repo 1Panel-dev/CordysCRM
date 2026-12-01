@@ -155,7 +155,7 @@ class FollowUpPlanJointFollowPermissionTest {
 
         GenericException exception = assertThrows(GenericException.class, () -> service.add(request, USER, ORG));
 
-        assertEquals(CrmHttpResultCode.FORBIDDEN, exception.getErrorCode());
+        assertEquals(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR, exception.getErrorCode());
         verifyNoInteractions(plans, fields, statistics);
     }
 
@@ -176,7 +176,26 @@ class FollowUpPlanJointFollowPermissionTest {
 
         GenericException exception = assertThrows(GenericException.class, () -> service.add(request, USER, ORG));
 
-        assertEquals(CrmHttpResultCode.FORBIDDEN, exception.getErrorCode());
+        assertEquals(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR, exception.getErrorCode());
+        verifyNoInteractions(plans, fields, statistics);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void creatingPlanRejectsMissingOrCrossOrganizationOpportunity(boolean exists) {
+        if (exists) {
+            Opportunity opportunity = new Opportunity();
+            opportunity.setOrganizationId("other-org");
+            when(opportunities.selectByPrimaryKey("opportunity-a")).thenReturn(opportunity);
+        }
+        FollowUpPlanAddRequest request = new FollowUpPlanAddRequest();
+        request.setType("CUSTOMER");
+        request.setCustomerId(CUSTOMER);
+        request.setOpportunityId("opportunity-a");
+
+        GenericException exception = assertThrows(GenericException.class, () -> service.add(request, USER, ORG));
+
+        assertEquals(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR, exception.getErrorCode());
         verifyNoInteractions(plans, fields, statistics);
     }
 
@@ -219,7 +238,7 @@ class FollowUpPlanJointFollowPermissionTest {
 
         GenericException exception = assertThrows(GenericException.class, () -> service.add(request, USER, ORG));
 
-        assertEquals(CrmHttpResultCode.FORBIDDEN, exception.getErrorCode());
+        assertEquals(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR, exception.getErrorCode());
         verifyNoInteractions(plans, fields, statistics);
     }
 
