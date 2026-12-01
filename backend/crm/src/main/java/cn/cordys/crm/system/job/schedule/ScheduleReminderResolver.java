@@ -197,27 +197,38 @@ public class ScheduleReminderResolver {
             }
             String formColumn = systemForm ? null : CUSTOM_FORM_ID_COLUMN;
             String formValue = systemForm ? null : formKey;
-            if (StringUtils.isBlank(moduleField.getInternalKey())) {
-                // 自定义日期字段：join <表>_field（自定义表单固定 custom_form_data_field）
+            // 内置列字段：internalKey 命中主表列（如合同 start_time/end_time）时直接查主表列
+            String column = StringUtils.isBlank(moduleField.getInternalKey())
+                    ? null : columnOfInternalKey(moduleField.getInternalKey());
+            if (column == null) {
+                // 无对应主表列：自定义日期字段，或已迁移到字段值表的内置字段（如计划回款时间 plan_end_time）。
+                // 值存于 <表>_field（自定义表单固定 custom_form_data_field），按 field_id 关联。
                 String fieldTable = systemForm ? mainTable + "_field" : CUSTOM_FORM_FIELD_TABLE;
                 return new Target(mainTable, fieldTable, null, formColumn, formValue);
             }
-            // 内置字段：internalKey → 主表列
-            String column = columnOfInternalKey(moduleField.getInternalKey());
-            if (column == null) {
-                return null;
-            }
             return new Target(mainTable, null, column, formColumn, formValue);
         }
-        // 兼容旧格式：fieldId 直接是主表内置列名（按 event 兜底定位主表）
+        // fieldId 不是模块字段 id：可能是内置字段的 businessKey(如 startTime/endTime/untilTime)，
+        // 也可能是旧格式的主表列名。二者列名都取 camelToSnake(fieldId)，差异仅在主表如何定位。
         if (!isSafeIdentifier(fieldId)) {
             return null;
         }
+        String column = camelToSnake(fieldId);
+        // 优先按 businessKey 反查所属系统表单主语表：用户新建的系统内置字段定时提醒，
+        // 事件为 CUSTOM_EVENT_xxx 无法用 EVENT_TABLE 兜底，需由 businessKey 定位主表。
+        FormKey formKey = resolveFormKeyByBusinessKey(fieldId);
+        if (formKey != null) {
+            String mainTable = moduleFieldService.getTableByFormKey(formKey.getKey());
+            if (StringUtils.isNotBlank(mainTable)) {
+                return new Target(mainTable, null, column, null, null);
+            }
+        }
+        // 兼容旧格式：按 event 兜底定位主表
         String table = EVENT_TABLE.get(task.getEvent());
         if (table == null) {
             return null;
         }
-        return new Target(table, null, camelToSnake(fieldId), null, null);
+        return new Target(table, null, column, null, null);
     }
 
     private String columnOfInternalKey(String internalKey) {
