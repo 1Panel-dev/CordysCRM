@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full bg-[var(--text-n9)] p-[16px]">
+  <div class="h-full bg-[var(--text-n9)]">
     <Suspense>
       <RecordTable v-if="props.type === 'followRecord'" />
       <PlanTable v-else />
