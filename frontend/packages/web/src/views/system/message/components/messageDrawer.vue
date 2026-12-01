@@ -223,6 +223,7 @@
       endTime: timeRange?.endTime ?? null,
       createTime: timeRange?.startTime ?? null,
       triggerType: activeTab.value === 'MENTION' ? 'MENTION' : triggerType.value,
+      excludeMentionsAndAnnouncements: activeTab.value === '',
     };
   });
 
@@ -239,7 +240,6 @@
     CONTRACT_INVOICE: 'system.message.settings.category.invoice',
     BUSINESS_TITLE: 'system.message.settings.category.quotation',
     APPROVAL: 'system.message.settings.category.todo',
-    ANNOUNCEMENT_NOTICE: 'system.message.announcement',
     FOLLOW: 'module.followManagement',
     FOLLOW_UP: 'module.followManagement',
     PRODUCT: 'module.productManagement',

@@ -40,4 +40,7 @@ public class NotificationRequest extends BasePageRequest {
     @Schema(description = "触发类型")
     private String triggerType;
 
+    @Schema(description = "排除提及我的消息和公告")
+    private boolean excludeMentionsAndAnnouncements;
+
 }

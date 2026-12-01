@@ -172,9 +172,10 @@ export interface MessageCenterQueryParams extends TableQueryParams {
   createTime: number | null;
   endTime: number | null;
   triggerType?: string;
+  excludeMentionsAndAnnouncements?: boolean;
 }
 
 export type MessageCenterSubsetParams = Pick<
   MessageCenterQueryParams,
-  'type' | 'status' | 'resourceType' | 'createTime' | 'endTime' | 'triggerType'
+  'type' | 'status' | 'resourceType' | 'createTime' | 'endTime' | 'triggerType' | 'excludeMentionsAndAnnouncements'
 >;
