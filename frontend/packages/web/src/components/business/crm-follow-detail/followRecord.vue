@@ -20,9 +20,9 @@
               <slot name="titleLeft" :item="item"></slot>
               <StatusTagSelect
                 v-if="item.status"
-                v-model:status="item.status"
+                :status="item.status"
                 :disabled="props.readonly || !props.getDisabledFun?.(item) || !!item.converted"
-                @change="() => emit('change', item)"
+                @update:status="(status) => emit('change', item, status as StatusTagKey)"
               />
               <CrmTag v-if="item.status && item.converted"> {{ t('common.hasConvertToRecord') }} </CrmTag>
               <div class="text-[var(--text-n1)]">{{ getShowTime(item) }}</div>
@@ -99,7 +99,7 @@
   import { CustomerFollowPlanStatusEnum } from '@lib/shared/enums/customerEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { FOLLOW_COMMENT_OPERATE_PERMISSIONS } from '@lib/shared/method/comment';
-  import type { CustomerFollowPlanListItem, FollowDetailItem } from '@lib/shared/models/customer';
+  import type { CustomerFollowPlanListItem, FollowDetailItem, StatusTagKey } from '@lib/shared/models/customer';
 
   import type { Description } from '@/components/pure/crm-detail-card/index.vue';
   import CrmDetailCard from '@/components/pure/crm-detail-card/index.vue';
@@ -129,7 +129,7 @@
 
   const emit = defineEmits<{
     (e: 'reachBottom'): void;
-    (e: 'change', item: FollowDetailItem): void;
+    (e: 'change', item: FollowDetailItem, status: StatusTagKey): void;
   }>();
 
   const listData = defineModel<FollowDetailItem[]>('data', {

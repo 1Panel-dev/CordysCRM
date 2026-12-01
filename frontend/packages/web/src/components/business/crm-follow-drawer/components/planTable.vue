@@ -221,6 +221,7 @@
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { transformData } from '@lib/shared/method/formCreate';
   import type { ExportTableColumnItem, FilterConditionItem, SortParams } from '@lib/shared/models/common';
+  import type { StatusTagKey } from '@lib/shared/models/customer';
   import { FormDetailTabQuery } from '@lib/shared/models/system/module';
 
   import { EQUAL, NOT_EQUAL } from '@/components/pure/crm-advance-filter/index';
@@ -345,12 +346,13 @@
     tableRefreshId.value += 1;
   }
 
-  async function changePlanStatus(item: any) {
+  async function changePlanStatus(item: any, status: StatusTagKey) {
     try {
       await updateFollowPlanStatus({
         id: item.id,
-        status: item.status,
+        status,
       });
+      item.status = status;
       Message.success(t('common.operationSuccess'));
       tableRefreshId.value += 1;
     } catch (error) {
@@ -370,9 +372,9 @@
   const canEdit = computed(() => canManage('FOLLOW_PLAN:UPDATE'));
   const canDelete = computed(() => canManage('FOLLOW_PLAN:DELETE'));
 
-  function handleDetailStatusChange() {
+  function handleDetailStatusChange(status: StatusTagKey) {
     if (activeItem.value) {
-      changePlanStatus(activeItem.value);
+      changePlanStatus(activeItem.value, status);
     }
   }
 
@@ -642,11 +644,8 @@
         return h(StatusTagSelect, {
           'status': row.status,
           'disabled': !!row.converted || !canEdit.value,
-          'onUpdate:status': (val) => {
-            row.status = val;
-          },
-          'onChange': () => {
-            changePlanStatus(row);
+          'onUpdate:status': (status) => {
+            changePlanStatus(row, status as StatusTagKey);
           },
         });
       },

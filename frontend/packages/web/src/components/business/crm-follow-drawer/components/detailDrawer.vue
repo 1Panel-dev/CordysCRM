@@ -11,10 +11,10 @@
     <template #titleLeft>
       <StatusTagSelect
         v-if="props.formKey === FormDesignKeyEnum.FOLLOW_PLAN && props.detail?.status"
-        v-model:status="planStatus"
+        :status="planStatus"
         :disabled="!canUpdate || !!props.detail?.converted"
         class="font-normal"
-        @change="handleStatusChange"
+        @update:status="(status) => handleStatusChange(status as CustomerFollowPlanStatusEnum)"
       />
       <CrmTag
         v-if="
@@ -86,6 +86,7 @@
   import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { FOLLOW_COMMENT_OPERATE_PERMISSIONS } from '@lib/shared/method/comment';
+  import type { StatusTagKey } from '@lib/shared/models/customer';
 
   import CrmCard from '@/components/pure/crm-card/index.vue';
   import CrmDrawer from '@/components/pure/crm-drawer/index.vue';
@@ -115,7 +116,7 @@
     (e: 'convert', detail?: any): void;
     (e: 'detailInit', detail?: Record<string, any>): void;
     (e: 'countChange', count: number): void;
-    (e: 'statusChange'): void;
+    (e: 'statusChange', status: StatusTagKey): void;
   }>();
 
   const { t } = useI18n();
@@ -128,14 +129,7 @@
   const canConvert = computed(
     () => props.formKey === FormDesignKeyEnum.FOLLOW_PLAN && canUpdate.value && hasAnyPermission(['FOLLOW_RECORD:ADD'])
   );
-  const planStatus = computed({
-    get: () => props.detail?.status,
-    set: (status) => {
-      if (props.detail) {
-        props.detail.status = status;
-      }
-    },
-  });
+  const planStatus = computed(() => props.detail?.status);
 
   const commentExpanded = ref(false);
   const commentResourceType = computed(() =>
@@ -181,7 +175,7 @@
     emit('convert', props.detail);
   }
 
-  function handleStatusChange() {
-    emit('statusChange');
+  function handleStatusChange(status: CustomerFollowPlanStatusEnum) {
+    emit('statusChange', status as StatusTagKey);
   }
 </script>
