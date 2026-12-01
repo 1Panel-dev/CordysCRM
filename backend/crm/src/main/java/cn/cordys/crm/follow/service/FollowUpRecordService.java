@@ -154,7 +154,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
         }
         String clueId = request.getClueId();
         if (StringUtils.isAnyBlank(userId, orgId) || StringUtils.isAllBlank(customerId, clueId, opportunityId)) {
-            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+            throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
         }
 
         if (StringUtils.isNotBlank(clueId)) {
@@ -162,7 +162,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
             if (clue == null || !orgId.equals(clue.getOrganizationId()) || BooleanUtils.isTrue(clue.getInSharedPool())
                     || !hasFollowDataPermission(orgId, userId, PermissionConstants.CLUE_MANAGEMENT_READ,
                             clue.getOwner())) {
-                throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+                throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
             }
         }
         if (StringUtils.isBlank(opportunityId)) {
@@ -174,7 +174,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
         if (opportunity == null || !orgId.equals(opportunity.getOrganizationId())
                 || !hasFollowDataPermission(orgId, userId, PermissionConstants.OPPORTUNITY_MANAGEMENT_READ,
                         opportunity.getOwner())) {
-            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+            throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
         }
 
         if (StringUtils.isNotBlank(customerId)) {
@@ -185,7 +185,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
             }
             Customer customer = customerMapper.selectByPrimaryKey(customerId);
             if (customer == null || !orgId.equals(customer.getOrganizationId())) {
-                throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+                throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
             }
         }
         return opportunity;

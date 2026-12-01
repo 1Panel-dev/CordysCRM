@@ -6,6 +6,7 @@ import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.uid.IDGenerator;
+import cn.cordys.common.util.Translator;
 import cn.cordys.crm.clue.domain.Clue;
 import cn.cordys.crm.customer.constants.CustomerCollaborationType;
 import cn.cordys.crm.customer.domain.Customer;
@@ -134,7 +135,8 @@ class FollowUpRecordAddPermissionTest {
         request.setContactId("contact-a");
         stubOpportunity(USER, boundCustomerId);
 
-        try (var ids = mockStatic(IDGenerator.class)) {
+        try (var ids = mockStatic(IDGenerator.class);
+                var translator = mockStatic(Translator.class, invocation -> invocation.getArgument(0))) {
             ids.when(IDGenerator::nextStr).thenReturn("record-a");
             FollowUpRecord result = service.add(request, userId, ORG);
 
@@ -258,7 +260,8 @@ class FollowUpRecordAddPermissionTest {
     }
 
     private FollowUpRecord assertRecordAdded(FollowUpRecordAddRequest request) {
-        try (var ids = mockStatic(IDGenerator.class)) {
+        try (var ids = mockStatic(IDGenerator.class);
+                var translator = mockStatic(Translator.class, invocation -> invocation.getArgument(0))) {
             ids.when(IDGenerator::nextStr).thenReturn("record-a");
             FollowUpRecord result = service.add(request, USER, ORG);
 
@@ -308,7 +311,7 @@ class FollowUpRecordAddPermissionTest {
     private void assertForbiddenBeforeWrites(FollowUpRecordAddRequest request) {
         GenericException exception = assertThrows(GenericException.class, () -> service.add(request, USER, ORG));
 
-        assertEquals(CrmHttpResultCode.FORBIDDEN, exception.getErrorCode());
+        assertEquals(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR, exception.getErrorCode());
         verifyNoInteractions(records, fields, statistics, notices);
         verify(customers, never()).update(any());
         verify(clues, never()).update(any());

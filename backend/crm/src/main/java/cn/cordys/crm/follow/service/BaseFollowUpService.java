@@ -81,7 +81,7 @@ public class BaseFollowUpService {
         Customer customer = customerMapper.selectByPrimaryKey(customerId);
         if (customer == null || !orgId.equals(customer.getOrganizationId())
                 || BooleanUtils.isTrue(customer.getInSharedPool())) {
-            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+            throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
         }
         return customer;
     }
@@ -100,7 +100,7 @@ public class BaseFollowUpService {
                 .anyMatch(type -> CustomerCollaborationType.COLLABORATION.name().equals(type)
                         || allowJointFollow && CustomerCollaborationType.JOINT_FOLLOW.name().equals(type));
         if (!canCollaborate) {
-            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+            throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
         }
     }
 

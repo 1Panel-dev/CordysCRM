@@ -139,7 +139,7 @@ public class FollowUpPlanService extends BaseFollowUpService {
 
     private void checkAddCustomerPermission(FollowUpPlanAddRequest request, String userId, String orgId) {
         if (StringUtils.isAnyBlank(userId, orgId)) {
-            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+            throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
         }
         String customerId = request.getCustomerId();
         boolean allowJointFollow = !Strings.CI.equals("CUSTOMER", request.getType())
@@ -151,7 +151,7 @@ public class FollowUpPlanService extends BaseFollowUpService {
         }
         Opportunity opportunity = opportunityMapper.selectByPrimaryKey(opportunityId);
         if (opportunity == null || !orgId.equals(opportunity.getOrganizationId())) {
-            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+            throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
         }
         String relatedCustomerId = opportunity.getCustomerId();
         // 商机在角色范围内时，关联客户的协作身份不参与授权。
