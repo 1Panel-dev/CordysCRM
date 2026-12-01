@@ -28,33 +28,49 @@
         <n-tooltip v-if="collaborators.length" placement="bottom-start" :delay="300">
           <template #trigger>
             <div
-              class="flex flex-shrink-0 cursor-pointer items-center -space-x-[4px]"
+              class="flex flex-shrink-0 cursor-pointer items-center -space-x-[8px]"
               @click="activeTab = 'collaborator'"
             >
-              <CrmAvatar
-                :avatar="detailInfo.ownerAvatar"
-                :is-user="false"
-                :size="24"
-                :word="detailInfo.ownerName"
-                class="bg-[var(--primary-1)] text-white ring-2 ring-white"
-              />
-              <CrmAvatar
-                v-for="person in displayedCollaborators"
-                :key="person.id"
-                :avatar="person.avatar ?? undefined"
-                :is-user="false"
-                :size="24"
-                :word="person.userName"
-                class="bg-[var(--text-n5)] text-white ring-2 ring-white"
-              />
-              <n-avatar
-                v-if="hiddenCollaboratorCount"
-                round
-                :size="24"
-                class="bg-[var(--text-n5)] text-[10px] text-white ring-2 ring-white"
+              <div
+                class="relative z-[1] flex h-[32px] w-[32px] items-center justify-center rounded-full border border-[var(--primary-8)] bg-white"
+                :style="{ zIndex: displayedCollaborators.length + 1 }"
               >
-                +{{ hiddenCollaboratorCount }}
-              </n-avatar>
+                <CrmAvatar
+                  :avatar="detailInfo.ownerAvatar"
+                  :is-user="false"
+                  :size="30"
+                  :word="detailInfo.ownerName"
+                  class="bg-[var(--primary-1)] text-white"
+                />
+                <span
+                  class="absolute -right-[4px] -top-[1px] flex h-[12px] w-[12px] items-center justify-center rounded-full bg-[var(--primary-8)]"
+                >
+                  <CrmIcon type="iconicon_crown1" :size="10" color="var(--text-n10)" />
+                </span>
+              </div>
+              <div
+                v-for="(person, index) in displayedCollaborators"
+                :key="person.id"
+                class="relative flex h-[32px] w-[32px] items-center justify-center rounded-full border border-white bg-white"
+                :style="{ zIndex: displayedCollaborators.length - index }"
+              >
+                <CrmAvatar
+                  :avatar="person.avatar ?? undefined"
+                  :is-user="false"
+                  :size="30"
+                  :word="person.userName"
+                  class="bg-[var(--text-n5)] text-white"
+                />
+              </div>
+              <div
+                v-if="hiddenCollaboratorCount"
+                class="relative flex h-[32px] w-[32px] items-center justify-center rounded-full border border-white bg-white"
+                :style="{ zIndex: displayedCollaborators.length + 1 }"
+              >
+                <n-avatar round :size="30" class="bg-[var(--text-n5)] text-[12px] text-white">
+                  +{{ hiddenCollaboratorCount }}
+                </n-avatar>
+              </div>
             </div>
           </template>
           <div class="max-w-[320px] break-all">{{ collaboratorNames }}</div>
