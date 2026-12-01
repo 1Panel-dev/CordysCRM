@@ -52,7 +52,8 @@ public class ScheduleReminderJob {
     @Resource
     private CommonNoticeSendService commonNoticeSendService;
 
-    @QuartzScheduled(cron = "0 0 * * * ?")
+    //@QuartzScheduled(cron = "0 0 * * * ?")
+    @QuartzScheduled(cron = "0 21 14 * * ?")
     public void onEvent() {
         try {
             process();

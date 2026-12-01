@@ -209,15 +209,27 @@ public class ScheduleReminderResolver {
             }
             return new Target(mainTable, null, column, formColumn, formValue);
         }
-        // 兼容旧格式：fieldId 直接是主表内置列名（按 event 兜底定位主表）
+        // fieldId 不是模块字段 id：可能是内置字段的 businessKey(如 startTime/endTime/untilTime)，
+        // 也可能是旧格式的主表列名。二者列名都取 camelToSnake(fieldId)，差异仅在主表如何定位。
         if (!isSafeIdentifier(fieldId)) {
             return null;
         }
+        String column = camelToSnake(fieldId);
+        // 优先按 businessKey 反查所属系统表单主语表：用户新建的系统内置字段定时提醒，
+        // 事件为 CUSTOM_EVENT_xxx 无法用 EVENT_TABLE 兜底，需由 businessKey 定位主表。
+        FormKey formKey = resolveFormKeyByBusinessKey(fieldId);
+        if (formKey != null) {
+            String mainTable = moduleFieldService.getTableByFormKey(formKey.getKey());
+            if (StringUtils.isNotBlank(mainTable)) {
+                return new Target(mainTable, null, column, null, null);
+            }
+        }
+        // 兼容旧格式：按 event 兜底定位主表
         String table = EVENT_TABLE.get(task.getEvent());
         if (table == null) {
             return null;
         }
-        return new Target(table, null, camelToSnake(fieldId), null, null);
+        return new Target(table, null, column, null, null);
     }
 
     private String columnOfInternalKey(String internalKey) {
