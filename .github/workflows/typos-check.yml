@@ -17,6 +17,26 @@ jobs:
       - name: Checkout Actions Repository
         uses: actions/checkout@v2
 
+      - name: Install Typos
+        shell: bash
+        run: |
+          # Keep the release version in sync with the action below.
+          version=v1.50.2
+          url="https://github.com/crate-ci/typos/releases/download/$version/typos-$version-x86_64-unknown-linux-musl.tar.gz"
+          archive="$RUNNER_TEMP/typos.tar.gz"
+          for attempt in 1 2 3; do
+            # Use a new URL on each attempt to avoid a cached, expired redirect.
+            if curl --fail --silent --show-error --location --max-time 30 \
+              --output "$archive" "$url?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$attempt"; then
+              break
+            elif [[ "$attempt" == 3 ]]; then
+              exit 1
+            fi
+            sleep "$attempt"
+          done
+          # The action uses the executable in the runner's temp directory if present.
+          tar -xzf "$archive" -C "$RUNNER_TEMP" ./typos
+
       - name: Check spelling
         uses: crate-ci/typos@v1.50.2
         with:
