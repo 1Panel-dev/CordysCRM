@@ -185,7 +185,6 @@ public class UserRoleService {
     }
 
     public void relateUser(RoleUserRelateRequest request, String operator, String orgId) {
-        roleService.checkRoleAssignment(List.of(request.getRoleId()), operator, orgId);
         Set<String> userSet = new HashSet<>();
         if (CollectionUtils.isNotEmpty(request.getRoleIds())) {
             userSet.addAll(extUserRoleMapper.getUserIdsByRoleIds(request.getRoleIds()));
