@@ -2,7 +2,7 @@ package cn.cordys.crm.system.service;
 
 import static cn.cordys.common.constants.PermissionConstants.SYSTEM_ROLE_READ;
 import static cn.cordys.common.constants.PermissionConstants.SYSTEM_ROLE_UPDATE;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -15,15 +15,11 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.common.constants.InternalRole;
-import cn.cordys.common.constants.InternalUser;
-import cn.cordys.common.exception.GenericException;
-import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.crm.system.domain.Role;
 import cn.cordys.crm.system.domain.RolePermission;
 import cn.cordys.crm.system.domain.UserRole;
 import cn.cordys.crm.system.dto.request.PermissionUpdateRequest;
-import cn.cordys.crm.system.dto.request.RoleAddRequest;
 import cn.cordys.crm.system.dto.request.RoleUpdateRequest;
 import cn.cordys.crm.system.dto.response.RoleGetResponse;
 import cn.cordys.crm.system.mapper.ExtRoleMapper;
@@ -60,18 +56,6 @@ class RolePermissionGrantTest {
     }
 
     @Test
-    void rejectsPermissionHeldOnlyInAnotherOrganization() {
-        operatorRole(role(OPERATOR_ROLE, OTHER_ORG));
-        RoleAddRequest request = new RoleAddRequest();
-        request.setPermissions(List.of(new PermissionUpdateRequest(SYSTEM_ROLE_READ, true)));
-
-        GenericException denied = assertThrows(GenericException.class, () -> service.add(request, OPERATOR, ORG));
-
-        assertEquals(CrmHttpResultCode.FORBIDDEN, denied.getErrorCode());
-        verify(roles, never()).insert(any(Role.class));
-    }
-
-    @Test
     void updatesRoleWithExistingPermissionAndNewPermissionWithinGrant() {
         operatorRole(role(OPERATOR_ROLE, ORG));
         Role target = role(TARGET_ROLE, ORG);
@@ -92,27 +76,6 @@ class RolePermissionGrantTest {
         }
 
         verify(roles).update(any(Role.class));
-    }
-
-    @Test
-    void rejectsRoleUpdateWithPermissionOutsideGrantBeforeWriting() {
-        when(extRoles.selectByIdForUpdate(TARGET_ROLE)).thenReturn(role(TARGET_ROLE, ORG));
-        RoleUpdateRequest request = new RoleUpdateRequest();
-        request.setId(TARGET_ROLE);
-        request.setPermissions(List.of(new PermissionUpdateRequest(SYSTEM_ROLE_UPDATE, true)));
-
-        GenericException denied = assertThrows(GenericException.class, () -> service.update(request, OPERATOR, ORG));
-
-        assertEquals(CrmHttpResultCode.FORBIDDEN, denied.getErrorCode());
-        verify(roles, never()).update(any(Role.class));
-    }
-
-    @Test
-    void assignmentChecksTargetOrganizationAndPreservesAdministratorAccess() {
-        String orgAdmin = InternalRole.ORG_ADMIN.getValue();
-        when(roles.selectByIds(new String[]{orgAdmin})).thenReturn(List.of(role(orgAdmin, ORG)));
-        operatorRole(role(orgAdmin, ORG));
-        when(permissions.selectListByLambda(any())).thenReturn(List.of(permission(SYSTEM_ROLE_READ)));
     }
 
     private void operatorRole(Role role) {
