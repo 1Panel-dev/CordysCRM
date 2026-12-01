@@ -12,6 +12,11 @@
         END
     </sql>
 
+    <sql id="mentionNotification">
+        (COALESCE(sys_notification.trigger_type, '') = 'MENTION'
+            OR LOCATE('MENTION', COALESCE(sys_notification.operation, '')) &gt; 0)
+    </sql>
+
     <sql id="notificationFilters">
         WHERE sys_notification.receiver = #{request.receiver} and sys_notification.organization_id = #{organizationId}
         <if test='request.subject != null and request.subject != ""'>
@@ -26,7 +31,7 @@
         <if test='request.triggerType != null and request.triggerType != ""'>
           <choose>
               <when test="request.triggerType == 'MENTION'">
-                  AND (sys_notification.trigger_type = 'MENTION' OR LOCATE('MENTION', sys_notification.operation) &gt; 0)
+                  AND <include refid="mentionNotification"/>
               </when>
               <when test="request.triggerType == 'COMMENT_MENTIONED'">
                   AND sys_notification.trigger_type IN ('FOLLOW_UP_RECORD_COMMENT_MENTIONED', 'FOLLOW_UP_PLAN_COMMENT_MENTIONED', 'APPROVAL_COMMENT_MENTIONED')
@@ -35,6 +40,11 @@
                   AND sys_notification.trigger_type = #{request.triggerType}
               </otherwise>
           </choose>
+        </if>
+        <if test="request.excludeMentionsAndAnnouncements">
+            AND NOT <include refid="mentionNotification"/>
+            AND COALESCE(sys_notification.type, '') != 'ANNOUNCEMENT_NOTICE'
+            AND COALESCE(sys_notification.resource_type, '') NOT IN ('ANNOUNCEMENT', 'ANNOUNCEMENT_NOTICE')
         </if>
         <if test='request.operation != null and request.operation != ""'>
             AND sys_notification.operation = #{request.operation}

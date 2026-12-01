@@ -153,8 +153,16 @@ public class NotificationControllerTests extends BaseTest {
         Notification otherReceiver = newNotice(firstFormId);
         otherReceiver.setReceiver(IDGenerator.nextStr());
 
+        Notification mention = newNotice(firstFormId);
+        mention.setOperation(NotificationConstants.Event.APPROVAL_COMMENT_MENTIONED);
+        Notification announcement = newNotice(firstFormId);
+        announcement.setType(NotificationConstants.Type.ANNOUNCEMENT_NOTICE.name());
+        Notification legacyAnnouncement = newNotice("ANNOUNCEMENT_NOTICE");
+
         try {
-            for (Notification notice : List.of(firstUnread, firstRead, secondRead, otherReceiver)) {
+            List<Notification> notices = List.of(firstUnread, firstRead, secondRead, otherReceiver, mention,
+                    announcement, legacyAnnouncement);
+            for (Notification notice : notices) {
                 notice.setSubject(resourceId);
                 notice.setResourceId(resourceId);
                 notificationMapper.insert(notice);
@@ -162,6 +170,7 @@ public class NotificationControllerTests extends BaseTest {
             NotificationRequest request = new NotificationRequest();
             request.setSubject(resourceId);
             request.setReceiver(otherReceiver.getReceiver());
+            request.setExcludeMentionsAndAnnouncements(true);
             MvcResult result = requestPostWithOkAndReturn("/notification/categories", request);
             ResultHolder response = JSON.parseObject(
                     result.getResponse().getContentAsString(StandardCharsets.UTF_8), ResultHolder.class);
