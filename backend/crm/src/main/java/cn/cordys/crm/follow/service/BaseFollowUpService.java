@@ -3,6 +3,7 @@ package cn.cordys.crm.follow.service;
 import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.InternalUser;
 import cn.cordys.common.constants.PermissionConstants;
+import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
@@ -18,16 +19,22 @@ import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.service.CustomerCollaborationService;
 import cn.cordys.crm.customer.service.PoolCustomerService;
 import cn.cordys.crm.follow.domain.FollowUpRecord;
+import cn.cordys.crm.system.constants.NotificationConstants;
+import cn.cordys.crm.system.utils.MessageTemplateUtils;
 import cn.cordys.mybatis.BaseMapper;
 import jakarta.annotation.Resource;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
+import org.apache.commons.lang3.reflect.FieldUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.lang.reflect.Field;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @Transactional(rollbackFor = Exception.class)
@@ -194,5 +201,49 @@ public class BaseFollowUpService {
                     FormKeyConstants.CUSTOMER, userId, orgId) || hasCustomerCollaborationPermission(customerId, userId, true);
         }
         return poolCustomerService.hasPoolMember(customer.getPoolId(), userId, orgId) || hasCustomerCollaborationPermission(customerId, userId, true);
+    }
+
+    /**
+     * 跟进记录/计划关联对象类型(客户/线索/商机)对应的模板参数 ${type}。
+     * 优先级与关联名称一致：客户 > 商机 > 线索；无关联对象时返回 null(模板中 ${type} 渲染为空)。
+     */
+    protected Map<String, Object> relatedTypeParam(String customerId, String opportunityId, String clueId) {
+        String module;
+        if (StringUtils.isNotBlank(customerId) && !StringUtils.isNotBlank(opportunityId)) {
+            module = NotificationConstants.Module.CUSTOMER;
+        } else if (StringUtils.isNotBlank(opportunityId)) {
+            module = NotificationConstants.Module.OPPORTUNITY;
+        } else if (StringUtils.isNotBlank(clueId)) {
+            module = NotificationConstants.Module.CLUE;
+        } else {
+            return null;
+        }
+        String label = MessageTemplateUtils.getModuleMap().get(module);
+        return Map.of("type", StringUtils.defaultIfBlank(label, module));
+    }
+
+    /**
+     * 构建消息通知的新旧值映射：先反射读取实体全部字段，再用自定义字段值覆盖(如注入的 name)。
+     * 与公共发送入口内部取值口径一致，供跟进通知自行组装 NoticeSendContext 时传入 paramMap。
+     */
+    protected Map<String, Object> buildNoticeValues(Object entity, List<BaseModuleFieldValue> fields) {
+        Map<String, Object> values = new HashMap<>();
+        if (entity != null) {
+            for (Field field : FieldUtils.getAllFields(entity.getClass())) {
+                try {
+                    values.put(field.getName(), FieldUtils.readField(field, entity, true));
+                } catch (IllegalAccessException ignore) {
+                    // 读取失败忽略该字段，不影响通知发送
+                }
+            }
+        }
+        if (CollectionUtils.isNotEmpty(fields)) {
+            fields.forEach(fieldValue -> values.put(fieldValue.getFieldId(), fieldValue.getFieldValue()));
+        }
+        return values;
+    }
+
+    protected String objToStr(Object value) {
+        return value == null ? null : value.toString();
     }
 }

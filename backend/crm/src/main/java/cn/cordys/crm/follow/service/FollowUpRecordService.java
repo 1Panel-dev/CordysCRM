@@ -41,6 +41,7 @@ import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.dto.response.UserResponse;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
+import cn.cordys.crm.system.notice.common.NoticeSendContext;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.ModuleFormService;
 import cn.cordys.crm.system.service.StatisticFieldService;
@@ -131,9 +132,8 @@ public class FollowUpRecordService extends BaseFollowUpService {
         handleFollowTimeAndFollower(followUpRecord.getCustomerId(), followUpRecord.getOpportunityId(),
                 followUpRecord.getClueId(), request.getFollowTime(), request.getOwner());
 
-        // 消息通知: 模板中的 ${name} 取关联的客户/商机/线索名称
-        commonNoticeSendService.sendNoticeByConfig(NotificationConstants.Module.FOLLOW_UP,
-                NotificationConstants.Event.FOLLOW_UP_RECORD_ADD, userId, orgId, true, true,
+        // 消息通知: 模板中的 ${name} 取关联的客户/商机/线索名称，${type} 区分客户/线索/商机
+        sendRecordNotice(NotificationConstants.Event.FOLLOW_UP_RECORD_ADD, userId, orgId, true,
                 null, null, followUpRecord,
                 withResourceName(request.getModuleFields(), getRelatedResourceName(followUpRecord)));
 
@@ -198,7 +198,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
         if (record == null) {
             return null;
         }
-        if (StringUtils.isNotBlank(record.getCustomerId())) {
+        if (StringUtils.isNotBlank(record.getCustomerId()) && !StringUtils.isNotBlank(record.getOpportunityId())) {
             return baseService.getCustomerMap(List.of(record.getCustomerId())).get(record.getCustomerId());
         }
         if (StringUtils.isNotBlank(record.getOpportunityId())) {
@@ -217,6 +217,37 @@ public class FollowUpRecordService extends BaseFollowUpService {
         List<BaseModuleFieldValue> fields = moduleFields == null ? new ArrayList<>() : new ArrayList<>(moduleFields);
         fields.add(new BaseModuleFieldValue("name", resourceName));
         return fields;
+    }
+
+    /**
+     * 发送跟进记录通知：在公共发送入口基础上，按关联对象类型补充模板参数 ${type}(客户/线索/商机)。
+     *
+     * @param eventOnly 是否仅按本次 event 发送(false 时比较全部触发配置，供编辑类事件使用)
+     */
+    private void sendRecordNotice(String action, String operatorId, String orgId, boolean eventOnly,
+            FollowUpRecord oldRecord, List<BaseModuleFieldValue> oldFields,
+            FollowUpRecord newRecord, List<BaseModuleFieldValue> newFields) {
+        Map<String, Object> oldValues = buildNoticeValues(oldRecord, oldFields);
+        Map<String, Object> newValues = buildNoticeValues(newRecord, newFields);
+        Map<String, Object> resourceValues = newRecord != null ? newValues : oldValues;
+        if (resourceValues.isEmpty()) {
+            return;
+        }
+        FollowUpRecord typeRecord = newRecord != null ? newRecord : oldRecord;
+        commonNoticeSendService.sendNoticeByConfig(NoticeSendContext.builder()
+                .taskType(NotificationConstants.Module.FOLLOW_UP)
+                .action(action)
+                .operatorId(operatorId)
+                .organizationId(orgId)
+                .resourceId(objToStr(resourceValues.get("id")))
+                .resourceName(objToStr(resourceValues.get("name")))
+                .oldValues(oldValues)
+                .newValues(newValues)
+                .paramMap(relatedTypeParam(typeRecord.getCustomerId(), typeRecord.getOpportunityId(),
+                        typeRecord.getClueId()))
+                .excludeSelf(true)
+                .eventOnly(eventOnly)
+                .build());
     }
 
     /**
@@ -279,8 +310,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
                     request.getModuleFields(), followUpRecord.getId(), Translator.get("update_follow_up_record"));
 
             // 消息通知: old 取改前实体与改前字段值, new 取改后实体与改后字段值
-            commonNoticeSendService.sendNoticeByConfig(NotificationConstants.Module.FOLLOW_UP,
-                    NotificationConstants.Event.FOLLOW_UP_RECORD_UPDATE, userId, orgId, true, false,
+            sendRecordNotice(NotificationConstants.Event.FOLLOW_UP_RECORD_UPDATE, userId, orgId, false,
                     followUpRecord, originCustomerFields, updateFollowUpRecord,
                     withResourceName(request.getModuleFields(), getRelatedResourceName(updateFollowUpRecord)));
         }, () -> {
@@ -533,9 +563,8 @@ public class FollowUpRecordService extends BaseFollowUpService {
         OperationLogContext.setResourceName(Translator.get("delete_follow_up_record"));
 
         // 消息通知
-        commonNoticeSendService.sendNoticeByConfig(NotificationConstants.Module.FOLLOW_UP,
-                NotificationConstants.Event.FOLLOW_UP_RECORD_DELETE, SessionUtils.getUserId(),
-                followUpRecord.getOrganizationId(), true, true,
+        sendRecordNotice(NotificationConstants.Event.FOLLOW_UP_RECORD_DELETE, SessionUtils.getUserId(),
+                followUpRecord.getOrganizationId(), true,
                 followUpRecord, withResourceName(null, getRelatedResourceName(followUpRecord)), null, null);
     }
 
