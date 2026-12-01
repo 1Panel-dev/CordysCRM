@@ -3,35 +3,44 @@
     <template #headerRight>
       <div
         v-if="collaborators.length"
-        class="flex cursor-pointer items-center -space-x-[4px]"
+        class="flex cursor-pointer items-center -space-x-[6px]"
         @click="activeTab = 'collaborator'"
       >
-        <CrmAvatar
-          :avatar="detail.ownerAvatar ?? undefined"
-          :size="24"
-          :text="ownerName"
-          class="customer-owner-avatar ring-2 ring-[var(--text-n10)]"
-        />
-        <CrmAvatar
-          v-for="person in displayedCollaborators"
-          :key="person.id"
-          :avatar="person.avatar ?? undefined"
-          :size="24"
-          :text="person.userName"
-          class="!bg-[var(--text-n5)] text-white ring-2 ring-[var(--text-n10)]"
-        />
-        <van-image
-          v-if="hiddenCollaboratorCount"
-          round
-          :width="24"
-          :height="24"
-          src="no-res"
-          class="!bg-[var(--text-n5)] text-white ring-2 ring-[var(--text-n10)]"
+        <div
+          class="customer-owner-avatar relative z-[1] flex h-[24px] w-[24px] items-center justify-center rounded-full border border-[var(--primary-8)] bg-[var(--text-n10)]"
+          :style="{ zIndex: displayedCollaborators.length + 1 }"
         >
-          <template #error>
-            <div class="text-[10px]">+{{ hiddenCollaboratorCount }}</div>
-          </template>
-        </van-image>
+          <CrmAvatar :avatar="detail.ownerAvatar ?? undefined" :size="22" :text="ownerName" />
+          <span
+            class="absolute -right-[4px] -top-[1px] flex h-[10px] w-[10px] items-center justify-center rounded-full bg-[var(--primary-8)]"
+          >
+            <CrmIcon name="iconicon_crown1" width="8px" height="8px" color="var(--text-n10)" />
+          </span>
+        </div>
+        <div
+          v-for="(person, index) in displayedCollaborators"
+          :key="person.id"
+          class="relative flex h-[24px] w-[24px] items-center justify-center rounded-full border border-[var(--text-n10)] bg-[var(--text-n10)]"
+          :style="{ zIndex: displayedCollaborators.length - index }"
+        >
+          <CrmAvatar
+            :avatar="person.avatar ?? undefined"
+            :size="22"
+            :text="person.userName"
+            class="!bg-[var(--text-n5)] text-white"
+          />
+        </div>
+        <div
+          v-if="hiddenCollaboratorCount"
+          class="relative flex h-[24px] w-[24px] items-center justify-center rounded-full border border-[var(--text-n10)] bg-[var(--text-n10)]"
+          :style="{ zIndex: displayedCollaborators.length + 1 }"
+        >
+          <van-image round :width="22" :height="22" src="no-res" class="!bg-[var(--text-n5)] text-white">
+            <template #error>
+              <div class="text-[10px]">+{{ hiddenCollaboratorCount }}</div>
+            </template>
+          </van-image>
+        </div>
       </div>
     </template>
     <van-tabs v-model:active="activeTab" border :ellipsis="false" class="detail-tabs">
@@ -170,6 +179,7 @@
   import type { ApprovalDetail, ApprovalNode } from '@lib/shared/models/system/process';
 
   import CrmDescription from '@/components/pure/crm-description/index.vue';
+  import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import CrmPageWrapper from '@/components/pure/crm-page-wrapper/index.vue';
   import CrmAvatar from '@/components/business/crm-avatar/index.vue';
   import ApprovalStatus from '@/components/business/crm-approval/crm-approval-status.vue';
