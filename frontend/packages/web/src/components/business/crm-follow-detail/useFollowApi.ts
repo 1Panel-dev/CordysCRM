@@ -6,7 +6,7 @@ import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
 import { useI18n } from '@lib/shared/hooks/useI18n';
 import { sleep } from '@lib/shared/method';
 import type { CommonList } from '@lib/shared/models/common';
-import type { CustomerFollowPlanListItem, FollowDetailItem } from '@lib/shared/models/customer';
+import type { CustomerFollowPlanListItem, FollowDetailItem, StatusTagKey } from '@lib/shared/models/customer';
 
 import {
   deleteClueFollowPlan,
@@ -223,12 +223,13 @@ export default function useFollowApi(followProps: {
   }
 
   // 更新计划状态
-  async function changePlanStatus(item: FollowDetailItem) {
+  async function changePlanStatus(item: FollowDetailItem, status: StatusTagKey) {
     try {
       await followApiMap[getApiKey(item)].changeStatus?.followPlan({
         id: item.id,
-        status: (item as CustomerFollowPlanListItem).status,
+        status,
       });
+      (item as CustomerFollowPlanListItem).status = status;
       Message.success(t('common.operationSuccess'));
       loadFollowList();
     } catch (error) {

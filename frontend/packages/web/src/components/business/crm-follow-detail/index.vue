@@ -112,7 +112,7 @@
   import { CustomerFollowPlanStatusEnum } from '@lib/shared/enums/customerEnum';
   import { FieldTypeEnum, FormDesignKeyEnum, FormLinkScenarioEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
-  import type { CustomerFollowPlanListItem, FollowDetailItem } from '@lib/shared/models/customer';
+  import type { CustomerFollowPlanListItem, FollowDetailItem, StatusTagKey } from '@lib/shared/models/customer';
 
   import type { Description } from '@/components/pure/crm-detail-card/index.vue';
   import CrmSearchInput from '@/components/pure/crm-search-input/index.vue';
@@ -234,9 +234,9 @@
     }
   }
 
-  function handleStatusChange() {
+  function handleStatusChange(status: StatusTagKey) {
     if (activeItem.value) {
-      changePlanStatus(activeItem.value);
+      changePlanStatus(activeItem.value, status);
     }
   }
 
