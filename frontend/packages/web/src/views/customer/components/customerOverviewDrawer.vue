@@ -63,6 +63,7 @@
     </template>
     <template #titleRight>
       <CrmOperationButton
+        v-if="detailInitialized"
         class="gap-[12px]"
         :group-list="detailActions.groupList"
         :more-list="detailActions.moreList"
@@ -86,11 +87,11 @@
       </CrmOperationButton>
     </template>
     <div class="h-full bg-[var(--text-n9)] p-[16px]">
-      <CrmCard v-if="showDetailTabs" no-content-padding hide-footer auto-height class="mb-[16px]">
+      <CrmCard v-if="detailInitialized && showDetailTabs" no-content-padding hide-footer auto-height class="mb-[16px]">
         <CrmTab v-model:active-tab="activeTab" no-content :tab-list="displayTabList" type="line">
           <template #suffix>
             <CrmTabSetting
-              v-if="showDetailTabs"
+              v-if="detailInitialized && showDetailTabs"
               :tab-list="enabledDetailTabList"
               :setting-key="`${FormDesignKeyEnum.CUSTOMER}-settingKey`"
               @init="initTabList"
@@ -98,7 +99,7 @@
           </template>
         </CrmTab>
       </CrmCard>
-      <CrmCard contentHeight="100%" hide-footer :special-height="showDetailTabs ? 64 : 0" no-content-padding>
+      <CrmCard contentHeight="100%" hide-footer :special-height="64" no-content-padding>
         <div v-show="activeTab === 'customer'" class="h-full overflow-hidden">
           <CrmApprovalDetail
             v-if="show"
@@ -429,6 +430,8 @@
   const approvalDetailRefreshKey = ref(0);
   const formConfig = ref<FormConfig>();
   const detailInfo = ref<Record<string, any>>({});
+  // 协作权限随详情异步返回；加载完成前不渲染操作，避免只读协作人短暂看到可操作按钮。
+  const detailInitialized = ref(false);
   const transferLoading = ref(false);
   const collaborationType = ref<CollaborationType>();
   const collaborators = ref<CollaborationItem[]>([]);
@@ -835,6 +838,7 @@
     detail?: Record<string, any>,
     config?: FormConfig
   ) {
+    detailInitialized.value = true;
     collaborationType.value = _collaborationType;
     sourceName.value = _sourceName || '';
     detailInfo.value = detail ?? {};
@@ -899,6 +903,8 @@
   watch(
     [() => show.value, () => props.sourceId],
     ([visible, sourceId]) => {
+      detailInitialized.value = false;
+      settingTabList.value = [];
       if (!visible) {
         detailInfo.value = {};
         collaborationType.value = undefined;
@@ -910,7 +916,7 @@
         collaborators.value = [];
       }
     },
-    { immediate: true }
+    { immediate: true, flush: 'sync' }
   );
   useRelatedDetailRefresh({
     formId: () => FormDesignKeyEnum.CUSTOMER,
