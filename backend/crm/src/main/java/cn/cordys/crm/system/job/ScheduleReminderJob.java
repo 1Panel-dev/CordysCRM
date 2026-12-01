@@ -130,6 +130,7 @@ public class ScheduleReminderJob {
         newValues.put("owner", hit.owner());
         newValues.put("name", hit.resourceName());
         newValues.put("id", hit.id());
+        newValues.put("createUser", hit.createUser());
 
         Map<String, Object> paramMap = new HashMap<>();
         paramMap.put("name", hit.resourceName());
