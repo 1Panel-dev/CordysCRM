@@ -3,6 +3,7 @@ package cn.cordys.common.permission;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.PermissionConstants;
+import cn.cordys.common.dto.BasePageRequest;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.ExportSelectRequest;
 import cn.cordys.common.exception.GenericException;
@@ -46,10 +47,14 @@ import cn.cordys.crm.opportunity.service.OpportunityResourceAccessContextProvide
 import cn.cordys.crm.product.controller.ProductController;
 import cn.cordys.crm.product.domain.Product;
 import cn.cordys.crm.product.service.ProductResourceAccessContextProvider;
+import cn.cordys.crm.system.controller.ChangeLogController;
+import cn.cordys.crm.system.dto.response.ChangeLogResponse;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
+import cn.cordys.crm.system.service.ChangeLogService;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import cn.cordys.security.SessionUtils;
+import com.github.pagehelper.PageHelper;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.junit.jupiter.api.AfterEach;
@@ -63,6 +68,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockMakers;
 import org.mockito.MockedStatic;
+import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContext;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -884,6 +890,61 @@ class ResourcePermissionServiceTest {
             assertDoesNotThrow(() -> service.checkResourcePermission(PermissionConstants.CLUE_MANAGEMENT_READ,
                     clue.getId(), FormKeyConstants.CLUE, "sales", "org"));
             roles.verifyNoInteractions();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void customerChangeLogAcceptsApprovalReadGrantWithoutRolePermission(boolean taskGrant) {
+        ResourceAccessContextProvider customerProvider = mock(ResourceAccessContextProvider.class);
+        ResourceAccessContext customerContext = new ResourceAccessContext();
+        customerContext.setOwnerId("other-sales");
+        when(customerProvider.getFormType()).thenReturn(FormKeyConstants.CUSTOMER);
+        when(customerProvider.getAccessContext(anyString(), eq("org"))).thenReturn(customerContext);
+        register(List.of(customerProvider));
+
+        ApprovalTask task = pendingTask("task-id");
+        ApprovalInstance instance = pendingInstance(task);
+        instance.setResourceId("customer-id");
+        instance.setType(FormKeyConstants.CUSTOMER);
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/change/log/customer/customer-id/page");
+        if (taskGrant) {
+            bindApprovalTask(task, instance);
+            request.addParameter("approvalTaskId", task.getId());
+        } else {
+            when(commentMentions.selectMentionInstance("mention-id", "sales", "org")).thenReturn(instance);
+            request.addParameter("commentMentionId", "mention-id");
+        }
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+
+        CsPermissionAspect aspect = new CsPermissionAspect();
+        ReflectionTestUtils.setField(aspect, "resourcePermissionService", service);
+        ChangeLogService logs = mock(ChangeLogService.class);
+        List<ChangeLogResponse> history = List.of(new ChangeLogResponse());
+        when(logs.list(FormKeyConstants.CUSTOMER, "customer-id", "org")).thenReturn(history);
+        ChangeLogController controller = new ChangeLogController();
+        ReflectionTestUtils.setField(controller, "changeLogService", logs);
+        AspectJProxyFactory factory = new AspectJProxyFactory(controller);
+        factory.addAspect(aspect);
+        ChangeLogController endpoint = factory.getProxy();
+        BasePageRequest page = new BasePageRequest();
+        page.setCurrent(1);
+        page.setPageSize(20);
+
+        try (var roles = mockPermissions();
+                var session = mockStatic(SessionUtils.class, withSettings().mockMaker(MockMakers.INLINE));
+                var org = mockStatic(OrganizationContext.class, withSettings().mockMaker(MockMakers.INLINE))) {
+            session.when(SessionUtils::getUserId).thenReturn("sales");
+            org.when(OrganizationContext::getOrganizationId).thenReturn("org");
+            assertEquals(history, endpoint.customerPage("customer-id", page).getList());
+
+            when(relatedPermissions.isIsolatedData(FormKeyConstants.CUSTOMER, "customer-id", "sales", "org"))
+                    .thenReturn(true);
+            assertThrows(GenericException.class, () -> endpoint.customerPage("customer-id", page));
+            assertThrows(GenericException.class, () -> endpoint.customerPage("other-customer-id", page));
+            verify(logs).list(FormKeyConstants.CUSTOMER, "customer-id", "org");
+        } finally {
+            PageHelper.clearPage();
         }
     }
 

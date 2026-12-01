@@ -84,14 +84,19 @@ public class ResourcePermissionService {
      */
     public void checkResourcePermission(String permission, String resourceId, String formType, String userId,
             String orgId) {
+        checkResourcePermission(permission, resourceId, formType, userId, orgId, false);
+    }
+
+    void checkResourcePermission(String permission, String resourceId, String formType, String userId,
+            String orgId, boolean allowCustomerMention) {
         if (StringUtils.isBlank(resourceId)) {
             checkPermission(permission);
             return;
         }
 
-        // 评论@只授权当前GET请求读取该实例对应的业务数据。
+        // 评论提及仅授予关联业务数据的读取权限。
         if (permission != null && permission.endsWith(":READ")
-                && hasApprovalCommentMentionPermission(resourceId, userId, orgId, formType)) {
+                && hasApprovalCommentMentionPermission(resourceId, userId, orgId, formType, allowCustomerMention)) {
             checkApprovalGrantIsolation(permission, resourceId, formType, userId, orgId);
             return;
         }
@@ -199,18 +204,19 @@ public class ResourcePermissionService {
 
     public boolean hasApprovalViewPermission(String resourceId, String userId, String orgId, String formType) {
         return hasApprovalTaskPermission(resourceId, userId)
-                || hasApprovalCommentMentionPermission(resourceId, userId, orgId, formType);
+                || hasApprovalCommentMentionPermission(resourceId, userId, orgId, formType, false);
     }
 
     public boolean hasApprovalCommentMentionPermission(String resourceId, String userId, String orgId) {
-        return hasApprovalCommentMentionPermission(resourceId, userId, orgId, null);
+        return hasApprovalCommentMentionPermission(resourceId, userId, orgId, null, false);
     }
 
-    private boolean hasApprovalCommentMentionPermission(String resourceId, String userId, String orgId, String formType) {
+    private boolean hasApprovalCommentMentionPermission(String resourceId, String userId, String orgId, String formType,
+            boolean allowCustomerMention) {
         if (StringUtils.isBlank(resourceId)) {
             return false;
         }
-        ApprovalInstance instance = getApprovalCommentMentionInstance(userId, orgId);
+        ApprovalInstance instance = getApprovalCommentMentionInstance(userId, orgId, allowCustomerMention);
         return instance != null && resourceId.equals(instance.getResourceId())
                 && (StringUtils.isBlank(formType) || formType.equals(instance.getType()));
     }
@@ -219,17 +225,19 @@ public class ResourcePermissionService {
         if (StringUtils.isBlank(formId)) {
             return false;
         }
-        ApprovalInstance instance = getApprovalCommentMentionInstance(userId, orgId);
+        ApprovalInstance instance = getApprovalCommentMentionInstance(userId, orgId, false);
         return instance != null && formId.equals(instance.getType()) && FormKey.ofKey(instance.getType()) == null;
     }
 
-    private ApprovalInstance getApprovalCommentMentionInstance(String userId, String orgId) {
+    private ApprovalInstance getApprovalCommentMentionInstance(String userId, String orgId,
+            boolean allowCustomerMention) {
         if (StringUtils.isAnyBlank(userId, orgId)
                 || !(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)) {
             return null;
         }
         HttpServletRequest request = attributes.getRequest();
-        if (!"GET".equalsIgnoreCase(request.getMethod())) {
+        String method = request.getMethod();
+        if (!"GET".equalsIgnoreCase(method) && !(allowCustomerMention && "POST".equalsIgnoreCase(method))) {
             return null;
         }
         String mentionId = StringUtils.trimToNull(request.getHeader("Approval-Comment-Mention-Id"));

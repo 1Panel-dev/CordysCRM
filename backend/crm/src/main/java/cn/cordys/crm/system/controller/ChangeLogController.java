@@ -39,7 +39,8 @@ public class ChangeLogController {
     private ChangeLogService changeLogService;
 
     @PostMapping("/customer/{resourceId}/page")
-    @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_READ, resourceId = "{#resourceId}", formType = FormKeyConstants.CUSTOMER)
+    @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_READ, resourceId = "{#resourceId}",
+            formType = FormKeyConstants.CUSTOMER, allowCustomerMention = true)
     @Operation(summary = "分页获取客户变更记录")
     public Pager<List<ChangeLogResponse>> customerPage(@PathVariable String resourceId,
             @Validated @RequestBody BasePageRequest request) {

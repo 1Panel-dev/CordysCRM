@@ -35,4 +35,9 @@ public @interface CsPermission {
      * 为空时跳过审批状态权限校验
      */
     String formType() default "";
+
+    /**
+     * 仅用于客户变更记录的审批评论 @ 只读授权。
+     */
+    boolean allowCustomerMention() default false;
 }
