@@ -306,20 +306,19 @@ public class BusinessTitleService {
         if (StringUtils.isBlank(userId)) {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
-        BusinessTitle businessTitle = checkTitle(id, orgId);
-        if (!userId.equals(businessTitle.getCreateUser())) {
+        BusinessTitle title = checkTitle(id, orgId);
+        if (!userId.equals(title.getCreateUser())) {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
 
-        String approving = ContractApprovalStatus.APPROVING.name();
+        String currentStatus = title.getApprovalStatus();
         String revoked = ContractApprovalStatus.REVOKED.name();
-        if (!approving.equals(businessTitle.getApprovalStatus())
-                || extBusinessTitleMapper.revokeApprovingTitle(businessTitle, revoked, System.currentTimeMillis()) != 1) {
+        if (!ContractApprovalStatus.APPROVING.name().equals(currentStatus)
+                || extBusinessTitleMapper.revokeApprovingTitle(title, revoked, System.currentTimeMillis()) != 1) {
             throw new GenericException(Translator.get("no.revoke.approval"));
         }
 
-        LogDTO logDTO = getApprovalLogDTO(orgId, id, userId, businessTitle.getName(), approving, revoked);
-        logService.add(logDTO);
+        logService.add(getApprovalLogDTO(orgId, id, userId, title.getName(), currentStatus, revoked));
         return revoked;
     }
 

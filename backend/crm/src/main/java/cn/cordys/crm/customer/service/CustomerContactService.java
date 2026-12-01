@@ -421,12 +421,7 @@ public class CustomerContactService {
 
     @OperationLog(module = LogModule.CUSTOMER_CONTACT, type = LogType.UPDATE, resourceId = "{#request.id}")
     public CustomerContact update(CustomerContactUpdateRequest request, String userId, String orgId) {
-        CustomerContact originCustomerContact = customerContactMapper.selectByPrimaryKey(request.getId());
-        if (originCustomerContact == null) {
-            throw new GenericException(CrmHttpResultCode.NOT_FOUND);
-        }
-        checkContactWritePermission(originCustomerContact, userId, orgId,
-                PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE, PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE);
+        CustomerContact originCustomerContact = getContactWithUpdatePermission(request.getId(), userId, orgId);
         if (StringUtils.isNotBlank(request.getCustomerId())
                 && !request.getCustomerId().equals(originCustomerContact.getCustomerId())) {
             getContactCustomer(request.getCustomerId(), orgId);
@@ -547,6 +542,16 @@ public class CustomerContactService {
         return BatchAffectResponse.builder().success(contactIds.size()).fail(requestedCount - contactIds.size()).build();
     }
 
+    private CustomerContact getContactWithUpdatePermission(String id, String userId, String orgId) {
+        CustomerContact contact = customerContactMapper.selectByPrimaryKey(id);
+        if (contact == null) {
+            throw new GenericException(CrmHttpResultCode.NOT_FOUND);
+        }
+        checkContactWritePermission(contact, userId, orgId,
+                PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE, PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE);
+        return contact;
+    }
+
     private void checkContactWritePermission(CustomerContact contact, String userId, String orgId,
             String contactPermission, String customerPermission) {
         Customer customer = checkContactOrganization(contact, userId, orgId);
@@ -590,12 +595,7 @@ public class CustomerContactService {
     }
 
     private void changeEnable(String id, boolean enable, String reason, String userId, String orgId) {
-        CustomerContact originCustomerContact = customerContactMapper.selectByPrimaryKey(id);
-        if (originCustomerContact == null) {
-            throw new GenericException(CrmHttpResultCode.NOT_FOUND);
-        }
-        checkContactWritePermission(originCustomerContact, userId, orgId,
-                PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_UPDATE, PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE);
+        CustomerContact originCustomerContact = getContactWithUpdatePermission(id, userId, orgId);
 
         CustomerContact customerContact = new CustomerContact();
         customerContact.setEnable(enable);
