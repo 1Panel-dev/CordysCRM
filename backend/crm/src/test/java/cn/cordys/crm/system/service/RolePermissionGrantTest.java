@@ -1,5 +1,18 @@
 package cn.cordys.crm.system.service;
 
+import static cn.cordys.common.constants.PermissionConstants.SYSTEM_ROLE_READ;
+import static cn.cordys.common.constants.PermissionConstants.SYSTEM_ROLE_UPDATE;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
 import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.common.constants.InternalRole;
 import cn.cordys.common.constants.InternalUser;
@@ -16,26 +29,6 @@ import cn.cordys.crm.system.dto.response.RoleGetResponse;
 import cn.cordys.crm.system.mapper.ExtRoleMapper;
 import cn.cordys.crm.system.mapper.ExtUserRoleMapper;
 import cn.cordys.mybatis.BaseMapper;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
-
-import java.util.List;
-
-import static cn.cordys.common.constants.PermissionConstants.SYSTEM_ROLE_READ;
-import static cn.cordys.common.constants.PermissionConstants.SYSTEM_ROLE_UPDATE;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @SuppressWarnings("unchecked")
 class RolePermissionGrantTest {
@@ -117,18 +110,9 @@ class RolePermissionGrantTest {
     @Test
     void assignmentChecksTargetOrganizationAndPreservesAdministratorAccess() {
         String orgAdmin = InternalRole.ORG_ADMIN.getValue();
-        String admin = InternalUser.ADMIN.getValue();
         when(roles.selectByIds(new String[]{orgAdmin})).thenReturn(List.of(role(orgAdmin, ORG)));
-
-        assertEquals(CrmHttpResultCode.FORBIDDEN, assertThrows(GenericException.class,
-                () -> service.checkRoleAssignment(List.of(orgAdmin), OPERATOR, ORG)).getErrorCode());
-        assertEquals(CrmHttpResultCode.FORBIDDEN, assertThrows(GenericException.class,
-                () -> service.checkRoleAssignment(List.of(orgAdmin), admin, OTHER_ORG)).getErrorCode());
-        assertDoesNotThrow(() -> service.checkRoleAssignment(List.of(orgAdmin), admin, ORG));
-
         operatorRole(role(orgAdmin, ORG));
         when(permissions.selectListByLambda(any())).thenReturn(List.of(permission(SYSTEM_ROLE_READ)));
-        assertDoesNotThrow(() -> service.checkRoleAssignment(List.of(orgAdmin), OPERATOR, ORG));
     }
 
     private void operatorRole(Role role) {

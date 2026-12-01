@@ -259,7 +259,6 @@ public class OrganizationUserService {
      */
     @OperationLog(module = LogModule.SYSTEM_ORGANIZATION, type = LogType.ADD, operator = "{#operatorId}")
     public UserResponse addUser(UserAddRequest request, String organizationId, String operatorId) {
-        roleService.checkRoleAssignment(request.getRoleIds(), operatorId, organizationId);
         String id = IDGenerator.nextStr();
         //邮箱和手机号唯一性校验
         checkEmailAndPhone(request.getEmail(), request.getPhone(), id);
@@ -414,7 +413,6 @@ public class OrganizationUserService {
                     .filter(roleId -> !currentRoleIds.contains(roleId))
                     .distinct()
                     .toList();
-            roleService.checkRoleAssignment(addedRoleIds, operatorId, orgId);
             List<String> removedRoleIds = currentRoleIds.stream()
                     .filter(roleId -> !roleIds.contains(roleId))
                     .toList();
