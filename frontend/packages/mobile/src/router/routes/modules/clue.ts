@@ -18,7 +18,7 @@ const lead: AppRouteRecordRaw = {
       component: () => import('@/views/clue/index.vue'),
       meta: {
         locale: 'menu.clue',
-        permissions: ['CLUE_MANAGEMENT:READ'],
+        permissions: ['CLUE_MANAGEMENT:READ', 'CLUE_MANAGEMENT_POOL:READ'],
         depth: 1,
         isCache: true,
       },

@@ -188,6 +188,7 @@
     tableKey: TableKeyEnum | string;
     noPagination?: boolean;
     disabled: boolean;
+    hiddenColumnKeys?: string[];
   }>();
 
   const emit = defineEmits<{
@@ -203,16 +204,20 @@
   const notAllowSortCachedColumns = ref<CrmDataTableColumn[]>([]);
   const allowSortCachedColumns = ref<CrmDataTableColumn[]>([]);
   const operationCachedColumn = ref<CrmDataTableColumn>();
+  const cachedColumns = ref<CrmDataTableColumn[]>([]);
   const activeLayoutType = ref<string>('compact');
   const paginationType = ref<PaginationType>('scrollPagination');
 
   async function getCachedColumns() {
     const columns = await tableStore.getCanSetColumns(props.tableKey);
-    notAllowSortCachedColumns.value = columns.filter((e) => e.columnSelectorDisabled);
-    allowSortCachedColumns.value = columns.filter(
+    cachedColumns.value = columns;
+    const hiddenColumnKeys = new Set(props.hiddenColumnKeys);
+    const visibleColumns = columns.filter((column) => !hiddenColumnKeys.has(String(column.key)));
+    notAllowSortCachedColumns.value = visibleColumns.filter((e) => e.columnSelectorDisabled);
+    allowSortCachedColumns.value = visibleColumns.filter(
       (e) => !e.columnSelectorDisabled && e.key !== SpecialColumnEnum.OPERATION
     );
-    operationCachedColumn.value = columns.find((e) => e.key === SpecialColumnEnum.OPERATION);
+    operationCachedColumn.value = visibleColumns.find((e) => e.key === SpecialColumnEnum.OPERATION);
     activeLayoutType.value = (await tableStore.getTableLineHeight(props.tableKey)) as string;
     paginationType.value = await tableStore.getTablePaginationType(props.tableKey);
   }
@@ -246,14 +251,36 @@
     hasChange.value = true;
   }
 
+  function restoreHiddenColumns(columns: CrmDataTableColumn[]) {
+    const hiddenColumnKeys = new Set(props.hiddenColumnKeys);
+    const result = [...columns];
+    cachedColumns.value
+      .filter((column) => hiddenColumnKeys.has(String(column.key)))
+      .forEach((hiddenColumn) => {
+        const hiddenIndex = cachedColumns.value.findIndex((column) => column.key === hiddenColumn.key);
+        const previousVisibleColumn = cachedColumns.value
+          .slice(0, hiddenIndex)
+          .reverse()
+          .find((column) => !hiddenColumnKeys.has(String(column.key)) && column.key !== SpecialColumnEnum.OPERATION);
+        const insertIndex = previousVisibleColumn
+          ? result.findIndex((column) => column.key === previousVisibleColumn.key) + 1
+          : 0;
+        result.splice(insertIndex, 0, hiddenColumn);
+      });
+    return result;
+  }
+
   async function handleUpdateShow(show: boolean) {
     if (!show) {
       if (hasChange.value) {
-        await tableStore.setColumns(props.tableKey, [
-          ...notAllowSortCachedColumns.value,
-          ...allowSortCachedColumns.value,
-          ...(operationCachedColumn.value ? [operationCachedColumn.value] : []),
-        ]);
+        await tableStore.setColumns(
+          props.tableKey,
+          restoreHiddenColumns([
+            ...notAllowSortCachedColumns.value,
+            ...allowSortCachedColumns.value,
+            ...(operationCachedColumn.value ? [operationCachedColumn.value] : []),
+          ])
+        );
         await tableStore.setTableLineHeight(props.tableKey, activeLayoutType.value);
         await tableStore.setTablePaginationType(props.tableKey, paginationType.value);
         emit('changeColumnsSetting');
@@ -303,6 +330,14 @@
         getCachedColumns();
       }
     }
+  );
+
+  watch(
+    () => props.hiddenColumnKeys,
+    () => {
+      if (popoverVisible.value) getCachedColumns();
+    },
+    { deep: true }
   );
 </script>
 

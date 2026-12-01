@@ -544,12 +544,7 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
         column.key === 'content' && contentFieldName ? { ...column, title: contentFieldName } : column
       );
 
-      columns.value = [
-        ...getFollowColumn(res.fields),
-        ...columns.value,
-        ...systemColumns.filter((column) => column.key !== 'approvalStatus' || props.showApprovalStatus?.value),
-        ...staticColumns,
-      ];
+      columns.value = [...getFollowColumn(res.fields), ...columns.value, ...systemColumns, ...staticColumns];
       const isFollowList = [FormDesignKeyEnum.FOLLOW_PLAN, FormDesignKeyEnum.FOLLOW_RECORD].includes(props.formKey);
       if (!_readOnly && !props.readonly && (!isFollowList || !!props.permission?.length)) {
         columns.value.unshift({
@@ -624,6 +619,7 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
       hiddenTotal: props.hiddenTotal,
       hiddenAllScreen: props.hiddenAllScreen,
       hiddenRefresh: props.hiddenRefresh,
+      hiddenColumnKeys: props.showApprovalStatus?.value ? [] : ['approvalStatus'],
       contextQueryParams: props.detailTabQuery,
     },
     (item, originalData) => {
@@ -650,12 +646,11 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
 
   watch(
     () => props.showApprovalStatus?.value,
-    async (value, oldValue) => {
+    (value, oldValue) => {
       if (value === oldValue) {
         return;
       }
-      await initFormConfig();
-      useTableRes.propsRes.value.columns = columns.value;
+      useTableRes.propsRes.value.hiddenColumnKeys = value ? [] : ['approvalStatus'];
     }
   );
 

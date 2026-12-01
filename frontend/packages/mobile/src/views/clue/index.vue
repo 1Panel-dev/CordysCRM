@@ -28,7 +28,6 @@
     name: ClueRouteEnum.CLUE_INDEX,
   });
   const { t } = useI18n();
-  const activeName = ref('clue');
   const tabList = computed(() =>
     [
       {
@@ -43,6 +42,7 @@
       },
     ].filter((item) => hasAnyPermission(item.permission))
   );
+  const activeName = ref(tabList.value[0]?.name);
 </script>
 
 <style lang="less" scoped>
