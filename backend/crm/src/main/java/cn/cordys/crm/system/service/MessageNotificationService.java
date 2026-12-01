@@ -351,7 +351,6 @@ public class MessageNotificationService {
         value.put("triggerConfig", config == null ? null : config.getValue());
         value.put("receiveMethod", task.getReceiveMethod());
         value.put("scopeId", task.getScopeId());
-        value.put("template", task.getTemplate());
         value.put("enable", task.getEnable());
         return value;
     }

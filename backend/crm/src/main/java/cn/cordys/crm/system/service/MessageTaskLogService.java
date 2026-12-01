@@ -1,15 +1,21 @@
 package cn.cordys.crm.system.service;
 
+import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.dto.JsonDifferenceDTO;
 import cn.cordys.common.dto.condition.FilterCondition;
+import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
+import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.system.constants.message.ScopeIdTypeEnum;
 import cn.cordys.crm.system.constants.message.TemplateEnum;
 import cn.cordys.crm.system.domain.ModuleField;
+import cn.cordys.crm.system.domain.ModuleForm;
 import cn.cordys.crm.system.dto.ScopeNameDTO;
+import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.message.ScheduleTypeConfig;
 import cn.cordys.crm.system.dto.message.TriggerTypeConfigDTO;
+import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.utils.MessageReceiverUtils;
 import cn.cordys.mybatis.BaseMapper;
 import jakarta.annotation.Resource;
@@ -21,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -36,17 +43,21 @@ public class MessageTaskLogService extends BaseModuleLogService {
     private UserExtendService userExtendService;
     @Resource
     private BaseMapper<ModuleField> moduleFieldMapper;
+    @Resource
+    private ModuleFormCacheService moduleFormCacheService;
+    @Resource
+    private BaseMapper<ModuleForm> moduleFormMapper;
 
     @Override
     public List<JsonDifferenceDTO> handleLogField(List<JsonDifferenceDTO> differences, String orgId) {
-        differences.forEach(this::translate);
+        differences.forEach(differ -> translate(differ, orgId));
         return differences;
     }
 
     /**
      * 将差异字段翻译成具体的可读字段名与字段值。
      */
-    private void translate(JsonDifferenceDTO differ) {
+    private void translate(JsonDifferenceDTO differ, String orgId) {
         String column = differ.getColumn();
         if (Strings.CS.equals(column, "name")) {
             differ.setColumnName(Translator.get("log.name"));
@@ -58,8 +69,8 @@ public class MessageTaskLogService extends BaseModuleLogService {
             differ.setNewValueName(translateTriggerType(differ.getNewValue()));
         } else if (Strings.CS.equals(column, "triggerConfig")) {
             differ.setColumnName(Translator.get("log.triggerConfig"));
-            differ.setOldValueName(translateTriggerConfig(differ.getOldValue()));
-            differ.setNewValueName(translateTriggerConfig(differ.getNewValue()));
+            differ.setOldValueName(translateTriggerConfig(differ.getOldValue(), orgId));
+            differ.setNewValueName(translateTriggerConfig(differ.getNewValue(), orgId));
         } else if (Strings.CS.equals(column, "receiveMethod")) {
             differ.setColumnName(Translator.get("log.receiveMethod"));
             differ.setOldValueName(translateReceiveMethod(differ.getOldValue()));
@@ -68,11 +79,7 @@ public class MessageTaskLogService extends BaseModuleLogService {
             differ.setColumnName(Translator.get("log.scopeId"));
             differ.setOldValueName(resolveMembers(differ.getOldValue()));
             differ.setNewValueName(resolveMembers(differ.getNewValue()));
-        } else if (Strings.CS.equals(column, "template")) {
-            differ.setColumnName(Translator.get("log.template"));
-            differ.setOldValueName(translateTemplate(differ.getOldValue()));
-            differ.setNewValueName(translateTemplate(differ.getNewValue()));
-        } else if (Strings.CS.equals(column, "enable")) {
+        }else if (Strings.CS.equals(column, "enable")) {
             differ.setColumnName(Translator.get("log.enable"));
             differ.setOldValueName(translateEnable(differ.getOldValue()));
             differ.setNewValueName(translateEnable(differ.getNewValue()));
@@ -169,7 +176,7 @@ public class MessageTaskLogService extends BaseModuleLogService {
     /**
      * 触发配置：按动作/定时/字段条件解析成可读文本。
      */
-    private Object translateTriggerConfig(Object value) {
+    private Object translateTriggerConfig(Object value, String orgId) {
         if (value == null) {
             return null;
         }
@@ -192,20 +199,20 @@ public class MessageTaskLogService extends BaseModuleLogService {
                     config.getActionTypeConfig());
         }
         if (config.getScheduleTypeConfig() != null) {
-            return translateSchedule(config.getScheduleTypeConfig());
+            return translateSchedule(config.getScheduleTypeConfig(), orgId);
         }
         if (CollectionUtils.isNotEmpty(config.getFieldTypeConfig())) {
             return config.getFieldTypeConfig().stream()
-                    .map(this::translateCondition)
+                    .map(condition -> translateCondition(condition, orgId))
                     .collect(Collectors.joining("；"));
         }
         return json;
     }
 
-    private String translateSchedule(ScheduleTypeConfig schedule) {
+    private String translateSchedule(ScheduleTypeConfig schedule, String orgId) {
         List<String> parts = new ArrayList<>();
         if (StringUtils.isNotBlank(schedule.getFieldId())) {
-            parts.add(Translator.get("log.fieldId." + schedule.getFieldId(), schedule.getFieldId()));
+            parts.add(resolveScheduleFieldName(schedule.getFieldId(), orgId));
         }
         if (StringUtils.isNotBlank(schedule.getDay())) {
             parts.add(schedule.getDay() + "天");
@@ -219,25 +226,107 @@ public class MessageTaskLogService extends BaseModuleLogService {
         return String.join(" ", parts);
     }
 
-    private String translateCondition(FilterCondition condition) {
-        String fieldName = Translator.get("log." + condition.getName(), condition.getName());
-        String operator = Translator.get("log.operator." + condition.getOperator(), condition.getOperator());
-        return fieldName + " " + operator + " " + translateConditionValue(condition).trim();
+    /**
+     * 解析定时提醒锚点字段的显示名称：fieldId 命中模块字段取字段名；
+     * 否则按 businessKey(如 endTime/untilTime)反查所属表单字段名；仍解析不到时回退原值。
+     */
+    private String resolveScheduleFieldName(String fieldId, String orgId) {
+        ModuleField moduleField = moduleFieldMapper.selectByPrimaryKey(fieldId);
+        if (moduleField != null && StringUtils.isNotBlank(moduleField.getName())) {
+            return moduleField.getName();
+        }
+        String formKey = resolveFormKeyByBusinessKey(fieldId);
+        if (formKey != null && StringUtils.isNotBlank(orgId)) {
+            try {
+                ModuleFormConfigDTO formConfig = moduleFormCacheService.getBusinessFormConfig(formKey, orgId);
+                return formConfig.getFields().stream()
+                        .filter(field -> Strings.CS.equals(field.getBusinessKey(), fieldId))
+                        .map(BaseField::getName)
+                        .filter(StringUtils::isNotBlank)
+                        .findFirst()
+                        .orElse(fieldId);
+            } catch (Exception e) {
+                log.warn("解析定时提醒字段名称失败, fieldId:{}", fieldId, e);
+            }
+        }
+        return fieldId;
     }
 
-    private String translateConditionValue(FilterCondition condition) {
+    /**
+     * 旧格式 fieldId 为内置业务字段 businessKey(如 endTime/untilTime)，按 businessKey 反查所属表单 key。
+     */
+    private String resolveFormKeyByBusinessKey(String businessKey) {
+        return Arrays.stream(BusinessModuleField.values())
+                .filter(field -> Strings.CS.equals(businessKey, field.getBusinessKey()) && field.getFormKey() != null)
+                .map(BusinessModuleField::getFormKey)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private String translateCondition(FilterCondition condition, String orgId) {
+        ModuleField moduleField = moduleFieldMapper.selectByPrimaryKey(condition.getName());
+        BaseField field = moduleField == null ? null : loadConditionField(moduleField, orgId);
+        // 模块字段取字段名(系统字段为字段名、模块字段为字段ID)，系统字段取 log.<name> 静态翻译(如 approvalStatus/stage)
+        String fieldName = moduleField != null && StringUtils.isNotBlank(moduleField.getName())
+                ? moduleField.getName()
+                : Translator.get("log." + condition.getName(), condition.getName());
+        String operator = Translator.get("log.operator." + condition.getOperator(), condition.getOperator());
+        return fieldName + " " + operator + " " + translateConditionValue(condition, field).trim();
+    }
+
+    private String translateConditionValue(FilterCondition condition, BaseField field) {
         Object value = condition.getValue();
         if (value == null) {
             return "";
         }
-        if (value instanceof List<?> list) {
-            return list.stream().map(v -> translateConditionFieldValue(condition, v)).collect(Collectors.joining("、"));
-        }
-        return translateConditionFieldValue(condition, value);
+        List<?> values = value instanceof List<?> list ? list : List.of(value);
+        return values.stream()
+                .map(v -> translateConditionFieldValue(condition, field, v))
+                .collect(Collectors.joining("、"));
     }
 
-    private String translateConditionFieldValue(FilterCondition condition, Object value) {
-        return Translator.get("log." + condition.getName() + "." + value, value.toString());
+    /**
+     * 模块字段按其类型解析值(选项/成员/日期等→显示文本)；系统字段按 log.<name>.<value> 静态翻译(如 approvalStatus)。
+     */
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    private String translateConditionFieldValue(FilterCondition condition, BaseField field, Object value) {
+        if (field != null && value != null) {
+            try {
+                AbstractModuleFieldResolver resolver = ModuleFieldResolverFactory.getResolver(field.getType());
+                if (resolver != null) {
+                    Object display = resolver.transformToValue(field, value.toString());
+                    if (display != null) {
+                        return display.toString();
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("解析消息条件值失败, fieldId:{}, value:{}", condition.getName(), value, e);
+            }
+        }
+        return Translator.get("log." + condition.getName() + "." + value, value == null ? "" : value.toString());
+    }
+
+    /**
+     * 加载模块字段对应的表单字段配置(含类型/选项)，用于值解析；系统字段(非模块字段ID)返回 null。
+     */
+    private BaseField loadConditionField(ModuleField moduleField, String orgId) {
+        if (StringUtils.isBlank(orgId) || StringUtils.isBlank(moduleField.getFormId())) {
+            return null;
+        }
+        ModuleForm form = moduleFormMapper.selectByPrimaryKey(moduleField.getFormId());
+        if (form == null || StringUtils.isBlank(form.getFormKey())) {
+            return null;
+        }
+        try {
+            ModuleFormConfigDTO formConfig = moduleFormCacheService.getBusinessFormConfig(form.getFormKey(), orgId);
+            return formConfig.getFields().stream()
+                    .filter(candidate -> Strings.CS.equals(candidate.getId(), moduleField.getId()))
+                    .findFirst()
+                    .orElse(null);
+        } catch (Exception e) {
+            log.warn("解析消息条件字段失败, fieldId:{}", moduleField.getId(), e);
+            return null;
+        }
     }
 
     private List<String> parseStringList(Object value) {
