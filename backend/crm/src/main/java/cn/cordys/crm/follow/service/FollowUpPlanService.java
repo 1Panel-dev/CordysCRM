@@ -46,6 +46,7 @@ import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.dto.response.UserResponse;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
+import cn.cordys.crm.system.notice.common.NoticeSendContext;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.ModuleFormService;
 import cn.cordys.crm.system.service.StatisticFieldService;
@@ -443,8 +444,27 @@ public class FollowUpPlanService extends BaseFollowUpService {
         if (commonNoticeSendService == null) {
             return;
         }
-        commonNoticeSendService.sendNoticeByConfig(NotificationConstants.Module.FOLLOW_UP, action, userId, orgId,
-                true, eventOnly, oldPlan, oldFields, newPlan, newFields);
+        Map<String, Object> oldValues = buildNoticeValues(oldPlan, oldFields);
+        Map<String, Object> newValues = buildNoticeValues(newPlan, newFields);
+        Map<String, Object> resourceValues = newPlan != null ? newValues : oldValues;
+        if (resourceValues.isEmpty()) {
+            return;
+        }
+        // ${type} 区分跟进计划关联对象类型(客户/线索/商机)，取改后优先、删除回退改前
+        FollowUpPlan typePlan = newPlan != null ? newPlan : oldPlan;
+        commonNoticeSendService.sendNoticeByConfig(NoticeSendContext.builder()
+                .taskType(NotificationConstants.Module.FOLLOW_UP)
+                .action(action)
+                .operatorId(userId)
+                .organizationId(orgId)
+                .resourceId(objToStr(resourceValues.get("id")))
+                .resourceName(objToStr(resourceValues.get("name")))
+                .oldValues(oldValues)
+                .newValues(newValues)
+                .paramMap(relatedTypeParam(typePlan.getCustomerId(), typePlan.getOpportunityId(), typePlan.getClueId()))
+                .excludeSelf(true)
+                .eventOnly(eventOnly)
+                .build());
     }
 
     /**
@@ -454,7 +474,7 @@ public class FollowUpPlanService extends BaseFollowUpService {
         if (plan == null) {
             return null;
         }
-        if (StringUtils.isNotBlank(plan.getCustomerId())) {
+        if (StringUtils.isNotBlank(plan.getCustomerId()) && !StringUtils.isNotBlank(plan.getOpportunityId())) {
             return baseService.getCustomerMap(List.of(plan.getCustomerId())).get(plan.getCustomerId());
         }
         if (StringUtils.isNotBlank(plan.getOpportunityId())) {

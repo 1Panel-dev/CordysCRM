@@ -464,7 +464,16 @@ public class CommonNoticeSendService {
         Map<ScopeIdTypeEnum, List<String>> templateByScope = groupTemplateByScope(templateNames);
         List<String> defaultTemplates = templateByScope.remove(null);
 
+        Set<String> notifiedUserIds = new HashSet<>();
         for (ReceiverGroup group : receiverGroups) {
+            List<String> receivers = group.receiverIds().stream()
+                    .filter(StringUtils::isNotBlank)
+                    .filter(userId -> !notifiedUserIds.contains(userId))
+                    .distinct()
+                    .toList();
+            if (CollectionUtils.isEmpty(receivers)) {
+                continue;
+            }
             List<String> groupTemplates = group.scopeType() != null && templateByScope.containsKey(group.scopeType())
                     ? templateByScope.get(group.scopeType())
                     : (CollectionUtils.isNotEmpty(defaultTemplates) ? defaultTemplates : templateNames);
@@ -472,7 +481,8 @@ public class CommonNoticeSendService {
             if (StringUtils.isBlank(content)) {
                 continue;
             }
-            sendTaskNoticeToReceivers(task, context, paramMap, content, group.receiverIds());
+            sendTaskNoticeToReceivers(task, context, paramMap, content, receivers);
+            notifiedUserIds.addAll(receivers);
         }
     }
 
