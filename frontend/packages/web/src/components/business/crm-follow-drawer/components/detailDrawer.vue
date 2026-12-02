@@ -1,12 +1,14 @@
 <template>
   <CrmDrawer
     v-model:show="showDrawer"
+    resizable
     :title="`${props.sourceName} ${
       props.formKey === FormDesignKeyEnum.FOLLOW_RECORD ? t('module.customer.followRecord') : t('common.plan')
     }`"
     :width="800"
     no-padding
     :footer="false"
+    :view-size="formViewSize"
   >
     <template #titleLeft>
       <StatusTagSelect
@@ -87,6 +89,7 @@
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { FOLLOW_COMMENT_OPERATE_PERMISSIONS } from '@lib/shared/method/comment';
   import type { StatusTagKey } from '@lib/shared/models/customer';
+  import type { FormConfig, FormViewSize } from '@lib/shared/models/system/module';
 
   import CrmCard from '@/components/pure/crm-card/index.vue';
   import CrmDrawer from '@/components/pure/crm-drawer/index.vue';
@@ -137,6 +140,7 @@
   );
   const commentInitialCount = ref<number>();
   const detailRefreshKey = ref(0);
+  const formViewSize = ref<FormViewSize>('large');
 
   watch(
     () => [showDrawer.value, props.sourceId, props.formKey, props.refreshKey],
@@ -152,7 +156,13 @@
     }
   );
 
-  function handleDescriptionInit(_collaborationType?: unknown, _sourceName?: string, detail?: Record<string, any>) {
+  function handleDescriptionInit(
+    _collaborationType?: unknown,
+    _sourceName?: string,
+    detail?: Record<string, any>,
+    config?: FormConfig
+  ) {
+    formViewSize.value = config?.viewSize || 'large';
     if (typeof detail?.commentCount === 'number') {
       commentInitialCount.value = detail.commentCount;
     }

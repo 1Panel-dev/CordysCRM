@@ -11,59 +11,78 @@
     >
       <template #item="{ item }">
         <div class="crm-message-item py-[8px]">
-          <div class="crm-message-item-content h-full w-full gap-[24px] p-[16px]">
-            <div class="mb-[8px] flex w-full items-center justify-between gap-[24px]">
-              <div class="flex min-w-0 items-center gap-[8px]">
-                <CrmTag v-if="getMessageTag(item)" theme="light" :type="getMessageTag(item)?.type">
-                  {{ getMessageTag(item)?.label }}
-                </CrmTag>
-                <n-badge class="crm-message-item__badge" dot :show="item.status === SystemMessageStatusEnum.UNREAD">
-                  <n-tooltip :delay="300">
-                    <template #trigger>
-                      <div
-                        :class="`one-line-text message-title--${
-                          item.status === SystemMessageStatusEnum.UNREAD ? 'normal' : 'read'
-                        } font-medium`"
-                      >
-                        {{ item.subject || t('system.message.systemNotification') }}
-                      </div>
-                    </template>
+          <div
+            class="crm-message-item-content grid h-full w-full gap-x-[8px] p-[16px]"
+            :class="
+              getMessageTag(item) ? 'grid-cols-[max-content_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]'
+            "
+          >
+            <CrmTag
+              v-if="getMessageTag(item)"
+              class="col-start-1 row-start-1 mb-[8px] self-center"
+              theme="light"
+              :type="getMessageTag(item)?.type"
+            >
+              {{ getMessageTag(item)?.label }}
+            </CrmTag>
+            <n-badge
+              class="crm-message-item__badge mb-[8px] min-w-0 self-center"
+              :class="getMessageTag(item) ? 'col-start-2' : 'col-start-1'"
+              dot
+              :show="item.status === SystemMessageStatusEnum.UNREAD"
+            >
+              <n-tooltip :delay="300">
+                <template #trigger>
+                  <div
+                    :class="`one-line-text message-title--${
+                      item.status === SystemMessageStatusEnum.UNREAD ? 'normal' : 'read'
+                    } font-medium`"
+                  >
                     {{ item.subject || t('system.message.systemNotification') }}
-                  </n-tooltip>
-                </n-badge>
-              </div>
-              <n-button
-                v-if="item.status === SystemMessageStatusEnum.UNREAD"
-                type="primary"
-                text
-                class="set-read-button flex-shrink-0"
-                @click="setMessageRead(item)"
-              >
-                {{ t('system.message.setRead') }}
-              </n-button>
-            </div>
-            <div class="flex flex-col pl-[48px]">
+                  </div>
+                </template>
+                {{ item.subject || t('system.message.systemNotification') }}
+              </n-tooltip>
+            </n-badge>
+            <n-button
+              v-if="item.status === SystemMessageStatusEnum.UNREAD"
+              :class="getMessageTag(item) ? 'col-start-3' : 'col-start-2'"
+              class="set-read-button row-start-1 mb-[8px] flex-shrink-0 self-center"
+              type="primary"
+              text
+              @click="setMessageRead(item)"
+            >
+              {{ t('system.message.setRead') }}
+            </n-button>
+            <div class="flex flex-col" :class="getMessageTag(item) ? 'col-start-2' : 'col-start-1'">
               <div :class="`message-title--${item.status === SystemMessageStatusEnum.UNREAD ? 'normal' : 'read'}`">
                 <div v-if="item.type === SystemMessageTypeEnum.ANNOUNCEMENT_NOTICE" class="whitespace-pre-line">
                   {{ getMessageContent(item) }}
                 </div>
-                <template v-else>
+                <div v-else class="flex items-center">
                   <template v-for="(part, index) in getMessageContentParts(item)" :key="index">
-                    <n-button
-                      v-if="part.isResourceName && isResourceNameClickable(item)"
-                      class="!h-auto !p-0"
-                      type="primary"
-                      text
-                      @click.stop="openResourceDetail(item)"
-                    >
+                    <n-tooltip v-if="part.isResourceName && isResourceNameClickable(item)" :delay="300">
+                      <template #trigger>
+                        <n-button class="!h-auto !p-0" type="primary" text @click.stop="openResourceDetail(item)">
+                          <span class="message-resource-name">{{ part.text }}</span>
+                        </n-button>
+                      </template>
                       {{ part.text }}
-                    </n-button>
-                    <span v-else>{{ part.text }}</span>
+                    </n-tooltip>
+                    <n-tooltip v-else-if="part.isResourceName" :delay="300">
+                      <template #trigger>
+                        <span class="message-resource-name">{{ part.text }}</span>
+                      </template>
+                      {{ part.text }}
+                    </n-tooltip>
+                    <span v-else>
+                      {{ part.text }}
+                    </span>
                   </template>
-                </template>
+                </div>
                 <n-button
                   v-if="item.type === SystemMessageTypeEnum.ANNOUNCEMENT_NOTICE && parseMessageContent(item)?.url"
-                  class="ml-[8px] !h-auto !p-0"
+                  class="!h-auto !p-0"
                   type="primary"
                   text
                   @click.stop="goUrl(item.contentText)"
@@ -72,7 +91,7 @@
                 </n-button>
               </div>
               <div class="mt-[8px] flex items-center justify-between gap-[12px] text-[12px] text-[var(--text-n4)]">
-                <span class="one-line-text">{{ getResourceTypeLabel(item.resourceType) }}</span>
+                <span class="one-line-text">{{ getResourceTypeLabel(item) }}</span>
                 {{ dayjs(item.createTime).format('YYYY-MM-DD HH:mm:ss') }}
               </div>
             </div>
@@ -122,6 +141,7 @@
     virtualScrollHeight: string;
     emptyText?: string;
     loadParams?: MessageCenterSubsetParams;
+    resourceTypeNames?: Record<string, string>;
     messageList?: MessageCenterItem[];
   }>();
 
@@ -219,22 +239,35 @@
   const resourceTypeLabelMap: Record<string, string> = {
     CLUE: 'system.message.settings.category.lead',
     CLUE_POOL: 'system.message.cluePoolMessage',
-    CUSTOMER: 'system.message.customerMessage',
+    CUSTOMER: 'system.message.settings.category.customer',
     CUSTOMER_POOL: 'system.message.openSeaMessage',
-    CUSTOMER_CONTACT: 'system.message.contactMessage',
-    OPPORTUNITY: 'system.message.opportunityMessage',
-    CONTRACT: 'module.contract',
-    ORDER: 'module.order',
+    CUSTOMER_CONTACT: 'system.message.settings.category.contact',
+    OPPORTUNITY: 'system.message.settings.category.opportunity',
+    CUSTOMER_CONTRACT: 'system.message.settings.category.contract',
+    OPPORTUNITY_QUOTATION: 'system.message.settings.category.quotation',
+    CONTRACT: 'system.message.settings.category.contract',
+    ORDER: 'system.message.settings.category.order',
+    APPROVAL: 'system.message.settings.category.todo',
+    FOLLOW_UP: 'system.message.settings.category.follow',
+    FOLLOW_UP_RECORD: 'system.message.settings.category.followRecord',
+    FOLLOW_UP_PLAN: 'system.message.settings.category.followPlan',
     FOLLOW_RECORD: 'system.message.settings.category.followRecord',
     FOLLOW_PLAN: 'system.message.settings.category.followPlan',
+    CONTRACT_PAYMENT: 'system.message.settings.category.paymentPlan',
+    CONTRACT_RECORD: 'system.message.settings.category.paymentRecord',
     CONTRACT_PAYMENT_PLAN: 'system.message.settings.category.paymentPlan',
     CONTRACT_PAYMENT_RECORD: 'system.message.settings.category.paymentRecord',
     CONTRACT_INVOICE: 'system.message.settings.category.invoice',
     BUSINESS_TITLE: 'system.message.settings.category.quotation',
+    CUSTOM_FORM: 'system.message.settings.category.customForm',
   };
 
-  function getResourceTypeLabel(resourceType: string) {
-    const labelKey = resourceTypeLabelMap[resourceType.toUpperCase()];
+  function getResourceTypeLabel(item: MessageCenterItem) {
+    const formType = item.formType?.toUpperCase();
+    const resourceType = item.resourceType?.toUpperCase();
+    const customTypeName = props.resourceTypeNames?.[formType ?? ''] || props.resourceTypeNames?.[resourceType ?? ''];
+    if (customTypeName && !resourceTypeLabelMap[formType ?? '']) return customTypeName;
+    const labelKey = (formType && resourceTypeLabelMap[formType]) || resourceTypeLabelMap[resourceType];
     return labelKey ? t(labelKey) : '';
   }
 
@@ -458,7 +491,11 @@
   }
 
   function isResourceNameClickable(item: MessageCenterItem) {
-    return !isDeleteAction(item) && item.operation?.toUpperCase() !== 'CUSTOMER_MOVED_HIGH_SEAS';
+    const operation = item.operation?.toUpperCase();
+    return (
+      !isDeleteAction(item) &&
+      !['CUSTOMER_MOVED_HIGH_SEAS', 'CLUE_MOVED_POOL', 'CLUE_AUTOMATIC_MOVE_POOL'].includes(operation)
+    );
   }
 
   function getMessageContentParts(item: MessageCenterItem) {
@@ -582,6 +619,14 @@
           color: var(--text-n4);
         }
       }
+      .message-resource-name {
+        display: inline-block;
+        overflow: hidden;
+        margin: 0 4px;
+        max-width: 300px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
       .set-read-button {
         opacity: 0;
       }
@@ -596,5 +641,8 @@
     display: inline-flex;
     flex: 1;
     min-width: 0;
+  }
+  :deep(.n-button .message-resource-name) {
+    max-width: 300px;
   }
 </style>

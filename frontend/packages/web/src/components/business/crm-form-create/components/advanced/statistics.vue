@@ -29,9 +29,8 @@
           placement="bottom-end"
           @confirm="handleReCalculation()"
         >
-          <n-button type="warning" class="pointer-events-auto" quaternary @click.stop>
-            <template #icon><CrmIcon type="iconicon_error_circle_filled" /></template>
-            {{ t('crmFormCreate.reCalculation') }}
+          <n-button type="warning" text class="pointer-events-auto !ml-[8px] !text-[var(--warning-yellow)]" @click.stop>
+            <template #icon><CrmIcon type="iconicon_arithmetic" /></template>
           </n-button>
         </CrmPopConfirm>
       </div>

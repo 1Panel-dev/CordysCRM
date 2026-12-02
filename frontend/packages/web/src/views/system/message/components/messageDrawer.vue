@@ -3,7 +3,7 @@
     v-model:show="showMessageDrawer"
     no-padding
     :title="t('system.message.notify')"
-    width="1200"
+    :width="1200"
     :footer="false"
     @cancel="resetMessageFilters"
   >
@@ -88,6 +88,7 @@
           ref="messageListRef"
           v-model:keyword="keyword"
           :load-params="loadParams"
+          :resource-type-names="resourceTypeNames"
           virtual-scroll-height="calc(100vh - 162px)"
           key-field="id"
           @refresh-count="() => initMessageCount()"
@@ -248,6 +249,13 @@
   };
 
   const categories = ref<NotificationCategory[]>([]);
+  const resourceTypeNames = computed(() => {
+    const names: Record<string, string> = {};
+    categories.value.forEach(({ key, formName }) => {
+      if (key && formName) names[key.toUpperCase()] = formName;
+    });
+    return names;
+  });
   let categoryRequest = 0;
 
   const messageTypeList = computed(() => {

@@ -70,6 +70,7 @@
 
 <script setup lang="ts">
   import { ref } from 'vue';
+  import { useRoute } from 'vue-router';
   import { DataTableRowKey, NButton, useMessage } from 'naive-ui';
 
   import { ImportTypeExcludeFormDesignEnum } from '@lib/shared/enums/commonEnum';
@@ -112,6 +113,7 @@
   }>();
 
   const { t } = useI18n();
+  const route = useRoute();
   const Message = useMessage();
 
   const keyword = ref('');
@@ -611,7 +613,12 @@
   );
 
   onBeforeMount(() => {
-    searchData();
+    if (route.query.id) {
+      activeSourceId.value = String(route.query.id);
+      showDetailDrawer.value = true;
+    } else {
+      searchData();
+    }
   });
 </script>
 

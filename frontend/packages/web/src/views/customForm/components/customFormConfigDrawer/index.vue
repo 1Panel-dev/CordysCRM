@@ -74,6 +74,7 @@
 
   import CrmEditableText from '@/components/business/crm-editable-text/index.vue';
   import {
+    clearCustomFormConfigCache,
     dividerDefaultFieldConfig,
     inputDefaultFieldConfig,
     memberDefaultFieldConfig,
@@ -206,6 +207,9 @@
       loading.value = true;
       const params = buildCustomFormSaveRequest();
       const result = params.id ? await updateCustomForm(params) : await addCustomForm(params);
+      if (params.id) {
+        clearCustomFormConfigCache(params.id);
+      }
       if (result?.id) {
         currentSourceId.value = result.id;
       }
@@ -280,6 +284,7 @@
       }
 
       await updateCustomForm(buildCustomFormSaveRequest(name));
+      clearCustomFormConfigCache(currentSourceId.value);
       customFormName.value = name;
       customFormNameDraft.value = name;
       emit('saved', currentSourceId.value);

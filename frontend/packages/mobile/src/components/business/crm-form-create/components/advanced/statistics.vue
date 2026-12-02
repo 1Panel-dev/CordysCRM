@@ -8,8 +8,17 @@
     :disabled="true"
   >
     <template #button>
-      <van-button v-if="props.sourceId" size="mini" type="warning" plain @click="handleReCalculation">
-        {{ t('formCreate.advanced.reCalculation') }}
+      <van-button
+        v-if="props.sourceId"
+        size="mini"
+        type="warning"
+        plain
+        class="!ml-[8px] !border-0 !text-[var(--warning-yellow)]"
+        @click="handleReCalculation"
+      >
+        <template #icon>
+          <CrmIcon name="iconicon_arithmetic" width="14px" height="14px" color="var(--warning-yellow)" />
+        </template>
       </van-button>
     </template>
     <template v-if="props.fieldConfig.numberFormat === 'percent'" #right-icon> % </template>
@@ -24,6 +33,7 @@
   import { refreshStatistic } from '@/api/modules';
   import type { FormCreateField } from '@cordys/web/src/components/business/crm-form-create/types.js';
   import { formatNumberValueToString } from '@lib/shared/method/formCreate';
+  import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
 
   const props = defineProps<{
     fieldConfig: FormCreateField;
