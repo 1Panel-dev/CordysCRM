@@ -230,7 +230,7 @@ public class DataScopeService {
         }
         boolean hasPermission = hasDataPermission(userId, orgId, owners, permission);
         if (!hasPermission) {
-            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+            throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
         }
     }
 
