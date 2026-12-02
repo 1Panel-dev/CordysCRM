@@ -24,6 +24,7 @@ import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.service.CustomerCollaborationService;
 import cn.cordys.crm.customer.service.CustomerRelationService;
 import cn.cordys.crm.customer.service.CustomerResourceAccessContextProvider;
+import cn.cordys.crm.contract.dto.request.ContractPageRequest;
 import cn.cordys.crm.contract.dto.request.ContractPaymentRecordStatisticRequest;
 import cn.cordys.crm.contract.dto.response.ContractPaymentRecordStatisticResponse;
 import cn.cordys.crm.contract.dto.response.ContractStatisticResponse;
@@ -195,6 +196,8 @@ class CustomerDetailTabPermissionTest {
         ReflectionTestUtils.setField(relatedPermissions, "userQueryService",
                 mock(cn.cordys.common.service.UserQueryService.class));
         when(relatedPermissions.mergeCustomerTabDataPermission(any(), any(), any())).thenCallRealMethod();
+        when(relatedPermissions.isOwner(FormKeyConstants.CUSTOMER, CUSTOMER, USER, ORG))
+                .thenAnswer(invocation -> USER.equals(customer.getOwner()));
         when(relatedPermissions.getCustomerTabDataPermission(CUSTOMER, USER, ORG)).thenAnswer(invocation -> {
             if (collaboration.getCollaborationType() == null && !USER.equals(customer.getOwner())) {
                 return null;
@@ -319,6 +322,7 @@ class CustomerDetailTabPermissionTest {
     void 标准关联标签合并客户关系与角色部门范围(String access) {
         if ("OWNER".equals(access)) {
             customer.setOwner(USER);
+            savedTab("opportunity", "CUSTOMER_OPPORTUNITY");
         } else {
             collaboration.setCollaborationType(access);
         }
@@ -403,19 +407,31 @@ class CustomerDetailTabPermissionTest {
         assertFixedRelation(query.getValue());
     }
 
-    @Test
-    void 合同标签统计采用客户协作范围并保留固定父客户过滤() {
-        savedTab("contract");
+    @ParameterizedTest
+    @CsvSource({ "READ_ONLY,false", "OWNER,false", "OWNER,true" })
+    void 合同标签列表与统计采用相同的权限范围(String access, boolean internal) {
+        boolean owner = "OWNER".equals(access);
+        if (owner) {
+            customer.setOwner(USER);
+            collaboration.setCollaborationType(null);
+        }
+        savedTab("contract", internal ? "CUSTOMER_CONTRACT" : null);
         granted.add(PermissionConstants.CONTRACT_READ);
         DeptDataPermissionDTO contractScope = new DeptDataPermissionDTO();
         contractScope.setSelf(true);
         doReturn(contractScope).when(dataScope).getDeptDataPermission(USER, ORG, "ALL",
                 PermissionConstants.CONTRACT_READ);
+        DeptDataPermissionDTO expectedScope = owner && !internal ? contractScope : customerTabScope;
+        tabController.customerPage(CUSTOMER, pageRequest("contract"));
+        ArgumentCaptor<ContractPageRequest> page = ArgumentCaptor.forClass(ContractPageRequest.class);
+        verify(contracts).list(page.capture(), eq(USER), eq(ORG), same(expectedScope), eq(false));
+        assertFixedRelation(page.getValue());
+
         ContractStatisticResponse statistic = new ContractStatisticResponse();
-        doReturn(statistic).when(contracts).searchStatistic(any(), eq(USER), eq(ORG), same(customerTabScope));
+        doReturn(statistic).when(contracts).searchStatistic(any(), eq(USER), eq(ORG), same(expectedScope));
         assertSame(statistic, tabController.customerStatistic(CUSTOMER, statisticRequest("contract")));
         ArgumentCaptor<BaseCondition> query = ArgumentCaptor.forClass(BaseCondition.class);
-        verify(contracts).searchStatistic(query.capture(), eq(USER), eq(ORG), same(customerTabScope));
+        verify(contracts).searchStatistic(query.capture(), eq(USER), eq(ORG), same(expectedScope));
         assertEquals("ALL", query.getValue().getViewId());
         assertFixedRelation(query.getValue());
     }
@@ -486,12 +502,17 @@ class CustomerDetailTabPermissionTest {
         verifyNoInteractions(customData);
     }
 
-    @Test
-    void 客户协作不能替代自定义表单查看权限() {
-        savedTab(CUSTOM_FORM);
-        granted.remove(PermissionConstants.CUSTOM_FORM_READ);
-        assertForbidden(() -> tabController.customerPage(CUSTOMER, pageRequest(CUSTOM_FORM)));
-        verifyNoInteractions(customData);
+    @ParameterizedTest
+    @CsvSource({ "false," + CUSTOM_FORM, "true," + CUSTOM_FORM, "true,opportunity" })
+    void 自定义标签需要关联表单查看权限(boolean owner, String relatedForm) {
+        if (owner) {
+            customer.setOwner(USER);
+            collaboration.setCollaborationType(null);
+        }
+        savedTab(relatedForm);
+        granted.remove(CUSTOM_FORM.equals(relatedForm) ? PermissionConstants.CUSTOM_FORM_READ : RELATED_READ);
+        assertForbidden(() -> tabController.customerPage(CUSTOMER, pageRequest(relatedForm)));
+        verifyNoInteractions(customData, opportunities);
     }
 
     @ParameterizedTest
@@ -516,8 +537,10 @@ class CustomerDetailTabPermissionTest {
     @ParameterizedTest
     @ValueSource(strings = { "OWNER", "READ_ONLY", "JOINT_FOLLOW", "COLLABORATION" })
     void 自定义关联标签按负责人固定协作可见范围(String access) {
-        if ("OWNER".equals(access)) {
+        boolean owner = "OWNER".equals(access);
+        if (owner) {
             customer.setOwner(USER);
+            collaboration.setCollaborationType(null);
         } else {
             collaboration.setCollaborationType(access);
         }
@@ -525,6 +548,11 @@ class CustomerDetailTabPermissionTest {
         when(relatedPermissions.getIsolatedOwnerIds(CUSTOMER, USER, ORG)).thenReturn(Set.of("private-owner"));
         tabController.customerPage(CUSTOMER, pageRequest(CUSTOM_FORM));
         ArgumentCaptor<CustomFormDataPageRequest> query = ArgumentCaptor.forClass(CustomFormDataPageRequest.class);
+        if (owner) {
+            verify(customData).page(query.capture(), eq(USER), eq(ORG), eq(false));
+            assertFixedRelation(query.getValue());
+            return;
+        }
         verify(customData).page(query.capture(), eq(USER), eq(ORG), eq(false), eq(true));
         FilterCondition isolation = query.getValue().getFilters().getLast();
         assertEquals("owner", isolation.getName());

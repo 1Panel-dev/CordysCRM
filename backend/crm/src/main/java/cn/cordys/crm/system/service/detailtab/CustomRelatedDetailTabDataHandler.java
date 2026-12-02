@@ -59,9 +59,11 @@ public class CustomRelatedDetailTabDataHandler implements DetailTabDataHandler {
 
     @Override
     public PagerWithOption<?> page(DetailTabQueryContext context) {
-        boolean relatedOwner = relatedResourcePermissionService.isOwner(context.formKey(), context.resourceId(),
+        boolean customerTab = FormKey.CUSTOMER.getKey().equals(context.formKey());
+        boolean owner = relatedResourcePermissionService.isOwner(context.formKey(), context.resourceId(),
                 context.userId(), context.organizationId());
-        DeptDataPermissionDTO customerScope = FormKey.CUSTOMER.getKey().equals(context.formKey())
+        boolean relatedOwner = owner && !customerTab;
+        DeptDataPermissionDTO customerScope = customerTab && !owner
                 ? relatedResourcePermissionService.getCustomerTabDataPermission(context.resourceId(), context.userId(),
                         context.organizationId())
                 : null;

@@ -1,9 +1,11 @@
 package cn.cordys.common.permission;
 
+import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.InternalUserView;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
+import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.service.UserQueryService;
@@ -11,6 +13,7 @@ import cn.cordys.crm.customer.constants.CustomerCollaborationType;
 import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.service.CustomerCollaborationService;
 import cn.cordys.crm.system.constants.InternalDetailTab;
+import cn.cordys.crm.system.dto.field.DatasourceField;
 import cn.cordys.crm.system.dto.form.FormDetailTab;
 import cn.cordys.crm.system.dto.form.FormProp;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
@@ -255,6 +258,47 @@ class RelatedResourcePermissionServiceTest {
                 .thenReturn(Set.of(PermissionConstants.CUSTOMER_MANAGEMENT_READ));
         assertFalse(service.hasRelatedReadPermission(FormKey.CONTACT.getKey(), CONTACT, MEMBER, ORG));
         assertTrue(service.hasRelatedReadPermission(FormKey.CONTACT.getKey(), CONTACT, BEFORE, ORG));
+    }
+
+    @Test
+    void 自定义客户标签不补充负责人读取权限但保留协作和内置标签读取权限() {
+        String customerForm = FormKey.CUSTOMER.getKey();
+        String contactForm = FormKey.CONTACT.getKey();
+        DatasourceField field = new DatasourceField();
+        field.setId("contact-customer-field");
+        field.setDataSourceType(customerForm);
+        field.setInternalKey(BusinessModuleField.CUSTOMER_CONTACT_CUSTOMER.getKey());
+        ModuleFormConfigDTO contactConfig = new ModuleFormConfigDTO();
+        contactConfig.setFields(List.of(field));
+        when(forms.getConfig(contactForm, ORG)).thenReturn(contactConfig);
+
+        FormDetailTab customTab = new FormDetailTab();
+        customTab.setEnable(true);
+        customTab.setRelatedForm(new OptionDTO(contactForm, "联系人"));
+        customTab.setRelatedField(new OptionDTO(field.getId(), "客户"));
+        FormDetailTab internalTab = new FormDetailTab();
+        internalTab.setInternalKey(InternalDetailTab.CUSTOMER_CONTACT.name());
+        internalTab.setEnable(false);
+        FormProp prop = new FormProp();
+        prop.setDetailTabs(List.of(customTab, internalTab));
+        ModuleFormConfigDTO customerConfig = new ModuleFormConfigDTO();
+        customerConfig.setFormProp(prop);
+        when(forms.getConfig(customerForm, ORG)).thenReturn(customerConfig);
+
+        contactOwner = "other-owner";
+        type = CustomerCollaborationType.READ_ONLY;
+        memberId = BEFORE;
+        assertFalse(service.hasRelatedReadPermission(contactForm, CONTACT, BEFORE, ORG));
+        memberId = MEMBER;
+        assertTrue(service.hasRelatedReadPermission(contactForm, CONTACT, MEMBER, ORG));
+        internalTab.setEnable(true);
+        assertTrue(service.hasRelatedReadPermission(contactForm, CONTACT, BEFORE, ORG));
+    }
+
+    @Test
+    void 线索转换标签不补充客户详情读取权限() {
+        when(permissions.getPermissionIds(BEFORE, ORG)).thenReturn(Set.of(PermissionConstants.CLUE_MANAGEMENT_READ));
+        assertFalse(service.hasRelatedReadPermission(FormKey.CUSTOMER.getKey(), CUSTOMER, BEFORE, ORG));
     }
 
     @ParameterizedTest

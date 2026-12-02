@@ -307,13 +307,19 @@ public class StandardRelatedDetailTabDataHandler implements DetailTabDataHandler
     }
 
     private void checkPermission(DetailTabQueryContext context, String permission) {
-        if (!relatedResourcePermissionService.isOwner(context.formKey(), context.resourceId(), context.userId(),
-                context.organizationId())) {
+        if (isCustomerCustomTab(context)
+                || !relatedResourcePermissionService.isOwner(context.formKey(), context.resourceId(), context.userId(),
+                        context.organizationId())) {
             resourcePermissionService.checkPermission(permission);
         }
     }
 
     private DeptDataPermissionDTO dataPermission(DetailTabQueryContext context, String permission) {
+        if (isCustomerCustomTab(context) && relatedResourcePermissionService.isOwner(context.formKey(),
+                context.resourceId(), context.userId(), context.organizationId())) {
+            return dataScopeService.getDeptDataPermission(context.userId(), context.organizationId(),
+                    InternalUserView.ALL.name(), permission);
+        }
         if (FormKey.CUSTOMER.getKey().equals(context.formKey())) {
             DeptDataPermissionDTO customerScope = relatedResourcePermissionService.getCustomerTabDataPermission(
                     context.resourceId(), context.userId(), context.organizationId());
@@ -339,5 +345,10 @@ public class StandardRelatedDetailTabDataHandler implements DetailTabDataHandler
         }
         return dataScopeService.getDeptDataPermission(context.userId(),
                 context.organizationId(), InternalUserView.ALL.name(), permission);
+    }
+
+    private boolean isCustomerCustomTab(DetailTabQueryContext context) {
+        return FormKey.CUSTOMER.getKey().equals(context.formKey())
+                && StringUtils.isBlank(context.tab().getInternalKey());
     }
 }
