@@ -779,8 +779,12 @@ public class MessageNotificationService {
                     MessageTaskConfigWithNameDTO dto = JSON.parseObject(config.getValue(),
                             MessageTaskConfigWithNameDTO.class);
                     List<String> scopeId = new ArrayList<>();
-                    scopeId.addAll(dto.getUserIds());
-                    scopeId.addAll(dto.getRoleIds());
+                    if (CollectionUtils.isNotEmpty(dto.getRoleIds())) {
+                        scopeId.addAll(dto.getUserIds());
+                    }
+                    if (CollectionUtils.isNotEmpty(dto.getRoleIds())) {
+                        scopeId.addAll(dto.getRoleIds());
+                    }
                     if (dto.getOwnerLevel() != 0) {
                         scopeId.add("SUPERVISOR");
                     }
