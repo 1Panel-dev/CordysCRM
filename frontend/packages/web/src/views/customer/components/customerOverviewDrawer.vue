@@ -147,7 +147,7 @@
                 :comment-mention-id="props.commentMentionId"
                 :set-loading="setLoading"
                 :set-editing="setEditing"
-                :readonly="customerReadonly || !hasApprovalScopedPermission(detailInfo, ['CUSTOMER_MANAGEMENT:UPDATE'])"
+                :readonly="detailReadonly || !hasApprovalScopedPermission(detailInfo, ['CUSTOMER_MANAGEMENT:UPDATE'])"
                 @init="handleDescriptionInit"
                 @refresh="emit('refresh')"
                 @saved="handleSaved"
@@ -199,7 +199,10 @@
           </Suspense>
         </div>
         <div v-if="activeTab === 'relation'" class="h-full px-[24px] pt-[24px]">
-          <customerRelation :source-id="props.sourceId" :readonly="customerReadonly" />
+          <customerRelation
+            :source-id="props.sourceId"
+            :readonly="detailReadonly || !hasApprovalScopedPermission(detailInfo, ['CUSTOMER_MANAGEMENT:UPDATE'])"
+          />
         </div>
         <div v-if="activeTab === 'opportunityInfo'" class="h-full px-[24px] pt-[24px]">
           <Suspense>
@@ -223,7 +226,7 @@
             :source-id="props.sourceId"
             :owner-id="detailInfo.owner"
             :collaborators="collaborators"
-            :readonly="customerReadonly"
+            :readonly="detailReadonly || !hasApprovalScopedPermission(detailInfo, ['CUSTOMER_MANAGEMENT:UPDATE'])"
             @refresh="initCollaborators"
           />
         </div>
@@ -475,17 +478,6 @@
       )
   );
 
-  // 客户操作限制
-  const customerReadonly = computed(
-    () =>
-      detailReadonly.value ||
-      collaborationType.value === 'COLLABORATION' ||
-      collaborators.value.some(
-        (member) => member.userId === userStore.userInfo.id && member.collaborationType === 'COLLABORATION'
-      ) ||
-      collaborationReadonly.value
-  );
-
   const sourceName = ref('');
   const descriptionRef = ref<InstanceType<typeof ApprovalFieldEditor>>();
   const customerDataActionMap = computed<Record<string, ActionsItem>>(() => ({
@@ -553,7 +545,7 @@
     groupList: ActionsItem[];
     moreList: ActionsItem[];
   }>(() => {
-    if (customerReadonly.value) {
+    if (detailReadonly.value) {
       return {
         groupList: [],
         moreList: [],
