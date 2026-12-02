@@ -24,8 +24,16 @@
             <div class="crm-description-label">{{ item.label }}</div>
             <div class="crm-description-value flex gap-[16px]">
               {{ item.value === null || item.value === undefined ? '-' : item.value }}
-              <van-button size="mini" type="warning" plain @click="handleReCalculation(item)">
-                {{ t('formCreate.advanced.reCalculation') }}
+              <van-button
+                size="mini"
+                type="warning"
+                plain
+                class="!ml-[8px] !border-0 !text-[var(--warning-yellow)]"
+                @click="handleReCalculation(item)"
+              >
+                <template #icon>
+                  <CrmIcon name="iconicon_arithmetic" width="14px" height="14px" color="var(--warning-yellow)" />
+                </template>
               </van-button>
             </div>
           </template>
@@ -85,6 +93,7 @@
   import CrmSubTable from '@/components/pure/crm-sub-table/index.vue';
   import CrmTag from '@/components/pure/crm-tag/index.vue';
   import CrmFileList from '@/components/business/crm-file-list-pop/fileList.vue';
+  import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
 
   import type { AttachmentInfo, FormCreateField } from '@cordys/web/src/components/business/crm-form-create/types';
   import { refreshStatistic } from '@/api/modules';

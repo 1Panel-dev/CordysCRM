@@ -252,11 +252,11 @@
               @confirm="handleReCalculation(item.fieldInfo, item)"
             >
               <n-button
-                plain
-                ghost
+                type="warning"
+                text
                 circle
                 size="tiny"
-                class="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+                class="!ml-[8px] !text-[var(--warning-yellow)] opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
                 :aria-label="t('crmFormCreate.reCalculation')"
               >
                 <template #icon><CrmIcon type="iconicon_arithmetic" :size="16" /></template>
@@ -294,6 +294,7 @@
   import CrmFileList from '@/components/business/crm-file-list/index.vue';
   import CrmDateTime from '@/components/business/crm-form-create/components/basic/dateTime.vue';
   import CrmFormCreateDivider from '@/components/business/crm-form-create/components/basic/divider.vue';
+  import { clearCustomFormConfigCache } from '@/components/business/crm-form-create/config';
   import type { AttachmentInfo, FormCreateField } from '@/components/business/crm-form-create/types';
   import type { FormulaDataSourceMap } from '@/components/business/crm-formula/formula-runtime/types.js';
   import { safeParseFormula } from '@/components/business/crm-formula-editor/utils.js';
@@ -656,6 +657,9 @@
 
   async function refreshFormDescription() {
     if (props.refreshFormConfig) {
+      if (props.formKey === FormDesignKeyEnum.CUSTOM_FORM && props.customFormId) {
+        clearCustomFormConfigCache(props.customFormId);
+      }
       await initFormConfig();
     }
     await initFormDetail(true);
@@ -665,6 +669,7 @@
   watch(
     () => props.refreshKey,
     () => {
+      if (!isInit.value) return;
       refreshFormDescription();
     }
   );

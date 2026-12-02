@@ -652,13 +652,15 @@
     }
   );
 
-  async function init(val: string) {
+  async function init(val: string, refreshConfig = true) {
     checkedRowKeys.value = [];
     keyword.value = '';
     activeViewId.value = '';
     propsRes.value.tableKey = currentTableKey.value;
     await initApprovalPermission(true);
-    await initFormConfig(props.readonly, operationColumn.value);
+    if (refreshConfig) {
+      await initFormConfig(props.readonly, operationColumn.value);
+    }
     tableAdvanceFilterRef.value?.clearFilter();
     setLoadListParams({ customFormId: val });
     searchData();
@@ -667,7 +669,7 @@
   watch(
     () => props.formKey,
     (val) => {
-      init(val);
+      init(val, false);
     },
     {
       immediate: true,

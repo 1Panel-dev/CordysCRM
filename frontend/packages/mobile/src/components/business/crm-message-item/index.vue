@@ -47,8 +47,9 @@
           {{ parseMessageContent?.renameUrl ?? parseMessageContent?.url }}
         </span>
       </div>
-      <div class="text-[var(--text-n2)]">
-        {{ dayjs(item.createTime).format('YYYY-MM-DD HH:mm:ss') }}
+      <div class="flex items-center justify-between gap-[8px] text-[var(--text-n2)]">
+        <span class="one-line-text">{{ getMessageModuleLabel(item) }}</span>
+        <span class="flex-shrink-0">{{ dayjs(item.createTime).format('YYYY-MM-DD HH:mm:ss') }}</span>
       </div>
     </div>
   </div>
@@ -84,6 +85,39 @@
     info: { background: 'var(--info-5)', text: 'var(--info-blue)' },
     success: { background: 'var(--success-5)', text: 'var(--success-green)' },
   };
+
+  const messageModuleLabelMap: Record<string, string> = {
+    CLUE: 'system.message.settings.category.lead',
+    CLUE_POOL: 'system.message.cluePoolMessage',
+    CUSTOMER: 'system.message.settings.category.customer',
+    CUSTOMER_POOL: 'system.message.openSeaMessage',
+    CUSTOMER_CONTACT: 'system.message.settings.category.contact',
+    CUSTOMER_CONTRACT: 'system.message.settings.category.contract',
+    OPPORTUNITY: 'system.message.settings.category.opportunity',
+    OPPORTUNITY_QUOTATION: 'system.message.settings.category.quotation',
+    CONTRACT: 'system.message.settings.category.contract',
+    ORDER: 'system.message.settings.category.order',
+    APPROVAL: 'system.message.settings.category.todo',
+    FOLLOW_UP: 'system.message.settings.category.follow',
+    FOLLOW_UP_RECORD: 'system.message.settings.category.followRecord',
+    FOLLOW_UP_PLAN: 'system.message.settings.category.followPlan',
+    FOLLOW_RECORD: 'system.message.settings.category.followRecord',
+    FOLLOW_PLAN: 'system.message.settings.category.followPlan',
+    CONTRACT_PAYMENT: 'system.message.settings.category.paymentPlan',
+    CONTRACT_RECORD: 'system.message.settings.category.paymentRecord',
+    CONTRACT_PAYMENT_PLAN: 'system.message.settings.category.paymentPlan',
+    CONTRACT_PAYMENT_RECORD: 'system.message.settings.category.paymentRecord',
+    CONTRACT_INVOICE: 'system.message.settings.category.invoice',
+    BUSINESS_TITLE: 'system.message.settings.category.quotation',
+    CUSTOM_FORM: 'system.message.settings.category.customForm',
+  };
+
+  function getMessageModuleLabel(item: MessageCenterItem) {
+    const formType = item.formType?.toUpperCase();
+    const resourceType = item.resourceType?.toUpperCase();
+    const labelKey = (formType && messageModuleLabelMap[formType]) || messageModuleLabelMap[resourceType];
+    return labelKey ? t(labelKey) : '';
+  }
 
   function getMessageTag(item: MessageCenterItem) {
     if (item.type === SystemMessageTypeEnum.ANNOUNCEMENT_NOTICE) {

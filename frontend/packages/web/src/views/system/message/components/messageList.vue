@@ -339,7 +339,7 @@
     getCustomerFollowPlanFormConfig,
     getCustomerFollowRecordFormConfig,
     getCustomerFormConfig,
-    getCustomFormDetail,
+    getDatasourceFieldConfig,
     getFieldDeptTree,
     getInvoicedFormConfig,
     getMessageTaskCustomFormTypes,
@@ -1225,10 +1225,17 @@
     return options;
   });
   function parseMessageTemplate(template: string, variables: Record<string, string>) {
-    return Object.entries(variables).reduce(
-      (content, [key, value]) => content.replace(new RegExp(`\\$\\{${key}\\}`, 'gi'), value),
-      template
-    );
+    const variableMap = new Map(Object.entries(variables).map(([key, value]) => [key.toLowerCase(), value]));
+    return template.replace(/\$\{([^{}]+)\}/g, (_placeholder, rawKey: string) => {
+      const key = rawKey.trim();
+      const value = variableMap.get(key.toLowerCase());
+      if (value !== undefined) return value;
+
+      const field = triggerFields.value.find(
+        (item) => item.id.toLowerCase() === key.toLowerCase() || item.businessKey?.toLowerCase() === key.toLowerCase()
+      );
+      return `「${field?.name ?? key}」`;
+    });
   }
 
   function getDefaultCustomTemplate() {
@@ -1338,6 +1345,20 @@
     if (editor.triggerType === MessageNotificationTriggerEnum.SCHEDULE) {
       const dateField = dateFieldOptions.value.find((option) => option.value === editor.scheduleFieldId)?.label ?? '';
       const time = formatScheduleTime(editor.scheduleTime);
+      if (templateValues.length) {
+        const variables = {
+          name: `${category}${t('system.message.settings.preview.recordNameSuffix')}`,
+          recordName: `${category}${t('system.message.settings.preview.recordNameSuffix')}`,
+          dateField,
+          fieldId: dateField,
+          fieldValue: `${editor.scheduleDay} ${t('system.message.settings.reminderUnit.day')}，${time}`,
+          days: String(editor.scheduleDay),
+          dayUnit: t('system.message.settings.reminderUnit.day'),
+          time,
+          startTime: time,
+        };
+        return templateValues.map((value) => parseMessageTemplate(value, variables)).join('\n');
+      }
       return t('system.message.settings.preview.customReminder', {
         recordName: `${category}${t('system.message.settings.preview.recordNameSuffix')}`,
         dateField,
@@ -1346,6 +1367,30 @@
     }
     const condition = editor.conditionFilter.list[0];
     const conditionField = conditionFilterConfigList.value.find((field) => field.dataIndex === condition?.dataIndex);
+    if (templateValues.length) {
+      const recordName = `${category}${t('system.message.settings.preview.recordNameSuffix')}`;
+      const fieldName = conditionField?.title
+        ? t(conditionField.title)
+        : t('system.message.settings.preview.conditionField');
+      const fieldValue = getConditionValueLabel(
+        condition?.value,
+        conditionField,
+        condition?.selectedRows ?? [],
+        condition?.selectedUserList ?? []
+      );
+      return templateValues
+        .map((value) =>
+          parseMessageTemplate(value, {
+            name: recordName,
+            recordName,
+            fieldId: fieldName,
+            conditionField: fieldName,
+            fieldValue,
+            operator: String(condition?.operator ?? ''),
+          })
+        )
+        .join('\n');
+    }
     return t('system.message.settings.preview.customCondition', {
       recordName: `${category}${t('system.message.settings.preview.recordNameSuffix')}`,
       conditionField: conditionField?.title
@@ -1431,7 +1476,7 @@
       request = (async () => {
         const formConfig =
           row.group === 'custom'
-            ? await getCustomFormDetail(formType)
+            ? await getDatasourceFieldConfig(formType)
             : await getStandardFormConfig(formType, row.taskType);
         return formConfig?.fields ?? [];
       })().finally(() => tableTriggerFieldLoads.delete(key));
@@ -1449,7 +1494,7 @@
     try {
       const formConfig =
         editor.group === 'custom'
-          ? await getCustomFormDetail(editor.formType)
+          ? await getDatasourceFieldConfig(editor.formType)
           : await getStandardFormConfig(editor.formType, editor.taskType);
       triggerFields.value = formConfig?.fields ?? [];
     } catch {

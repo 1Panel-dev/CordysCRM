@@ -131,7 +131,7 @@
                 max-tag-count="responsive"
                 :disabled="isValueDisabled(item)"
                 :placeholder="t('common.pleaseSelect')"
-                v-bind="item.selectProps"
+                v-bind="getSelectProps(item)"
                 :multiple="item.type === FieldTypeEnum.SELECT_MULTIPLE || item.selectProps?.multiple"
                 @update:value="valueChange"
               />
@@ -406,6 +406,15 @@
 
     return mergedList.find((item) => item.dataIndex === dataIndex);
   };
+
+  function getSelectProps(item: FilterFormItem) {
+    const configSelectProps = getListItemByDataIndex(String(item.dataIndex))?.selectProps;
+    return {
+      ...item.selectProps,
+      ...configSelectProps,
+      options: configSelectProps?.options ?? item.selectProps?.options,
+    };
+  }
 
   // 获取操作符号
   function getOperatorOptions(item: FilterFormItem) {

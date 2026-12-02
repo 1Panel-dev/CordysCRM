@@ -299,11 +299,14 @@
     activeTab.value = 'customForm';
   });
 
-  watch([() => visible.value, () => props.sourceId, () => props.customFormId, () => props.refreshId], ([isVisible]) => {
-    if (isVisible) {
-      refreshKey.value += 1;
+  watch(
+    [() => visible.value, () => props.sourceId, () => props.customFormId, () => props.refreshId],
+    ([isVisible], [wasVisible]) => {
+      if (isVisible && wasVisible) {
+        refreshKey.value += 1;
+      }
     }
-  });
+  );
 
   watch(
     () => tabList.value,

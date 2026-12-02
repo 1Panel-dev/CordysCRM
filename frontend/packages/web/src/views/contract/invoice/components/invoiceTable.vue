@@ -108,9 +108,10 @@
 </template>
 
 <script setup lang="ts">
+  import { useRoute } from 'vue-router';
   import { DataTableRowKey, NButton, useMessage } from 'naive-ui';
 
-  import { FieldTypeEnum, FormDesignKeyEnum, FormLinkScenarioEnum } from '@lib/shared/enums/formDesignEnum';
+  import { FormDesignKeyEnum, FormLinkScenarioEnum } from '@lib/shared/enums/formDesignEnum';
   import { ProcessStatusEnum } from '@lib/shared/enums/process';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import useLocale from '@lib/shared/locale/useLocale';
@@ -174,6 +175,7 @@
   }>();
 
   const { t } = useI18n();
+  const route = useRoute();
   const Message = useMessage();
   const { currentLocale } = useLocale(Message.loading);
   const { openModal } = useModal();
@@ -579,6 +581,10 @@
   }
 
   onMounted(() => {
+    if (route.query.id) {
+      activeSourceId.value = String(route.query.id);
+      showDetailDrawer.value = true;
+    }
     if (props.detailTabResourceId || props.customerId) {
       searchData();
     }

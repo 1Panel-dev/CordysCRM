@@ -1,3 +1,5 @@
+import { cloneDeep } from 'lodash-es';
+
 import {
   FieldDataSourceTypeEnum,
   FieldRuleEnum,
@@ -847,6 +849,17 @@ export const showRulesMap: Partial<Record<FieldTypeEnum, FieldRuleEnum[]>> = {
   [FieldTypeEnum.INPUT_NUMBER_WITH_UNIT]: [],
 };
 
+const customFormConfigCache = new Map<string, { config: CustomFormDetail; cachedAt: number }>();
+const customFormConfigCacheTtl = 5000;
+
+export function clearCustomFormConfigCache(customFormId?: string) {
+  if (customFormId) {
+    customFormConfigCache.delete(customFormId);
+    return;
+  }
+  customFormConfigCache.clear();
+}
+
 export const getFormConfigApiMap: Record<
   FormDesignKeyEnum,
   (
@@ -896,7 +909,21 @@ export const getFormConfigApiMap: Record<
   [FormDesignKeyEnum.CONTRACT_ORDER]: getOrderFormConfig,
   [FormDesignKeyEnum.CUSTOMER_ORDER]: getOrderFormConfig,
   [FormDesignKeyEnum.ORDER_SNAPSHOT]: getOrderFormSnapshotConfig,
-  [FormDesignKeyEnum.CUSTOM_FORM]: getCustomFormDetail,
+  [FormDesignKeyEnum.CUSTOM_FORM]: async (id) => {
+    const cacheEntry = id ? customFormConfigCache.get(id) : undefined;
+    if (cacheEntry && Date.now() - cacheEntry.cachedAt <= customFormConfigCacheTtl) {
+      return cloneDeep(cacheEntry.config);
+    }
+    if (id && cacheEntry) {
+      customFormConfigCache.delete(id);
+    }
+
+    const result = await getCustomFormDetail(id);
+    if (id) {
+      customFormConfigCache.set(id, { config: cloneDeep(result), cachedAt: Date.now() });
+    }
+    return cloneDeep(result);
+  },
 };
 
 export const createFormApi: Record<FormDesignKeyEnum, (data: any) => Promise<any>> = {
