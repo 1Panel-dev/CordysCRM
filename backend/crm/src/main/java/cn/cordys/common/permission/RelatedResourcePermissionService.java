@@ -12,7 +12,6 @@ import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.UserQueryService;
 import cn.cordys.common.util.CaseFormatUtils;
 import cn.cordys.common.util.JSON;
-import cn.cordys.crm.clue.domain.Clue;
 import cn.cordys.crm.customer.constants.CustomerCollaborationType;
 import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.domain.CustomerRelation;
@@ -56,8 +55,6 @@ public class RelatedResourcePermissionService {
     private PermissionCache permissionCache;
     @Resource
     private UserQueryService userQueryService;
-    @Resource
-    private BaseMapper<Clue> clueMapper;
     @Resource
     private BaseMapper<Opportunity> opportunityMapper;
     @Resource
@@ -337,15 +334,6 @@ public class RelatedResourcePermissionService {
 
     private boolean hasInternalRelation(InternalDetailTab tab, String formKey, String resourceId,
             String table, String userId, String orgId) {
-        if (tab == InternalDetailTab.CLUE_TRANSITION_RECORD && FormKey.CUSTOMER.getKey().equals(formKey)) {
-            Clue clue = new Clue();
-            clue.setTransitionType("CUSTOMER");
-            clue.setTransitionId(resourceId);
-            clue.setOwner(userId);
-            clue.setOrganizationId(orgId);
-            clue.setInSharedPool(false);
-            return clueMapper.countByExample(clue) > 0;
-        }
         if (tab == InternalDetailTab.OPPORTUNITY_CONTACT && FormKey.CONTACT.getKey().equals(formKey)) {
             Opportunity opportunity = new Opportunity();
             opportunity.setContactId(resourceId);
@@ -392,6 +380,8 @@ public class RelatedResourcePermissionService {
     private boolean hasFieldRelation(String parentForm, String fieldId, String formKey, String resourceId,
             String table, String userId, String orgId) {
         return fieldRelatedIds(parentForm, fieldId, formKey, resourceId, table, orgId).stream()
+                .filter(parentId -> !FormKey.CUSTOMER.getKey().equals(parentForm)
+                        || !isOwner(parentForm, parentId, userId, orgId))
                 .anyMatch(parentId -> hasParentReadPermission(parentForm, parentId, formKey, userId, orgId));
     }
 
