@@ -3,12 +3,12 @@ package cn.cordys.crm.customer.controller;
 import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.permission.CsPermission;
-import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.dto.request.CustomerCollaborationAddRequest;
 import cn.cordys.crm.customer.dto.request.CustomerCollaborationUpdateRequest;
 import cn.cordys.crm.customer.dto.response.CustomerCollaborationListResponse;
+import cn.cordys.crm.customer.service.CustomerAssociationPermissionService;
 import cn.cordys.crm.customer.service.CustomerCollaborationService;
 import cn.cordys.security.SessionUtils;
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,7 +35,7 @@ public class CustomerCollaborationController {
     @Resource
     private CustomerCollaborationService customerCollaborationService;
     @Resource
-    private ResourcePermissionService resourcePermissionService;
+    private CustomerAssociationPermissionService associationPermissionService;
 
     @GetMapping("/list/{customerId}")
     @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_READ, resourceId = "{#customerId}", formType = FormKeyConstants.CUSTOMER)
@@ -48,9 +48,7 @@ public class CustomerCollaborationController {
     @CsPermission(PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE)
     @Operation(summary = "添加客户协作人")
     public CustomerCollaboration add(@Validated @RequestBody CustomerCollaborationAddRequest request) {
-        resourcePermissionService.checkResourcePermissionWithoutApprovalStatus(
-                PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE, request.getCustomerId(), FormKeyConstants.CUSTOMER,
-                SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
+        associationPermissionService.checkCollaborationWritePermission(request.getCustomerId());
         return customerCollaborationService.add(request, SessionUtils.getUserId(),
                 OrganizationContext.getOrganizationId());
     }

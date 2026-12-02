@@ -21,6 +21,8 @@ import cn.cordys.crm.customer.controller.CustomerCollaborationController;
 import cn.cordys.crm.customer.controller.CustomerRelationController;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.domain.CustomerCollaboration;
+import cn.cordys.crm.customer.dto.request.CustomerCollaborationAddRequest;
+import cn.cordys.crm.customer.dto.request.CustomerCollaborationUpdateRequest;
 import cn.cordys.crm.customer.service.CustomerCollaborationService;
 import cn.cordys.crm.customer.service.CustomerRelationService;
 import cn.cordys.crm.customer.service.CustomerResourceAccessContextProvider;
@@ -293,6 +295,21 @@ class CustomerDetailTabPermissionTest {
         }
         assertForbidden(() -> invoke(entry));
         verifyNoInteractions(relations, collaborations, opportunities, customData, forms);
+    }
+
+    @Test
+    void 共同跟进不能替代维护协作成员所需的客户编辑权限() {
+        collaboration.setCollaborationType("JOINT_FOLLOW");
+        CustomerCollaborationAddRequest add = new CustomerCollaborationAddRequest();
+        add.setCustomerId(CUSTOMER);
+        CustomerCollaborationUpdateRequest update = new CustomerCollaborationUpdateRequest();
+        update.setId("collaboration");
+
+        assertForbidden(() -> collaborationController.add(add));
+        assertForbidden(() -> collaborationController.update(update));
+        assertForbidden(() -> collaborationController.delete("collaboration"));
+        assertForbidden(() -> collaborationController.batchDelete(List.of("collaboration")));
+        verifyNoInteractions(collaborations);
     }
 
     @Test
