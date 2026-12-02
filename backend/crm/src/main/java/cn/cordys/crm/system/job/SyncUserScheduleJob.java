@@ -10,7 +10,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobKey;
 import org.quartz.TriggerKey;
-import org.springframework.context.i18n.LocaleContextHolder;
 import tools.jackson.core.type.TypeReference;
 
 import java.util.List;
@@ -37,7 +36,9 @@ public class SyncUserScheduleJob extends BaseScheduleJob {
         String orgId = context.getJobDetail().getJobDataMap().getString("organizationId");
         String resourceType = context.getJobDetail().getJobDataMap().getString("resourceType");
         log.info("同步组织架构任务开始执行. 部门ID：" + departmentIds.toString());
-        Locale locale = LocaleContextHolder.getLocale();
+        // 定时任务在 Quartz 线程执行，无请求语言上下文，LocaleContextHolder 会落到 JVM 默认(通常为英文)，
+        // 与后台同步保持一致，显式使用简体中文，避免操作日志记录成英文
+        Locale locale = Locale.SIMPLIFIED_CHINESE;
         Thread.startVirtualThread(
                 () -> thirdDepartmentService.syncUserAndDepartment(departmentIds, userId, orgId, resourceType, locale));
     }
