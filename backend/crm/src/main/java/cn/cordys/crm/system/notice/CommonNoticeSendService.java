@@ -263,7 +263,7 @@ public class CommonNoticeSendService {
      * 新版通知：按任务类型取出全部启用的消息任务，逐一判断本次操作是否触发后发送。
      * <p>
      * 动作触发(ACTION)：任务配置的动作与本次动作一致时发送；
-     * 字段触发(FIELD)：更新后命中条件且更新前不命中时发送；
+     * 字段触发(FIELD)：更新后命中条件、且条件字段发生实际变化时发送；
      * 定时提醒(SCHEDULE)：不处理。
      *
      * @param context 发送上下文
@@ -403,9 +403,18 @@ public class CommonNoticeSendService {
             List<FilterCondition> conditions = triggerConfig.getFieldTypeConfig();
             return CollectionUtils.isNotEmpty(conditions)
                     && matchConditions(conditions, newValues)
-                    && !matchConditions(conditions, oldValues);
+                    && isConditionValueChanged(conditions, oldValues, newValues);
         }
         return false;
+    }
+
+
+    private boolean isConditionValueChanged(List<FilterCondition> conditions,
+            Map<String, Object> oldValues, Map<String, Object> newValues) {
+        return conditions.stream()
+                .filter(FilterCondition::valid)
+                .anyMatch(condition -> matchCompare(oldValues.get(condition.getName()),
+                        newValues.get(condition.getName())) != 0);
     }
 
     /**
