@@ -103,11 +103,17 @@
       </CrmOperationButton>
     </template>
     <div class="h-full bg-[var(--text-n9)] p-[16px]">
-      <CrmCard v-if="detailInitialized && showDetailTabs" no-content-padding hide-footer auto-height class="mb-[16px]">
+      <CrmCard
+        v-show="detailInitialized && showDetailTabs"
+        no-content-padding
+        hide-footer
+        auto-height
+        class="mb-[16px]"
+      >
         <CrmTab v-model:active-tab="activeTab" no-content :tab-list="displayTabList" type="line">
           <template #suffix>
             <CrmTabSetting
-              v-if="detailInitialized && showDetailTabs"
+              v-if="availableDetailTabIds !== undefined"
               :tab-list="enabledDetailTabList"
               :setting-key="`${FormDesignKeyEnum.CUSTOMER}-settingKey`"
               @init="initTabList"
@@ -704,16 +710,11 @@
 
   function initTabList(list: TabContentItem[]) {
     settingTabList.value = list;
-  }
-
-  watch(
-    () => displayTabList.value,
-    (list) => {
-      if (!list.some((item) => item.name === activeTab.value)) {
-        activeTab.value = list[0]?.name as string;
-      }
+    // 仅在完整标签配置就绪后校验，避免加载中间态将上次活动标签重置为“客户”。
+    if (detailInitialized.value && !list.some((item) => item.name === activeTab.value)) {
+      activeTab.value = list[0]?.name as string;
     }
-  );
+  }
 
   const formCreateDrawerVisible = ref(false);
   const transferForm = ref<any>({
@@ -920,7 +921,6 @@
     [() => show.value, () => props.sourceId],
     ([visible, sourceId]) => {
       detailInitialized.value = false;
-      settingTabList.value = [];
       if (!visible) {
         detailInfo.value = {};
         collaborationType.value = undefined;
