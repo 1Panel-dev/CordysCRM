@@ -93,13 +93,13 @@
           v-else-if="tab.name === 'relation'"
           ref="relationListRef"
           :source-id="sourceId"
-          :readonly="!hasAnyPermission(['CUSTOMER_MANAGEMENT:UPDATE']) || customerReadonly"
+          :readonly="!showEditButton"
         />
         <collaborator
           v-else-if="tab.name === 'collaborator'"
           ref="collaboratorListRef"
           :source-id="sourceId"
-          :readonly="customerReadonly"
+          :readonly="!showEditButton"
           :owner-id="detail.owner"
         />
         <CrmChangeRecord
@@ -356,24 +356,10 @@
         (member) => member.userId === userStore.userInfo.id && member.collaborationType === 'READ_ONLY'
       )
   );
-  const customerReadonly = computed(
-    () =>
-      collaborationType.value === 'COLLABORATION' ||
-      collaborators.value.some(
-        (member) => member.userId === userStore.userInfo.id && member.collaborationType === 'COLLABORATION'
-      ) ||
-      collaborationReadonly.value
-  );
-  const showEditButton = computed(
-    () => !customerReadonly.value && hasApprovalScopedPermission(detail.value, ['CUSTOMER_MANAGEMENT:UPDATE'])
-  );
-  const operationActions = computed(() =>
-    customerReadonly.value ? [] : resolveRowActions(detail.value, actions.value)
-  );
+  const showEditButton = computed(() => hasApprovalScopedPermission(detail.value, ['CUSTOMER_MANAGEMENT:UPDATE']));
+  const operationActions = computed(() => resolveRowActions(detail.value, actions.value));
   const showDetailActions = computed(() => Boolean(showEditButton.value || operationActions.value.length));
-  const showApprovalActions = computed(
-    () => !customerReadonly.value && approvalInfo.value?.approvalStatus === ProcessStatusEnum.APPROVING
-  );
+  const showApprovalActions = computed(() => approvalInfo.value?.approvalStatus === ProcessStatusEnum.APPROVING);
   const showFooterActions = computed(
     () => ['info', 'approval'].includes(activeTab.value) && (showDetailActions.value || showApprovalActions.value)
   );
