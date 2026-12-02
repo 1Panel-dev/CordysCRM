@@ -15,14 +15,14 @@
 
 **Cordys CRM** 是新一代的开源 AI CRM 系统，是集信息化、数字化、智能化于一体的「客户关系管理系统」，由 [飞致云](https://fit2cloud.com/) 匠心出品。
 
-<img alt="Cordys CRM Overview" src="https://cordys.cn/images/cordyscrm-202607.png" />
+<img alt="Cordys CRM Overview" src="https://cordys.cn/images/cordyscrm-202612.png" />
 
 ## 核心优势
 
 - **灵活配置 · 高效协同**：现代化架构，操作简洁流畅；精细权限与模块化配置，无缝集成主流办公平台，赋能团队高效协同；
 - **安全自主 · 深度可控**：为私有化部署而生，数据100%自主可控；开放API与标准接口，支持深度集成与定制开发，筑牢安全与发展基石；
 - **智能 BI · 决策赋能**：深度融合 DataEase 分析引擎，销售数据可视化呈现；支持自助探索与实时洞察，驱动精准决策与业绩增长；
-- **AI 赋能 · 智能提效**：开放 CRM Skills 接口，让 AI 深入销售每个环节！OpenClaw、WorkBuddy 等智能助手 7×24 小时在线，从线索筛选到成单分析，全流程提效。
+- **AI 赋能 · 智能提效**：面开放 MCP Server，内置 Agent Harness 架构，持续迭代 Skills 技能，让 AI 深入销售每个环节。
 
 ## 快速开始
 
@@ -77,6 +77,7 @@ docker run -d \
 
 ## Roadmap
 
+- [x] 2026.12：[首个 LTS 版本发布！](https://github.com/1Panel-dev/CordysCRM/releases/tag/v1.10.0-lts)
 - [x] 2026.09：[v1.9.0 内置 Agent Harness](https://github.com/1Panel-dev/CordysCRM/releases/tag/v1.9.0)
 - [x] 2026.07：[Cordys x WorkBuddy：飞致云 AI CRM 案例发布](https://cordys.cn/blog/fit2cloud-ai-crm-case-study.html) 
 - [x] 2026.06: Cordys CRM 下载量突破 30 万次
