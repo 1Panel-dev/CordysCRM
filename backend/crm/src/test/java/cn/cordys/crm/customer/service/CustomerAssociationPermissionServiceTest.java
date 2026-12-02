@@ -1,15 +1,18 @@
 package cn.cordys.crm.customer.service;
 
-import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.permission.ResourcePermissionService;
-import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.context.OrganizationContext;
+import cn.cordys.crm.approval.constants.ApprovalStatus;
+import cn.cordys.crm.customer.controller.CustomerCollaborationController;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.domain.CustomerRelation;
+import cn.cordys.crm.customer.dto.request.CustomerCollaborationAddRequest;
+import cn.cordys.crm.customer.dto.request.CustomerCollaborationUpdateRequest;
+import cn.cordys.crm.customer.mapper.ExtCustomerCollaborationMapper;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.security.SessionUtils;
 import org.junit.jupiter.api.AfterEach;
@@ -28,8 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyList;
-import static org.mockito.Mockito.anyString;
-import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.anyLong;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -47,6 +49,7 @@ class CustomerAssociationPermissionServiceTest {
     private final BaseMapper<Customer> customers = mock(BaseMapper.class);
     private final ResourcePermissionService permissions = mock(ResourcePermissionService.class);
     private final DataScopeService dataScope = mock(DataScopeService.class);
+    private final ExtCustomerCollaborationMapper collaborationWrites = mock(ExtCustomerCollaborationMapper.class);
     private MockedStatic<SessionUtils> session;
     private MockedStatic<OrganizationContext> organization;
 
@@ -70,16 +73,45 @@ class CustomerAssociationPermissionServiceTest {
     }
 
     @Test
+    void collaborationAddRequiresSameOrganizationAndCustomerRoleDataScope() {
+        CustomerCollaborationController controller = new CustomerCollaborationController();
+        CustomerCollaborationService mutations = mock(CustomerCollaborationService.class);
+        ReflectionTestUtils.setField(controller, "associationPermissionService", service);
+        ReflectionTestUtils.setField(controller, "customerCollaborationService", mutations);
+        CustomerCollaborationAddRequest request = new CustomerCollaborationAddRequest();
+        request.setCustomerId("customer");
+        Customer customer = customer("customer", "other-sales");
+        customer.setOrganizationId("other-org");
+        when(customers.selectByPrimaryKey("customer")).thenReturn(customer);
+        assertThrows(GenericException.class, () -> controller.add(request));
+        customer.setOrganizationId("org");
+        assertThrows(GenericException.class, () -> controller.add(request));
+        verify(mutations, never()).add(any(), any(), any());
+
+        when(dataScope.hasDataPermission("sales", "org", "other-sales",
+                PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE)).thenReturn(true);
+        controller.add(request);
+        verify(mutations).add(request, "sales", "org");
+    }
+
+    @Test
     void collaborationDeleteChecksPersistedCustomerId() {
         CustomerCollaboration collaboration = new CustomerCollaboration();
         collaboration.setId("collaboration");
         collaboration.setCustomerId("customer");
         when(collaborations.selectByPrimaryKey("collaboration")).thenReturn(collaboration);
+        Customer customer = customer("customer", "other-sales");
+        customer.setApprovalStatus(ApprovalStatus.APPROVING.name());
+        when(customers.selectByPrimaryKey("customer")).thenReturn(customer);
+        when(dataScope.hasDataPermission("sales", "org", "other-sales",
+                PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE)).thenReturn(true);
         CustomerCollaborationService mutations = mutations();
         mutations.delete("collaboration");
-        var order = inOrder(permissions, collaborations);
-        order.verify(permissions).checkResourcePermissionWithoutApprovalStatus(PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE,
-                "customer", FormKeyConstants.CUSTOMER, "sales", "org");
+        var order = inOrder(collaborations, customers, dataScope);
+        order.verify(collaborations).selectByPrimaryKey("collaboration");
+        order.verify(customers).selectByPrimaryKey("customer");
+        order.verify(dataScope).hasDataPermission("sales", "org", "other-sales",
+                PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE);
         order.verify(collaborations).deleteByPrimaryKey("collaboration");
     }
 
@@ -88,26 +120,39 @@ class CustomerAssociationPermissionServiceTest {
         CustomerCollaboration collaboration = new CustomerCollaboration();
         collaboration.setCustomerId("customer");
         when(collaborations.selectByPrimaryKey("valid")).thenReturn(collaboration);
+        when(customers.selectByPrimaryKey("customer")).thenReturn(customer("customer", "sales"));
+        when(dataScope.hasDataPermission("sales", "org", "sales",
+                PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE)).thenReturn(true);
         assertThrows(GenericException.class, () -> mutations().batchDelete(List.of("valid", "missing")));
+        CustomerCollaboration denied = new CustomerCollaboration();
+        denied.setCustomerId("other-customer");
+        when(collaborations.selectByPrimaryKey("denied")).thenReturn(denied);
+        when(customers.selectByPrimaryKey("other-customer")).thenReturn(customer("other-customer", "other-sales"));
+        assertThrows(GenericException.class, () -> mutations().batchDelete(List.of("valid", "denied")));
         verify(collaborations, never()).deleteByIds(anyList());
     }
 
     @Test
-    void deniedParentStopsCollaborationDeletion() {
+    void deniedCustomerRoleDataScopeStopsCollaborationChanges() {
         CustomerCollaboration collaboration = new CustomerCollaboration();
+        collaboration.setId("collaboration");
         collaboration.setCustomerId("other-customer");
         when(collaborations.selectByPrimaryKey("collaboration")).thenReturn(collaboration);
-        doThrow(new GenericException(CrmHttpResultCode.FORBIDDEN)).when(permissions)
-                .checkResourcePermissionWithoutApprovalStatus(anyString(), anyString(), anyString(), anyString(),
-                        anyString());
-        assertThrows(GenericException.class, () -> mutations().delete("collaboration"));
+        when(customers.selectByPrimaryKey("other-customer")).thenReturn(customer("other-customer", "other-sales"));
+        CustomerCollaborationUpdateRequest request = new CustomerCollaborationUpdateRequest();
+        request.setId("collaboration");
+        CustomerCollaborationService mutations = mutations();
+        assertThrows(GenericException.class, () -> mutations.delete("collaboration"));
+        assertThrows(GenericException.class, () -> mutations.update(request, "sales"));
         verify(collaborations, never()).deleteByPrimaryKey(any());
+        verify(collaborationWrites, never()).updatePermission(any(), any(), any(), any(), anyLong());
     }
 
     private CustomerCollaborationService mutations() {
         CustomerCollaborationService mutations = new CustomerCollaborationService();
         ReflectionTestUtils.setField(mutations, "associationPermissionService", service);
         ReflectionTestUtils.setField(mutations, "customerCollaborationMapper", collaborations);
+        ReflectionTestUtils.setField(mutations, "extCustomerCollaborationMapper", collaborationWrites);
         return mutations;
     }
 

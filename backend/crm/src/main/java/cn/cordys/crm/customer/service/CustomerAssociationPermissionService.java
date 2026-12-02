@@ -1,6 +1,5 @@
 package cn.cordys.crm.customer.service;
 
-import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.permission.ResourcePermissionService;
@@ -34,16 +33,22 @@ public class CustomerAssociationPermissionService {
     @Resource
     private DataScopeService dataScopeService;
 
+    public void checkCollaborationWritePermission(String customerId) {
+        String orgId = OrganizationContext.getOrganizationId();
+        Customer customer = StringUtils.isBlank(customerId) ? null : customerMapper.selectByPrimaryKey(customerId);
+        if (StringUtils.isBlank(orgId) || customer == null || !orgId.equals(customer.getOrganizationId())
+                || !canUpdate(customer, orgId)) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+    }
+
     public void checkCollaborations(List<String> ids) {
         for (String id : ids) {
             CustomerCollaboration collaboration = collaborationMapper.selectByPrimaryKey(id);
-            if (collaboration == null || StringUtils.isBlank(collaboration.getCustomerId())) {
+            if (collaboration == null) {
                 throw new GenericException(CrmHttpResultCode.FORBIDDEN);
             }
-            resourcePermissionService.checkResourcePermissionWithoutApprovalStatus(
-                    PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE,
-                    collaboration.getCustomerId(), FormKeyConstants.CUSTOMER,
-                    SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
+            checkCollaborationWritePermission(collaboration.getCustomerId());
         }
     }
 
