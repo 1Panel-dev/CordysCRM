@@ -37,6 +37,7 @@
                 :form-config="formConfig"
                 :readonly="!item.editable"
                 @change="(value: any, source: Record<string, any>[], dataSourceFormFields?: FormCreateField[], runtimeFormulaDataSource?: FormulaDataSourceMap) => handleFieldChange(value, source, item, dataSourceFormFields, runtimeFormulaDataSource)"
+                @refresh="emit('refresh')"
               />
             </div>
           </template>
@@ -135,6 +136,7 @@
     (e: 'ready'): void;
     (e: 'saved', isContinue: boolean, res: any, isUpdateReview?: boolean): void;
     (e: 'review', res: any): void;
+    (e: 'refresh'): void;
   }>();
 
   const { t } = useI18n();

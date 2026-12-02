@@ -82,6 +82,9 @@
     formDetail?: Record<string, any>;
     disabled?: boolean;
   }>();
+  const emit = defineEmits<{
+    (e: 'refresh'): void;
+  }>();
 
   const { t } = useI18n();
   const Message = useMessage();
@@ -99,6 +102,7 @@
       value.value = await refreshStatistic(props.sourceId, props.fieldConfig.id);
       Message.success(t('common.refreshSuccess'));
       popShow.value = false;
+      emit('refresh');
     } catch (error) {
       // eslint-disable-next-line no-console
       console.log(error);

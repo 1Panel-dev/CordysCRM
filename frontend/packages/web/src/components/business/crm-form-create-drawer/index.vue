@@ -37,6 +37,7 @@
       @saved="handleSaved"
       @review="handleReview"
       @init="handleFormInit"
+      @refresh="handleStatisticRefreshed"
     />
   </CrmDrawer>
 </template>
@@ -125,6 +126,11 @@
   function handleSaved(isContinue: boolean, res: any, isUpdateReview?: boolean) {
     visible.value = isContinue;
     emit('saved', res, isUpdateReview, isContinue);
+  }
+
+  function handleStatisticRefreshed() {
+    // 统计值已经由刷新接口持久化，复用既有保存回调以刷新各业务模块的列表或详情。
+    emit('saved', { id: props.sourceId });
   }
 
   function handleReview(res: any) {
