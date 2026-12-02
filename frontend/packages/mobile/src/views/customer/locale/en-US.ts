@@ -37,7 +37,7 @@ export default {
   'customer.collaborationDescription.readOnly':
     'View all account data as the account owner. Operations are not supported; suitable for onboarding and observation.',
   'customer.collaborationDescription.jointFollow':
-    'View and collaboratively edit all account data without data permission isolation.',
+    'View all account data and collaboratively edit the account’s basic information.',
   'customer.moveToOpenSea': 'Move to Open Sea',
   'customer.moveToSeaOrPool': 'Move to Sea/Pool',
   'customer.batchMoveContentTip': 'After moving, the account will have no owner. Please proceed with caution!',

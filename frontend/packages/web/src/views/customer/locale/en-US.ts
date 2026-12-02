@@ -49,7 +49,7 @@ export default {
   'customer.collaborationDescription.readOnly':
     'View all account data from the owner’s perspective without making changes; ideal for onboarding and learning.',
   'customer.collaborationDescription.jointFollow':
-    'View and collaboratively edit all account data without data-permission restrictions.',
+    'View all account data and collaboratively edit the account’s basic information.',
   'customer.deleteMemberTip': 'After deletion, the member will no longer have the account permission',
   'customer.batchDeleteMemberTip': 'Are you sure to delete {count} members?',
   'customer.contacts.all': 'All contacts',

@@ -44,7 +44,7 @@ export default {
   'customer.collaborationDescription.infoOnly':
     '可查看客户基础信息；跟进、联系人、商机、合同等业务标签页，仅可见本人负责的数据',
   'customer.collaborationDescription.readOnly': '以负责人视角查看该客户全部数据，不支持操作，多用于新人观摩学习',
-  'customer.collaborationDescription.jointFollow': '可查看客户全量数据并协同编辑，无数据权限隔离',
+  'customer.collaborationDescription.jointFollow': '可查看客户全量数据并协同编辑客户基本信息',
   'customer.deleteMemberTip': '删除后，成员将不再拥有该客户权限',
   'customer.batchDeleteMemberTip': '确认删除 {count} 个成员吗？',
   'customer.contacts.all': '全部联系人',
