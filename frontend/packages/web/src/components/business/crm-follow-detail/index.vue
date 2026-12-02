@@ -278,13 +278,40 @@
     needInitDetail: computed(() => needInitDetail.value),
     otherSaveParams: computed(() => otherFollowRecordSaveParams.value),
   });
+  const followRecordDescriptionLabelMap = ref<Record<string, string>>({});
 
-  onMounted(async () => {
+  // 避免 handleAdd 重载关联表单配置后污染列表标签。
+  function cacheFollowRecordDescriptionLabels() {
+    followRecordDescriptionLabelMap.value = descriptionList.reduce<Record<string, string>>(
+      (labels, descriptionItem) => {
+        if (!descriptionItem.formConfigField) {
+          return labels;
+        }
+        const name = fieldList.value.find((field) => field.businessKey === descriptionItem.formConfigField)?.name;
+        if (name) {
+          labels[descriptionItem.formConfigField] = name;
+        }
+        return labels;
+      },
+      {}
+    );
+  }
+
+  async function initDescriptionFieldConfig() {
+    linkFormKey.value =
+      props.activeType === 'followRecord' ? FormDesignKeyEnum.FOLLOW_RECORD : FormDesignKeyEnum.FOLLOW_PLAN;
+    await initFormConfig();
     if (props.activeType === 'followRecord') {
-      linkFormKey.value = FormDesignKeyEnum.FOLLOW_RECORD;
-      await initFormConfig();
+      cacheFollowRecordDescriptionLabels();
     }
-  });
+  }
+
+  watch(
+    () => props.activeType,
+    // 两个跟进 Tab 切换时组件不会销毁，需重新加载当前 Tab 的字段配置。
+    () => initDescriptionFieldConfig(),
+    { immediate: true }
+  );
 
   function getDescriptionFun(item: FollowDetailItem) {
     const isClue = item.type === 'CLUE' && item.clueId?.length;
@@ -303,7 +330,10 @@
         if (!descriptionItem.formConfigField) {
           return descriptionItem;
         }
-        const label = fieldList.value.find((field) => field.businessKey === descriptionItem.formConfigField)?.name;
+        const label =
+          props.activeType === 'followRecord'
+            ? followRecordDescriptionLabelMap.value[descriptionItem.formConfigField]
+            : fieldList.value.find((field) => field.businessKey === descriptionItem.formConfigField)?.name;
         return {
           ...descriptionItem,
           label,
