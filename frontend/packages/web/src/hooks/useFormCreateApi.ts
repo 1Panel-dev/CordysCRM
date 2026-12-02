@@ -1524,8 +1524,8 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
         formDetail.value[item.id] = defaultValue;
       }
       replaceRule(item);
-      if (Object.keys(props.linkFormInfo?.value || {}).length && linkScenario) {
-        // 如果有关联表单信息，则填充关联表单字段值
+      if (!props.needInitDetail?.value && Object.keys(props.linkFormInfo?.value || {}).length && linkScenario) {
+        // 仅新增时填充关联表单字段；编辑时以记录详情回显为准
         fillLinkFormFieldValue(item, linkScenario);
       }
     });
