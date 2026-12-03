@@ -221,7 +221,7 @@ public class ScheduleManager {
             return;
         }
         jobDetail.getJobDataMap().putAll(jobDataMap);
-        scheduler.addJob(jobDetail, true);
+        scheduler.addJob(jobDetail, true, true);
     }
 
     /**
