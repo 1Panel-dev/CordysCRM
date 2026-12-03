@@ -9,6 +9,7 @@ import org.quartz.CronTrigger;
 import org.quartz.Job;
 import org.quartz.JobBuilder;
 import org.quartz.JobDataMap;
+import org.quartz.JobDetail;
 import org.quartz.JobKey;
 import org.quartz.Scheduler;
 import org.quartz.SchedulerException;
@@ -200,9 +201,27 @@ public class ScheduleManager {
 
         if (scheduler.checkExists(triggerKey)) {
             modifyCronJobTime(triggerKey, cron);
+            // 触发器已存在时 modifyCronJobTime 仅更新 Cron，不会刷新 JobDataMap，
+            // 会导致配置(如同步范围)修改后运行期仍沿用旧数据；这里同步刷新 Job 数据
+            updateJobDataMap(jobKey, jobDataMap);
         } else {
             addCronJob(jobKey, triggerKey, jobClass, cron, jobDataMap);
         }
+    }
+
+    /**
+     * 刷新已存在任务的 JobDataMap，使运行期读取到最新配置。
+     */
+    private void updateJobDataMap(JobKey jobKey, JobDataMap jobDataMap) throws SchedulerException {
+        if (jobDataMap == null || !scheduler.checkExists(jobKey)) {
+            return;
+        }
+        JobDetail jobDetail = scheduler.getJobDetail(jobKey);
+        if (jobDetail == null) {
+            return;
+        }
+        jobDetail.getJobDataMap().putAll(jobDataMap);
+        scheduler.addJob(jobDetail, true);
     }
 
     /**
