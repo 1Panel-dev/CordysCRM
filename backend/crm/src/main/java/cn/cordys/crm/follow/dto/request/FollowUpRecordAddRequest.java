@@ -12,6 +12,10 @@ import java.util.List;
 public class FollowUpRecordAddRequest {
 
     @Size(max = 32)
+    @Schema(description = "转记录的来源计划 ID")
+    private String sourcePlanId;
+
+    @Size(max = 32)
     @Schema(description = "客户id")
     private String customerId;
 

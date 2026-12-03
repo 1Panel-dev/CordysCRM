@@ -10,6 +10,7 @@ import cn.cordys.common.util.Translator;
 import cn.cordys.crm.follow.constants.FollowUpPlanStatusType;
 import cn.cordys.crm.follow.domain.FollowUpPlan;
 import cn.cordys.crm.follow.dto.request.FollowUpPlanStatusRequest;
+import cn.cordys.crm.follow.mapper.ExtFollowUpPlanMapper;
 import cn.cordys.mybatis.BaseMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,12 +23,14 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -43,6 +46,7 @@ class FollowUpPlanStatusLogTest {
     private final FollowUpPlanService service = new FollowUpPlanService();
     @SuppressWarnings("unchecked")
     private final BaseMapper<FollowUpPlan> plans = mock(BaseMapper.class);
+    private final ExtFollowUpPlanMapper planMapper = mock(ExtFollowUpPlanMapper.class);
     private final FollowUpPlanFieldService fields = mock(FollowUpPlanFieldService.class);
     private final BaseService base = mock(BaseService.class);
     private final FollowUpPlan plan = new FollowUpPlan();
@@ -59,8 +63,11 @@ class FollowUpPlanStatusLogTest {
         plan.setStatus(FollowUpPlanStatusType.PREPARED.name());
         plan.setConverted(false);
         when(plans.selectByPrimaryKey(PLAN_ID)).thenReturn(plan);
+        when(planMapper.updateStatusIfNotConverted(eq(PLAN_ID), eq(ORG), eq(USER), nullable(String.class), anyLong()))
+                .thenReturn(1);
         when(base.getCustomerMap(anyList())).thenReturn(Map.of(CUSTOMER, CUSTOMER_NAME));
         ReflectionTestUtils.setField(service, "followUpPlanMapper", plans);
+        ReflectionTestUtils.setField(service, "extFollowUpPlanMapper", planMapper);
         ReflectionTestUtils.setField(service, "followUpPlanFieldService", fields);
         ReflectionTestUtils.setField(service, "baseService", base);
         OperationLogContext.putEmptySpan();
@@ -89,7 +96,8 @@ class FollowUpPlanStatusLogTest {
     void statusChangeWritesLogSnapshot() {
         service.updateStatus(statusRequest(FollowUpPlanStatusType.COMPLETED.name()), USER, ORG);
 
-        verify(plans).update(any(FollowUpPlan.class));
+        verify(planMapper).updateStatusIfNotConverted(eq(PLAN_ID), eq(ORG), eq(USER),
+                eq(FollowUpPlanStatusType.COMPLETED.name()), anyLong());
         LogContextInfo context = OperationLogContext.getContext();
         assertNotNull(context, "状态变化必须写入日志上下文, 否则切面会因为没有资源名而丢弃日志");
         assertEquals(CUSTOMER_NAME, context.getResourceName());
@@ -123,15 +131,20 @@ class FollowUpPlanStatusLogTest {
     }
 
     @Test
-    void convertedCompletedPlanKeepsStatusAndLogsNothing() {
+    void statusWritesSkipLogsWhenPlanWasConvertedAfterRead() {
         plan.setStatus(FollowUpPlanStatusType.COMPLETED.name());
-        plan.setConverted(true);
+        when(planMapper.updateStatusIfNotConverted(eq(PLAN_ID), eq(ORG), eq(USER), nullable(String.class), anyLong()))
+                .thenReturn(0);
 
         service.updateStatus(statusRequest(FollowUpPlanStatusType.UNDERWAY.name()), USER, ORG);
+        service.cancelPlan(PLAN_ID, USER);
 
         assertNull(OperationLogContext.getContext());
-        verify(plans, never()).update(any(FollowUpPlan.class));
-        assertEquals(FollowUpPlanStatusType.COMPLETED.name(), plan.getStatus());
+        verify(planMapper).updateStatusIfNotConverted(eq(PLAN_ID), eq(ORG), eq(USER),
+                eq(FollowUpPlanStatusType.UNDERWAY.name()), anyLong());
+        verify(planMapper).updateStatusIfNotConverted(eq(PLAN_ID), eq(ORG), eq(USER),
+                eq(FollowUpPlanStatusType.CANCELLED.name()), anyLong());
+        verifyNoInteractions(fields, base);
     }
 
     private FollowUpPlanStatusRequest statusRequest(String status) {

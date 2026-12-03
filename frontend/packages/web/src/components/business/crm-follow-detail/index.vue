@@ -82,7 +82,7 @@
       :link-form-info="linkFormFieldMap"
       :link-form-key="linkFormKey"
       :link-scenario="linkScenario"
-      :other-save-params="props.activeType === 'followPlan' ? otherFollowRecordSaveParams : undefined"
+      :other-save-params="otherSaveParams"
       @saved="handleAfterSave"
     />
 
@@ -93,6 +93,7 @@
       :source-name="sourceName"
       :refresh-key="refreshDetailKey"
       :readonly="props.readonly"
+      :hide-convert="props.hideConvert"
       :detail="activeItem"
       @delete="handleDelete(activeItem as FollowDetailItem)"
       @edit="handleEdit(activeItem as FollowDetailItem)"
@@ -110,7 +111,7 @@
   import dayjs from 'dayjs';
 
   import { CustomerFollowPlanStatusEnum } from '@lib/shared/enums/customerEnum';
-  import { FieldTypeEnum, FormDesignKeyEnum, FormLinkScenarioEnum } from '@lib/shared/enums/formDesignEnum';
+  import { FormDesignKeyEnum, FormLinkScenarioEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import type { CustomerFollowPlanListItem, FollowDetailItem, StatusTagKey } from '@lib/shared/models/customer';
 
@@ -141,6 +142,7 @@
     refreshKey?: number;
     showAction?: boolean; // 显示操作
     readonly?: boolean;
+    hideConvert?: boolean;
     initialSourceName?: string; // 初始化详情时的名称
     showAdd?: boolean; // 显示增加按钮
     anyPermission?: string[]; // 无任一权限展示无权限
@@ -155,7 +157,11 @@
   const canEdit = computed(() => !props.readonly && hasAnyPermission([`${permissionPrefix.value}:UPDATE`]));
   const canDelete = computed(() => !props.readonly && hasAnyPermission([`${permissionPrefix.value}:DELETE`]));
   const canConvert = computed(
-    () => props.activeType === 'followPlan' && canEdit.value && hasAnyPermission(['FOLLOW_RECORD:ADD'])
+    () =>
+      !props.hideConvert &&
+      props.activeType === 'followPlan' &&
+      canEdit.value &&
+      hasAnyPermission(['FOLLOW_RECORD:ADD'])
   );
 
   const realFormKey = ref<FormDesignKeyEnum>(FormDesignKeyEnum.FOLLOW_PLAN_BUSINESS);
@@ -241,42 +247,26 @@
   }
 
   const needInitDetail = ref(false);
-  const activePlan = ref();
-  const otherFollowRecordSaveParams = ref({
-    converted: false,
-  });
+  const otherSaveParams = ref<{ converted?: boolean; sourcePlanId?: string }>({});
 
   const linkFormKey = ref(FormDesignKeyEnum.FOLLOW_PLAN_BUSINESS);
-  const linkScenario = ref(FormLinkScenarioEnum.PLAN_TO_RECORD);
-  watch(
-    () => props.parentFormKey,
-    (val) => {
-      if (val === FormDesignKeyEnum.CUSTOMER) {
-        linkScenario.value = FormLinkScenarioEnum.CUSTOMER_TO_RECORD;
-      }
-      if (val === FormDesignKeyEnum.BUSINESS) {
-        linkScenario.value = FormLinkScenarioEnum.OPPORTUNITY_TO_RECORD;
-      }
-      if (val === FormDesignKeyEnum.CLUE) {
-        linkScenario.value = FormLinkScenarioEnum.CLUE_TO_RECORD;
-      }
-    },
-    {
-      immediate: true,
-    }
-  );
+  const linkScenario = computed(() => {
+    if (otherSaveParams.value.sourcePlanId) return FormLinkScenarioEnum.PLAN_TO_RECORD;
+    if (props.parentFormKey === FormDesignKeyEnum.CUSTOMER) return FormLinkScenarioEnum.CUSTOMER_TO_RECORD;
+    if (props.parentFormKey === FormDesignKeyEnum.BUSINESS) return FormLinkScenarioEnum.OPPORTUNITY_TO_RECORD;
+    if (props.parentFormKey === FormDesignKeyEnum.CLUE) return FormLinkScenarioEnum.CLUE_TO_RECORD;
+    return FormLinkScenarioEnum.PLAN_TO_RECORD;
+  });
   const linkSourceId = computed(() => {
     if (linkScenario.value !== FormLinkScenarioEnum.PLAN_TO_RECORD) {
       return props.sourceId;
     }
-    return activePlan.value?.id;
+    return otherSaveParams.value.sourcePlanId;
   });
 
-  const { fieldList, formDetail, initFormDetail, initFormConfig, linkFormFieldMap, saveForm } = useFormCreateApi({
+  const { fieldList, initFormDetail, initFormConfig, linkFormFieldMap } = useFormCreateApi({
     formKey: computed(() => linkFormKey.value),
     sourceId: linkSourceId,
-    needInitDetail: computed(() => needInitDetail.value),
-    otherSaveParams: computed(() => otherFollowRecordSaveParams.value),
   });
   const followRecordDescriptionLabelMap = ref<Record<string, string>>({});
 
@@ -353,19 +343,15 @@
 
   // 编辑记录或计划
   const realFollowSourceId = ref<string | undefined>('');
-  const isConverted = ref(false);
   async function handleAdd() {
-    activePlan.value = undefined;
+    otherSaveParams.value = props.activeType === 'followPlan' ? { converted: false } : {};
     realFormKey.value =
       (followFormKeyMap[props.followApiKey as keyof typeof followFormKeyMap]?.[
         props.activeType
       ] as FormDesignKeyEnum) ?? realFormKey.value;
     realFollowSourceId.value = props.sourceId;
     needInitDetail.value = false;
-    if (props.activeType === 'followPlan') {
-      isConverted.value = false;
-      otherFollowRecordSaveParams.value.converted = isConverted.value;
-    } else {
+    if (props.activeType === 'followRecord') {
       linkFormKey.value = props.parentFormKey || linkFormKey.value;
       await initFormConfig();
       await initFormDetail(false, true);
@@ -375,10 +361,7 @@
 
   async function handleConvert(item: FollowDetailItem) {
     if (!canConvert.value) return;
-    linkScenario.value = FormLinkScenarioEnum.PLAN_TO_RECORD;
-    activePlan.value = item;
-    isConverted.value = true;
-    otherFollowRecordSaveParams.value.converted = isConverted.value;
+    otherSaveParams.value = { sourcePlanId: item.id };
     realFollowSourceId.value = '';
     realFormKey.value =
       followFormKeyMap[getApiKey(item) as keyof typeof followFormKeyMap]?.followRecord ?? realFormKey.value;
@@ -390,16 +373,14 @@
   }
 
   function handleEdit(item: FollowDetailItem) {
+    otherSaveParams.value =
+      props.activeType === 'followPlan' ? { converted: (item as CustomerFollowPlanListItem).converted } : {};
     realFormKey.value = followFormKeyMap[getApiKey(item) as keyof typeof followFormKeyMap]?.[
       props.activeType
     ] as FormDesignKeyEnum;
     realFollowSourceId.value = item.id;
     needInitDetail.value = true;
     formDrawerVisible.value = true;
-    if (props.activeType === 'followPlan') {
-      isConverted.value = false;
-      otherFollowRecordSaveParams.value.converted = (item as CustomerFollowPlanListItem).converted;
-    }
   }
 
   const emptyText = computed(() => {
@@ -423,35 +404,11 @@
     return props.showAction;
   }
 
-  // 更新计划为已转记录
-  async function updatePlan() {
-    linkFormKey.value = followFormKeyMap[getApiKey(activePlan.value) as keyof typeof followFormKeyMap]?.[
-      props.activeType
-    ] as FormDesignKeyEnum;
-    realFollowSourceId.value = activePlan.value.id;
-    needInitDetail.value = true;
-    initFormConfig();
-    await initFormDetail();
-    fieldList.value.forEach((item) => {
-      if (
-        [FieldTypeEnum.DATA_SOURCE, FieldTypeEnum.MEMBER, FieldTypeEnum.DEPARTMENT].includes(item.type) &&
-        Array.isArray(formDetail.value[item.id])
-      ) {
-        formDetail.value[item.id] = formDetail.value[item.id]?.[0];
-      }
-    });
-    await saveForm(formDetail.value, false, () => ({}), true);
-    isConverted.value = false;
-    otherFollowRecordSaveParams.value.converted = isConverted.value;
-  }
-
-  async function handleAfterSave() {
-    if (isConverted.value) {
-      await updatePlan();
+  function handleAfterSave() {
+    if (otherSaveParams.value.sourcePlanId) {
+      otherSaveParams.value = {};
+      formDrawerVisible.value = false;
       showDetailDrawer.value = false;
-      loadFollowList();
-      notifyParentDataChanged();
-      return;
     }
     loadFollowList();
     notifyParentDataChanged();

@@ -45,7 +45,7 @@ public class BaseFollowUpService {
     @Resource
     private DataScopeService dataScopeService;
     @Resource
-    private ResourcePermissionService resourcePermissionService;
+    protected ResourcePermissionService resourcePermissionService;
     @Resource
     private RelatedResourcePermissionService relatedResourcePermissionService;
     @Resource
@@ -88,18 +88,31 @@ public class BaseFollowUpService {
 
     protected void checkCustomerFollowWritePermission(String customerId, String userId, String orgId,
             boolean allowJointFollow) {
+        checkCustomerFollowWritePermission(customerId, userId, orgId, allowJointFollow, false);
+    }
+
+    protected void checkCustomerRecordWritePermission(String customerId, String userId, String orgId) {
+        checkCustomerFollowWritePermission(customerId, userId, orgId, true, true);
+    }
+
+    private void checkCustomerFollowWritePermission(String customerId, String userId, String orgId,
+            boolean allowJointFollow, boolean restrictReadOnlyCollaborator) {
         if (StringUtils.isBlank(customerId)) {
             return;
         }
         Customer customer = getFollowCustomer(customerId, orgId);
-        if (hasFollowDataPermission(orgId, userId, PermissionConstants.CUSTOMER_MANAGEMENT_READ, customer.getOwner())) {
+        boolean roleAllows = hasFollowDataPermission(orgId, userId, PermissionConstants.CUSTOMER_MANAGEMENT_READ,
+                customer.getOwner());
+        if (roleAllows && !restrictReadOnlyCollaborator) {
             return;
         }
-        boolean canCollaborate = customerCollaborationService.selectByCustomerIdAndUserId(customerId, userId).stream()
-                .map(CustomerCollaboration::getCollaborationType)
-                .anyMatch(type -> CustomerCollaborationType.COLLABORATION.name().equals(type)
-                        || allowJointFollow && CustomerCollaborationType.JOINT_FOLLOW.name().equals(type));
-        if (!canCollaborate) {
+        List<String> types = customerCollaborationService.selectByCustomerIdAndUserId(customerId, userId).stream()
+                .map(CustomerCollaboration::getCollaborationType).toList();
+        if (restrictReadOnlyCollaborator && types.contains(CustomerCollaborationType.READ_ONLY.name())) {
+            throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
+        }
+        if (!roleAllows && !types.contains(CustomerCollaborationType.COLLABORATION.name())
+                && !(allowJointFollow && types.contains(CustomerCollaborationType.JOINT_FOLLOW.name()))) {
             throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
         }
     }

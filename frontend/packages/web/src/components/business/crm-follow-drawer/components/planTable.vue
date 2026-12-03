@@ -145,7 +145,7 @@
       :link-form-info="linkFormFieldMap"
       :link-form-key="linkFormKey"
       :link-scenario="linkScenario"
-      :other-save-params="otherFollowRecordSaveParams"
+      :other-save-params="otherSaveParams"
       @saved="handleAfterSave"
     />
     <DetailDrawer
@@ -457,9 +457,7 @@
   }
 
   const formDrawerVisible = ref(false);
-  const otherFollowRecordSaveParams = ref({
-    converted: false,
-  });
+  const otherSaveParams = ref<{ converted?: boolean; sourcePlanId?: string }>({});
   const realFollowSourceId = ref<string | undefined>('');
 
   const followFormKeyMap = {
@@ -488,59 +486,42 @@
     return FormDesignKeyEnum.CUSTOMER;
   }
 
-  const linkScenario = ref(FormLinkScenarioEnum.PLAN_TO_RECORD);
-  const activePlan = ref();
-  const isConverted = ref(false);
+  const linkScenario = FormLinkScenarioEnum.PLAN_TO_RECORD;
 
   const needInitDetail = ref(false);
-  const planNeedInitDetail = ref(false);
   const linkFormKey = ref(FormDesignKeyEnum.FOLLOW_PLAN_CUSTOMER);
 
   function handleAdd() {
+    otherSaveParams.value = { converted: false };
     realFollowSourceId.value = '';
     realFormKey.value = FormDesignKeyEnum.FOLLOW_PLAN;
     needInitDetail.value = false;
     formDrawerVisible.value = true;
   }
 
-  const linkSourceId = computed(() => {
-    if (linkScenario.value !== FormLinkScenarioEnum.PLAN_TO_RECORD) {
-      return realFollowSourceId.value;
-    }
-    return activePlan.value?.id;
-  });
-
-  const { fieldList, formDetail, initFormDetail, initFormConfig, linkFormFieldMap, saveForm } = useFormCreateApi({
-    formKey: computed(() => linkFormKey.value),
-    sourceId: linkSourceId,
-    needInitDetail: computed(() => planNeedInitDetail.value),
-    otherSaveParams: computed(() => otherFollowRecordSaveParams.value),
+  const { initFormDetail, initFormConfig, linkFormFieldMap } = useFormCreateApi({
+    formKey: linkFormKey,
+    sourceId: computed(() => otherSaveParams.value.sourcePlanId),
   });
 
   function handleEdit(item: any) {
+    otherSaveParams.value = { converted: item.converted };
     realFormKey.value =
       followFormKeyMap[getApiKey(item) as keyof typeof followFormKeyMap]?.followPlan ?? realFormKey.value;
     realFollowSourceId.value = item.id;
     needInitDetail.value = true;
     formDrawerVisible.value = true;
-    isConverted.value = false;
-    otherFollowRecordSaveParams.value.converted = item.converted;
   }
 
   async function handleConvert(item: any) {
     if (![CustomerFollowPlanStatusEnum.COMPLETED].includes(item.status) || item.converted) {
       return;
     }
-    linkScenario.value = FormLinkScenarioEnum.PLAN_TO_RECORD;
-    activePlan.value = item;
-    isConverted.value = true;
-    otherFollowRecordSaveParams.value.converted = isConverted.value;
+    otherSaveParams.value = { sourcePlanId: item.id };
     realFollowSourceId.value = '';
     realFormKey.value =
       followFormKeyMap[getApiKey(item) as keyof typeof followFormKeyMap]?.followRecord ?? realFormKey.value;
-    linkFormKey.value = FormDesignKeyEnum.FOLLOW_PLAN_CUSTOMER;
     needInitDetail.value = false;
-    planNeedInitDetail.value = false;
     await initFormConfig();
     await initFormDetail(false, true);
     formDrawerVisible.value = true;
@@ -943,40 +924,11 @@
     await refreshTimeline();
   }
 
-  async function updatePlan() {
-    linkFormKey.value = followFormKeyMap[getApiKey(activePlan.value) as keyof typeof followFormKeyMap]
-      ?.followPlan as FormDesignKeyEnum;
-    planNeedInitDetail.value = true;
-    await initFormConfig();
-    await initFormDetail();
-    fieldList.value.forEach((item) => {
-      if (
-        [FieldTypeEnum.DATA_SOURCE, FieldTypeEnum.MEMBER, FieldTypeEnum.DEPARTMENT].includes(item.type) &&
-        Array.isArray(formDetail.value[item.id])
-      ) {
-        formDetail.value[item.id] = formDetail.value[item.id]?.[0];
-      }
-    });
-    await saveForm(formDetail.value, false, () => ({}), true);
-    planNeedInitDetail.value = false;
-    isConverted.value = false;
-    otherFollowRecordSaveParams.value.converted = isConverted.value;
-    formDrawerVisible.value = false;
-  }
-
-  async function handleAfterSave() {
-    if (isConverted.value) {
-      try {
-        await updatePlan();
-        showDetailDrawer.value = false;
-        tableRefreshId.value += 1;
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.log(error);
-      } finally {
-        planNeedInitDetail.value = false;
-      }
-      return;
+  function handleAfterSave() {
+    if (otherSaveParams.value.sourcePlanId) {
+      otherSaveParams.value = {};
+      formDrawerVisible.value = false;
+      showDetailDrawer.value = false;
     }
     if (showDetailDrawer.value) {
       refreshKey.value += 1;

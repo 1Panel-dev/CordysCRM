@@ -33,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -56,6 +57,7 @@ class FollowUpRecordAddPermissionTest {
     private final BaseMapper<Clue> clues = mock(BaseMapper.class);
     private final BaseMapper<Opportunity> opportunities = mock(BaseMapper.class);
     private final FollowUpRecordFieldService fields = mock(FollowUpRecordFieldService.class);
+    private final FollowUpPlanService planService = mock(FollowUpPlanService.class);
     private final StatisticFieldService statistics = mock(StatisticFieldService.class);
     private final CommonNoticeSendService notices = mock(CommonNoticeSendService.class);
 
@@ -69,6 +71,7 @@ class FollowUpRecordAddPermissionTest {
         ReflectionTestUtils.setField(service, "clueMapper", clues);
         ReflectionTestUtils.setField(service, "opportunityMapper", opportunities);
         ReflectionTestUtils.setField(service, "followUpRecordFieldService", fields);
+        ReflectionTestUtils.setField(service, "followUpPlanService", planService);
         ReflectionTestUtils.setField(service, "statisticFieldService", statistics);
         ReflectionTestUtils.setField(service, "commonNoticeSendService", notices);
         ReflectionTestUtils.setField(service, "baseService", mock(BaseService.class));
@@ -206,7 +209,7 @@ class FollowUpRecordAddPermissionTest {
     }
 
     @Test
-    void readOnlyCollaborationDoesNotOverrideCustomerRoleScopeWhenAssigningAnotherOwner() {
+    void rejectsReadOnlyCollaboratorEvenWithCustomerRoleScope() {
         FollowUpRecordAddRequest request = customerRequest();
         request.setOwner("assigned-user");
         stubCustomer("other-user", ORG, false);
@@ -214,7 +217,28 @@ class FollowUpRecordAddPermissionTest {
         when(dataScope.hasDataPermission(USER, ORG, "other-user", PermissionConstants.CUSTOMER_MANAGEMENT_READ))
                 .thenReturn(true);
 
+        assertForbiddenBeforeWrites(request);
+    }
+
+    @Test
+    void rejectsConversionBeforeRecordWritesIfPlanCannotBeUpdated() {
+        FollowUpRecordAddRequest request = customerRequest();
+        request.setSourcePlanId("plan-a");
+        stubCustomer(USER, ORG, false);
+        doThrow(new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR))
+                .when(planService).markConverted("plan-a", USER, ORG);
+
+        assertForbiddenBeforeWrites(request);
+    }
+
+    @Test
+    void createsRecordWhenPlanCanBeConverted() {
+        FollowUpRecordAddRequest request = customerRequest();
+        request.setSourcePlanId("plan-a");
+        stubCustomer(USER, ORG, false);
+
         assertRecordAdded(request);
+        verify(planService).markConverted("plan-a", USER, ORG);
     }
 
     @Test

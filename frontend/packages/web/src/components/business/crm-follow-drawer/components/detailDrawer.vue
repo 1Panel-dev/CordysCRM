@@ -107,6 +107,7 @@
     sourceName: string;
     refreshKey: number;
     readonly?: boolean;
+    hideConvert?: boolean;
   }>();
 
   const showDrawer = defineModel<boolean>('show', {
@@ -130,7 +131,11 @@
   const canUpdate = computed(() => !props.readonly && hasAnyPermission([`${permissionPrefix.value}:UPDATE`]));
   const canDelete = computed(() => !props.readonly && hasAnyPermission([`${permissionPrefix.value}:DELETE`]));
   const canConvert = computed(
-    () => props.formKey === FormDesignKeyEnum.FOLLOW_PLAN && canUpdate.value && hasAnyPermission(['FOLLOW_RECORD:ADD'])
+    () =>
+      !props.hideConvert &&
+      props.formKey === FormDesignKeyEnum.FOLLOW_PLAN &&
+      canUpdate.value &&
+      hasAnyPermission(['FOLLOW_RECORD:ADD'])
   );
   const planStatus = computed(() => props.detail?.status);
 
