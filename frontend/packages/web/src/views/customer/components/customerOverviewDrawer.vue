@@ -187,6 +187,7 @@
             !collaborationReadonly
           "
           :readonly="detailReadonly"
+          :hide-convert="collaborationReadonly"
           :parentFormKey="FormDesignKeyEnum.CUSTOMER"
         />
         <div v-if="activeTab === 'headRecord'" class="h-full px-[24px] pt-[24px]">

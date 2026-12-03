@@ -10,6 +10,27 @@
           AND organization_id = #{orgId}
     </update>
 
+    <update id="updateStatusIfNotConverted">
+        UPDATE follow_up_plan
+        <set>
+            <if test="status != null">status = #{status},</if>
+            update_user = #{userId}, update_time = #{updateTime}
+        </set>
+        WHERE id = #{id}
+          AND organization_id = #{orgId}
+          AND (status IS NULL OR status != 'COMPLETED' OR converted = FALSE)
+    </update>
+
+    <update id="markConverted">
+        UPDATE follow_up_plan
+        SET converted = TRUE, update_user = #{userId}, update_time = #{updateTime}
+        WHERE id = #{id}
+          AND organization_id = #{orgId}
+          AND status = 'COMPLETED'
+          AND converted = FALSE
+          AND update_time = #{previousUpdateTime}
+    </update>
+
     <select id="selectList" resultType="cn.cordys.crm.follow.dto.response.FollowUpPlanListResponse">
         SELECT
         fup.id,

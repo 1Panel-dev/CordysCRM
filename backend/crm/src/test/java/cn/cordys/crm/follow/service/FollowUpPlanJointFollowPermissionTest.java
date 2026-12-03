@@ -1,7 +1,9 @@
 package cn.cordys.crm.follow.service;
 
+import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.service.DataScopeService;
@@ -14,6 +16,7 @@ import cn.cordys.crm.follow.domain.FollowUpPlan;
 import cn.cordys.crm.follow.dto.request.FollowUpPlanAddRequest;
 import cn.cordys.crm.follow.dto.request.FollowUpPlanStatusRequest;
 import cn.cordys.crm.follow.dto.request.FollowUpPlanUpdateRequest;
+import cn.cordys.crm.follow.mapper.ExtFollowUpPlanMapper;
 import cn.cordys.crm.opportunity.domain.Opportunity;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.mybatis.BaseMapper;
@@ -29,12 +32,14 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -54,6 +59,8 @@ class FollowUpPlanJointFollowPermissionTest {
     private final BaseMapper<Opportunity> opportunities = mock(BaseMapper.class);
     @SuppressWarnings("unchecked")
     private final BaseMapper<FollowUpPlan> plans = mock(BaseMapper.class);
+    private final ExtFollowUpPlanMapper planMapper = mock(ExtFollowUpPlanMapper.class);
+    private final ResourcePermissionService permissions = mock(ResourcePermissionService.class);
     private final FollowUpPlanFieldService fields = mock(FollowUpPlanFieldService.class);
     private final StatisticFieldService statistics = mock(StatisticFieldService.class);
     private final BaseService base = mock(BaseService.class);
@@ -95,6 +102,8 @@ class FollowUpPlanJointFollowPermissionTest {
         ReflectionTestUtils.setField(service, BaseFollowUpService.class, "customerMapper", customers, null);
         ReflectionTestUtils.setField(service, "opportunityMapper", opportunities);
         ReflectionTestUtils.setField(service, "followUpPlanMapper", plans);
+        ReflectionTestUtils.setField(service, "extFollowUpPlanMapper", planMapper);
+        ReflectionTestUtils.setField(service, "resourcePermissionService", permissions);
         ReflectionTestUtils.setField(service, "followUpPlanFieldService", fields);
         ReflectionTestUtils.setField(service, "statisticFieldService", statistics);
         ReflectionTestUtils.setField(service, "baseService", base);
@@ -104,6 +113,52 @@ class FollowUpPlanJointFollowPermissionTest {
     void closeIds() {
         ids.close();
         translator.close();
+    }
+
+    @Test
+    void convertsOnlyACompletedPlanThatHasNotBeenConverted() {
+        plan.setStatus("COMPLETED");
+        plan.setUpdateTime(42L);
+        when(planMapper.markConverted(eq("plan-a"), eq(ORG), eq(USER), eq(42L), anyLong())).thenReturn(1, 0);
+
+        service.markConverted("plan-a", USER, ORG);
+
+        verify(permissions).checkResourcePermission(PermissionConstants.FOLLOW_PLAN_UPDATE, "plan-a",
+                FormKeyConstants.FOLLOW_PLAN, USER, ORG);
+        var exception = assertThrows(GenericException.class, () -> service.markConverted("plan-a", USER, ORG));
+        assertEquals(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR, exception.getErrorCode());
+    }
+
+    @Test
+    void rejectsReadOnlyCustomerPlanConversionBeforeMarkingThePlan() {
+        member.setCollaborationType("READ_ONLY");
+        plan.setStatus("COMPLETED");
+        when(dataScope.hasDataPermission(USER, ORG, customer.getOwner(), PermissionConstants.CUSTOMER_MANAGEMENT_READ))
+                .thenReturn(true);
+
+        var exception = assertThrows(GenericException.class, () -> service.markConverted("plan-a", USER, ORG));
+
+        assertEquals(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR, exception.getErrorCode());
+        verifyNoInteractions(planMapper);
+    }
+
+    @Test
+    void convertsOwnOpportunityPlanEvenWhenItsCustomerCollaborationIsReadOnly() {
+        member.setCollaborationType("READ_ONLY");
+        plan.setStatus("COMPLETED");
+        plan.setUpdateTime(42L);
+        plan.setOpportunityId("opportunity-a");
+        Opportunity opportunity = new Opportunity();
+        opportunity.setOrganizationId(ORG);
+        opportunity.setCustomerId(CUSTOMER);
+        opportunity.setOwner(USER);
+        when(opportunities.selectByPrimaryKey("opportunity-a")).thenReturn(opportunity);
+        when(planMapper.markConverted(eq("plan-a"), eq(ORG), eq(USER), eq(42L), anyLong())).thenReturn(1);
+
+        service.markConverted("plan-a", USER, ORG);
+
+        verify(planMapper).markConverted(eq("plan-a"), eq(ORG), eq(USER), eq(42L), anyLong());
+        verifyNoInteractions(members);
     }
 
     @ParameterizedTest
@@ -250,14 +305,24 @@ class FollowUpPlanJointFollowPermissionTest {
         update.setCustomerId(CUSTOMER);
         update.setType("CUSTOMER");
         update.setOwner("new-owner");
+        update.setConverted(false);
         FollowUpPlanStatusRequest status = new FollowUpPlanStatusRequest();
         status.setId("plan-a");
         status.setStatus("UNDERWAY");
+        when(planMapper.updateStatusIfNotConverted(eq("plan-a"), eq(ORG), eq(USER), eq("UNDERWAY"), anyLong()))
+                .thenReturn(1);
+        when(plans.update(any(FollowUpPlan.class))).thenAnswer(invocation -> {
+            FollowUpPlan edited = invocation.getArgument(0);
+            assertNull(edited.getConverted());
+            assertNull(edited.getStatus());
+            return 1;
+        });
 
         service.update(update, USER, ORG);
         service.updateStatus(status, USER, ORG);
 
-        verify(plans, times(2)).update(any(FollowUpPlan.class));
+        verify(plans).update(any(FollowUpPlan.class));
+        verify(planMapper).updateStatusIfNotConverted(eq("plan-a"), eq(ORG), eq(USER), eq("UNDERWAY"), anyLong());
     }
 
     @Test
@@ -275,6 +340,6 @@ class FollowUpPlanJointFollowPermissionTest {
                 assertThrows(GenericException.class, () -> service.updateStatus(status, USER, ORG)).getErrorCode());
 
         verify(plans, never()).update(any());
-        verifyNoInteractions(fields, statistics, base);
+        verifyNoInteractions(planMapper, fields, statistics, base);
     }
 }

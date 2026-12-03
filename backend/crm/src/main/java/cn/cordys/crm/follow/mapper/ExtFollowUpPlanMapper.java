@@ -17,6 +17,12 @@ public interface ExtFollowUpPlanMapper extends StatisticSqlMapper {
     int updateCommentCount(@Param("id") String id, @Param("orgId") String orgId,
             @Param("commentCount") long commentCount);
 
+    int updateStatusIfNotConverted(@Param("id") String id, @Param("orgId") String orgId,
+            @Param("userId") String userId, @Param("status") String status, @Param("updateTime") long updateTime);
+
+    int markConverted(@Param("id") String id, @Param("orgId") String orgId, @Param("userId") String userId,
+            @Param("previousUpdateTime") Long previousUpdateTime, @Param("updateTime") long updateTime);
+
     List<FollowUpPlanListResponse> selectList(@Param("request") FollowUpPlanPageRequest request,
             @Param("userId") String userId, @Param("orgId") String orgId,
             @Param("resourceType") String resourceType, @Param("type") String type,

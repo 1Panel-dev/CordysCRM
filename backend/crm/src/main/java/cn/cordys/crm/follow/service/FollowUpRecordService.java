@@ -77,6 +77,8 @@ public class FollowUpRecordService extends BaseFollowUpService {
     @Resource
     private FollowUpRecordFieldService followUpRecordFieldService;
     @Resource
+    private FollowUpPlanService followUpPlanService;
+    @Resource
     private ExtFollowUpRecordMapper extFollowUpRecordMapper;
     @Resource
     private BaseService baseService;
@@ -100,6 +102,9 @@ public class FollowUpRecordService extends BaseFollowUpService {
      */
     public FollowUpRecord add(FollowUpRecordAddRequest request, String userId, String orgId) {
         Opportunity opportunity = checkAddResourcePermission(request, userId, orgId);
+        if (StringUtils.isNotBlank(request.getSourcePlanId())) {
+            followUpPlanService.markConverted(request.getSourcePlanId(), userId, orgId);
+        }
         FollowUpRecord followUpRecord = BeanUtils.copyBean(new FollowUpRecord(), request);
         if (opportunity != null && Strings.CS.equals(orgId, opportunity.getOrganizationId())
                 && StringUtils.isBlank(opportunity.getCustomerId())) {
@@ -166,7 +171,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
             }
         }
         if (StringUtils.isBlank(opportunityId)) {
-            checkCustomerFollowWritePermission(customerId, userId, orgId, true);
+            checkCustomerRecordWritePermission(customerId, userId, orgId);
             return null;
         }
 
@@ -180,7 +185,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
         if (StringUtils.isNotBlank(customerId)) {
             // 手选其他客户会在客户侧新增跟进，沿用客户跟进权限。
             if (!Strings.CS.equals(customerId, opportunity.getCustomerId())) {
-                checkCustomerFollowWritePermission(customerId, userId, orgId, true);
+                checkCustomerRecordWritePermission(customerId, userId, orgId);
                 return opportunity;
             }
             Customer customer = customerMapper.selectByPrimaryKey(customerId);

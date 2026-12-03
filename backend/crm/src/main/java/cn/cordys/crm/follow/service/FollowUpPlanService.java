@@ -192,7 +192,13 @@ public class FollowUpPlanService extends BaseFollowUpService {
             //更新模块字段
             updateModuleField(updateFollowUpPlan, request.getModuleFields(), orgId, userId);
             updateFollowUpPlan.setUpdateTime(System.currentTimeMillis());
+            // 普通编辑不写回状态快照，避免覆盖并发的状态变更。
+            updateFollowUpPlan.setStatus(null);
             followUpPlanMapper.update(updateFollowUpPlan);
+            updateFollowUpPlan.setStatus(followUpPlan.getStatus());
+            if (updateFollowUpPlan.getConverted() == null) {
+                updateFollowUpPlan.setConverted(followUpPlan.getConverted());
+            }
             // 统计字段: 改前改后关联到的宿主记录都要重算(关联没动时这两批是同一批, 去重后只算一次)
             statisticFieldService.refreshAfterRelatedChange(statisticScope, List.of(request.getId()));
             baseService.handleUpdateLog(followUpPlan, updateFollowUpPlan, originCustomerFields,
@@ -206,6 +212,31 @@ public class FollowUpPlanService extends BaseFollowUpService {
             throw new GenericException(Translator.get("plan_not_found"));
         });
         return followUpPlanMapper.selectByPrimaryKey(request.getId());
+    }
+
+    @OperationLog(module = LogModule.FOLLOW_UP_PLAN, type = LogType.UPDATE, resourceId = "{#planId}")
+    public void markConverted(String planId, String userId, String orgId) {
+        resourcePermissionService.checkResourcePermission(PermissionConstants.FOLLOW_PLAN_UPDATE, planId,
+                FormKeyConstants.FOLLOW_PLAN, userId, orgId);
+        FollowUpPlan plan = followUpPlanMapper.selectByPrimaryKey(planId);
+        if (plan == null || !Strings.CS.equals(orgId, plan.getOrganizationId())
+                || !FollowUpPlanStatusType.COMPLETED.name().equals(plan.getStatus())
+                || Boolean.TRUE.equals(plan.getConverted())) {
+            throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
+        }
+        Opportunity opportunity = StringUtils.isBlank(plan.getOpportunityId()) ? null
+                : opportunityMapper.selectByPrimaryKey(plan.getOpportunityId());
+        if (opportunity == null || !Strings.CS.equals(orgId, opportunity.getOrganizationId())
+                || !Strings.CS.equals(plan.getCustomerId(), opportunity.getCustomerId())
+                || !hasFollowDataPermission(orgId, userId, PermissionConstants.OPPORTUNITY_MANAGEMENT_READ,
+                        opportunity.getOwner())) {
+            checkCustomerRecordWritePermission(plan.getCustomerId(), userId, orgId);
+        }
+        if (extFollowUpPlanMapper.markConverted(planId, orgId, userId, plan.getUpdateTime(),
+                System.currentTimeMillis()) != 1) {
+            throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
+        }
+        OperationLogContext.setResourceName(Translator.get("update_follow_up_plan"));
     }
 
     private void updateModuleField(FollowUpPlan followUpPlan, List<BaseModuleFieldValue> moduleFields, String orgId,
@@ -232,7 +263,8 @@ public class FollowUpPlanService extends BaseFollowUpService {
         plan.setEstimatedTime(request.getEstimatedTime());
         plan.setUpdateTime(System.currentTimeMillis());
         plan.setUpdateUser(userId);
-        plan.setConverted(request.getConverted());
+        // 普通编辑只保留旧客户端设置已转记录的行为，避免覆盖并发转换的结果。
+        plan.setConverted(Boolean.TRUE.equals(request.getConverted()) ? Boolean.TRUE : null);
         return plan;
     }
 
@@ -402,17 +434,10 @@ public class FollowUpPlanService extends BaseFollowUpService {
         if (followUpPlan == null) {
             throw new GenericException(Translator.get("plan_not_found"));
         }
-        //检查跟进计划是否可以取消,如果是已完成，并且已转记录的跟进计划，则不允许取消
-        if (followUpPlan.getStatus().equals(FollowUpPlanStatusType.COMPLETED.name()) && followUpPlan.getConverted()) {
-            return;
+        if (extFollowUpPlanMapper.updateStatusIfNotConverted(id, followUpPlan.getOrganizationId(), operator,
+                FollowUpPlanStatusType.CANCELLED.name(), System.currentTimeMillis()) == 1) {
+            OperationLogContext.setResourceName(Translator.get("cancel_follow_up_plan"));
         }
-        FollowUpPlan plan = new FollowUpPlan();
-        plan.setId(followUpPlan.getId());
-        plan.setStatus(FollowUpPlanStatusType.CANCELLED.name());
-        plan.setUpdateUser(operator);
-        plan.setUpdateTime(System.currentTimeMillis());
-        followUpPlanMapper.updateById(plan);
-        OperationLogContext.setResourceName(Translator.get("cancel_follow_up_plan"));
     }
 
     /**
@@ -500,7 +525,6 @@ public class FollowUpPlanService extends BaseFollowUpService {
      */
     @OperationLog(module = LogModule.FOLLOW_UP_PLAN, type = LogType.UPDATE, resourceId = "{#request.id}")
     public void updateStatus(FollowUpPlanStatusRequest request, String userId, String orgId) {
-        //检查跟进计划是否可以更新状态,如果是已完成，并且已转记录的跟进计划，则不允许更新状态
         FollowUpPlan oldPlan = followUpPlanMapper.selectByPrimaryKey(request.getId());
         if (oldPlan == null) {
             throw new GenericException(Translator.get("plan_not_found"));
@@ -508,15 +532,10 @@ public class FollowUpPlanService extends BaseFollowUpService {
         if (StringUtils.isBlank(orgId) || !orgId.equals(oldPlan.getOrganizationId())) {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
-        if (oldPlan.getStatus().equals(FollowUpPlanStatusType.COMPLETED.name()) && oldPlan.getConverted()) {
+        if (extFollowUpPlanMapper.updateStatusIfNotConverted(request.getId(), orgId, userId, request.getStatus(),
+                System.currentTimeMillis()) != 1) {
             return;
         }
-        FollowUpPlan plan = new FollowUpPlan();
-        plan.setStatus(request.getStatus());
-        plan.setId(request.getId());
-        plan.setUpdateUser(userId);
-        plan.setUpdateTime(System.currentTimeMillis());
-        followUpPlanMapper.update(plan);
 
         // 状态变更按编辑跟进计划发送, old 取改前实体, new 用改后状态覆盖
         FollowUpPlan newPlan = BeanUtils.copyBean(new FollowUpPlan(), oldPlan);
