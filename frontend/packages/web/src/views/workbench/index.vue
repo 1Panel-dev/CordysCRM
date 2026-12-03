@@ -23,7 +23,7 @@
       <div class="workbench-card" :style="{ height: `calc(100vh - ${!showAlert ? 88 : 154}px)` }">
         <dataOverviewIndex />
         <div class="flex h-full w-full">
-          <div class="h-full flex-1">
+          <div class="h-full min-w-[400px] flex-1">
             <QuickAccess @refresh="refresh" />
             <CrmCard hide-footer :special-height="hasAnyPermission(quickAccessPermissionList) ? 177 : 160">
               <div class="title">
