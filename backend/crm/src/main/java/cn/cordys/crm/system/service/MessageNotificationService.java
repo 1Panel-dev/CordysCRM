@@ -229,7 +229,11 @@ public class MessageNotificationService {
         task.setId(taskId);
         task.setEvent(event);
         task.setName(request.getName());
-        task.setTaskType(request.getTaskType());
+        if (Strings.CI.equals("CUSTOM", request.getType())) {
+            task.setTaskType(request.getFormType());
+        } else {
+            task.setTaskType(request.getTaskType());
+        }
         task.setSysEnable(false);
         task.setOrganizationId(orgId);
         task.setTemplate(request.getTemplate());
