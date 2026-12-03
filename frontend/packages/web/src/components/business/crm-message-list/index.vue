@@ -1,5 +1,5 @@
 <template>
-  <n-spin :show="loading" class="min-h-[300px]">
+  <n-spin :show="loading" class="h-full min-h-[300px] overflow-hidden" content-class="h-full">
     <CrmList
       v-if="list.length"
       v-model:data="list"
@@ -26,7 +26,7 @@
               {{ getMessageTag(item)?.label }}
             </CrmTag>
             <n-badge
-              class="crm-message-item__badge mb-[8px] min-w-0 self-center"
+              class="crm-message-item__badge mb-[8px] w-fit min-w-0 max-w-full self-center"
               :class="getMessageTag(item) ? 'col-start-2' : 'col-start-1'"
               dot
               :show="item.status === SystemMessageStatusEnum.UNREAD"
@@ -54,12 +54,15 @@
             >
               {{ t('system.message.setRead') }}
             </n-button>
-            <div class="flex flex-col" :class="getMessageTag(item) ? 'col-start-2' : 'col-start-1'">
+            <div
+              class="col-end-[-1] flex min-w-0 flex-col"
+              :class="getMessageTag(item) ? 'col-start-2' : 'col-start-1'"
+            >
               <div :class="`message-title--${item.status === SystemMessageStatusEnum.UNREAD ? 'normal' : 'read'}`">
                 <div v-if="item.type === SystemMessageTypeEnum.ANNOUNCEMENT_NOTICE" class="whitespace-pre-line">
                   {{ getMessageContent(item) }}
                 </div>
-                <div v-else class="flex items-center">
+                <div v-else class="flex min-w-0 flex-nowrap items-center overflow-hidden whitespace-nowrap">
                   <template v-for="(part, index) in getMessageContentParts(item)" :key="index">
                     <n-tooltip v-if="part.isResourceName && isResourceNameClickable(item)" :delay="300">
                       <template #trigger>
@@ -75,7 +78,7 @@
                       </template>
                       {{ part.text }}
                     </n-tooltip>
-                    <span v-else>
+                    <span v-else class="whitespace-nowrap">
                       {{ part.text }}
                     </span>
                   </template>
@@ -90,10 +93,19 @@
                   {{ parseMessageContent(item)?.renameUrl ?? parseMessageContent(item)?.url }}
                 </n-button>
               </div>
-              <div class="mt-[8px] flex items-center justify-between gap-[12px] text-[12px] text-[var(--text-n4)]">
-                <span class="one-line-text">{{ getResourceTypeLabel(item) }}</span>
+            </div>
+            <div
+              class="col-start-2 col-end-[-1] mt-[8px] grid items-center text-[12px] text-[var(--text-n4)]"
+              :class="
+                getMessageTag(item) ? 'grid-cols-[max-content_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]'
+              "
+            >
+              <span class="one-line-text" :class="getMessageTag(item) ? 'col-start-2' : 'col-start-1'">
+                {{ getResourceTypeLabel(item) }}
+              </span>
+              <span :class="getMessageTag(item) ? 'col-start-3' : 'col-start-2'">
                 {{ dayjs(item.createTime).format('YYYY-MM-DD HH:mm:ss') }}
-              </div>
+              </span>
             </div>
           </div>
         </div>
@@ -639,8 +651,9 @@
   }
   :deep(.crm-message-item__badge) {
     display: inline-flex;
-    flex: 1;
+    justify-self: start;
     min-width: 0;
+    max-width: 100%;
   }
   :deep(.n-button .message-resource-name) {
     max-width: 300px;
