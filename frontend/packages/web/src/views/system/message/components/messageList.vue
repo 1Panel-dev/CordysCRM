@@ -1272,7 +1272,18 @@
 
   const scenePreviewText = computed(() => {
     const selectedCategoryType = editorFormType.value || editor.formType || editor.taskType;
-    const category = getCategoryLabel(selectedCategoryType);
+    const previewCategoryType =
+      editor.group === 'standard' && selectedCategoryType.toUpperCase() === MessageNotificationCategoryEnum.FOLLOW_UP
+        ? getSceneCategoryType(selectedCategoryType, editor.actionTypeConfig)
+        : selectedCategoryType;
+    const category = getCategoryLabel(previewCategoryType);
+    const isFollowCategory = [
+      MessageNotificationSubcategoryEnum.FOLLOW_UP_RECORD,
+      MessageNotificationSubcategoryEnum.FOLLOW_UP_PLAN,
+    ].includes(previewCategoryType as MessageNotificationSubcategoryEnum);
+    const previewRecordName = isFollowCategory
+      ? t('system.message.settings.preview.resourceName')
+      : `${category}${t('system.message.settings.preview.recordNameSuffix')}`;
     const templateValues = editor.templateValue.filter((value) => value.trim());
     const firstCondition = editor.conditionFilter.list[0];
     const approvalCondition = firstCondition?.dataIndex === 'approvalStatus' ? firstCondition : undefined;
@@ -1295,8 +1306,10 @@
         processStatusOptions.find((option) => option.value === ProcessStatusEnum.APPROVED)?.label ||
         '';
       const resourceTypeName =
-        editorCategoryOptions.value.find((option) => option.value === selectedCategoryType)?.label ?? category;
-      const resourceName = `${resourceTypeName}${t('system.message.settings.preview.nameSuffix')}`;
+        editorCategoryOptions.value.find((option) => option.value === previewCategoryType)?.label ?? category;
+      const resourceName = isFollowCategory
+        ? previewRecordName
+        : `${resourceTypeName}${t('system.message.settings.preview.nameSuffix')}`;
 
       if (editorMode.value === 'create') {
         return t('system.message.settings.preview.approvalResult', {
@@ -1324,8 +1337,10 @@
     if (editor.triggerType === MessageNotificationTriggerEnum.ACTION) {
       if (templateValues.length) {
         const resourceTypeName =
-          editorCategoryOptions.value.find((option) => option.value === selectedCategoryType)?.label ?? category;
-        const resourceName = `${resourceTypeName}${t('system.message.settings.preview.nameSuffix')}`;
+          editorCategoryOptions.value.find((option) => option.value === previewCategoryType)?.label ?? category;
+        const resourceName = isFollowCategory
+          ? previewRecordName
+          : `${resourceTypeName}${t('system.message.settings.preview.nameSuffix')}`;
         const isTodoCategory = editor.taskType === MessageNotificationCategoryEnum.APPROVAL;
         return templateValues
           .map((value) =>
@@ -1347,8 +1362,8 @@
       const time = formatScheduleTime(editor.scheduleTime);
       if (templateValues.length) {
         const variables = {
-          name: `${category}${t('system.message.settings.preview.recordNameSuffix')}`,
-          recordName: `${category}${t('system.message.settings.preview.recordNameSuffix')}`,
+          name: previewRecordName,
+          recordName: previewRecordName,
           dateField,
           fieldId: dateField,
           fieldValue: `${editor.scheduleDay} ${t('system.message.settings.reminderUnit.day')}，${time}`,
@@ -1360,7 +1375,7 @@
         return templateValues.map((value) => parseMessageTemplate(value, variables)).join('\n');
       }
       return t('system.message.settings.preview.customReminder', {
-        recordName: `${category}${t('system.message.settings.preview.recordNameSuffix')}`,
+        recordName: previewRecordName,
         dateField,
         fieldValue: `${editor.scheduleDay} ${t('system.message.settings.reminderUnit.day')}，${time}`,
       });
@@ -1368,7 +1383,6 @@
     const condition = editor.conditionFilter.list[0];
     const conditionField = conditionFilterConfigList.value.find((field) => field.dataIndex === condition?.dataIndex);
     if (templateValues.length) {
-      const recordName = `${category}${t('system.message.settings.preview.recordNameSuffix')}`;
       const fieldName = conditionField?.title
         ? t(conditionField.title)
         : t('system.message.settings.preview.conditionField');
@@ -1381,8 +1395,8 @@
       return templateValues
         .map((value) =>
           parseMessageTemplate(value, {
-            name: recordName,
-            recordName,
+            name: previewRecordName,
+            recordName: previewRecordName,
             fieldId: fieldName,
             conditionField: fieldName,
             fieldValue,
@@ -1392,7 +1406,7 @@
         .join('\n');
     }
     return t('system.message.settings.preview.customCondition', {
-      recordName: `${category}${t('system.message.settings.preview.recordNameSuffix')}`,
+      recordName: previewRecordName,
       conditionField: conditionField?.title
         ? t(conditionField.title)
         : t('system.message.settings.preview.conditionField'),
@@ -2316,7 +2330,7 @@
       triggerType: editorMode.value === 'update' && source?.sysEnable ? source.triggerType : editor.triggerType,
       config: editorMode.value === 'update' && source?.sysEnable ? source.config : getEditorConfig(),
       template: editorMode.value === 'update' && source?.sysEnable ? source.template : getTemplateForSave(),
-      ...(isCustomScene.value ? { templateValue: editor.templateValue } : {}),
+      templateValue: editor.templateValue.length ? editor.templateValue : source?.templateValue ?? [],
       type: saveType,
     };
     try {

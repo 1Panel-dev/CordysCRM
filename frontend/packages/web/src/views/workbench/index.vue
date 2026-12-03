@@ -85,8 +85,8 @@
                 </div>
               </div>
             </CrmCard>
-            <CrmCard hide-footer no-content-padding auto-height class="ml-[16px] mt-[16px] flex-1">
-              <div class="p-[24px]">
+            <CrmCard hide-footer no-content-padding class="ml-[16px] mt-[16px] flex-1 overflow-hidden">
+              <div class="h-full overflow-hidden p-[24px]">
                 <div class="title !mb-[8px]">
                   <div class="title-name">{{ t('system.message.notify') }}</div>
                   <div class="title-right" @click="showMessageDrawer = true">
@@ -96,7 +96,7 @@
                 <CrmMessageList
                   ref="messageListRef"
                   :message-list="messageList"
-                  :virtual-scroll-height="`calc(100vh - ${!showAlert ? 168 : 230}px)`"
+                  virtual-scroll-height="calc(100% - 30px)"
                   key-field="id"
                 />
               </div>

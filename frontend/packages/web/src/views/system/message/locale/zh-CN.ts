@@ -210,6 +210,7 @@ export default {
   'system.message.settings.preview.action': '{category}发生“{action}”时，向相关人员发送通知。',
   'system.message.settings.preview.approvalResult': '【审批结果】{operator}发起的{type}单据 {name} ，审批{state}。',
   'system.message.settings.preview.nameSuffix': '名',
+  'system.message.settings.preview.resourceName': '资源名',
   'system.message.settings.preview.operator': '「操作人」',
   'system.message.settings.preview.userName': '用户名',
   'system.message.settings.preview.customerName': '客户名称',

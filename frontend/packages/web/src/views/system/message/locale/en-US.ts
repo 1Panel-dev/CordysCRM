@@ -212,6 +212,7 @@ export default {
   'system.message.settings.preview.approvalResult':
     '【Approval result】{operator} initiated {type} document {name}; approval {state}.',
   'system.message.settings.preview.nameSuffix': ' name',
+  'system.message.settings.preview.resourceName': 'Resource name',
   'system.message.settings.preview.operator': '“Operator”',
   'system.message.settings.preview.userName': 'User name',
   'system.message.settings.preview.customerName': 'Customer name',
