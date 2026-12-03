@@ -263,6 +263,8 @@
     hideCreate?: boolean;
     customerId?: string;
     disableCustomerLink?: boolean;
+    parentFormId?: string;
+    parentResourceId?: string;
     detailTabResourceId?: string;
     detailTabQuery?: FormDetailTabQuery;
     detailTabPageFormId?: string;
