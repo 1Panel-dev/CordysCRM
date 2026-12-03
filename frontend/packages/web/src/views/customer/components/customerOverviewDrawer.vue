@@ -925,7 +925,7 @@
         collaborators.value = [];
       }
     },
-    { immediate: true, flush: 'sync' }
+    { immediate: true }
   );
   useRelatedDetailRefresh({
     formId: () => FormDesignKeyEnum.CUSTOMER,
