@@ -14,7 +14,7 @@
           <div :class="`crm-follow-time-dot ${getFutureClass(item)}`"></div>
           <div class="crm-follow-time-line"></div>
         </div>
-        <div class="mb-[24px] flex w-full flex-col gap-[12px]">
+        <div class="mb-[24px] flex w-[calc(100%-1rem-8px)] flex-col gap-[12px]">
           <div class="crm-follow-record-title h-[32px]">
             <div class="flex items-center gap-[16px]">
               <slot name="titleLeft" :item="item"></slot>
@@ -63,10 +63,12 @@
                   v-if="['customerName', 'clueName'].includes(ele.key) && !props.disabledOpenDetail"
                   name="customerName"
                 >
-                  <CrmTableButton @click="goDetail(ele.key, item)">
-                    {{ ele.value }}
-                    <template #trigger> {{ ele.value }} </template>
-                  </CrmTableButton>
+                  <div class="flex-1 overflow-hidden">
+                    <CrmTableButton @click="goDetail(ele.key, item)">
+                      {{ ele.value }}
+                      <template #trigger> {{ ele.value }} </template>
+                    </CrmTableButton>
+                  </div>
                 </slot>
                 <slot v-else :name="ele.key" :desc-item="descItem" :item="item"></slot>
               </template>

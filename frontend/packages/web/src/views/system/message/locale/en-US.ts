@@ -201,6 +201,7 @@ export default {
   'system.message.settings.conditionOperator.equals': 'Equals',
   'system.message.settings.conditionOperator.notEquals': 'Does not equal',
   'system.message.settings.conditionOperator.contains': 'Contains',
+  'system.message.settings.conditionOperator': 'condition',
   'system.message.settings.reminderUnit.day': 'days',
   'system.message.settings.reminderUnit.hour': 'hours',
   'system.message.settings.reminderFrequency.once': 'Once',
@@ -219,7 +220,8 @@ export default {
   'system.message.settings.preview.customReminder':
     'Follow up when {recordName} has "{dateField}" set to "{fieldValue}".',
   'system.message.settings.preview.customCondition':
-    'Review {recordName} when "{conditionField}" matches "{fieldValue}".',
+    'Review {recordName} when "{conditionField}" {operator} "{fieldValue}".',
+  'system.message.settings.preview.customConditionEmpty': 'Review {recordName} when "{conditionField}" {operator}.',
   'system.message.settings.preview.recordNameSuffix': ' name',
   'system.message.settings.preview.dateField': 'date field',
   'system.message.settings.preview.conditionField': 'reference field',

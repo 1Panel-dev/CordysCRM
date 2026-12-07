@@ -55,7 +55,7 @@
     @apply flex  flex-wrap items-center;
     .crm-detail-desc-item {
       gap: 8px;
-      @apply flex flex-nowrap items-center;
+      @apply flex max-w-full flex-nowrap items-center;
     }
   }
 </style>
