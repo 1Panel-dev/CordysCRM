@@ -918,6 +918,8 @@ public class OpportunityService implements ApprovalResourceHandler {
 
         final Long nextPos = getNextPos(newOpportunity.getOrganizationId(), request.getStage());
         newOpportunity.setPos(nextPos);
+        newOpportunity.setUpdateUser(userId);
+        newOpportunity.setUpdateTime(System.currentTimeMillis());
 
         opportunityMapper.update(newOpportunity);
 
