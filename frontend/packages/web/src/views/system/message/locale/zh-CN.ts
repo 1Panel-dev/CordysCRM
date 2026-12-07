@@ -200,6 +200,7 @@ export default {
   'system.message.settings.conditionOperator.equals': '等于',
   'system.message.settings.conditionOperator.notEquals': '不等于',
   'system.message.settings.conditionOperator.contains': '包含',
+  'system.message.settings.conditionOperator': '条件',
   'system.message.settings.reminderUnit.day': '天',
   'system.message.settings.reminderUnit.hour': '小时',
   'system.message.settings.reminderFrequency.once': '提醒一次',
@@ -215,7 +216,9 @@ export default {
   'system.message.settings.preview.userName': '用户名',
   'system.message.settings.preview.customerName': '客户名称',
   'system.message.settings.preview.customReminder': '{recordName}的「{dateField}」为「{fieldValue}」，请跟进！',
-  'system.message.settings.preview.customCondition': '{recordName}的「{conditionField}」条件「{fieldValue}」，请关注！',
+  'system.message.settings.preview.customCondition':
+    '{recordName}的「{conditionField}」{operator}「{fieldValue}」，请关注！',
+  'system.message.settings.preview.customConditionEmpty': '{recordName}的「{conditionField}」{operator}，请关注！',
   'system.message.settings.preview.recordNameSuffix': '名称',
   'system.message.settings.preview.dateField': '日期字段',
   'system.message.settings.preview.conditionField': '依据字段',

@@ -310,6 +310,7 @@
   } from '@lib/shared/models/system/message';
   import type { SelectedUsersItem } from '@lib/shared/models/system/module';
 
+  import { operatorOptionsMap } from '@/components/pure/crm-advance-filter';
   import FilterContent from '@/components/pure/crm-advance-filter/components/filterContent.vue';
   import type { FilterForm, FilterFormItem } from '@/components/pure/crm-advance-filter/type';
   import CrmCard from '@/components/pure/crm-card/index.vue';
@@ -1382,16 +1383,26 @@
     }
     const condition = editor.conditionFilter.list[0];
     const conditionField = conditionFilterConfigList.value.find((field) => field.dataIndex === condition?.dataIndex);
+    const operatorOptions = conditionField?.operatorOption?.length
+      ? conditionField.operatorOption
+      : operatorOptionsMap[conditionField?.filterDisplayType ?? conditionField?.type ?? ''];
+    const operatorLabel = operatorOptions?.find((option) => option.value === condition?.operator)?.label;
+    let operator = t('system.message.settings.conditionOperator');
+    if (operatorLabel) operator = t(operatorLabel);
+    else if (condition?.operator) operator = String(condition.operator);
+    const isEmptyOperator = [OperatorEnum.EMPTY, OperatorEnum.NOT_EMPTY].includes(condition?.operator as OperatorEnum);
+    const fieldValue = isEmptyOperator
+      ? ''
+      : getConditionValueLabel(
+          condition?.value,
+          conditionField,
+          condition?.selectedRows ?? [],
+          condition?.selectedUserList ?? []
+        );
     if (templateValues.length) {
       const fieldName = conditionField?.title
         ? t(conditionField.title)
         : t('system.message.settings.preview.conditionField');
-      const fieldValue = getConditionValueLabel(
-        condition?.value,
-        conditionField,
-        condition?.selectedRows ?? [],
-        condition?.selectedUserList ?? []
-      );
       return templateValues
         .map((value) =>
           parseMessageTemplate(value, {
@@ -1400,23 +1411,24 @@
             fieldId: fieldName,
             conditionField: fieldName,
             fieldValue,
-            operator: String(condition?.operator ?? ''),
+            operator,
           })
         )
         .join('\n');
     }
-    return t('system.message.settings.preview.customCondition', {
-      recordName: previewRecordName,
-      conditionField: conditionField?.title
-        ? t(conditionField.title)
-        : t('system.message.settings.preview.conditionField'),
-      fieldValue: getConditionValueLabel(
-        condition?.value,
-        conditionField,
-        condition?.selectedRows ?? [],
-        condition?.selectedUserList ?? []
-      ),
-    });
+    return t(
+      isEmptyOperator
+        ? 'system.message.settings.preview.customConditionEmpty'
+        : 'system.message.settings.preview.customCondition',
+      {
+        recordName: previewRecordName,
+        conditionField: conditionField?.title
+          ? t(conditionField.title)
+          : t('system.message.settings.preview.conditionField'),
+        operator,
+        fieldValue,
+      }
+    );
   });
   const editorEditable = computed(() =>
     editorMode.value === 'create' || editorMode.value === 'copy' ? canAdd.value : canUpdate.value
