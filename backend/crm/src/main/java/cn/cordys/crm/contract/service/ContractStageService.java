@@ -159,6 +159,7 @@ public class ContractStageService {
         stageConfig.setAfootRollBack(afootRollBack);
         stageConfig.setEndRollBack(endRollBack);
         stageConfig.setPos(pos);
+        stageConfig.setCirculationType(target.getCirculationType());
         stageConfig.setOrganizationId(orgId);
         stageConfig.setCreateUser(userId);
         stageConfig.setUpdateUser(userId);

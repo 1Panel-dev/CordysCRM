@@ -812,6 +812,8 @@ public class ContractService implements ApprovalResourceHandler {
         if (StringUtils.isNotBlank(request.getVoidReason())) {
             newContract.setVoidReason(request.getVoidReason());
         }
+        newContract.setUpdateUser(userId);
+        newContract.setUpdateTime(System.currentTimeMillis());
         contractMapper.update(newContract);
 
         updateFieldAndSnapshot(newContract, request.getFields(), userId);

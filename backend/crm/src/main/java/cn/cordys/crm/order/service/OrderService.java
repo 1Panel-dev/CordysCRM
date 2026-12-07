@@ -970,6 +970,8 @@ public class OrderService implements ApprovalResourceHandler {
 
         Order newOrder = BeanUtils.copyBean(new Order(), oldOrder);
         newOrder.setStage(request.getStage());
+        newOrder.setUpdateUser(userId);
+        newOrder.setUpdateTime(System.currentTimeMillis());
         orderMapper.update(newOrder);
 
         updateFieldAndSnapshot(newOrder, request.getFields(), userId);
