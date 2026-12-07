@@ -166,6 +166,7 @@ public class OpportunityStageService {
         stageConfig.setEndRollBack(endRollBack);
         stageConfig.setPos(pos);
         stageConfig.setOrganizationId(orgId);
+        stageConfig.setCirculationType(target.getCirculationType());
         stageConfig.setCreateUser(userId);
         stageConfig.setUpdateUser(userId);
         stageConfig.setCreateTime(System.currentTimeMillis());
