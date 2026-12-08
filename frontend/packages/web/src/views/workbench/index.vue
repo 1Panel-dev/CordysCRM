@@ -23,31 +23,26 @@
       <div class="workbench-card" :style="{ height: `calc(100vh - ${!showAlert ? 88 : 154}px)` }">
         <dataOverviewIndex />
         <div class="flex h-full w-full">
-          <div class="h-full min-w-[400px] flex-1">
+          <div class="flex h-full w-[calc(100%-416px)] flex-col gap-[16px] overflow-hidden">
             <QuickAccess @refresh="refresh" />
-            <CrmCard hide-footer :special-height="hasAnyPermission(quickAccessPermissionList) ? 177 : 160">
-              <div class="title">
+            <CrmCard hide-footer no-content-padding class="calc(100%-80px) overflow-hidden">
+              <div class="title p-[24px_24px_0] pb-[16px]">
                 <div class="title-name">{{ t('system.personal.plan') }}</div>
                 <div class="title-right" @click="showPersonalInfo = true">{{ t('common.ViewMore') }}</div>
               </div>
               <FollowDetail
                 :refresh-key="refreshKey"
-                class="mt-[16px]"
                 active-type="followPlan"
-                wrapper-class="h-[calc(100%-38px)] !p-[0px] !pr-[8px]"
-                :virtual-scroll-height="`${
-                  hasAnyPermission(quickAccessPermissionList)
-                    ? `calc(100vh - ${!showAlert ? 402 : 464}px)`
-                    : `calc(100vh - ${!showAlert ? 235 : 297}px)`
-                }`"
+                wrapper-class="h-[calc(100%-63px)] !p-[0_24px_24px] !pr-[20px] workbench-follow-up-list overflow-hidden"
+                virtual-scroll-height="100%"
                 follow-api-key="myPlan"
                 source-id="NULL"
                 :any-permission="['CUSTOMER_MANAGEMENT:READ', 'OPPORTUNITY_MANAGEMENT:READ', 'CLUE_MANAGEMENT:READ']"
               />
             </CrmCard>
           </div>
-          <div class="flex h-full w-[400px] flex-col justify-between overflow-hidden">
-            <CrmCard hide-footer no-content-padding auto-height class="ml-[16px] w-full">
+          <div class="ml-[16px] flex h-full w-[400px] flex-col justify-between overflow-hidden">
+            <CrmCard hide-footer no-content-padding auto-height class="w-full">
               <div class="max-h-[352px] p-[24px]">
                 <div class="title !mb-[16px]">
                   <div class="title-name">{{ t('workbench.dataOverview.myTasks') }}</div>
@@ -85,8 +80,8 @@
                 </div>
               </div>
             </CrmCard>
-            <CrmCard hide-footer no-content-padding class="ml-[16px] mt-[16px] flex-1 overflow-hidden">
-              <div class="h-full overflow-hidden p-[24px]">
+            <CrmCard hide-footer no-content-padding class="mt-[16px] flex-1 overflow-hidden">
+              <div class="h-full overflow-hidden p-[24px_20px_24px_24px]">
                 <div class="title !mb-[8px]">
                   <div class="title-name">{{ t('system.message.notify') }}</div>
                   <div class="title-right" @click="showMessageDrawer = true">
@@ -239,6 +234,11 @@
       &:hover {
         color: var(--text-n1);
       }
+    }
+  }
+  .workbench-follow-up-list {
+    :deep(.v-vl-visible-items) {
+      padding-right: 8px;
     }
   }
   .task-item {

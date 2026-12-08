@@ -87,7 +87,6 @@
         @edit-submit="handleEditSubmit"
         @cancel-editor="closeEditor"
       />
-      <n-empty v-else :description="t('common.noData')" />
       <div v-if="props.hasMore" ref="reachBottomTriggerRef" class="crm-comment__reach-bottom-trigger"></div>
     </div>
   </div>
@@ -316,6 +315,9 @@
   .crm-comment__header-divider {
     margin: 12px 0 0;
     :deep(.n-divider__line) {
+      // 1px 高度再缩放 0.5 倍，避免浏览器把 0.5px 取整为 1px
+      height: 1px;
+      transform: scaleY(0.5);
       background-color: var(--text-n8);
     }
   }

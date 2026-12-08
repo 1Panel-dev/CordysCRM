@@ -1,5 +1,5 @@
 <template>
-  <CrmCard hide-footer auto-height class="mb-[16px]">
+  <CrmCard hide-footer auto-height>
     <div class="title">
       <div class="title-name">{{ t('workbench.quickAccess') }}</div>
       <div class="title-right flex items-center gap-[4px]" @click="handleShowCustom">
