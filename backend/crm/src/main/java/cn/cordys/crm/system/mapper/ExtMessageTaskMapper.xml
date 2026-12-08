@@ -40,9 +40,9 @@
     </select>
 
     <select id="getTaskTypeCount" resultType="cn.cordys.crm.system.dto.message.MessageTaskCountDTO">
-        select task_type as taskType, count(*) as `count`
+        select task_type as taskType, sum(case when enable = 1 then 1 else 0 end) as `count`
         from sys_message_task
-        where type = #{type} and organization_id = #{organizationId} and enable = 1
+        where type = #{type} and organization_id = #{organizationId}
         group by task_type order by task_type desc;
     </select>
 
