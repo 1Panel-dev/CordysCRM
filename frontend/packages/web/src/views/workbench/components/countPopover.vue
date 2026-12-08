@@ -4,7 +4,7 @@
       <slot></slot>
     </template>
     <div class="text-[16px] font-medium tracking-wide text-[var(--text-n2)]">
-      {{ abbreviateNumber(props.value, props.unit).full }}
+      {{ abbreviateNumber(props.value, props.unit, Number.isInteger(props.value) ? 0 : 2).full }}
     </div>
   </n-popover>
 </template>

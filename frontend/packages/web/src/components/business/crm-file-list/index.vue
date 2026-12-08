@@ -21,6 +21,16 @@
         </div>
       </div>
       <div class="flex items-center gap-[4px]">
+        <template v-if="/(jpg|jpeg|png|gif|bmp|webp|svg)$/i.test(file.type)">
+          <n-button type="default" text @click="handlePreview(file)">{{ t('common.preview') }}</n-button>
+        </template>
+        <template v-else-if="isDocumentFile(file)">
+          <n-divider v-if="!props.readonly" vertical />
+          <n-button type="default" text @click="handleDocumentPreview(file)">{{ t('common.preview') }}</n-button>
+        </template>
+        <n-divider v-if="isPreviewableFile(file) || !props.readonly" vertical />
+        <n-button type="default" text @click="handleDownload(file)">{{ t('common.download') }}</n-button>
+        <n-divider v-if="!props.readonly" vertical />
         <CrmPopConfirm
           v-if="!props.readonly"
           :title="t('crm.fileListModal.deleteTipTitle')"
@@ -34,16 +44,6 @@
         >
           <n-button :disabled="props.readonly" type="error" text>{{ t('common.delete') }}</n-button>
         </CrmPopConfirm>
-        <template v-if="/(jpg|jpeg|png|gif|bmp|webp|svg)$/i.test(file.type)">
-          <n-divider v-if="!props.readonly" vertical />
-          <n-button type="default" text @click="handlePreview(file)">{{ t('common.preview') }}</n-button>
-        </template>
-        <template v-else-if="isDocumentFile(file)">
-          <n-divider v-if="!props.readonly" vertical />
-          <n-button type="default" text @click="handleDocumentPreview(file)">{{ t('common.preview') }}</n-button>
-        </template>
-        <n-divider v-if="isPreviewableFile(file) || !props.readonly" vertical />
-        <n-button type="default" text @click="handleDownload(file)">{{ t('common.download') }}</n-button>
       </div>
     </div>
     <n-image-preview v-model:show="showPreview" :src="previewSrc" />

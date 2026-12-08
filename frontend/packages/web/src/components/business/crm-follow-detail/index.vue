@@ -1,12 +1,12 @@
 <template>
   <div :class="`crm-follow-detail p-[24px] ${props.wrapperClass}`">
-    <div class="mb-[16px] flex items-center justify-between">
-      <div>
-        <n-button v-if="showAdd && canAdd" type="primary" @click="handleAdd">
+    <div class="mb-[16px] flex items-center justify-between gap-[16px]">
+      <div v-if="showAdd && canAdd">
+        <n-button type="primary" @click="handleAdd">
           {{ t(props.activeType === 'followPlan' ? 'crmFollowRecord.writePlan' : 'crmFollowRecord.writeRecord') }}
         </n-button>
       </div>
-      <div class="flex gap-[12px]">
+      <div class="flex flex-1 justify-between gap-[12px]">
         <CrmTab
           v-if="props.activeType === 'followPlan'"
           v-model:active-tab="activeStatus"
@@ -24,7 +24,7 @@
         />
       </div>
     </div>
-    <n-spin :show="loading" class="h-full">
+    <n-spin :show="loading" class="h-[calc(100%-48px)] overflow-hidden" content-class="h-full">
       <FollowRecord
         :key="props.activeType"
         v-model:data="data"
@@ -101,7 +101,6 @@
       @detail-init="handleDetailInit"
       @count-change="handleCommentCountChange"
       @status-change="handleStatusChange"
-    />
     />
   </div>
 </template>

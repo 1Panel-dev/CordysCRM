@@ -740,7 +740,8 @@
     value: unknown,
     conditionField?: FilterFormItem,
     selectedRows: unknown[] = [],
-    selectedUserList: SelectedUsersItem[] = []
+    selectedUserList: SelectedUsersItem[] = [],
+    operator?: string
   ) {
     if (value === null || value === undefined || value === '') return t('system.message.settings.preview.fieldValue');
     const dynamicField = triggerFields.value.find((field) => field.id === String(conditionField?.dataIndex));
@@ -760,7 +761,7 @@
 
     function formatDateValue(item: unknown): string {
       const dateValue = String(item);
-      if (fieldType === FieldTypeEnum.TIME_RANGE_PICKER && conditionField?.operator === OperatorEnum.DYNAMICS) {
+      if (fieldType === FieldTypeEnum.TIME_RANGE_PICKER && operator === OperatorEnum.DYNAMICS) {
         const [rangeType, amount, unit] = dateValue.split(',');
         if (rangeType === 'CUSTOM') {
           const unitLabel = unitOptions.find((option) => option.value === unit)?.label ?? unit;
@@ -1081,6 +1082,8 @@
                 FieldTypeEnum.SERIAL_NUMBER,
                 FieldTypeEnum.SUB_PRICE,
                 FieldTypeEnum.SUB_PRODUCT,
+                FieldTypeEnum.PICTURE,
+                FieldTypeEnum.ATTACHMENT,
               ].includes(field.type)
           )
           .map((field) => {
@@ -1312,6 +1315,56 @@
         ? previewRecordName
         : `${resourceTypeName}${t('system.message.settings.preview.nameSuffix')}`;
 
+      if (isApprovalStatusCondition) {
+        const conditionField = conditionFilterConfigList.value.find(
+          (field) => field.dataIndex === approvalCondition?.dataIndex
+        );
+        const fieldName = conditionField?.title
+          ? t(conditionField.title)
+          : t('system.message.settings.preview.conditionField');
+        const operatorOptions = conditionField?.operatorOption?.length
+          ? conditionField.operatorOption
+          : operatorOptionsMap[conditionField?.filterDisplayType ?? conditionField?.type ?? ''];
+        const operatorOption = operatorOptions?.find((option) => option.value === approvalCondition?.operator);
+        let operator = t('system.message.settings.conditionOperator');
+        if (operatorOption) operator = t(operatorOption.label);
+        else if (approvalCondition?.operator) operator = String(approvalCondition.operator);
+        const isEmptyOperator = [OperatorEnum.EMPTY, OperatorEnum.NOT_EMPTY].includes(
+          approvalCondition?.operator as OperatorEnum
+        );
+        const fieldValue = isEmptyOperator ? '' : approvalState || t('system.message.settings.preview.fieldValue');
+        const recordName = `「${resourceName}」`;
+        if (templateValues.length) {
+          return templateValues
+            .map((value) =>
+              parseMessageTemplate(value, {
+                name: recordName,
+                recordName,
+                fieldId: fieldName,
+                conditionField: fieldName,
+                fieldValue,
+                operator,
+                type: category,
+                state: approvalStateLabel,
+                uname: `「${t('system.message.settings.preview.userName')}」`,
+                customerName: `「${t('system.message.settings.preview.customerName')}」`,
+              })
+            )
+            .join('\n');
+        }
+        return t(
+          isEmptyOperator
+            ? 'system.message.settings.preview.customConditionEmpty'
+            : 'system.message.settings.preview.customCondition',
+          {
+            recordName,
+            conditionField: fieldName,
+            operator,
+            fieldValue,
+          }
+        );
+      }
+
       if (editorMode.value === 'create') {
         return t('system.message.settings.preview.approvalResult', {
           operator: t('system.message.settings.preview.operator'),
@@ -1397,7 +1450,8 @@
           condition?.value,
           conditionField,
           condition?.selectedRows ?? [],
-          condition?.selectedUserList ?? []
+          condition?.selectedUserList ?? [],
+          condition?.operator
         );
     if (templateValues.length) {
       const fieldName = conditionField?.title

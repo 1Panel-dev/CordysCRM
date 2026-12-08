@@ -62,7 +62,7 @@
                 <div v-if="item.type === SystemMessageTypeEnum.ANNOUNCEMENT_NOTICE" class="whitespace-pre-line">
                   {{ getMessageContent(item) }}
                 </div>
-                <div v-else class="flex min-w-0 flex-nowrap items-center overflow-hidden whitespace-nowrap">
+                <div v-else class="min-w-0 overflow-hidden break-all">
                   <template v-for="(part, index) in getMessageContentParts(item)" :key="index">
                     <n-tooltip v-if="part.isResourceName && isResourceNameClickable(item)" :delay="300">
                       <template #trigger>
@@ -78,7 +78,7 @@
                       </template>
                       {{ part.text }}
                     </n-tooltip>
-                    <span v-else class="whitespace-nowrap">
+                    <span v-else>
                       {{ part.text }}
                     </span>
                   </template>
