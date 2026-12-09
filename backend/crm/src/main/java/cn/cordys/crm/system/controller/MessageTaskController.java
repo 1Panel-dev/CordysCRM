@@ -7,6 +7,7 @@ import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.system.dto.message.MessageAddRequest;
 import cn.cordys.crm.system.dto.message.MessageBatchRequest;
 import cn.cordys.crm.system.dto.message.MessageRequest;
+import cn.cordys.crm.system.dto.message.MessageSortRequest;
 import cn.cordys.crm.system.dto.message.MessageTaskCountDTO;
 import cn.cordys.crm.system.dto.message.MessageTaskResponse;
 import cn.cordys.crm.system.dto.message.MessageUpdateRequest;
@@ -94,5 +95,12 @@ public class MessageTaskController {
     public void batchUpdate(@Validated @RequestBody MessageBatchRequest request) {
         messageNotificationService.batchUpdate(request, SessionUtils.getUserId(),
                 OrganizationContext.getOrganizationId());
+    }
+
+    @PostMapping("/sort")
+    @Operation(summary = "拖拽排序")
+    @RequiresPermissions(value = PermissionConstants.SYSTEM_NOTICE_UPDATE)
+    public void sortMessage(@Validated @RequestBody MessageSortRequest request) {
+        messageNotificationService.sort(request, SessionUtils.getUserId());
     }
 }

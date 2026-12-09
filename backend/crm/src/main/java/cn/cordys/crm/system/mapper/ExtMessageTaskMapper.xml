@@ -205,4 +205,13 @@
             </otherwise>
         </choose>
     </sql>
+
+
+    <update id="moveUpTask">
+        update sys_message_task set pos = pos + #{pos} where pos &gt; #{end} and form_type = #{formType}
+    </update>
+
+    <update id="moveDownTask">
+        update sys_message_task set pos = pos + #{pos} where pos &gt;= #{end} and form_type = #{formType}
+    </update>
 </mapper> 

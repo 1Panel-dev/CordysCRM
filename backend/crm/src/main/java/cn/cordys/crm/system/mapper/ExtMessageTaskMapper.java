@@ -28,4 +28,8 @@ public interface ExtMessageTaskMapper {
             @Param("type") String type);
 
     List<MessageTaskResponse> getMessageList(@Param("request") MessageRequest request);
+
+    void moveUpTask(@Param("end") Long end, @Param("formType") String formType, @Param("pos") Long pos);
+
+    void moveDownTask(@Param("end") Long end, @Param("formType") String formType, @Param("pos") Long pos);
 }
