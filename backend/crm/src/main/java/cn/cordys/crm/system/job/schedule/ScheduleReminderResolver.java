@@ -22,9 +22,11 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * 定时提醒通用解析器
@@ -36,7 +38,8 @@ import java.util.Objects;
  *   <li>系统表单走 {@code FormKey}→主表映射；自定义表单数据在 {@code custom_form_data}，按 {@code custom_form_id} 过滤。</li>
  *   <li>fieldId 不是模块字段 id 时，兼容旧的“fieldId 直接是内置列名”写法（按 event 兜底定位主表）。</li>
  * </ul>
- * 通知展示名称统一取业务记录自身名称（无 name 时取 content/id）。
+ * 通知展示名称统一取业务记录自身名称（无 name 时取 content/id）；
+ * 跟进记录/跟进计划主表无名称，改取关联的客户/商机/线索名称（type=CLUE 取线索，否则优先商机、再客户）。
  * </p>
  */
 @Slf4j
@@ -53,6 +56,12 @@ public class ScheduleReminderResolver {
     private static final String OWNER = "owner";
     private static final String CREATE_USER = "create_user";
     private static final String DUE_TIME = "due_time";
+
+    /**
+     * 跟进记录/跟进计划主表自身没有名称列，展示名称取关联资源的名称
+     */
+    private static final Set<String> FOLLOW_UP_TABLES = Set.of("follow_up_record", "follow_up_plan");
+    private static final String FOLLOW_UP_TYPE_CLUE = "CLUE";
 
     /**
      * 旧格式（fieldId 为内置列名）按 event 兜底定位主表
@@ -96,11 +105,15 @@ public class ScheduleReminderResolver {
         List<String> hitIds = rows.stream().map(row -> str(row.get(ID)))
                 .filter(StringUtils::isNotBlank).distinct().toList();
         Map<String, Map<String, Object>> fieldValues = loadFieldValues(target, hitIds);
+        // 跟进记录/跟进计划自身没有名称，展示名称取关联的客户/商机/线索名称
+        Map<String, String> resourceNames = resolveFollowUpResourceNames(target.mainTable(), rows);
         // 锚点字段的显示名，供通知模板 ${fieldId} 渲染
         String fieldLabel = resolveFieldLabel(task, fieldId);
         List<ScheduleHit> hits = new ArrayList<>();
         for (Map<String, Object> row : rows) {
-            ScheduleHit hit = toHit(row, target, fieldValues.getOrDefault(str(row.get(ID)), Map.of()), fieldLabel);
+            String id = str(row.get(ID));
+            ScheduleHit hit = toHit(row, target, fieldValues.getOrDefault(id, Map.of()), fieldLabel,
+                    resourceNames.get(id));
             if (hit != null) {
                 hits.add(hit);
             }
@@ -241,7 +254,7 @@ public class ScheduleReminderResolver {
     }
 
     private ScheduleHit toHit(Map<String, Object> row, Target target, Map<String, Object> fieldValues,
-            String fieldLabel) {
+            String fieldLabel, String resourceName) {
         String id = str(row.get(ID));
         if (StringUtils.isBlank(id) || isInactive(row)) {
             return null;
@@ -250,7 +263,10 @@ public class ScheduleReminderResolver {
         if (due == null) {
             return null;
         }
-        String name = str(row.get(NAME));
+        String name = resourceName;
+        if (StringUtils.isBlank(name)) {
+            name = str(row.get(NAME));
+        }
         if (StringUtils.isBlank(name)) {
             name = str(row.get(CONTENT));
         }
@@ -262,6 +278,71 @@ public class ScheduleReminderResolver {
             owner = str(row.get(CREATE_USER));
         }
         return new ScheduleHit(id, name, owner, str(row.get(CREATE_USER)), due, fieldValues, fieldLabel);
+    }
+
+    /**
+     * 跟进记录/跟进计划主表没有名称列，展示名称需要取关联资源名称：
+     * type=CLUE 取线索名称；否则优先商机(opportunity_id)，再回退客户(customer_id)，
+     * 与评论通知 {@code buildTargetInfo} 的取名称口径保持一致。返回 记录id -> 资源名称。
+     */
+    private Map<String, String> resolveFollowUpResourceNames(String mainTable, List<Map<String, Object>> rows) {
+        if (!FOLLOW_UP_TABLES.contains(mainTable) || rows.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, String> recordToTable = new HashMap<>(rows.size());
+        Map<String, String> recordToResourceId = new HashMap<>(rows.size());
+        Map<String, Set<String>> idsByTable = new HashMap<>(3);
+        for (Map<String, Object> row : rows) {
+            String recordId = str(row.get(ID));
+            if (StringUtils.isBlank(recordId)) {
+                continue;
+            }
+            String table;
+            String resourceId;
+            if (Strings.CI.equals(str(row.get("type")), FOLLOW_UP_TYPE_CLUE)) {
+                table = "clue";
+                resourceId = str(row.get("clue_id"));
+            } else {
+                String opportunityId = str(row.get("opportunity_id"));
+                if (StringUtils.isNotBlank(opportunityId)) {
+                    table = "opportunity";
+                    resourceId = opportunityId;
+                } else {
+                    table = "customer";
+                    resourceId = str(row.get("customer_id"));
+                }
+            }
+            if (StringUtils.isBlank(resourceId)) {
+                continue;
+            }
+            recordToTable.put(recordId, table);
+            recordToResourceId.put(recordId, resourceId);
+            idsByTable.computeIfAbsent(table, k -> new HashSet<>()).add(resourceId);
+        }
+        if (idsByTable.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Map<String, String>> namesByTable = new HashMap<>(idsByTable.size());
+        for (Map.Entry<String, Set<String>> entry : idsByTable.entrySet()) {
+            Map<String, String> nameMap = new HashMap<>(entry.getValue().size());
+            try {
+                for (Map<String, Object> nameRow : extScheduleReminderMapper.selectNamesByIds(
+                        entry.getKey(), new ArrayList<>(entry.getValue()))) {
+                    nameMap.put(str(nameRow.get(ID)), str(nameRow.get(NAME)));
+                }
+            } catch (Exception e) {
+                log.warn("定时提醒加载关联资源名称失败, table:{}", entry.getKey(), e);
+            }
+            namesByTable.put(entry.getKey(), nameMap);
+        }
+        Map<String, String> result = new HashMap<>(recordToTable.size());
+        recordToTable.forEach((recordId, table) -> {
+            String name = namesByTable.getOrDefault(table, Map.of()).get(recordToResourceId.get(recordId));
+            if (StringUtils.isNotBlank(name)) {
+                result.put(recordId, name);
+            }
+        });
+        return result;
     }
 
     /**

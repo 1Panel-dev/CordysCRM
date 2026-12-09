@@ -42,4 +42,10 @@ public interface ExtScheduleReminderMapper {
      */
     List<Map<String, Object>> selectFieldValues(@Param("fieldTable") String fieldTable,
             @Param("resourceIds") List<String> resourceIds);
+
+    /**
+     * 按主键批量查询资源名称(table 为服务器端常量：customer/opportunity/clue)
+     */
+    List<Map<String, Object>> selectNamesByIds(@Param("table") String table,
+            @Param("ids") List<String> ids);
 }

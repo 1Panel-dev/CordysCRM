@@ -35,4 +35,13 @@
         </foreach>
     </select>
 
+    <select id="selectNamesByIds" resultType="java.util.Map">
+        select id, name
+        from ${table}
+        where id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
 </mapper>
