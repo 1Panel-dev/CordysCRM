@@ -6,16 +6,18 @@ import cn.cordys.aspectj.constants.LogType;
 import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.aspectj.dto.LogDTO;
+import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.InternalUser;
 import cn.cordys.common.dto.condition.FilterCondition;
+import cn.cordys.common.dto.stage.StageSortRequest;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
+import cn.cordys.crm.contract.domain.Contract;
 import cn.cordys.crm.form.domain.CustomForm;
-import cn.cordys.crm.opportunity.dto.response.OpportunityListResponse;
 import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.constants.ScopeKey;
 import cn.cordys.crm.system.constants.message.ReceiveMethodEnum;
@@ -30,6 +32,7 @@ import cn.cordys.crm.system.dto.ScopeNameDTO;
 import cn.cordys.crm.system.dto.message.MessageAddRequest;
 import cn.cordys.crm.system.dto.message.MessageBatchRequest;
 import cn.cordys.crm.system.dto.message.MessageRequest;
+import cn.cordys.crm.system.dto.message.MessageSortRequest;
 import cn.cordys.crm.system.dto.message.MessageTaskCountDTO;
 import cn.cordys.crm.system.dto.message.MessageTaskResponse;
 import cn.cordys.crm.system.dto.message.MessageUpdateRequest;
@@ -90,6 +93,7 @@ public class MessageNotificationService {
     private UserExtendService userExtendService;
     @Resource
     private BaseService baseService;
+    public static final Long DEFAULT_POS = 1L;
 
     /**
      * 获取系统类型通知和数量
@@ -1438,5 +1442,34 @@ public class MessageNotificationService {
             logs.add(logDTO);
         }
         logService.batchAdd(logs);
+    }
+
+    /**
+     * 排序
+     */
+    public void sort(MessageSortRequest request, String userId) {
+        //拖拽节点
+        MessageTask task = messageTaskMapper.selectByPrimaryKey(request.getDragNodeId());
+        if (task == null) {
+            throw new GenericException(Translator.get("messageTask.not.exist"));
+        }
+        doSort(request, task, userId);
+    }
+
+    private void doSort(MessageSortRequest request, MessageTask task, String userId) {
+        Long pos = DEFAULT_POS;
+        if (StringUtils.isNotBlank(request.getDropNodeId())) {
+            //放入节点
+            MessageTask dropNode = messageTaskMapper.selectByPrimaryKey(request.getDropNodeId());
+            pos = dropNode.getPos();
+            if (request.getDropPosition() == -1) {
+                extMessageTaskMapper.moveUpTask(pos, request.getFormType(), DEFAULT_POS);
+                pos = pos + 1;
+            } else {
+                extMessageTaskMapper.moveDownTask(pos, request.getFormType(), DEFAULT_POS);
+            }
+        }
+        task.setPos(pos);
+        messageTaskMapper.updateById(task);
     }
 }

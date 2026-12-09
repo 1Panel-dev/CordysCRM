@@ -40,4 +40,7 @@ public class MessageTask extends BaseModel {
 
     @Schema(description = "接收方式")
     private String receiveMethod;
+
+    @Schema(description = "自定义排序")
+    private Long pos;
 }
