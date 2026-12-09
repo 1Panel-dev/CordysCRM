@@ -754,26 +754,37 @@
   }
 
   const hasFinished = ref(false);
-  function handleScroll(e: Event) {
-    if (paginationType.value === 'scrollPagination') {
-      const target = e.target as HTMLElement;
-      const pagination = attrs.crmPagination as any;
-      hasFinished.value = false;
-      // 处理有纵向滚动的情况
-      if (
-        target.scrollHeight > target.clientHeight &&
-        target.scrollHeight - target.scrollTop - target.clientHeight <= 40 &&
-        pagination &&
-        !attrs.loading &&
-        !hasFinished.value
-      ) {
-        if (pagination.itemCount > pagination.page * pagination.pageSize) {
-          emit('pageChange', pagination.page + 1);
-        } else {
-          hasFinished.value = true;
-        }
+  // 内容未超出容器或已滚动到底部时加载下一页
+  function loadNextPageIfNeeded(target: HTMLElement) {
+    if (paginationType.value !== 'scrollPagination') return;
+    const pagination = attrs.crmPagination as any;
+    hasFinished.value = false;
+    const isNotScrollable = target.scrollHeight <= target.clientHeight;
+    const isNearBottom = target.scrollHeight - target.scrollTop - target.clientHeight <= 40;
+    if ((isNotScrollable || isNearBottom) && pagination && !attrs.loading) {
+      if (pagination.itemCount > pagination.page * pagination.pageSize) {
+        emit('pageChange', pagination.page + 1);
+      } else {
+        hasFinished.value = true;
       }
     }
+  }
+
+  function getTableBodyElement() {
+    return (
+      tableFullRef.value?.querySelector<HTMLElement>('.n-data-table-base-table-body .v-vl') ??
+      tableFullRef.value?.querySelector<HTMLElement>('.n-data-table-base-table-body') ??
+      null
+    );
+  }
+
+  function checkScrollPagination() {
+    const target = getTableBodyElement();
+    if (target) loadNextPageIfNeeded(target);
+  }
+
+  function handleScroll(e: Event) {
+    loadNextPageIfNeeded(e.target as HTMLElement);
   }
 
   function pageChange(page: number) {
@@ -900,8 +911,14 @@
         // 移除表格容器的 currentWidth 样式，避免全屏切换后表格宽度异常
         tableFullRef.value?.querySelector('.n-scrollbar-container')?.removeAttribute('style');
       }
+      nextTick(checkScrollPagination);
     }
   );
+
+  // 数据加载完成后，若内容仍未超出容器则继续加载下一页
+  watch([() => attrs.data, () => attrs.loading], ([, loading]) => {
+    if (!loading) nextTick(checkScrollPagination);
+  });
 
   onMounted(() => {
     ensureDraggable();
