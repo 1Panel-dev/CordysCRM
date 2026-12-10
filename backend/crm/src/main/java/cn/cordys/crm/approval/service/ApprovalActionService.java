@@ -1898,6 +1898,7 @@ public class ApprovalActionService {
         Map<String, Object> paramMap = new HashMap<>(2);
         paramMap.put("type", formName);
         paramMap.put("name", StringUtils.defaultString(resourceName));
+        paramMap.put("resourceType", instance.getType().toUpperCase());
         commonNoticeSendService.sendNoticeByConfig(NoticeSendContext.builder()
                 .taskType(NotificationConstants.Module.APPROVAL)
                 .action(NotificationConstants.Event.APPROVAL_TODO)
