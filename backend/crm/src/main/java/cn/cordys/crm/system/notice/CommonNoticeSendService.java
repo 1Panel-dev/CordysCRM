@@ -7,6 +7,7 @@ import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.JSON;
+import cn.cordys.common.util.ServletUtils;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.approval.domain.ApprovalInstance;
 import cn.cordys.crm.clue.domain.CluePool;
@@ -160,6 +161,7 @@ public class CommonNoticeSendService {
 
         paramMap.putAll(resource);
         paramMap.putIfAbsent("organizationId", currentOrgId);
+        putRequestBaseUrl(paramMap);
 
         String context = getContext(event);
 
@@ -464,6 +466,7 @@ public class CommonNoticeSendService {
             paramMap.putIfAbsent("resourceId", context.getResourceId());
         }
         paramMap.putIfAbsent("organizationId", context.getOrganizationId());
+        putRequestBaseUrl(paramMap);
 
         // 一个任务可能配置多条模板，如转移通知分别给原负责人、新负责人各一条；
         // 按接收人类型匹配各自模板，未匹配到类型的模板作为默认内容发给其余接收人
@@ -800,6 +803,18 @@ public class CommonNoticeSendService {
     private void addIfNotBlank(List<String> receivers, Object userId) {
         if (userId != null && StringUtils.isNotBlank(userId.toString())) {
             receivers.add(userId.toString());
+        }
+    }
+
+    /**
+     * 捕获触发通知时当前请求的访问地址(scheme://host)，供异步发送的企业微信等外部消息拼详情链接。
+     * 通知在请求线程内构建参数、异步发送，异步线程取不到请求上下文，需在此提前存入。
+     * 定时任务等无请求场景取不到，链接会退化为纯文本。
+     */
+    private void putRequestBaseUrl(Map<String, Object> paramMap) {
+        String baseUrl = ServletUtils.getUrl();
+        if (StringUtils.isNotBlank(baseUrl)) {
+            paramMap.putIfAbsent("baseUrl", baseUrl);
         }
     }
 
