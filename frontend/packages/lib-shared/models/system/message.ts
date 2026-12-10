@@ -136,6 +136,13 @@ export interface MessageTaskBatchUpdateReceiveMethodParams {
   receiveMethod: string;
 }
 
+export interface MessageTaskSortParams {
+  dragNodeId: string; // 被拖拽的任务 ID
+  dropNodeId: string; // 目标位置的任务 ID
+  dropPosition: number; // -1：dropNodeId 节点之前；1：dropNodeId 节点之后
+  formType: string; // 当前分类（表单类型）
+}
+
 export interface MessageCenterItem {
   id: string;
   type: string; // 通知类型

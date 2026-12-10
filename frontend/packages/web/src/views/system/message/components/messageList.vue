@@ -30,6 +30,7 @@
           v-bind="tableProps"
           v-model:checked-row-keys="selectedIds"
           class="message-settings-table"
+          :draggable="canUpdate"
           :action-config="{
             baseAction: [
               {
@@ -44,6 +45,7 @@
           @sorter-change="propsEvent.sorterChange"
           @filter-change="handleTableFilterChange"
           @batch-action="handleBatchAction"
+          @drag="handleTableDrag"
         >
           <template #actionLeft>
             <n-button v-permission="['SYSTEM_NOTICE:ADD']" type="primary" @click="openCreateScene">
@@ -300,6 +302,7 @@
   import { SpecialColumnEnum } from '@lib/shared/enums/tableEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { formatTimeValue, getCityPath, getIndustryPath } from '@lib/shared/method';
+  import type { TableDraggedParams } from '@lib/shared/models/common';
   import type {
     CustomFormTemplateId,
     MessageTaskCountDTO,
@@ -354,6 +357,7 @@
     getPaymentRecordFormConfig,
     getQuotationFormConfig,
     getUserOptions,
+    sortMessageTask,
     updateMessageTask,
   } from '@/api/modules/index.js';
   import { getNotificationTriggerFilterConfigList } from '@/config/messageFilterConfig';
@@ -1653,6 +1657,25 @@
 
   function handleTableFilterChange(filters: Parameters<typeof propsEvent.value.filterChange>[0]) {
     propsEvent.value.filterChange(filters);
+  }
+
+  // 拖拽排序
+  async function handleTableDrag(params: TableDraggedParams) {
+    try {
+      await sortMessageTask({
+        dragNodeId: params.moveId,
+        dropNodeId: params.targetId,
+        dropPosition: params.moveMode === 'BEFORE' ? -1 : 1,
+        formType: activeCategory.value,
+      });
+      Message.success(t('common.operationSuccess'));
+    } catch {
+      Message.error(t('common.saveFailed'));
+    } finally {
+      // 重新挂载表格，同步 DOM 与服务端的排序结果
+      tableInstanceKey.value += 1;
+      await loadList();
+    }
   }
 
   function searchScenes(value?: string) {

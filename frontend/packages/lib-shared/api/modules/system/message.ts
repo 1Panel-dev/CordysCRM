@@ -19,6 +19,7 @@ import {
   GetUnReadAnnouncement,
   SetAllNotificationReadUrl,
   SetNotificationReadUrl,
+  SortMessageTaskUrl,
   UpdateAnnouncementUrl,
   UpdateMessageTaskUrl,
 } from '@lib/shared/api/requrls/system/message';
@@ -34,6 +35,7 @@ import type {
   MessageTaskPageParams,
   MessageTaskResponse,
   MessageTaskSaveParams,
+  MessageTaskSortParams,
   NotificationCategory,
 } from '@lib/shared/models/system/message';
 
@@ -121,6 +123,11 @@ export default function useProductApi(CDR: CordysAxios) {
     return CDR.get({ url: `${EnableMessageTaskUrl}/${id}` });
   }
 
+  // 消息场景拖拽排序
+  function sortMessageTask(data: MessageTaskSortParams) {
+    return CDR.post({ url: SortMessageTaskUrl, data });
+  }
+
   // 获取首页消息列表
   function getHomeMessageList() {
     return CDR.get<MessageCenterItem[]>({ url: GetHomeMessageUrl });
@@ -155,6 +162,7 @@ export default function useProductApi(CDR: CordysAxios) {
     batchUpdateMessageTaskReceiveMethod,
     deleteMessageTask,
     enableMessageTask,
+    sortMessageTask,
     getHomeMessageList,
     closeMessageSubscribe,
     getUnReadAnnouncement,
