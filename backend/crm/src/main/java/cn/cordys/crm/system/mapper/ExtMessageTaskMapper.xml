@@ -131,11 +131,11 @@
                         smt.${sortName} ${sortType},
                     </otherwise>
                 </choose>
-                smt.create_time DESC
+                smt.pos DESC
             </when>
             <otherwise>
                 order by
-                smt.create_time DESC
+                smt.pos DESC
             </otherwise>
         </choose>
     </sql>
