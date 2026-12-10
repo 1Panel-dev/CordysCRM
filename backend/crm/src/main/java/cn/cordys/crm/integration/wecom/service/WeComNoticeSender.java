@@ -19,9 +19,12 @@ import cn.cordys.crm.system.notice.sender.AbstractNoticeSender;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Component
 @Slf4j
@@ -38,6 +41,7 @@ public class WeComNoticeSender extends AbstractNoticeSender {
     public void send(MessageDetailDTO messageDetailDTO, NoticeModel noticeModel) {
         try {
             String context = super.getContext(messageDetailDTO, noticeModel);
+            context = wrapResourceNameWithLink(context, messageDetailDTO, noticeModel);
             sendWeCom(context, noticeModel, messageDetailDTO.getOrganizationId());
             log.debug("发送企业微信结束");
         } catch (Exception e) {
@@ -100,5 +104,77 @@ public class WeComNoticeSender extends AbstractNoticeSender {
 
         tokenService.sendNoticeByToken(weComSendDTO, wecomThirdConfigRequest.getCorpId(),
                 wecomThirdConfigRequest.getAppSecret());
+    }
+
+    private static final String BASE_URL_PARAM = "baseUrl";
+
+    private String wrapResourceNameWithLink(String context, MessageDetailDTO messageDetailDTO, NoticeModel noticeModel) {
+        Map<String, Object> paramMap = noticeModel.getParamMap();
+        if (StringUtils.isBlank(context) || paramMap == null || context.contains("<a ")) {
+            return context;
+        }
+        Object nameObj = paramMap.get("name");
+        if (nameObj == null) {
+            return context;
+        }
+        String name = nameObj.toString();
+        if (StringUtils.isBlank(name)) {
+            return context;
+        }
+        int index = context.indexOf(name);
+        if (index < 0) {
+            return context;
+        }
+        String url = buildDetailUrl(messageDetailDTO, paramMap);
+        if (StringUtils.isBlank(url)) {
+            return context;
+        }
+        String link = "<a href=\"" + url + "\">" + name + "</a>";
+        return context.substring(0, index) + link + context.substring(index + name.length());
+    }
+
+    private String buildDetailUrl(MessageDetailDTO messageDetailDTO, Map<String, Object> paramMap) {
+        Object resourceIdObj = paramMap.get("resourceId");
+        if (resourceIdObj == null || StringUtils.isBlank(resourceIdObj.toString())) {
+            return null;
+        }
+        Object baseUrlObj = paramMap.get(BASE_URL_PARAM);
+        if (baseUrlObj == null || StringUtils.isBlank(baseUrlObj.toString())) {
+            return null;
+        }
+        String formType = StringUtils.defaultIfBlank(messageDetailDTO.getFormType(), messageDetailDTO.getTaskType());
+        DetailRoute route = StringUtils.isBlank(formType) ? null : DETAIL_ROUTES.get(formType.toUpperCase());
+        if (route == null) {
+            return null;
+        }
+        return StringUtils.removeEnd(baseUrlObj.toString().trim(), "/") + "/#/" + route.path() + "?"
+                + route.idParam() + "=" + resourceIdObj;
+    }
+
+    private record DetailRoute(String path, String idParam) {
+    }
+
+    /**
+     * 表单类型到前端详情路由的映射：path 为前端哈希路由路径，idParam 为详情页读取的记录id参数名。
+     */
+    private static final Map<String, DetailRoute> DETAIL_ROUTES = new HashMap<>();
+
+    static {
+        DETAIL_ROUTES.put("CUSTOMER", new DetailRoute("account/index", "id"));
+        DETAIL_ROUTES.put("CUSTOMER_CONTACT", new DetailRoute("account/contact", "id"));
+
+        DETAIL_ROUTES.put("OPPORTUNITY", new DetailRoute("opportunity/opt", "id"));
+        DETAIL_ROUTES.put("OPPORTUNITY_QUOTATION", new DetailRoute("opportunity/quotation", "id"));
+
+        DETAIL_ROUTES.put("CLUE", new DetailRoute("lead/index", "id"));
+        DETAIL_ROUTES.put("ORDER", new DetailRoute("order/index", "id"));
+        DETAIL_ROUTES.put("CONTRACT_INVOICE", new DetailRoute("contract/contractInvoice", "id"));
+
+        DETAIL_ROUTES.put("CONTRACT", new DetailRoute("contract/index", "id"));
+        DETAIL_ROUTES.put("CONTRACT_PAYMENT", new DetailRoute("contract/contractPaymentPlan", "id"));
+        DETAIL_ROUTES.put("CONTRACT_RECORD", new DetailRoute("contract/contractPaymentRecord", "recordId"));
+
+        DETAIL_ROUTES.put("FOLLOW_UP_RECORD", new DetailRoute("follow/record", "id"));
+        DETAIL_ROUTES.put("FOLLOW_UP_PLAN", new DetailRoute("follow/plan", "id"));
     }
 }
