@@ -744,6 +744,7 @@ export const {
   batchUpdateMessageTaskReceiveMethod,
   deleteMessageTask,
   enableMessageTask,
+  sortMessageTask,
   addAnnouncement,
   updateAnnouncement,
   deleteAnnouncement,

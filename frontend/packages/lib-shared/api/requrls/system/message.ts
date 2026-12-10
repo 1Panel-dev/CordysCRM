@@ -20,6 +20,7 @@ export const AddMessageTaskUrl = '/message/task/add';
 export const UpdateMessageTaskUrl = '/message/task/update';
 export const BatchUpdateMessageTaskReceiveMethodUrl = '/message/task/batch/update';
 export const DeleteMessageTaskUrl = '/message/task/delete';
+export const SortMessageTaskUrl = '/message/task/sort'; // 消息场景拖拽排序
 export const SubscribeMessageUrl = '/sse/subscribe'; // 客户端订阅 SSE 事件流
 export const CloseMessageUrl = '/sse/close'; // 客户端关闭 SSE 事件流
 export const GetHomeMessageUrl = '/notification/last/list'; // 获取首页消息列表
