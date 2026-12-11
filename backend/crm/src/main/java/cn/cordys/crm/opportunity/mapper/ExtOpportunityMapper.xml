@@ -101,9 +101,19 @@
             and o.stage = 'SUCCESS'
         </if>
 
-        <if test="request.customerId != null and request.customerId != ''">
-            and o.customer_id = #{request.customerId}
-        </if>
+        <choose>
+            <when test="selectedIds != null">
+                and o.customer_id = #{request.customerId}
+                and c.organization_id = #{orgId}
+                and o.id in
+                <foreach collection="selectedIds" item="id" open="(" close=")" separator=",">
+                    #{id}
+                </foreach>
+            </when>
+            <when test="request.customerId != null and request.customerId != ''">
+                and o.customer_id = #{request.customerId}
+            </when>
+        </choose>
 
         <include refid="filters">
             <property name="filters" value="request.filters"/>

@@ -3,6 +3,7 @@ package cn.cordys.crm.customer.controller;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
+import cn.cordys.common.dto.ExportDTO;
 import cn.cordys.common.dto.condition.BaseCondition;
 import cn.cordys.common.dto.condition.FilterCondition;
 import cn.cordys.common.exception.GenericException;
@@ -19,6 +20,9 @@ import cn.cordys.crm.contract.service.ContractInvoiceService;
 import cn.cordys.crm.contract.service.ContractPaymentRecordService;
 import cn.cordys.crm.contract.service.ContractService;
 import cn.cordys.crm.customer.dto.request.CustomerContractPaymentRecordStatisticRequest;
+import cn.cordys.crm.opportunity.controller.OpportunityController;
+import cn.cordys.crm.opportunity.dto.request.OpportunityExportSelectRequest;
+import cn.cordys.crm.opportunity.service.OpportunityExportService;
 import cn.cordys.crm.order.dto.response.OrderStatisticResponse;
 import cn.cordys.crm.order.service.OrderService;
 import cn.cordys.security.SessionUtils;
@@ -27,11 +31,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
+import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -43,6 +51,8 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class CustomerBusinessTabPermissionTest {
     private final CustomerController controller = new CustomerController();
@@ -194,6 +204,96 @@ class CustomerBusinessTabPermissionTest {
         verify(permissions).checkPermission(PermissionConstants.CONTRACT_READ);
         verify(dataScope).getDeptDataPermission("user-a", "org-a", "ALL", PermissionConstants.CONTRACT_INVOICE_READ);
         verify(dataScope).getDeptDataPermission("user-a", "org-a", "ALL", PermissionConstants.CONTRACT_READ);
+    }
+
+    @Test
+    void opportunitySelectionUsesTheSameMergedScopeAsTheCustomerTab() {
+        var exports = mock(OpportunityExportService.class);
+        var roleScope = new DeptDataPermissionDTO();
+        roleScope.setSelf(true);
+        var collaborationScope = new DeptDataPermissionDTO();
+        collaborationScope.setAll(true);
+        collaborationScope.setExcludedOwnerIds(Set.of("isolated-owner"));
+        String permission = PermissionConstants.OPPORTUNITY_MANAGEMENT_READ;
+        when(dataScope.getDeptDataPermission("user-a", "org-a", "ALL", permission)).thenReturn(roleScope);
+        when(related.getCustomerTabDataPermission("customer-a", "user-a", "org-a")).thenReturn(collaborationScope);
+        var request = new OpportunityExportSelectRequest();
+        request.setCustomerId("customer-a");
+        request.setViewId("COLLABORATION_VISIBLE");
+        request.setIds(List.of("mine", "collaborative", "isolated", "other-customer", "approval-denied"));
+
+        opportunityController(exports).opportunityExportSelect(request);
+
+        verify(permissions).checkResourcePermission(PermissionConstants.CUSTOMER_MANAGEMENT_READ,
+                "customer-a", FormKey.CUSTOMER.getKey(), "user-a", "org-a");
+        var captured = ArgumentCaptor.forClass(ExportDTO.class);
+        verify(exports).exportSelectWithMergeStrategy(captured.capture());
+        var dto = captured.getValue();
+        assertEquals("user-a", dto.getUserId());
+        assertEquals("org-a", dto.getOrgId());
+        assertEquals(request.getIds(), dto.getSelectIds());
+        assertSame(request, dto.getSelectRequest());
+        assertSame(ReflectionTestUtils.invokeMethod(controller, "getRelatedDataPermission", "customer-a", "ALL",
+                permission), dto.getDeptDataPermission());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "ALL", "COLLABORATION_VISIBLE" })
+    void opportunitySelectionWithoutCustomerContextKeepsItsViewScope(String viewId) throws Exception {
+        var exports = mock(OpportunityExportService.class);
+        var scope = new DeptDataPermissionDTO();
+        String permission = PermissionConstants.OPPORTUNITY_MANAGEMENT_READ;
+        if ("ALL".equals(viewId)) {
+            when(dataScope.getDeptDataPermission("user-a", "org-a", permission)).thenReturn(scope);
+        } else {
+            when(dataScope.getDeptDataPermission("user-a", "org-a", viewId, permission)).thenReturn(scope);
+        }
+        var mvc = MockMvcBuilders.standaloneSetup(opportunityController(exports)).build();
+        mvc.perform(post("/opportunity/export-select").contentType(MediaType.APPLICATION_JSON).content("""
+                {"viewId":"%s","filters":[{"name":"customerId","operator":"EQUALS","value":"customer-a"}],
+                 "ids":["mine"],"fileName":"result","headList":[{"key":"name","title":"名称","columnType":"INPUT"}]}
+                """.formatted(viewId)))
+                .andExpect(status().isOk());
+
+        var captured = ArgumentCaptor.forClass(ExportDTO.class);
+        verify(exports).exportSelectWithMergeStrategy(captured.capture());
+        assertSame(scope, captured.getValue().getDeptDataPermission());
+        verifyNoInteractions(related, permissions);
+    }
+
+    @Test
+    void deniedCustomerContextDoesNotCreateAnOpportunityExport() {
+        var exports = mock(OpportunityExportService.class);
+        var request = new OpportunityExportSelectRequest();
+        request.setCustomerId("denied-customer");
+        doThrow(new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR)).when(permissions)
+                .checkResourcePermission(PermissionConstants.CUSTOMER_MANAGEMENT_READ,
+                        "denied-customer", FormKey.CUSTOMER.getKey(), "user-a", "org-a");
+
+        assertThrows(GenericException.class, () -> opportunityController(exports).opportunityExportSelect(request));
+        verifyNoInteractions(dataScope, related, exports);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "null", "\"\"", "\" \"", "\"\u2003\"" })
+    void invalidCustomerContextDoesNotCreateAnOpportunityExport(String customerIdJson) throws Exception {
+        var exports = mock(OpportunityExportService.class);
+        var mvc = MockMvcBuilders.standaloneSetup(opportunityController(exports)).build();
+        mvc.perform(post("/opportunity/export-select").contentType(MediaType.APPLICATION_JSON).content("""
+                {"customerId":%s,"ids":["mine"],"fileName":"result",
+                 "headList":[{"key":"name","title":"名称","columnType":"INPUT"}]}
+                """.formatted(customerIdJson)))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(dataScope, related, exports);
+    }
+
+    private OpportunityController opportunityController(OpportunityExportService exports) {
+        var opportunity = new OpportunityController();
+        ReflectionTestUtils.setField(opportunity, "relatedResourcePermissionService", related);
+        ReflectionTestUtils.setField(opportunity, "resourcePermissionService", permissions);
+        ReflectionTestUtils.setField(opportunity, "dataScopeService", dataScope);
+        ReflectionTestUtils.setField(opportunity, "opportunityExportService", exports);
+        return opportunity;
     }
 
     @Test
