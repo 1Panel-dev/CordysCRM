@@ -26,9 +26,14 @@ import java.util.List;
 
 public interface ExtOpportunityMapper extends StatisticSqlMapper {
 
+    default List<OpportunityListResponse> list(OpportunityPageRequest request, String orgId, String userId,
+            DeptDataPermissionDTO deptDataPermission, boolean source) {
+        return list(request, orgId, userId, deptDataPermission, source, null);
+    }
+
     List<OpportunityListResponse> list(@Param("request") OpportunityPageRequest request, @Param("orgId") String orgId,
             @Param("userId") String userId, @Param("dataPermission") DeptDataPermissionDTO deptDataPermission,
-            @Param("source") boolean source);
+            @Param("source") boolean source, @Param("selectedIds") List<String> selectedIds);
 
     OpportunitySearchStatisticResponse searchStatistic(@Param("request") OpportunitySearchStatisticRequest request,
             @Param("orgId") String orgId,

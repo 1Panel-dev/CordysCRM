@@ -1,6 +1,7 @@
 package cn.cordys.crm.opportunity.service;
 
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.InternalUserView;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.ExportDTO;
 import cn.cordys.common.dto.ExportFieldParam;
@@ -8,6 +9,8 @@ import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.service.BaseExportService;
 import cn.cordys.common.utils.OpportunityFieldUtils;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
+import cn.cordys.crm.customer.dto.request.CustomerOpportunityPageRequest;
+import cn.cordys.crm.opportunity.dto.request.OpportunityExportSelectRequest;
 import cn.cordys.crm.opportunity.dto.request.OpportunityPageRequest;
 import cn.cordys.crm.opportunity.dto.response.OpportunityListResponse;
 import cn.cordys.crm.opportunity.dto.response.OpportunityStageResponse;
@@ -88,7 +91,17 @@ public class OpportunityExportService extends BaseExportService {
         var deptDataPermission = exportParam.getDeptDataPermission();
         List<OpportunityListResponse> exportList;
         if (CollectionUtils.isNotEmpty(exportParam.getSelectIds())) {
-            exportList = extOpportunityMapper.getListByIds(exportParam.getSelectIds(), userId, orgId, deptDataPermission);
+            if (exportParam.getSelectRequest() instanceof OpportunityExportSelectRequest selected
+                    && selected.getCustomerId() != null) {
+                var request = new CustomerOpportunityPageRequest();
+                request.setCustomerId(selected.getCustomerId());
+                request.setViewId(InternalUserView.ALL.name());
+                exportList = extOpportunityMapper.list(request, orgId, userId, deptDataPermission, false,
+                        exportParam.getSelectIds());
+            } else {
+                exportList = extOpportunityMapper.getListByIds(exportParam.getSelectIds(), userId, orgId,
+                        deptDataPermission);
+            }
         } else {
             var request = (OpportunityPageRequest) exportParam.getPageRequest();
             PageHelper.startPage(request.getCurrent(), request.getPageSize(), false);
