@@ -2585,11 +2585,8 @@ public class ApprovalFlowService {
 
     private boolean isNextEnd(String nodeId) {
         List<ApprovalNodeResponse> nextNodes = getNextNodes(nodeId);
-        if (CollectionUtils.isEmpty(nextNodes)
-                || ApprovalNodeTypeEnum.END.name().equals(nextNodes.getFirst().getNodeType())) {
-            return true;
-        }
-        return false;
+        return CollectionUtils.isEmpty(nextNodes)
+                || ApprovalNodeTypeEnum.END.name().equals(nextNodes.getFirst().getNodeType());
     }
 
     /**

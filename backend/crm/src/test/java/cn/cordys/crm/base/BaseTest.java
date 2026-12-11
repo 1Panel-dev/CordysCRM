@@ -6,6 +6,7 @@ import cn.cordys.common.exception.IResultCode;
 import cn.cordys.common.pager.Pager;
 import cn.cordys.common.permission.PermissionCache;
 import cn.cordys.common.uid.IDGenerator;
+import cn.cordys.common.util.CodingUtils;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.rsa.RsaKey;
 import cn.cordys.common.util.rsa.RsaUtils;
@@ -57,6 +58,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 public abstract class BaseTest {
     public static final String DEFAULT_ORGANIZATION_ID = "100001";
     protected static final String DEFAULT_USER_PASSWORD = "CordysCRM";
+    private static final String TEST_ADMIN_PASSWORD = "IntegrationTest-Admin1";
     protected static final String DEFAULT_PLATFORM = "mobile";
     protected static final String DEFAULT_PAGE = "page";
     protected static final String DEFAULT_LIST = "list";
@@ -105,7 +107,11 @@ public abstract class BaseTest {
     @BeforeEach
     public void login() throws Exception {
         if (adminAuthInfo == null) {
-            adminAuthInfo = initAuthInfo(InternalUser.ADMIN.getValue(), DEFAULT_USER_PASSWORD);
+            User admin = new User();
+            admin.setId(InternalUser.ADMIN.getValue());
+            admin.setPassword(CodingUtils.md5(TEST_ADMIN_PASSWORD));
+            userMapper.updateById(admin);
+            adminAuthInfo = initAuthInfo(admin.getId(), TEST_ADMIN_PASSWORD);
         }
 
         User permissionUser = userMapper.selectByPrimaryKey(PERMISSION_USER_NAME);
@@ -115,7 +121,7 @@ public abstract class BaseTest {
         }
     }
 
-    private AuthInfo initAuthInfo(String username, String password) throws Exception {
+    protected AuthInfo initAuthInfo(String username, String password) throws Exception {
         RsaKey rsaKey = RsaUtils.getRsaKey();
         password = RsaUtils.publicEncrypt(password, rsaKey.getPublicKey());
         username = RsaUtils.publicEncrypt(username, rsaKey.getPublicKey());

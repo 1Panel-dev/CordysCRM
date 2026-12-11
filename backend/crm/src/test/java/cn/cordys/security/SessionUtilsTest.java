@@ -84,7 +84,13 @@ class SessionUtilsTest {
         session.setAttribute(SessionConstants.ATTR_USER, user);
         session.setAttribute(FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME, user.getId());
 
+        assertFalse(SessionUtils.isAuthenticatedSession(session.getId(), session));
+        user.setDefaultPasswordChecked(true);
         assertTrue(SessionUtils.isAuthenticatedSession(session.getId(), session));
+
+        user.setDefaultPwd(true);
+        assertFalse(SessionUtils.isAuthenticatedSession(session.getId(), session));
+        user.setDefaultPwd(false);
 
         session.removeAttribute(SessionConstants.ATTR_USER);
         assertFalse(SessionUtils.isAuthenticatedSession(session.getId(), session));

@@ -1,5 +1,14 @@
 <template>
-  <CrmModal v-model:show="showModal" size="small" :title="t('system.personal.changePassword')" @cancel="cancel">
+  <CrmModal
+    v-model:show="showModal"
+    size="small"
+    :title="t('system.personal.changePassword')"
+    :closable="!props.forceChange"
+    :mask-closable="!props.forceChange"
+    :close-on-esc="!props.forceChange"
+    @cancel="cancel"
+  >
+    <p v-if="props.forceChange" class="mb-[16px]">{{ t('system.personal.changePasswordTip') }}</p>
     <n-form
       ref="formRef"
       :model="form"
@@ -47,7 +56,7 @@
     <template #footer>
       <div class="flex w-full items-center justify-end">
         <n-button :disabled="loading" secondary class="mx-[8px]" @click="cancel">
-          {{ t('common.cancel') }}
+          {{ t(props.forceChange ? 'module.logout' : 'common.cancel') }}
         </n-button>
         <n-button
           :loading="loading"
@@ -92,6 +101,7 @@
 
   const props = defineProps<{
     integration?: PersonalPassword;
+    forceChange?: boolean;
   }>();
 
   const showModal = defineModel<boolean>('show', {
@@ -132,6 +142,7 @@
   }
   const formRef = ref<FormInst | null>(null);
   const rPasswordFormItemRef = ref<FormItemInst | null>(null);
+  const loading = ref(false);
   const rules: FormRules = {
     originPassword: [
       { required: true, message: t('common.notNull', { value: `${t('system.personal.currentPassword')} ` }) },
@@ -162,19 +173,26 @@
     ],
   };
 
-  function cancel() {
+  async function cancel() {
     form.value = {
       originPassword: '',
       password: '',
       confirmPassword: '',
     };
-    showModal.value = false;
+    if (!props.forceChange) {
+      showModal.value = false;
+      return;
+    }
+    try {
+      loading.value = true;
+      await userStore.logout(true);
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.log(error);
+    } finally {
+      loading.value = false;
+    }
   }
-
-  /** *
-   * 保存
-   */
-  const loading = ref(false);
 
   function confirmHandler() {
     formRef.value?.validate(async (error) => {
@@ -184,7 +202,7 @@
           await updateUserPassword(form.value);
           Message.success(t('common.updateSuccess'));
           showModal.value = false;
-          userStore.logout();
+          await userStore.logout(props.forceChange);
         } catch (e) {
           // eslint-disable-next-line no-console
           console.log(e);

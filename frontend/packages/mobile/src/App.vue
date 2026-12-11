@@ -50,10 +50,10 @@
       if (!loginStatus && (isWXWork || isDingTalk || isLark)) {
         await router.replace({ name: LOGIN_LOADING, query: router.currentRoute.value.query });
         redirecting = !(await oAuthLogin());
-        if (!redirecting && hasToken()) await licenseStore.getValidateLicense();
+        if (!redirecting && hasToken() && !userStore.userInfo.defaultPwd) await licenseStore.getValidateLicense();
         return;
       }
-      if (hasToken()) await licenseStore.getValidateLicense();
+      if (hasToken() && !userStore.userInfo.defaultPwd) await licenseStore.getValidateLicense();
       await router.replace({ name: AppRouteEnum.WORKBENCH });
     } finally {
       appInitialized.value = !redirecting;

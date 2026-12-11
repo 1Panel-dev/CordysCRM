@@ -1,6 +1,6 @@
 <template>
   <CrmPageWrapper :title="detailTitle">
-    <van-form ref="formRef" required class="crm-form">
+    <van-form v-if="isEditPersonalInfo" ref="formRef" required class="crm-form">
       <van-cell-group v-if="route.query.type === 'phone'" inset>
         <van-field
           v-model="form.phone"
@@ -27,51 +27,8 @@
           class="!text-[16px]"
         />
       </van-cell-group>
-      <div v-if="route.query.type === 'resetPassWord'">
-        <van-cell-group inset>
-          <van-field
-            v-model="form.originPassword"
-            name="originPassword"
-            :label="t('mine.currentPassword')"
-            :placeholder="t('common.pleaseInput')"
-            :rules="[{ required: true, message: t('common.notNull', { value: `${t('mine.currentPassword')}` }) }]"
-            class="!text-[16px]"
-          />
-        </van-cell-group>
-        <van-cell-group inset>
-          <CrmPasswordInput
-            v-model:value="form.password"
-            name="password"
-            :label="t('mine.newPassWord')"
-            :placeholder="t('mine.pleaseInputPassWord')"
-            :rules="[{ required: true, message: t('mine.pleaseInputPassWord') }]"
-            class="!text-[16px]"
-          />
-        </van-cell-group>
-        <van-cell-group inset>
-          <CrmPasswordInput
-            v-model:value="form.confirmPassword"
-            name="confirmPassword"
-            :label="t('mine.repeatPassWord')"
-            :placeholder="t('mine.pleaseInputConfirmPassWord')"
-            :rules="[
-              { required: true, message: t('mine.pleaseInputConfirmPassWord') },
-              {
-                validator: validatePasswordStartWith,
-                message: t('mine.passwordDiff'),
-                trigger: 'input',
-              },
-              {
-                validator: validatePasswordSame,
-                message: t('mine.passwordDiff'),
-                trigger: ['blur', 'password-input'],
-              },
-            ]"
-            class="!text-[16px]"
-          />
-        </van-cell-group>
-      </div>
     </van-form>
+    <PasswordForm v-else-if="route.query.type === 'resetPassWord'" ref="passwordFormRef" />
 
     <template #footer>
       <div class="flex items-center gap-[16px]">
@@ -104,13 +61,12 @@
 
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { validateEmail, validatePhone } from '@lib/shared/method/validate';
-  import { PersonalPassword } from '@lib/shared/models/system/business';
   import { OrgUserInfo } from '@lib/shared/models/system/org';
 
   import CrmPageWrapper from '@/components/pure/crm-page-wrapper/index.vue';
-  import CrmPasswordInput from '@/components/pure/crm-password-input/index.vue';
+  import PasswordForm from './components/passwordForm.vue';
 
-  import { getPersonalInfo, updatePersonalInfo, updateUserPassword } from '@/api/modules/index';
+  import { getPersonalInfo, updatePersonalInfo } from '@/api/modules/index';
   import { defaultUserInfo } from '@/config/mine';
   import useUserStore from '@/store/modules/user';
 
@@ -131,26 +87,15 @@
     }
   });
 
-  const form = ref<OrgUserInfo & PersonalPassword>({
-    ...defaultUserInfo,
-    originPassword: '',
-    confirmPassword: '',
-  });
+  const form = ref<OrgUserInfo>({ ...defaultUserInfo });
 
   const validateUserPhone = (value: string) => (!validatePhone(value) ? t('mine.userPhoneErrTip') : true);
 
   const validateUserEmail = (value: string) => (!validateEmail(value) ? t('mine.emailErrTip') : true);
 
-  function validatePasswordStartWith(value: string): boolean {
-    return !!form.value.password && form.value.password.startsWith(value) && form.value.password.length >= value.length;
-  }
-
-  function validatePasswordSame(value: string): boolean {
-    return value === form.value.password;
-  }
-
   const loading = ref(false);
   const formRef = ref<FormInstance>();
+  const passwordFormRef = ref<InstanceType<typeof PasswordForm>>();
 
   const isEditPersonalInfo = computed(() => ['phone', 'email'].includes(route.query.type as string));
 
@@ -175,17 +120,16 @@
 
   // 重置密码
   async function handleResetPassword() {
+    if (!passwordFormRef.value) return;
     try {
       loading.value = true;
-      const { originPassword, password, confirmPassword } = form.value;
-      await updateUserPassword({
-        originPassword,
-        password,
-        confirmPassword,
-      });
+      await passwordFormRef.value.submit();
       showToast(t('common.updateSuccess'));
-      useStore.setDefaultPwd(false);
-      router.back();
+      try {
+        await useStore.logout(true);
+      } finally {
+        await router.replace({ name: 'login' });
+      }
     } catch (error) {
       // eslint-disable-next-line no-console
       console.log(error);
@@ -196,8 +140,8 @@
 
   async function save() {
     try {
-      await formRef.value?.validate();
       if (isEditPersonalInfo.value) {
+        await formRef.value?.validate();
         await handleUpdatePersonalInfo();
       } else {
         await handleResetPassword();

@@ -64,7 +64,13 @@ public class LoginController {
             userLoginService.checkMobileAuthConfig(OrganizationContext.getOrganizationId());
 
             UserDTO userDTO = userLoginService.authenticateUser(user.getId());
+            if (Boolean.TRUE.equals(user.getDefaultPwd()) && !Boolean.TRUE.equals(userDTO.getDefaultPwd())) {
+                // 密码已修改，待改密会话必须重新认证。
+                SecurityUtils.getSubject().logout();
+                return null;
+            }
             SessionUser sessionUser = SessionUser.fromUser(userDTO, SessionUtils.getSessionId());
+            sessionUser.setVerifiedWithoutPassword(user.isVerifiedWithoutPassword());
             SessionUtils.putUser(sessionUser);
             return sessionUser;
         }

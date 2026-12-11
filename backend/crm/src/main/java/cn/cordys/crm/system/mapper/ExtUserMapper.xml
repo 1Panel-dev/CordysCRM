@@ -135,6 +135,7 @@
         UPDATE sys_user
         SET password = #{password}
         WHERE id = #{id}
+          AND password = #{originPassword}
     </update>
 
 

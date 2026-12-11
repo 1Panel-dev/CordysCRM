@@ -208,12 +208,15 @@
             authenticate: userInfo.value.authenticate,
             platform: 'WEB',
           });
+          setLoginExpires();
+          setLoginType(userInfo.value.authenticate);
+          userInfo.value.password = '';
+          if (userStore.userInfo.defaultPwd) return;
+
           await licenseStore.getValidateLicense();
           if (licenseStore.hasLicense()) {
             appStore.initPageConfig();
           }
-          setLoginExpires();
-          setLoginType(userInfo.value.authenticate);
           Message.success(t('login.form.login.success'));
           goUserHasPermissionPage();
         } catch (err) {

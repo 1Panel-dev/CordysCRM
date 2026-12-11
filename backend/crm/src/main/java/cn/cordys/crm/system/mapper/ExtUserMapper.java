@@ -39,7 +39,8 @@ public interface ExtUserMapper {
 
     void batchUpdatePassword(@Param("userList") List<User> userList);
 
-    void updateUserPassword(@Param("password") String password, @Param("id") String id);
+    int updateUserPassword(@Param("password") String password, @Param("id") String id,
+            @Param("originPassword") String originPassword);
 
     List<User> getAllUserIds(@Param("orgId") String orgId);
 

@@ -548,7 +548,7 @@ public class OrderService implements ApprovalResourceHandler {
     @HitApproval(formKey = FormKey.ORDER, executeType = ExecuteTimingEnum.DELETE, resourceId = "{#id}", operatorId = "{#userId}")
     public void deleteWithApprovalCheck(String id, String userId, String orgId) {
         // 自调用 bypass 代理, delete 上的 @OperationLog 不会生效; 从容器取代理对象才能记上删除日志
-        CommonBeanFactory.getBean(OrderService.class).delete(id, userId, orgId);
+        Objects.requireNonNull(CommonBeanFactory.getBean(OrderService.class)).delete(id, userId, orgId);
     }
 
     public void batchDelete(List<String> ids, String userId, String orgId) {
@@ -811,7 +811,7 @@ public class OrderService implements ApprovalResourceHandler {
                 return true;
             }
             List<CirculationFieldValue> circulationFieldValues = JSON.parseObject(config.getFieldConfig(),
-                    new TypeReference<List<CirculationFieldValue>>() {
+                    new TypeReference<>() {
                     });
             List<ResourceApprovalFieldUpdateParam> fields = new ArrayList<>();
             circulationFieldValues.forEach(field -> {
@@ -1238,7 +1238,7 @@ public class OrderService implements ApprovalResourceHandler {
             return;
         }
         // 自调用不走代理, 需从容器取代理对象才能命中审批切面
-        CommonBeanFactory.getBean(OrderService.class).sortWithApproval(request, userId);
+        Objects.requireNonNull(CommonBeanFactory.getBean(OrderService.class)).sortWithApproval(request, userId);
     }
 
     /**

@@ -2,6 +2,7 @@ import { isDingTalkBrowser, isLarkBrowser, isWeComBrowser } from '@lib/shared/me
 import { clearToken, hasToken, isLoginExpires } from '@lib/shared/method/auth';
 
 import useUser from '@/hooks/useUser';
+import useUserStore from '@/store/modules/user';
 
 import { AppRouteEnum } from '@/enums/routeEnum';
 
@@ -20,6 +21,13 @@ export default function setupUserLoginInfoGuard(router: Router) {
     }
 
     const tokenExists = hasToken();
+    const passwordChangeRequired = tokenExists && useUserStore().userInfo.defaultPwd;
+
+    if (passwordChangeRequired && to.name !== 'login') {
+      next({ name: 'login', replace: true });
+      NProgress.done();
+      return;
+    }
 
     // 未登录访问受限页面重定向登录页
     if (!tokenExists) {
@@ -44,7 +52,7 @@ export default function setupUserLoginInfoGuard(router: Router) {
       }
     }
     // 已登录访问登录页面和loading页面则都去首页
-    if ((to.name === 'login' || to.name === LOGIN_LOADING) && tokenExists) {
+    if ((to.name === 'login' || to.name === LOGIN_LOADING) && tokenExists && !passwordChangeRequired) {
       next({ name: AppRouteEnum.WORKBENCH });
       NProgress.done();
       return;

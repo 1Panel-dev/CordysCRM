@@ -149,6 +149,7 @@ public class SessionUtils {
         Object principal = session.getAttribute(FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME);
         Object user = session.getAttribute(ATTR_USER);
         return user instanceof SessionUser sessionUser
+                && sessionUser.canAccessBusiness()
                 && Strings.CS.equals(sessionId, sessionUser.getSessionId())
                 && Strings.CS.equals(sessionUser.getId(), principal == null ? null : principal.toString());
     }

@@ -1,6 +1,7 @@
 import { clearToken, hasToken, isLoginExpires } from '@lib/shared/method/auth';
 
 import useUser from '@/hooks/useUser';
+import useUserStore from '@/store/modules/user';
 import { getFirstRouteNameByPermission } from '@/utils/permission';
 
 import NProgress from 'nprogress';
@@ -17,6 +18,13 @@ export default function setupUserLoginInfoGuard(router: Router) {
     }
 
     const tokenExists = hasToken();
+    const passwordChangeRequired = tokenExists && useUserStore().userInfo.defaultPwd;
+
+    if (passwordChangeRequired && to.name !== 'login') {
+      next({ name: 'login', replace: true });
+      NProgress.done();
+      return;
+    }
 
     // 未登录访问受限页面重定向登录页
     if (!tokenExists && to.name !== 'login' && !isWhiteListPage()) {
@@ -32,7 +40,7 @@ export default function setupUserLoginInfoGuard(router: Router) {
     }
 
     // 已登录访问 login重定向（有权限第一个页面）
-    if (to.name === 'login' && tokenExists) {
+    if (to.name === 'login' && tokenExists && !passwordChangeRequired) {
       const firstRoute = getFirstRouteNameByPermission(router.getRoutes());
       next({ name: firstRoute });
       NProgress.done();
