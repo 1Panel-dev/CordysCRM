@@ -27,6 +27,7 @@ import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 @Component
 @Slf4j
@@ -157,18 +158,33 @@ public class WeComNoticeSender extends AbstractNoticeSender {
     }
 
 
+    private static final Pattern IPV4_PATTERN = Pattern.compile("^\\d{1,3}(\\.\\d{1,3}){3}$");
+
     private String appendServerPortIfMissing(String baseUrl) {
         if (StringUtils.isBlank(serverPort)) {
             return baseUrl;
         }
+        URI uri;
         try {
-            if (URI.create(baseUrl).getPort() != -1) {
-                return baseUrl;
-            }
+            uri = URI.create(baseUrl);
         } catch (IllegalArgumentException ignored) {
-
+            return baseUrl;
+        }
+        if (uri.getPort() != -1) {
+            return baseUrl;
+        }
+        if (!isIpAddress(uri.getHost())) {
+            return baseUrl;
         }
         return baseUrl + ":" + serverPort.trim();
+    }
+
+    private boolean isIpAddress(String host) {
+        if (StringUtils.isBlank(host)) {
+            return false;
+        }
+        String normalized = host.replace("[", "").replace("]", "");
+        return IPV4_PATTERN.matcher(normalized).matches() || normalized.contains(":");
     }
 
     private record DetailRoute(String path, String idParam) {
