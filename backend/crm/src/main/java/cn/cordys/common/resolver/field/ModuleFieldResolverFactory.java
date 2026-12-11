@@ -20,6 +20,7 @@ public class ModuleFieldResolverFactory {
 
         resolverMap.put(FieldType.INPUT.name(), new TextResolver());
         resolverMap.put(FieldType.TEXTAREA.name(), new TextResolver());
+        resolverMap.put(FieldType.RICH_TEXT.name(), new TextResolver());
 
         resolverMap.put(FieldType.INPUT_MULTIPLE.name(), new TextMultipleResolver());
 
