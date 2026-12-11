@@ -7,20 +7,8 @@
     </div>
   </CrmCard> -->
   <div class="flex h-full flex-col overflow-hidden">
-    <n-alert
-      v-if="useStore.userInfo.defaultPwd"
-      type="warning"
-      closable
-      class="mb-[16px]"
-      @after-leave="showAlert = false"
-    >
-      <span>{{ t('system.personal.changePasswordTip') }}</span>
-      <n-button class="ml-[8px]" text type="primary" size="small" @click="changePassword">
-        <div class="text-[14px]"> {{ t('system.personal.changePassword') }}</div>
-      </n-button>
-    </n-alert>
     <n-scrollbar x-scrollable content-style="min-width: 1000px;height: 100%;width: 100%">
-      <div class="workbench-card" :style="{ height: `calc(100vh - ${!showAlert ? 88 : 154}px)` }">
+      <div class="workbench-card" style="height: calc(100vh - 88px)">
         <dataOverviewIndex />
         <div class="flex h-full w-full">
           <div class="flex h-full w-[calc(100%-416px)] flex-col gap-[16px] overflow-hidden">
@@ -102,8 +90,6 @@
         </div>
       </div>
     </n-scrollbar>
-
-    <EditPasswordModal v-model:show="showEditPasswordModal" />
   </div>
   <CrmTaskDrawer v-model:show="showTaskDrawer" :type="activeTaskType" :resource-type="activeTaskResourceType" />
 </template>
@@ -111,7 +97,7 @@
 <script setup lang="ts">
   // import { NDatePicker } from 'naive-ui';
   import { useRoute } from 'vue-router';
-  import { NAlert, NButton, NScrollbar } from 'naive-ui';
+  import { NScrollbar } from 'naive-ui';
 
   import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { ApprovalListTypeEnum } from '@lib/shared/enums/process';
@@ -126,24 +112,16 @@
   import CrmTaskDrawer from '@/components/business/crm-task-drawer/index.vue';
   import dataOverviewIndex from './components/dataOverviewIndex.vue';
   import QuickAccess from './components/quickAccess.vue';
-  import EditPasswordModal from '@/views/system/business/components/editPasswordModal.vue';
   import PersonalInfoDrawer from '@/views/system/business/components/personalInfoDrawer.vue';
   import MessageDrawer from '@/views/system/message/components/messageDrawer.vue';
 
   import { quickAccessList } from '@/config/workbench';
-  import { useAppStore, useUserStore } from '@/store';
+  import { useAppStore } from '@/store';
   import { hasAnyPermission } from '@/utils/permission';
 
   const { t } = useI18n();
   const route = useRoute();
   const appStore = useAppStore();
-  const useStore = useUserStore();
-
-  const showAlert = ref(useStore.userInfo.defaultPwd);
-  const showEditPasswordModal = ref<boolean>(false);
-  function changePassword() {
-    showEditPasswordModal.value = true;
-  }
 
   // 先不上
   // const activeTab = ref('3');

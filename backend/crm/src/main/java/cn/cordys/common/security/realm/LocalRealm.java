@@ -70,6 +70,7 @@ public class LocalRealm extends AuthorizingRealm {
         UserDTO user = getUserWithOutAuthenticate(token.userId());
         Session session = SecurityUtils.getSubject().getSession();
         SessionUser sessionUser = SessionUser.fromUser(user, (String) session.getId());
+        sessionUser.setVerifiedWithoutPassword(true);
         session.setAttribute(SessionConstants.ATTR_USER, sessionUser);
         return new SimpleAuthenticationInfo(user.getId(), token.getCredentials(), getName());
     }
@@ -102,6 +103,9 @@ public class LocalRealm extends AuthorizingRealm {
         // 密码验证
         if (!userLoginService.checkUserPassword(user.getId(), password)) {
             throw new IncorrectCredentialsException(Translator.get("password_is_incorrect"));
+        }
+        if (UserLoginService.isDefaultPassword(user.getId(), user.getPhone(), password)) {
+            user.setDefaultPwd(true);
         }
         SessionUser sessionUser = SessionUser.fromUser(user, SessionUtils.getSessionId());
         SessionUtils.putUser(sessionUser);

@@ -172,28 +172,21 @@ public class UserLoginService {
         // 设置用户权限和角色信息
         setupUserPermissions(userDTO, organizationId, orgIds);
 
-        //默认密码检查
-        checkDefaultPwd(userDTO);
+        String initialPassword = getInitialPassword(userDTO.getId(), userDTO.getPhone());
+        userDTO.setDefaultPwd(initialPassword != null && checkUserPassword(userDTO.getId(), initialPassword));
 
         return userDTO;
     }
 
-    /**
-     * 检查默认密码
-     */
-    private void checkDefaultPwd(UserDTO userDTO) {
-        String defaultPwd = "";
-        if (Strings.CI.equals(userDTO.getId(), InternalUser.ADMIN.getValue())) {
-            defaultPwd = CodingUtils.md5("CordysCRM");
-        } else {
-            if (StringUtils.isNotBlank(userDTO.getPhone())) {
-                defaultPwd = CodingUtils.md5(userDTO.getPhone().substring(userDTO.getPhone().length() - 6));
-            }
-        }
+    public static boolean isDefaultPassword(String userId, String phone, String password) {
+        return password != null && Strings.CS.equals(password, getInitialPassword(userId, phone));
+    }
 
-        if (Strings.CI.equals(defaultPwd, userDTO.getPassword())) {
-            userDTO.setDefaultPwd(true);
+    private static String getInitialPassword(String userId, String phone) {
+        if (Strings.CI.equals(userId, InternalUser.ADMIN.getValue())) {
+            return "CordysCRM";
         }
+        return StringUtils.length(phone) >= 6 ? StringUtils.right(phone, 6) : null;
     }
 
     /**

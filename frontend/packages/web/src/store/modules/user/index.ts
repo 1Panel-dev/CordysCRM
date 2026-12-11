@@ -57,7 +57,7 @@ const useUserStore = defineStore('user', {
       roles: [],
       departmentId: '',
       departmentName: '',
-      defaultPwd: true,
+      defaultPwd: false,
     },
     clientIdRandomId: '',
     notify: null,
@@ -188,7 +188,7 @@ const useUserStore = defineStore('user', {
       const { isLoginPage } = useUser();
       const isLoginStatus = await this.isLogin(isDisabledErrorTip);
       if (isLoginStatus) {
-        if (isLoginPage()) {
+        if (isLoginPage() && !this.userInfo.defaultPwd) {
           const currentRouteName = getFirstRouteNameByPermission(router.getRoutes());
           await router.push({ name: currentRouteName });
         }

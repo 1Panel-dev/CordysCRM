@@ -17,16 +17,6 @@
     </div>
     <div class="flex flex-1 flex-col overflow-auto">
       <div>
-        <van-notice-bar
-          v-if="useStore.userInfo.defaultPwd"
-          :scrollable="false"
-          wrapable
-          mode="closeable"
-          @close="showAlert = false"
-        >
-          <span>{{ t('mine.changePasswordTip') }}</span>
-          <span class="ml-[8px] text-[var(--primary-8)]" @click="changePassword">{{ t('mine.changePassword') }}</span>
-        </van-notice-bar>
         <!-- <CrmSegmentTabs
           :model-value="activeWorkbenchTab"
           :options="workbenchTabOptions"
@@ -166,8 +156,8 @@
   // import useLicenseStore from '@/store/modules/setting/license';
   import useUserStore from '@/store/modules/user';
   import { hasAnyPermission } from '@/utils/permission';
-  // import showNoLicenseDialog from '@/utils/license';
 
+  // import showNoLicenseDialog from '@/utils/license';
   import { CommonRouteEnum, MineRouteEnum, WorkbenchRouteEnum } from '@/enums/routeEnum';
 
   import { lastScopedOptions } from './duplicateCheck/config';
@@ -181,10 +171,6 @@
   const userStore = useUserStore();
   const { t } = useI18n();
   const router = useRouter();
-
-  const useStore = useUserStore();
-
-  const showAlert = ref(useStore.userInfo.defaultPwd);
 
   const activeNameFollowType = ref('followRecord');
   const followTabList = computed(() =>
@@ -248,15 +234,6 @@
 
   //   activeWorkbenchTab.value = selectedTab;
   // }
-
-  function changePassword() {
-    router.push({
-      name: MineRouteEnum.MINE_DETAIL,
-      query: {
-        type: 'resetPassWord',
-      },
-    });
-  }
 
   const keyword = ref('');
   const entryCardList = [
