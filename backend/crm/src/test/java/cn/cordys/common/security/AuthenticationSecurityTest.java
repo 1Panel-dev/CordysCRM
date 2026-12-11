@@ -8,7 +8,12 @@ import cn.cordys.common.util.Translator;
 import cn.cordys.common.util.rsa.RsaUtils;
 import cn.cordys.config.ShiroConfig;
 import cn.cordys.crm.system.controller.LoginController;
+import cn.cordys.crm.system.controller.PersonalCenterController;
+import cn.cordys.crm.system.domain.User;
+import cn.cordys.crm.system.mapper.ExtUserMapper;
+import cn.cordys.crm.system.service.PersonalCenterService;
 import cn.cordys.crm.system.service.UserLoginService;
+import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.security.SessionConstants;
 import cn.cordys.security.SessionUser;
 import cn.cordys.security.UserDTO;
@@ -41,6 +46,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Set;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -61,11 +68,13 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 使用真实 Shiro 过滤链和 Realm，只替换用户存储与外部 API Key 验证。 */
 class AuthenticationSecurityTest {
     private UserLoginService users;
+    private PersonalCenterService personalCenterService;
     private DefaultWebSecurityManager manager;
     private MockMvc mvc;
     private MockedStatic<CommonBeanFactory> beans;
@@ -80,6 +89,7 @@ class AuthenticationSecurityTest {
         beans.when(() -> CommonBeanFactory.getBean(Environment.class)).thenReturn(new MockEnvironment());
         translator = mockStatic(Translator.class, invocation -> invocation.getArgument(0));
         users = mock(UserLoginService.class);
+        personalCenterService = new PersonalCenterService();
         UserDTO admin = new UserDTO();
         admin.setId("admin");
         admin.setName("Synthetic administrator");
@@ -99,7 +109,9 @@ class AuthenticationSecurityTest {
         Filter shiro = (Filter) config.shiroFilterFactoryBean(manager).getObject();
         LoginController controller = new LoginController();
         ReflectionTestUtils.setField(controller, "userLoginService", users);
-        return MockMvcBuilders.standaloneSetup(controller, new TestEndpoints())
+        PersonalCenterController personalCenter = new PersonalCenterController();
+        ReflectionTestUtils.setField(personalCenter, "personalCenterService", personalCenterService);
+        return MockMvcBuilders.standaloneSetup(controller, personalCenter, new TestEndpoints())
                 .setControllerAdvice(new RestControllerExceptionHandler()).addFilters(shiro).build();
     }
 
@@ -154,6 +166,58 @@ class AuthenticationSecurityTest {
         assertEquals("admin", subject.getPrincipal());
     }
 
+    @Test
+    void sessionWithDefaultPasswordCanChangePasswordButCannotAccessBusinessEndpoints() throws Exception {
+        String initialPassword = "034789";
+        String newPassword = "synthetic-new-password";
+        UserDTO employee = new UserDTO();
+        employee.setId("synthetic-employee");
+        employee.setPhone("18800034789");
+        employee.setLastOrganizationId("test-organization");
+        employee.setOrganizationIds(Set.of(employee.getLastOrganizationId()));
+        when(users.authenticateUser(employee.getId())).thenReturn(employee);
+        when(users.checkUserPassword(employee.getId(), initialPassword)).thenReturn(true);
+        BaseMapper<User> userMapper = mock();
+        ExtUserMapper passwordMapper = mock(ExtUserMapper.class);
+        User storedUser = new User();
+        storedUser.setId(employee.getId());
+        storedUser.setPhone(employee.getPhone());
+        when(userMapper.selectByPrimaryKey(employee.getId())).thenReturn(storedUser);
+        when(passwordMapper.updateUserPassword(CodingUtils.md5(newPassword), employee.getId(),
+                CodingUtils.md5(initialPassword))).thenAnswer(invocation -> {
+                    employee.setDefaultPwd(false);
+                    return 1;
+                });
+        ReflectionTestUtils.setField(personalCenterService, "userBaseMapper", userMapper);
+        ReflectionTestUtils.setField(personalCenterService, "extUserMapper", passwordMapper);
+
+        MockHttpSession session = createSession(new UsernamePasswordToken(employee.getId(), initialPassword));
+        mvc.perform(get("/is-login").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.defaultPwd").value(true));
+        SessionUser user = (SessionUser) session.getAttribute(SessionConstants.ATTR_USER);
+
+        mvc.perform(get("/department/tree").session(session).header(SessionConstants.CSRF_TOKEN, user.getCsrfToken()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/personal/center/info/reset").session(session)
+                .header(SessionConstants.CSRF_TOKEN, user.getCsrfToken()).contentType("application/json").content("""
+                        {"originPassword":"%s","password":"%s"}
+                        """.formatted(initialPassword, initialPassword)))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.message").value("password_cannot_be_default"));
+        mvc.perform(post("/personal/center/info/reset").session(session)
+                .header(SessionConstants.CSRF_TOKEN, user.getCsrfToken()).contentType("application/json").content("""
+                        {"originPassword":"%s","password":"%s"}
+                        """.formatted(initialPassword, newPassword))).andExpect(status().isOk());
+        assertTrue(session.isInvalid());
+
+        when(users.checkUserPassword(employee.getId(), newPassword)).thenReturn(true);
+        MockHttpSession refreshed = createSession(new UsernamePasswordToken(employee.getId(), newPassword));
+        SessionUser refreshedUser = (SessionUser) refreshed.getAttribute(SessionConstants.ATTR_USER);
+        mvc.perform(get("/department/tree").session(refreshed)
+                .header(SessionConstants.CSRF_TOKEN, refreshedUser.getCsrfToken()))
+                .andExpect(status().isOk()).andExpect(content().string(employee.getId()));
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = { false, true })
     void successfulLoginBindsUserAndCsrfTokenToTheRotatedSession(boolean verified) {
@@ -177,12 +241,13 @@ class AuthenticationSecurityTest {
         MockHttpSession session = createLegacySession();
         String sessionId = session.getId();
         SessionUser legacyUser = (SessionUser) session.getAttribute(SessionConstants.ATTR_USER);
+        legacyUser.setDefaultPasswordChecked(false);
 
         mvc.perform(get("/language").session(session))
                 .andExpect(status().isOk()).andExpect(content().string("admin"));
         mvc.perform(get("/department/tree").session(session)
                 .header(SessionConstants.CSRF_TOKEN, legacyUser.getCsrfToken()))
-                .andExpect(status().isOk()).andExpect(content().string("admin"));
+                .andExpect(status().isForbidden());
 
         MvcResult result = mvc.perform(get("/is-login").session(session))
                 .andExpect(status().isOk()).andReturn();
@@ -301,6 +366,26 @@ class AuthenticationSecurityTest {
     }
 
     @Test
+    void verifiedSsoSessionRetainsAccessWhenTheLocalPasswordIsStillDefault() throws Exception {
+        UserDTO account = users.authenticateUser("admin");
+        account.setDefaultPwd(true);
+        MockHttpSession session = createSession(new VerifiedUserToken(account.getId()));
+        SessionUser user = (SessionUser) session.getAttribute(SessionConstants.ATTR_USER);
+
+        mvc.perform(get("/department/tree").session(session).header(SessionConstants.CSRF_TOKEN, user.getCsrfToken()))
+                .andExpect(status().isOk());
+        mvc.perform(get("/is-login").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.defaultPwd").value(false))
+                .andExpect(jsonPath("$.verifiedWithoutPassword").doesNotExist());
+
+        SessionUser refreshed = (SessionUser) session.getAttribute(SessionConstants.ATTR_USER);
+        mvc.perform(get("/department/tree").session(session)
+                .header(SessionConstants.CSRF_TOKEN, refreshed.getCsrfToken()))
+                .andExpect(status().isOk());
+        assertTrue(account.getDefaultPwd());
+    }
+
+    @Test
     void unknownUsersAndUnsupportedTokensCannotAuthenticate() {
         Subject subject = bindSubject();
         assertThrows(AuthenticationException.class,
@@ -326,18 +411,27 @@ class AuthenticationSecurityTest {
         return subject;
     }
 
-    private MockHttpSession createLegacySession() {
+    private MockHttpSession createSession(AuthenticationToken token) {
         MockHttpServletRequest request = new MockHttpServletRequest();
         Subject subject = new WebSubject.Builder(manager, request, new MockHttpServletResponse()).buildWebSubject();
         ThreadContext.bind(subject);
-        subject.login(new VerifiedUserToken("admin"));
-        SessionUser user = (SessionUser) subject.getSession().getAttribute(SessionConstants.ATTR_USER);
+        try {
+            subject.login(token);
+            return (MockHttpSession) request.getSession(false);
+        } finally {
+            ThreadContext.remove();
+        }
+    }
+
+    private MockHttpSession createLegacySession() {
+        MockHttpSession session = createSession(new VerifiedUserToken("admin"));
+        SessionUser user = (SessionUser) session.getAttribute(SessionConstants.ATTR_USER);
+        user.setVerifiedWithoutPassword(false);
         user.setCsrfToken(CodingUtils.aesEncrypt("admin|abcdef|" + user.getSessionId() + "|0",
                 "9a9rdqPlTqhpZzkq", CodingUtils.generateLegacyIv()));
-        subject.getSession().setAttribute(SessionConstants.ATTR_USER, user);
-        ThreadContext.remove();
+        session.setAttribute(SessionConstants.ATTR_USER, user);
         clearInvocations(users);
-        return (MockHttpSession) request.getSession(false);
+        return session;
     }
 
     @RestController

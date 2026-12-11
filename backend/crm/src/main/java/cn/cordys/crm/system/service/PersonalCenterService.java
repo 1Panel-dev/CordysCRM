@@ -36,6 +36,7 @@ import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
 import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -127,31 +128,30 @@ public class PersonalCenterService {
     /**
      * 重置用户密码
      *
-     * @param personalPasswordRequest 包含邮箱、验证码和新密码的请求对象
+     * @param personalPasswordRequest 包含原密码和新密码的请求对象
      * @param operatorId              操作者用户ID
-     * @throws GenericException 验证码错误或密码重置失败时抛出
+     * @throws GenericException 原密码错误或新密码仍为初始密码时抛出
      */
     public void resetUserPassword(PersonalPasswordRequest personalPasswordRequest, String operatorId) {
-        String password = personalPasswordRequest.getPassword();
-        //检查原密码
-        if (checkPwd(personalPasswordRequest.getOriginPassword(), operatorId)) {
-            // 更新用户密码
-            extUserMapper.updateUserPassword(CodingUtils.md5(password), operatorId);
-            // 登出当前用户
-            kickOutUser(operatorId, operatorId);
-        } else {
+        String password = StringUtils.trim(personalPasswordRequest.getPassword());
+        if (StringUtils.isBlank(password)) {
+            throw new GenericException(Translator.get("password_is_null"));
+        }
+
+        User user = userBaseMapper.selectByPrimaryKey(operatorId);
+        if (user == null) {
             throw new GenericException(Translator.get("password_reset_error"));
         }
-    }
 
-    /**
-     * 检查原密码
-     */
-    private boolean checkPwd(String originPassword, String userId) {
-        User example = new User();
-        example.setId(userId);
-        example.setPassword(CodingUtils.md5(originPassword));
-        return userBaseMapper.exist(example);
+        if (UserLoginService.isDefaultPassword(operatorId, user.getPhone(), password)) {
+            throw new GenericException(Translator.get("password_cannot_be_default"));
+        }
+        String newPasswordHash = CodingUtils.md5(password);
+        String originPasswordHash = CodingUtils.md5(personalPasswordRequest.getOriginPassword());
+        if (extUserMapper.updateUserPassword(newPasswordHash, operatorId, originPasswordHash) != 1) {
+            throw new GenericException(Translator.get("password_reset_error"));
+        }
+        kickOutUser(operatorId, operatorId);
     }
 
     @OperationLog(module = LogModule.SYSTEM_ORGANIZATION, type = LogType.UPDATE, operator = "{#userId}")

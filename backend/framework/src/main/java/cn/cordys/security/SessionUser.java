@@ -1,6 +1,7 @@
 package cn.cordys.security;
 
 import cn.cordys.common.util.CodingUtils;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -42,6 +43,25 @@ public class SessionUser extends UserDTO implements Serializable {
      */
     private String sessionId;
 
+    // 升级前的会话需要通过登录状态接口重新检查初始密码。
+    @JsonIgnore
+    private boolean defaultPasswordChecked;
+
+    // 仅由服务端验证的三方登录或 API Key 认证设置。
+    @JsonIgnore
+    private boolean verifiedWithoutPassword;
+
+    public void setVerifiedWithoutPassword(boolean verifiedWithoutPassword) {
+        this.verifiedWithoutPassword = verifiedWithoutPassword;
+        if (verifiedWithoutPassword) {
+            setDefaultPwd(false);
+        }
+    }
+
+    public boolean canAccessBusiness() {
+        return defaultPasswordChecked && Boolean.FALSE.equals(getDefaultPwd());
+    }
+
     /**
      * 从 UserDTO 创建 SessionUser 对象，并生成 CSRF Token 和会话 ID。
      *
@@ -60,6 +80,7 @@ public class SessionUser extends UserDTO implements Serializable {
 
         // 设置 sessionId
         sessionUser.sessionId = sessionId;
+        sessionUser.defaultPasswordChecked = true;
         return sessionUser;
     }
 

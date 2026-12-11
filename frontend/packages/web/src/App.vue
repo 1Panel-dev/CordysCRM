@@ -195,6 +195,12 @@
         await userStore.checkIsLogin(true);
       }
 
+      if (hasToken() && userStore.userInfo.defaultPwd) {
+        await router.replace({ name: 'login' });
+        appInitialized.value = true;
+        return;
+      }
+
       await appStore.initThirdPartyResource();
       // 认证与路由先完成，再加载需要登录态的配置，避免旧会话的 401 打断新 OAuth 会话。
       if (hasToken()) {

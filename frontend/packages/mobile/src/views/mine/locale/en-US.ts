@@ -5,8 +5,7 @@ export default {
   'mine.getCode': 'Get the verification code ',
   'mine.changePassword': 'Change password',
   'mine.currentPassword': 'Current password',
-  'mine.changePasswordTip':
-    'Detected that you are currently using the default initial password. For the security of your account, it is recommended to change your password immediately',
+  'mine.changePasswordTip': 'You are using an initial password. Change it, then sign in again.',
   'mime. PleaseInputVerificationCode': 'Please enter the authentication code',
   'mine.pleaseInputPassWord': 'Please enter your password ',
   'mime. PleaseInputConfirmPassWord': 'Please confirm password again',

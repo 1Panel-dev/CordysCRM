@@ -308,8 +308,7 @@ export default {
   'system.personal.getCode': 'Get verification code',
   'system.personal.retry': 'Reacquire',
   'system.personal.currentPassword': 'Current Psw',
-  'system.personal.changePasswordTip':
-    'Detected that you are currently using the default initial password. For the security of your account, it is recommended to change your password immediately',
+  'system.personal.changePasswordTip': 'You are using an initial password. Change it, then sign in again.',
   'system.personal.password': 'New Psw',
   'system.personal.confirmNewPassWord': 'Confirm Psw',
   'system.personal.reInput.password': 'Please enter password again',

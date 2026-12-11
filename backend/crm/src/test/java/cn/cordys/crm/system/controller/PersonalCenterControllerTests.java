@@ -1,6 +1,7 @@
 package cn.cordys.crm.system.controller;
 
 import cn.cordys.common.constants.InternalRole;
+import cn.cordys.common.constants.InternalUser;
 import cn.cordys.common.pager.Pager;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.CodingUtils;
@@ -27,6 +28,7 @@ import cn.cordys.crm.system.dto.response.UserPageResponse;
 import cn.cordys.crm.system.dto.response.UserResponse;
 import cn.cordys.crm.system.mapper.ExtUserMapper;
 import cn.cordys.mybatis.BaseMapper;
+import cn.cordys.security.SessionUtils;
 import jakarta.annotation.Resource;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
@@ -36,12 +38,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -51,8 +51,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 public class PersonalCenterControllerTests extends BaseTest {
 
     private static String userId = "";
-    @Resource
-    private StringRedisTemplate stringRedisTemplate;
     @Resource
     private BaseMapper<Department> departmentBaseMapper;
     @Resource
@@ -271,23 +269,34 @@ public class PersonalCenterControllerTests extends BaseTest {
 
     @Test
     @Order(9)
-    public void changePassword() throws Exception {
-        PersonalInfoRequest personalInfoRequest = new PersonalInfoRequest();
-        personalInfoRequest.setPhone("4000520755");
-        personalInfoRequest.setEmail("admin@cordys-crm.io");
+    public void changeDefaultPasswordBeforeEnteringSystem() throws Exception {
+        String adminId = InternalUser.ADMIN.getValue();
+        User admin = new User();
+        admin.setId(adminId);
+        admin.setPassword(CodingUtils.md5(DEFAULT_USER_PASSWORD));
+        userBaseMapper.updateById(admin);
+        try {
+            SessionUtils.kickOutUser(adminId);
+            adminAuthInfo = initAuthInfo(adminId, DEFAULT_USER_PASSWORD);
+            mockMvc.perform(getRequestBuilder("/personal/center/info")).andExpect(status().isForbidden());
 
-        this.requestPost("/personal/center/update", personalInfoRequest).andExpect(status().isOk());
-        String PREFIX = "personal_email_code:"; // Redis 存储前缀
-        stringRedisTemplate.opsForValue().set(PREFIX + "3Gyq3@Cordys.com", "253574", 10, TimeUnit.MINUTES);
-        PersonalPasswordRequest personalPasswordRequest = new PersonalPasswordRequest();
-        personalPasswordRequest.setPassword("Gyq124");
-        personalPasswordRequest.setOriginPassword("678911");
-        this.requestPost("/personal/center/info/reset", personalPasswordRequest);
-        extUserMapper.updateUserPassword(CodingUtils.md5(DEFAULT_USER_PASSWORD), "admin");
-        // personalPasswordRequest.setPassword(DEFAULT_USER_PASSWORD);
-        adminAuthInfo = null;
-        permissionAuthInfo = null;
-        //DEFAULT_USER_PASSWORD=CodingUtils.md5("Gyq124");
-        login();
+            PersonalPasswordRequest passwordRequest = new PersonalPasswordRequest();
+            passwordRequest.setOriginPassword(DEFAULT_USER_PASSWORD);
+            passwordRequest.setPassword(DEFAULT_USER_PASSWORD);
+            requestPost("/personal/center/info/reset", passwordRequest).andExpect(status().isInternalServerError());
+            mockMvc.perform(getRequestBuilder("/personal/center/info")).andExpect(status().isForbidden());
+
+            String newPassword = "IntegrationTest-Changed2";
+            passwordRequest.setPassword(newPassword);
+            requestPostWithOk("/personal/center/info/reset", passwordRequest);
+            mockMvc.perform(getRequestBuilder("/personal/center/info")).andExpect(status().isUnauthorized());
+
+            adminAuthInfo = initAuthInfo(adminId, newPassword);
+            requestGetWithOk("/personal/center/info");
+        } finally {
+            SessionUtils.kickOutUser(adminId);
+            adminAuthInfo = null;
+            login();
+        }
     }
 }
