@@ -10,6 +10,7 @@ import cn.cordys.crm.contract.mapper.ExtContractMapper;
 import cn.cordys.crm.contract.mapper.ExtContractPaymentPlanMapper;
 import cn.cordys.crm.contract.mapper.ExtContractPaymentRecordMapper;
 import cn.cordys.crm.customer.dto.request.CustomerContractPaymentRecordStatisticRequest;
+import cn.cordys.crm.customer.dto.request.CustomerOpportunityPageRequest;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityMapper;
 import cn.cordys.crm.order.mapper.ExtOrderMapper;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
@@ -66,6 +67,36 @@ class CustomerBusinessTabSqlTest {
                 new Object[] { ExtOrderMapper.class, "searchStatistic", "so" })
                 .flatMap(query -> Stream.of("FULL", "SELF", "ROLE")
                         .map(scope -> Arguments.of(query[0], query[1], query[2], scope)));
+    }
+
+    @Test
+    void selectedOpportunityExportUsesCustomerTabScopeWithoutPaging() throws Exception {
+        var scope = new DeptDataPermissionDTO();
+        scope.setAll(true);
+        scope.setExcludedOwnerIds(Set.of("isolated-owner"));
+        var request = new CustomerOpportunityPageRequest();
+        request.setCustomerId("customer-a");
+        request.setViewId("ALL");
+        var ids = List.of("mine", "collaborative", "isolated", "other-customer", "approval-denied");
+        var statement = configuration.getMappedStatement(ExtOpportunityMapper.class.getName() + ".list");
+        Map<String, Object> parameters = Map.of("request", request, "orgId", "org-a", "userId", "reader-a",
+                "dataPermission", scope, "source", false, "selectedIds", ids);
+        BoundSql bound = statement.getBoundSql(parameters);
+        CCJSqlParserUtil.parse(bound.getSql());
+        String sql = bound.getSql().replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
+        assertTrue(sql.contains("o.idin(?,?,?,?,?)"));
+        assertTrue(sql.contains("o.organization_id=?"));
+        assertTrue(sql.contains("c.organization_id=?"));
+        assertTrue(sql.contains("o.customer_id=?"));
+        assertTrue(sql.contains("o.ownernotin(?)"));
+        assertFalse(sql.contains("limit"));
+        assertEquals(List.of("org-a", "isolated-owner", "customer-a", "org-a",
+                "mine", "collaborative", "isolated", "other-customer", "approval-denied"),
+                bound.getParameterMappings().stream().map(mapping -> {
+                    String property = mapping.getProperty();
+                    return bound.hasAdditionalParameter(property) ? bound.getAdditionalParameter(property)
+                            : configuration.newMetaObject(parameters).getValue(property);
+                }).toList());
     }
 
     @ParameterizedTest

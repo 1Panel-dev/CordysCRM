@@ -8,13 +8,14 @@ import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.ChartAnalysisRequest;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.ExportDTO;
-import cn.cordys.common.dto.ExportSelectRequest;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.chart.ChartResult;
 import cn.cordys.common.dto.stage.StageSortRequest;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsBatchPermission;
 import cn.cordys.common.permission.CsPermission;
+import cn.cordys.common.permission.RelatedResourcePermissionService;
+import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
@@ -23,6 +24,7 @@ import cn.cordys.crm.opportunity.domain.Opportunity;
 import cn.cordys.crm.opportunity.dto.request.OpportunityAddRequest;
 import cn.cordys.crm.opportunity.dto.request.OpportunityBatchTransferRequest;
 import cn.cordys.crm.opportunity.dto.request.OpportunityExportRequest;
+import cn.cordys.crm.opportunity.dto.request.OpportunityExportSelectRequest;
 import cn.cordys.crm.opportunity.dto.request.OpportunityPageRequest;
 import cn.cordys.crm.opportunity.dto.request.OpportunitySearchStatisticRequest;
 import cn.cordys.crm.opportunity.dto.request.OpportunityStageRequest;
@@ -74,6 +76,10 @@ public class OpportunityController {
     private DataScopeService dataScopeService;
     @Resource
     private OpportunityExportService opportunityExportService;
+    @Resource
+    private RelatedResourcePermissionService relatedResourcePermissionService;
+    @Resource
+    private ResourcePermissionService resourcePermissionService;
 
     @GetMapping("/module/form")
     @Operation(summary = "获取表单配置")
@@ -222,14 +228,25 @@ public class OpportunityController {
     @PostMapping("/export-select")
     @Operation(summary = "导出选中商机")
     @RequiresPermissions({ PermissionConstants.OPPORTUNITY_MANAGEMENT_READ, PermissionConstants.OPPORTUNITY_MANAGEMENT_EXPORT })
-    public String opportunityExportSelect(@Validated @RequestBody ExportSelectRequest request) {
+    public String opportunityExportSelect(@Validated @RequestBody OpportunityExportSelectRequest request) {
         String userId = SessionUtils.getUserId();
         String orgId = OrganizationContext.getOrganizationId();
-        DeptDataPermissionDTO deptDataPermission = InternalUserView.isVisible(request.getViewId(),
-                PermissionConstants.OPPORTUNITY_MANAGEMENT_READ)
-                ? dataScopeService.getDeptDataPermission(userId, orgId, request.getViewId(),
-                        PermissionConstants.OPPORTUNITY_MANAGEMENT_READ)
-                : dataScopeService.getDeptDataPermission(userId, orgId, PermissionConstants.OPPORTUNITY_MANAGEMENT_READ);
+        String customerId = request.getCustomerId();
+        String permission = PermissionConstants.OPPORTUNITY_MANAGEMENT_READ;
+        DeptDataPermissionDTO deptDataPermission;
+        if (customerId != null) {
+            resourcePermissionService.checkResourcePermission(PermissionConstants.CUSTOMER_MANAGEMENT_READ, customerId,
+                    FormKeyConstants.CUSTOMER, userId, orgId);
+            var roleScope = dataScopeService.getDeptDataPermission(userId, orgId, InternalUserView.ALL.name(), permission);
+            var collaborationScope = relatedResourcePermissionService.getCustomerTabDataPermission(customerId,
+                    userId, orgId);
+            deptDataPermission = relatedResourcePermissionService.mergeCustomerTabDataPermission(roleScope,
+                    collaborationScope, orgId);
+        } else {
+            deptDataPermission = InternalUserView.isVisible(request.getViewId(), permission)
+                    ? dataScopeService.getDeptDataPermission(userId, orgId, request.getViewId(), permission)
+                    : dataScopeService.getDeptDataPermission(userId, orgId, permission);
+        }
         ExportDTO exportDTO = ExportDTO.builder()
                 .exportType(ExportConstants.ExportType.OPPORTUNITY.name())
                 .fileName(request.getFileName())
