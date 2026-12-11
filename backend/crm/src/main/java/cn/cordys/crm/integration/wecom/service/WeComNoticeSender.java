@@ -20,8 +20,10 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +38,9 @@ public class WeComNoticeSender extends AbstractNoticeSender {
     private ExtOrganizationConfigMapper extOrganizationConfigMapper;
     @Resource
     private ExtOrganizationConfigDetailMapper extOrganizationConfigDetailMapper;
+
+    @Value("${server.port:}")
+    private String serverPort;
 
     @Override
     public void send(MessageDetailDTO messageDetailDTO, NoticeModel noticeModel) {
@@ -147,8 +152,23 @@ public class WeComNoticeSender extends AbstractNoticeSender {
         if (route == null) {
             return null;
         }
-        return StringUtils.removeEnd(baseUrlObj.toString().trim(), "/") + "/#/" + route.path() + "?"
-                + route.idParam() + "=" + resourceIdObj;
+        String baseUrl = appendServerPortIfMissing(StringUtils.removeEnd(baseUrlObj.toString().trim(), "/"));
+        return baseUrl + "/#/" + route.path() + "?" + route.idParam() + "=" + resourceIdObj;
+    }
+
+
+    private String appendServerPortIfMissing(String baseUrl) {
+        if (StringUtils.isBlank(serverPort)) {
+            return baseUrl;
+        }
+        try {
+            if (URI.create(baseUrl).getPort() != -1) {
+                return baseUrl;
+            }
+        } catch (IllegalArgumentException ignored) {
+
+        }
+        return baseUrl + ":" + serverPort.trim();
     }
 
     private record DetailRoute(String path, String idParam) {
