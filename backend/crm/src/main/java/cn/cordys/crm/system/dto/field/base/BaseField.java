@@ -23,6 +23,7 @@ import cn.cordys.crm.system.dto.field.PictureField;
 import cn.cordys.crm.system.dto.field.PriceSubField;
 import cn.cordys.crm.system.dto.field.ProductSubField;
 import cn.cordys.crm.system.dto.field.RadioField;
+import cn.cordys.crm.system.dto.field.RichTextField;
 import cn.cordys.crm.system.dto.field.SelectField;
 import cn.cordys.crm.system.dto.field.SelectMultipleField;
 import cn.cordys.crm.system.dto.field.SerialNumberField;
@@ -48,6 +49,7 @@ import java.util.Set;
 @JsonSubTypes({
         @JsonSubTypes.Type(value = InputField.class, name = "INPUT"),
         @JsonSubTypes.Type(value = TextAreaField.class, name = "TEXTAREA"),
+        @JsonSubTypes.Type(value = RichTextField.class, name = "RICH_TEXT"),
         @JsonSubTypes.Type(value = InputNumberField.class, name = "INPUT_NUMBER"),
         @JsonSubTypes.Type(value = DateTimeField.class, name = "DATE_TIME"),
         @JsonSubTypes.Type(value = RadioField.class, name = "RADIO"),
@@ -143,7 +145,8 @@ public abstract class BaseField {
 
     @JsonIgnore
     public static boolean isBlob(String type) {
-        return Strings.CS.equalsAny(type, FieldType.TEXTAREA.name(), FieldType.INPUT_MULTIPLE.name(),
+        return Strings.CS.equalsAny(type, FieldType.TEXTAREA.name(), FieldType.RICH_TEXT.name(),
+                FieldType.INPUT_MULTIPLE.name(),
                 FieldType.MEMBER_MULTIPLE.name(), FieldType.DEPARTMENT_MULTIPLE.name(),
                 FieldType.SELECT_MULTIPLE.name(), FieldType.CHECKBOX.name(),
                 FieldType.DATA_SOURCE_MULTIPLE.name(), FieldType.ATTACHMENT.name(), FieldType.LINK.name());
@@ -206,21 +209,23 @@ public abstract class BaseField {
 
     @JsonIgnore
     public static boolean canImport(BaseField field) {
-        // 序列号、附件、图片、分割线、公式字段（计算/文本+公式）、不可见字段, 不支持导入.
+        // 序列号、附件、图片、分割线、富文本、公式字段（计算/文本+公式）、不可见字段, 不支持导入.
         return !Strings.CS.equalsAny(field.getType(), FieldType.SERIAL_NUMBER.name())
                 && !Strings.CS.equalsAny(field.getType(), FieldType.ATTACHMENT.name())
                 && !Strings.CS.equalsAny(field.getType(), FieldType.PICTURE.name())
                 && !Strings.CS.equalsAny(field.getType(), FieldType.DIVIDER.name())
+                && !Strings.CS.equalsAny(field.getType(), FieldType.RICH_TEXT.name())
                 && field.getReadable();
     }
 
     @JsonIgnore
     public boolean canExport() {
-        // 序列号、附件、图片、分割线, 不支持导出.
+        // 序列号、附件、图片、分割线、富文本, 不支持导出.
         return !Strings.CS.equalsAny(type, FieldType.SERIAL_NUMBER.name())
                 && !Strings.CS.equalsAny(type, FieldType.ATTACHMENT.name())
                 && !Strings.CS.equalsAny(type, FieldType.PICTURE.name())
-                && !Strings.CS.equalsAny(type, FieldType.DIVIDER.name()) && readable;
+                && !Strings.CS.equalsAny(type, FieldType.DIVIDER.name())
+                && !Strings.CS.equalsAny(type, FieldType.RICH_TEXT.name()) && readable;
     }
 
     @JsonIgnore

@@ -13,6 +13,10 @@ public enum FieldType {
      */
     TEXTAREA,
     /**
+     * 富文本
+     */
+    RICH_TEXT,
+    /**
      * 数字
      */
     INPUT_NUMBER,
