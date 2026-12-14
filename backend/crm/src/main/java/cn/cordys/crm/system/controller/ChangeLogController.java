@@ -83,7 +83,8 @@ public class ChangeLogController {
     }
 
     @PostMapping("/contract/{resourceId}/page")
-    @CsPermission(value = PermissionConstants.CONTRACT_READ, resourceId = "{#resourceId}", formType = FormKeyConstants.CONTRACT)
+    @CsPermission(value = PermissionConstants.CONTRACT_READ, resourceId = "{#resourceId}",
+            formType = FormKeyConstants.CONTRACT, allowChangeLogMention = true)
     @Operation(summary = "分页获取合同变更记录")
     public Pager<List<ChangeLogResponse>> contractPage(@PathVariable String resourceId,
             @Validated @RequestBody BasePageRequest request) {
@@ -107,7 +108,8 @@ public class ChangeLogController {
     }
 
     @PostMapping("/invoice/{resourceId}/page")
-    @CsPermission(value = PermissionConstants.CONTRACT_INVOICE_READ, resourceId = "{#resourceId}", formType = FormKeyConstants.INVOICE)
+    @CsPermission(value = PermissionConstants.CONTRACT_INVOICE_READ, resourceId = "{#resourceId}",
+            formType = FormKeyConstants.INVOICE, allowChangeLogMention = true)
     @Operation(summary = "分页获取发票变更记录")
     public Pager<List<ChangeLogResponse>> invoicePage(@PathVariable String resourceId,
             @Validated @RequestBody BasePageRequest request) {
@@ -115,7 +117,8 @@ public class ChangeLogController {
     }
 
     @PostMapping("/order/{resourceId}/page")
-    @CsPermission(value = PermissionConstants.ORDER_READ, resourceId = "{#resourceId}", formType = FormKeyConstants.ORDER)
+    @CsPermission(value = PermissionConstants.ORDER_READ, resourceId = "{#resourceId}",
+            formType = FormKeyConstants.ORDER, allowChangeLogMention = true)
     @Operation(summary = "分页获取订单变更记录")
     public Pager<List<ChangeLogResponse>> orderPage(@PathVariable String resourceId,
             @Validated @RequestBody BasePageRequest request) {
