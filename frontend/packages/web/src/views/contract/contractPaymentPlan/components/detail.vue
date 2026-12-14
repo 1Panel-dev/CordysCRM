@@ -58,7 +58,7 @@
         <CrmChangeRecord
           v-if="activeTab === 'changeRecord'"
           :source-id="props.sourceId"
-          :fetcher="(params) => getChangeLogPage(FormDesignKeyEnum.CONTRACT_PAYMENT, params)"
+          :fetcher="(params) => getChangeLogList(FormDesignKeyEnum.CONTRACT_PAYMENT, params)"
         />
         <template v-for="item in customDetailTabTableList" :key="String(item.tab.name)">
           <div v-if="activeTab === item.tab.name" class="h-full px-[24px] pt-[24px]">
@@ -98,7 +98,7 @@
   import type { TabContentItem } from '@/components/business/crm-tab-setting/type';
   import ContractStatus from './contractPaymentStatus.vue';
 
-  import { deletePaymentPlan, getChangeLogPage } from '@/api/modules';
+  import { deletePaymentPlan, getChangeLogList } from '@/api/modules';
   import useFormDetailTabAvailability from '@/hooks/useFormDetailTabAvailability';
   import useFormDetailTabs from '@/hooks/useFormDetailTabs';
   import useFormDetailTabTable from '@/hooks/useFormDetailTabTable';

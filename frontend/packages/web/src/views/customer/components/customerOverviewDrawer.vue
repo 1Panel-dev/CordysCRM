@@ -316,7 +316,7 @@
           :source-id="props.sourceId"
           :approval-task-id="props.approvalTaskId"
           :comment-mention-id="props.commentMentionId"
-          :fetcher="(params) => getChangeLogPage(FormDesignKeyEnum.CUSTOMER, params)"
+          :fetcher="(params) => getChangeLogList(FormDesignKeyEnum.CUSTOMER, params)"
         />
         <template v-for="item in customDetailTabTableList" :key="String(item.tab.name)">
           <div v-if="activeTab === item.tab.name" class="h-full px-[24px] pt-[24px]">
@@ -405,7 +405,7 @@
 
   import {
     deleteCustomer,
-    getChangeLogPage,
+    getChangeLogList,
     getCustomerCollaborationList,
     getCustomerHeaderList,
     transferCustomer,

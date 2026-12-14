@@ -32,6 +32,8 @@ import java.util.stream.Collectors;
 @Slf4j
 public class ChangeLogService {
 
+    private static final int MAX_CHANGE_LOGS = 1_000;
+
     private static final List<String> CUSTOM_FORM_MODULES = List.of(LogModule.CUSTOM_FORM_DATA);
 
     private static final Map<String, List<String>> FORM_KEY_MODULES = Map.of(
@@ -56,7 +58,7 @@ public class ChangeLogService {
     private SysOperationLogService sysOperationLogService;
 
     /**
-     * 查询指定资源在对应表单下的变更记录。
+     * 按时间倒序查询指定资源的变更记录，在加载快照和计算差异前限制记录数。
      *
      * @param formKey    表单标识，自定义表单传表单 ID
      * @param resourceId 资源 ID
@@ -64,7 +66,7 @@ public class ChangeLogService {
      */
     public List<ChangeLogResponse> list(String formKey, String resourceId, String orgId) {
         List<String> modules = FORM_KEY_MODULES.getOrDefault(formKey, CUSTOM_FORM_MODULES);
-        List<ChangeLogResponse> list = extOperationLogMapper.listChangeLog(modules, resourceId, orgId);
+        List<ChangeLogResponse> list = extOperationLogMapper.listChangeLog(modules, resourceId, orgId, MAX_CHANGE_LOGS);
         if (CollectionUtils.isEmpty(list)) {
             return list;
         }
@@ -116,7 +118,7 @@ public class ChangeLogService {
                 }
                 item.setDiffs(Objects.requireNonNullElse(differences, List.of()));
             } catch (Exception e) {
-                // 单条日志数据异常不应影响整页变更记录的展示
+                // 单条日志数据异常不应影响其他变更记录的展示
                 log.warn("解析变更记录差异失败, logId: {}, message: {}", item.getId(), e.getMessage());
             }
         }

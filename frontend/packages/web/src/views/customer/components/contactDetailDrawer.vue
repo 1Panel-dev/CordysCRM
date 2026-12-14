@@ -40,7 +40,7 @@
         <CrmChangeRecord
           v-if="activeTab === 'changeRecord'"
           :source-id="props.sourceId"
-          :fetcher="(params) => getChangeLogPage(FormDesignKeyEnum.CONTACT, params)"
+          :fetcher="(params) => getChangeLogList(FormDesignKeyEnum.CONTACT, params)"
         />
         <template v-for="item in customDetailTabTableList" :key="String(item.tab.name)">
           <div v-if="activeTab === item.tab.name" class="h-full px-[24px] pt-[24px]">
@@ -68,7 +68,7 @@
   import CrmTabSetting from '@/components/business/crm-tab-setting/index.vue';
   import type { TabContentItem } from '@/components/business/crm-tab-setting/type';
 
-  import { getChangeLogPage } from '@/api/modules';
+  import { getChangeLogList } from '@/api/modules';
   import useFormDetailTabAvailability from '@/hooks/useFormDetailTabAvailability';
   import useFormDetailTabs from '@/hooks/useFormDetailTabs';
   import useFormDetailTabTable from '@/hooks/useFormDetailTabTable';

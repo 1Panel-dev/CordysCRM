@@ -2,24 +2,17 @@ package cn.cordys.crm.system.controller;
 
 import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.PermissionConstants;
-import cn.cordys.common.dto.BasePageRequest;
-import cn.cordys.common.pager.PageUtils;
-import cn.cordys.common.pager.Pager;
 import cn.cordys.common.permission.CsPermission;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.system.dto.response.ChangeLogResponse;
 import cn.cordys.crm.system.service.ChangeLogService;
 import cn.cordys.security.SessionUtils;
-import com.github.pagehelper.Page;
-import com.github.pagehelper.PageHelper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -42,106 +35,93 @@ public class ChangeLogController {
     @Resource
     private ResourcePermissionService resourcePermissionService;
 
-    @PostMapping("/customer/{resourceId}/page")
+    @PostMapping("/customer/{resourceId}/list")
     @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_READ, resourceId = "{#resourceId}",
             formType = FormKeyConstants.CUSTOMER, allowChangeLogMention = true)
-    @Operation(summary = "分页获取客户变更记录")
-    public Pager<List<ChangeLogResponse>> customerPage(@PathVariable String resourceId,
-            @Validated @RequestBody BasePageRequest request) {
-        return page(FormKeyConstants.CUSTOMER, resourceId, request);
+    @Operation(summary = "获取客户变更记录")
+    public List<ChangeLogResponse> customerList(@PathVariable String resourceId) {
+        return list(FormKeyConstants.CUSTOMER, resourceId);
     }
 
-    @PostMapping("/clue/{resourceId}/page")
+    @PostMapping("/clue/{resourceId}/list")
     @CsPermission(value = PermissionConstants.CLUE_MANAGEMENT_READ, resourceId = "{#resourceId}",
             formType = FormKeyConstants.CLUE, allowChangeLogMention = true)
-    @Operation(summary = "分页获取线索变更记录")
-    public Pager<List<ChangeLogResponse>> cluePage(@PathVariable String resourceId,
-            @Validated @RequestBody BasePageRequest request) {
-        return page(FormKeyConstants.CLUE, resourceId, request);
+    @Operation(summary = "获取线索变更记录")
+    public List<ChangeLogResponse> clueList(@PathVariable String resourceId) {
+        return list(FormKeyConstants.CLUE, resourceId);
     }
 
-    @PostMapping("/opportunity/{resourceId}/page")
+    @PostMapping("/opportunity/{resourceId}/list")
     @CsPermission(value = PermissionConstants.OPPORTUNITY_MANAGEMENT_READ, resourceId = "{#resourceId}",
             formType = FormKeyConstants.OPPORTUNITY, allowChangeLogMention = true)
-    @Operation(summary = "分页获取商机变更记录")
-    public Pager<List<ChangeLogResponse>> opportunityPage(@PathVariable String resourceId,
-            @Validated @RequestBody BasePageRequest request) {
-        return page(FormKeyConstants.OPPORTUNITY, resourceId, request);
+    @Operation(summary = "获取商机变更记录")
+    public List<ChangeLogResponse> opportunityList(@PathVariable String resourceId) {
+        return list(FormKeyConstants.OPPORTUNITY, resourceId);
     }
 
-    @PostMapping("/quotation/{resourceId}/page")
+    @PostMapping("/quotation/{resourceId}/list")
     @CsPermission(value = PermissionConstants.OPPORTUNITY_QUOTATION_READ, resourceId = "{#resourceId}",
             formType = FormKeyConstants.QUOTATION, allowChangeLogMention = true)
-    @Operation(summary = "分页获取报价单变更记录")
-    public Pager<List<ChangeLogResponse>> quotationPage(@PathVariable String resourceId,
-            @Validated @RequestBody BasePageRequest request) {
-        return page(FormKeyConstants.QUOTATION, resourceId, request);
+    @Operation(summary = "获取报价单变更记录")
+    public List<ChangeLogResponse> quotationList(@PathVariable String resourceId) {
+        return list(FormKeyConstants.QUOTATION, resourceId);
     }
 
-    @PostMapping("/contact/{resourceId}/page")
+    @PostMapping("/contact/{resourceId}/list")
     @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_READ, resourceId = "{#resourceId}", formType = FormKeyConstants.CONTACT)
-    @Operation(summary = "分页获取联系人变更记录")
-    public Pager<List<ChangeLogResponse>> contactPage(@PathVariable String resourceId,
-            @Validated @RequestBody BasePageRequest request) {
-        return page(FormKeyConstants.CONTACT, resourceId, request);
+    @Operation(summary = "获取联系人变更记录")
+    public List<ChangeLogResponse> contactList(@PathVariable String resourceId) {
+        return list(FormKeyConstants.CONTACT, resourceId);
     }
 
-    @PostMapping("/contract/{resourceId}/page")
+    @PostMapping("/contract/{resourceId}/list")
     @CsPermission(value = PermissionConstants.CONTRACT_READ, resourceId = "{#resourceId}",
             formType = FormKeyConstants.CONTRACT, allowChangeLogMention = true)
-    @Operation(summary = "分页获取合同变更记录")
-    public Pager<List<ChangeLogResponse>> contractPage(@PathVariable String resourceId,
-            @Validated @RequestBody BasePageRequest request) {
-        return page(FormKeyConstants.CONTRACT, resourceId, request);
+    @Operation(summary = "获取合同变更记录")
+    public List<ChangeLogResponse> contractList(@PathVariable String resourceId) {
+        return list(FormKeyConstants.CONTRACT, resourceId);
     }
 
-    @PostMapping("/contractPaymentPlan/{resourceId}/page")
+    @PostMapping("/contractPaymentPlan/{resourceId}/list")
     @CsPermission(value = PermissionConstants.CONTRACT_PAYMENT_PLAN_READ, resourceId = "{#resourceId}", formType = FormKeyConstants.CONTRACT_PAYMENT_PLAN)
-    @Operation(summary = "分页获取合同回款计划变更记录")
-    public Pager<List<ChangeLogResponse>> contractPaymentPlanPage(@PathVariable String resourceId,
-            @Validated @RequestBody BasePageRequest request) {
-        return page(FormKeyConstants.CONTRACT_PAYMENT_PLAN, resourceId, request);
+    @Operation(summary = "获取合同回款计划变更记录")
+    public List<ChangeLogResponse> contractPaymentPlanList(@PathVariable String resourceId) {
+        return list(FormKeyConstants.CONTRACT_PAYMENT_PLAN, resourceId);
     }
 
-    @PostMapping("/contractPaymentRecord/{resourceId}/page")
+    @PostMapping("/contractPaymentRecord/{resourceId}/list")
     @CsPermission(value = PermissionConstants.CONTRACT_PAYMENT_RECORD_READ, resourceId = "{#resourceId}", formType = FormKeyConstants.CONTRACT_PAYMENT_RECORD)
-    @Operation(summary = "分页获取回款记录变更记录")
-    public Pager<List<ChangeLogResponse>> contractPaymentRecordPage(@PathVariable String resourceId,
-            @Validated @RequestBody BasePageRequest request) {
-        return page(FormKeyConstants.CONTRACT_PAYMENT_RECORD, resourceId, request);
+    @Operation(summary = "获取回款记录变更记录")
+    public List<ChangeLogResponse> contractPaymentRecordList(@PathVariable String resourceId) {
+        return list(FormKeyConstants.CONTRACT_PAYMENT_RECORD, resourceId);
     }
 
-    @PostMapping("/invoice/{resourceId}/page")
+    @PostMapping("/invoice/{resourceId}/list")
     @CsPermission(value = PermissionConstants.CONTRACT_INVOICE_READ, resourceId = "{#resourceId}",
             formType = FormKeyConstants.INVOICE, allowChangeLogMention = true)
-    @Operation(summary = "分页获取发票变更记录")
-    public Pager<List<ChangeLogResponse>> invoicePage(@PathVariable String resourceId,
-            @Validated @RequestBody BasePageRequest request) {
-        return page(FormKeyConstants.INVOICE, resourceId, request);
+    @Operation(summary = "获取发票变更记录")
+    public List<ChangeLogResponse> invoiceList(@PathVariable String resourceId) {
+        return list(FormKeyConstants.INVOICE, resourceId);
     }
 
-    @PostMapping("/order/{resourceId}/page")
+    @PostMapping("/order/{resourceId}/list")
     @CsPermission(value = PermissionConstants.ORDER_READ, resourceId = "{#resourceId}",
             formType = FormKeyConstants.ORDER, allowChangeLogMention = true)
-    @Operation(summary = "分页获取订单变更记录")
-    public Pager<List<ChangeLogResponse>> orderPage(@PathVariable String resourceId,
-            @Validated @RequestBody BasePageRequest request) {
-        return page(FormKeyConstants.ORDER, resourceId, request);
+    @Operation(summary = "获取订单变更记录")
+    public List<ChangeLogResponse> orderList(@PathVariable String resourceId) {
+        return list(FormKeyConstants.ORDER, resourceId);
     }
 
-    @PostMapping("/{customFormId}/{resourceId}/page")
-    @Operation(summary = "分页获取自定义表单数据变更记录")
-    public Pager<List<ChangeLogResponse>> customFormPage(@PathVariable String customFormId,
-            @PathVariable String resourceId, @Validated @RequestBody BasePageRequest request) {
+    @PostMapping("/{customFormId}/{resourceId}/list")
+    @Operation(summary = "获取自定义表单数据变更记录")
+    public List<ChangeLogResponse> customFormList(@PathVariable String customFormId,
+            @PathVariable String resourceId) {
         resourcePermissionService.checkCustomFormChangeLogPermission(customFormId, resourceId, SessionUtils.getUserId(),
                 OrganizationContext.getOrganizationId());
-        return page(customFormId, resourceId, request);
+        return list(customFormId, resourceId);
     }
 
-    private Pager<List<ChangeLogResponse>> page(String formKey, String resourceId, BasePageRequest request) {
-        Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
-        List<ChangeLogResponse> list = changeLogService.list(formKey, resourceId,
-                OrganizationContext.getOrganizationId());
-        return PageUtils.setPageInfo(page, list);
+    private List<ChangeLogResponse> list(String formKey, String resourceId) {
+        return changeLogService.list(formKey, resourceId, OrganizationContext.getOrganizationId());
     }
 }

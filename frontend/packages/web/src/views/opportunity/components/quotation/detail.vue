@@ -89,7 +89,7 @@
           :source-id="props.sourceId"
           :approval-task-id="props.approvalTaskId"
           :comment-mention-id="props.commentMentionId"
-          :fetcher="(params) => getChangeLogPage(FormDesignKeyEnum.OPPORTUNITY_QUOTATION, params)"
+          :fetcher="(params) => getChangeLogList(FormDesignKeyEnum.OPPORTUNITY_QUOTATION, params)"
         />
         <template v-for="item in customDetailTabTableList" :key="String(item.tab.name)">
           <div v-if="activeTab === item.tab.name" class="h-full px-[24px] pt-[24px]">
@@ -136,7 +136,7 @@
   import CrmTabSetting from '@/components/business/crm-tab-setting/index.vue';
   import type { TabContentItem } from '@/components/business/crm-tab-setting/type';
 
-  import { deleteQuotation, getChangeLogPage, voidQuotation } from '@/api/modules';
+  import { deleteQuotation, getChangeLogList, voidQuotation } from '@/api/modules';
   import { quotationDataActionMap } from '@/config/opportunity';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
   import useApprovalResourceAction from '@/hooks/useApprovalResourceAction';

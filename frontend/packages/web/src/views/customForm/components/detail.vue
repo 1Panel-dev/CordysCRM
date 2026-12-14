@@ -84,7 +84,7 @@
           :source-id="props.sourceId"
           :approval-task-id="props.approvalTaskId"
           :comment-mention-id="props.commentMentionId"
-          :fetcher="(params) => getChangeLogPage(props.customFormId, params)"
+          :fetcher="(params) => getChangeLogList(props.customFormId, params)"
         />
         <template v-for="item in customDetailTabTableList" :key="String(item.tab.name)">
           <div v-if="activeTab === item.tab.name" class="h-full px-[24px] pt-[24px]">
@@ -119,7 +119,7 @@
   import CrmTabSetting from '@/components/business/crm-tab-setting/index.vue';
   import type { TabContentItem } from '@/components/business/crm-tab-setting/type';
 
-  import { deleteCustomFormData, getChangeLogPage } from '@/api/modules';
+  import { deleteCustomFormData, getChangeLogList } from '@/api/modules';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
   import useApprovalResourceAction from '@/hooks/useApprovalResourceAction';
   import useFormDetailTabAvailability from '@/hooks/useFormDetailTabAvailability';

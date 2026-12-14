@@ -12,5 +12,5 @@ public interface ExtOperationLogMapper {
     List<OperationLogResponse> list(@Param("request") OperationLogRequest request, @Param("orgId") String orgId);
 
     List<ChangeLogResponse> listChangeLog(@Param("modules") List<String> modules,
-            @Param("resourceId") String resourceId, @Param("orgId") String orgId);
+            @Param("resourceId") String resourceId, @Param("orgId") String orgId, @Param("limit") int limit);
 }

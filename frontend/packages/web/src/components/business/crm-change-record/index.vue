@@ -3,7 +3,7 @@
     <div class="min-h-full p-[24px]">
       <div class="mb-[16px] flex items-center justify-between">
         <div class="font-semibold">{{ props.title || t('common.changeRecord') }}</div>
-        <n-button type="default" class="outline--secondary px-[8px]" @click="loadRecords(true)">
+        <n-button type="default" class="outline--secondary px-[8px]" @click="loadRecords()">
           <CrmIcon type="iconicon_refresh" :size="16" />
         </n-button>
       </div>
@@ -69,7 +69,6 @@
   import { OperationTypeEnum } from '@lib/shared/enums/systemEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import type { ChangeRecordQueryParams } from '@lib/shared/models/changeRecord';
-  import type { CommonList } from '@lib/shared/models/common';
   import type { OperationLogDetail } from '@lib/shared/models/system/log';
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
@@ -77,7 +76,7 @@
 
   import { logTypeOption } from '@/config/system';
 
-  export type ChangeRecordFetcher = (params: ChangeRecordQueryParams) => Promise<CommonList<OperationLogDetail>>;
+  export type ChangeRecordFetcher = (params: ChangeRecordQueryParams) => Promise<OperationLogDetail[]>;
 
   const props = defineProps<{
     sourceId: string;
@@ -89,40 +88,38 @@
 
   const { t } = useI18n();
   const loading = ref(false);
-  const records = ref<OperationLogDetail[]>([]);
-
-  const pageNation = ref({
-    current: 1,
-    total: 0,
-  });
+  const allRecords = shallowRef<OperationLogDetail[]>([]);
   const pageSize = 20;
+  const visibleCount = ref(pageSize);
+  const records = computed(() => allRecords.value.slice(0, visibleCount.value));
+  let requestId = 0;
 
-  async function loadRecords(refresh = false) {
-    if (!props.sourceId || loading.value || (!refresh && records.value.length >= pageNation.value.total)) return;
-    const current = refresh ? 1 : pageNation.value.current + 1;
+  async function loadRecords() {
+    const id = ++requestId;
+    if (!props.sourceId) {
+      loading.value = false;
+      return;
+    }
     loading.value = true;
     try {
-      const page = await props.fetcher({
+      const list = await props.fetcher({
         sourceId: props.sourceId,
-        current,
-        pageSize,
         approvalTaskId: props.approvalTaskId,
         commentMentionId: props.commentMentionId,
       });
-      records.value = refresh ? page.list : [...records.value, ...page.list];
-      pageNation.value = {
-        current: page.current,
-        total: page.total,
-      };
+      if (id === requestId) {
+        allRecords.value = list;
+        visibleCount.value = pageSize;
+      }
     } finally {
-      loading.value = false;
+      if (id === requestId) loading.value = false;
     }
   }
 
   function handleReachBottom(event: Event) {
     const element = event.target as HTMLElement;
     if (element.scrollHeight - element.scrollTop <= element.clientHeight + 24) {
-      loadRecords();
+      if (visibleCount.value < allRecords.value.length) visibleCount.value += pageSize;
     }
   }
 
@@ -139,11 +136,10 @@
   }
 
   watch(
-    () => props.sourceId,
+    [() => props.sourceId, () => props.approvalTaskId, () => props.commentMentionId],
     () => {
-      records.value = [];
-      pageNation.value = { current: 1, total: 0 };
-      loadRecords(true);
+      allRecords.value = [];
+      loadRecords();
     },
     { immediate: true }
   );
