@@ -5,12 +5,14 @@ import industry from './industry.vue';
 import link from './link.vue';
 import location from './location.vue';
 import phone from './phone.vue';
+import richText from './richText.vue';
 import serialNumber from './serialNumber.vue';
 import statistic from './statistics.vue';
 import upload from './upload.vue';
 
 export default {
   phone,
+  richText,
   serialNumber,
   location,
   dataSource,

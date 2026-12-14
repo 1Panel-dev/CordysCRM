@@ -354,6 +354,7 @@
           ![
             FieldTypeEnum.DIVIDER,
             FieldTypeEnum.TEXTAREA,
+            FieldTypeEnum.RICH_TEXT,
             FieldTypeEnum.ATTACHMENT,
             FieldTypeEnum.SUB_PRICE,
             FieldTypeEnum.SUB_PRODUCT,

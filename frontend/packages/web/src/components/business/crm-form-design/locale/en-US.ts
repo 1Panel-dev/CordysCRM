@@ -15,6 +15,7 @@ export default {
   'crmFormDesign.departmentSelectMultiple': 'Department Multi Select',
   'crmFormDesign.divider': 'Divider',
   'crmFormDesign.picture': 'Picture',
+  'crmFormDesign.richText': 'Rich Text',
   'crmFormDesign.location': 'Address',
   'crmFormDesign.phone': 'Phone',
   'crmFormDesign.phone.area.china': 'China',

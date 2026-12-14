@@ -260,7 +260,9 @@
   });
   const showInTableColumns = computed(() => {
     return fieldList.value.filter(
-      (item) => ![FieldTypeEnum.DIVIDER, FieldTypeEnum.TEXTAREA].includes(item.type) && item.businessKey !== 'owner'
+      (item) =>
+        ![FieldTypeEnum.DIVIDER, FieldTypeEnum.TEXTAREA, FieldTypeEnum.RICH_TEXT].includes(item.type) &&
+        item.businessKey !== 'owner'
     );
   });
   const rules: FormRules = {

@@ -64,6 +64,7 @@ export enum FieldTypeEnum {
   TREE_SELECT = 'TREE_SELECT',
   USER_SELECT = 'USER_SELECT',
   // 高级字段
+  RICH_TEXT = 'RICH_TEXT',
   PICTURE = 'PICTURE',
   LOCATION = 'LOCATION',
   PHONE = 'PHONE',

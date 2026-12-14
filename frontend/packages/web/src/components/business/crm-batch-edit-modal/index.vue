@@ -297,6 +297,7 @@
           ![
             FieldTypeEnum.DIVIDER,
             FieldTypeEnum.PICTURE,
+            FieldTypeEnum.RICH_TEXT,
             FieldTypeEnum.SERIAL_NUMBER,
             FieldTypeEnum.ATTACHMENT,
             FieldTypeEnum.SUB_PRICE,

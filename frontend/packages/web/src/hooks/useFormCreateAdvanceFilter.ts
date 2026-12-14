@@ -49,6 +49,7 @@ export default function useFormCreateFilter() {
       if (
         ![
           FieldTypeEnum.TEXTAREA,
+          FieldTypeEnum.RICH_TEXT,
           FieldTypeEnum.PICTURE,
           FieldTypeEnum.DIVIDER,
           FieldTypeEnum.SUB_PRICE,

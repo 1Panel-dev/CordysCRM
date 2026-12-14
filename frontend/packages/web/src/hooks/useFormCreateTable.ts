@@ -199,6 +199,7 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
           (e) =>
             e.type !== FieldTypeEnum.DIVIDER &&
             e.type !== FieldTypeEnum.TEXTAREA &&
+            e.type !== FieldTypeEnum.RICH_TEXT &&
             e.type !== FieldTypeEnum.ATTACHMENT &&
             e.type !== FieldTypeEnum.SUB_PRICE &&
             e.type !== FieldTypeEnum.SUB_PRODUCT &&

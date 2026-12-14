@@ -41,7 +41,8 @@
             <div class="crm-description-label">{{ item.label }}</div>
             <div class="crm-description-value">
               <slot :name="item.valueSlotName" :item="item">
-                <template v-if="item.isImage">
+                <CrmRichText v-if="item.fieldInfo?.type === FieldTypeEnum.RICH_TEXT" :value="item.value" />
+                <template v-else-if="item.isImage">
                   <div v-if="(item.value as string[])?.length === 0">-</div>
                   <template v-else>
                     <van-image
@@ -89,15 +90,17 @@
   import { PreviewPictureUrl } from '@lib/shared/api/requrls/system/module';
   import { FieldTypeEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import { formatNumberValueToString } from '@lib/shared/method/formCreate';
 
+  import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
+  import CrmRichText from '@/components/pure/crm-rich-text/index.vue';
   import CrmSubTable from '@/components/pure/crm-sub-table/index.vue';
   import CrmTag from '@/components/pure/crm-tag/index.vue';
   import CrmFileList from '@/components/business/crm-file-list-pop/fileList.vue';
-  import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
+
+  import { refreshStatistic } from '@/api/modules';
 
   import type { AttachmentInfo, FormCreateField } from '@cordys/web/src/components/business/crm-form-create/types';
-  import { refreshStatistic } from '@/api/modules';
-  import { formatNumberValueToString } from '@lib/shared/method/formCreate';
 
   export interface CrmDescriptionItem {
     label: string;

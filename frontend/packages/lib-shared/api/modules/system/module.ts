@@ -16,24 +16,33 @@ import {
   DeleteReasonUrl,
   DownloadAttachmentUrl,
   DownloadPictureUrl,
+  GetAdvancedSwitchUrl,
   GetClueCapacityPageUrl,
   GetCluePoolPageUrl,
   GetCustomerCapacityPageUrl,
   GetCustomerPoolPageUrl,
+  GetFieldBusinessTitleListUrl,
   GetFieldClueListUrl,
+  GetFieldConfigUrl,
+  GetFieldContactListUrl,
   GetFieldContractListUrl,
-  GetFieldInvoiceListUrl,
   GetFieldContractPaymentPlanListUrl,
   GetFieldContractPaymentRecordListUrl,
-  GetFieldContactListUrl,
   GetFieldCustomerListUrl,
+  GetFieldCustomFormListUrl,
   GetFieldDeptTreeUrl,
   GetFieldDeptUerTreeUrl,
+  GetFieldDisplayListUrl,
+  GetFieldInvoiceListUrl,
   GetFieldOpportunityListUrl,
+  GetFieldOrderListUrl,
+  GetFieldPriceListUrl,
+  GetFieldProductListUrl,
+  GetFieldQuotationListUrl,
+  GetFieldRefDetailListUrl,
+  GetFormDesignConfigUrl,
   GetFormDetailTabOptionsUrl,
   GetFormDetailTabPageUrl,
-  GetFieldProductListUrl,
-  GetFormDesignConfigUrl,
   GetModuleMaskSearchConfigUrl,
   getModuleNavConfigListUrl,
   GetModuleTopNavListUrl,
@@ -54,6 +63,7 @@ import {
   ResetSearchConfigUrl,
   SaveFormDesignConfigUrl,
   SearchConfigUrl,
+  SetDisplayAdvancedUrl,
   SetModuleTopNavSortUrl,
   SortReasonUrl,
   SwitchCluePoolStatusUrl,
@@ -61,31 +71,27 @@ import {
   switchOpportunityStatusUrl,
   toggleModuleNavStatusUrl,
   UpdateClueCapacityUrl,
-  GetFieldDisplayListUrl,
   UpdateCluePoolUrl,
   UpdateCustomerCapacityUrl,
   UpdateCustomerPoolUrl,
   updateOpportunityRuleUrl,
   UpdateReasonEnableUrl,
   UpdateReasonUrl,
+  UploadRichTextImageUrl,
   UploadTempAttachmentUrl,
   UploadTempFileUrl,
-  GetFieldPriceListUrl,
-  GetFieldQuotationListUrl,
-  GetFieldBusinessTitleListUrl,
-  SetDisplayAdvancedUrl,
-  GetAdvancedSwitchUrl,
-  GetFieldRefDetailListUrl,
-  GetFieldOrderListUrl,
-  GetFieldCustomFormListUrl,
-  GetFieldConfigUrl,
 } from '@lib/shared/api/requrls/system/module';
-import type { QuotationItem } from '@lib/shared/models/opportunity';
+import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
 import { ModuleConfigEnum, ReasonTypeEnum } from '@lib/shared/enums/moduleEnum';
 import type { ClueListItem } from '@lib/shared/models/clue';
 import type { CommonList, TableQueryParams } from '@lib/shared/models/common';
+import type { BusinessTitleItem, ContractItem, PaymentPlanItem, PaymentRecordItem } from '@lib/shared/models/contract';
 import type { CustomerContractListItem, CustomerListItem } from '@lib/shared/models/customer';
+import { type CustomFormDetail, CustomFormPageItem } from '@lib/shared/models/customForm';
+import type { QuotationItem } from '@lib/shared/models/opportunity';
+import type { OrderItem } from '@lib/shared/models/order';
 import type { ProductListItem } from '@lib/shared/models/product';
+import type { RichTextImageUploadParams, RichTextImageUploadResult } from '@lib/shared/models/richText';
 import type {
   CapacityItem,
   CapacityParams,
@@ -114,15 +120,6 @@ import type {
 } from '@lib/shared/models/system/module';
 import type { DeptUserTreeNode } from '@lib/shared/models/system/role';
 import type { Result } from '@lib/shared/types/axios';
-import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
-import type {
-  BusinessTitleItem,
-  ContractItem,
-  PaymentPlanItem,
-  PaymentRecordItem,
-} from '@lib/shared/models/contract';
-import type { OrderItem } from '@lib/shared/models/order';
-import { CustomFormPageItem, type CustomFormDetail } from '@lib/shared/models/customForm';
 
 export default function useProductApi(CDR: CordysAxios) {
   // 模块首页-导航模块列表
@@ -343,6 +340,13 @@ export default function useProductApi(CDR: CordysAxios) {
     return CDR.post<CheckRepeatInfo>({ url: CheckRepeatUrl, data }, { ignoreCancelToken: true });
   }
 
+  function uploadRichTextImage(file: File, params: RichTextImageUploadParams) {
+    return CDR.uploadFile<Result<RichTextImageUploadResult>>(
+      { url: UploadRichTextImageUrl },
+      { fileList: [file], formFields: { ...params } }
+    );
+  }
+
   function uploadTempFile(file: File | null) {
     return CDR.uploadFile<Result<string[]>>({ url: UploadTempFileUrl }, { fileList: [file] }, 'files', true);
   }
@@ -511,6 +515,7 @@ export default function useProductApi(CDR: CordysAxios) {
     getFieldProductList,
     checkRepeat,
     uploadTempFile,
+    uploadRichTextImage,
     previewPicture,
     downloadPicture,
     getReasonList,

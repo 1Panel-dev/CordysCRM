@@ -27,6 +27,7 @@
                 :src="`${PreviewPictureUrl}/${img}?userId=${userStore.userInfo.id}`"
               />
             </div>
+            <CrmRichText v-else-if="col.fieldConfig?.type === FieldTypeEnum.RICH_TEXT" :value="row[col.key]" />
             <div v-else> {{ col.fieldConfig ? initFieldValueText(col.fieldConfig, col.key, row[col.key]) : '-' }}</div>
           </td>
         </tr>
@@ -49,6 +50,7 @@
   import { formatFormulaResultValue, formatNumberValueToString, normalizeNumber } from '@lib/shared/method/formCreate';
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
+  import CrmRichText from '@/components/pure/crm-rich-text/index.vue';
 
   import useUserStore from '@/store/modules/user';
 
@@ -161,7 +163,7 @@
 
   const renderColumns = computed<TableColumn[]>(() => {
     return props.subFields
-      .filter((field) => field.readable)
+      .filter((field) => field.readable && (field.type !== FieldTypeEnum.RICH_TEXT || field.mobile !== false))
       .map((field, index) => {
         let key = field.businessKey || field.id;
         if (field.resourceFieldId) {

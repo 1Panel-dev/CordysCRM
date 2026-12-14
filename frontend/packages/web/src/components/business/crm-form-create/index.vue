@@ -26,8 +26,20 @@
               <component
                 :is="getItemComponent(item)"
                 :id="item.id"
+                :key="item.type === FieldTypeEnum.RICH_TEXT ? formResetVersion : undefined"
                 v-model:value="formDetail[item.id]"
                 :field-config="item.resourceFieldId ? { ...item, rules: [] } : item"
+                v-bind="
+                  item.type === FieldTypeEnum.RICH_TEXT && uploadFormId
+                    ? {
+                        uploadParams: {
+                          formId: uploadFormId,
+                          fieldId: item.id,
+                          resourceId: needInitDetail ? sourceId : undefined,
+                        },
+                      }
+                    : {}
+                "
                 :form-detail="formDetail"
                 :origin-form-detail="originFormDetail"
                 :source-id="props.sourceId"
@@ -168,6 +180,7 @@
     fieldList,
     formConfig,
     formDetail,
+    formResetVersion,
     originFormDetail,
     unsaved,
     loading,
@@ -190,6 +203,10 @@
     linkScenario,
     customFormId,
   });
+
+  const uploadFormId = computed(() =>
+    props.formKey === FormDesignKeyEnum.CUSTOM_FORM ? props.customFormId : props.formKey
+  );
 
   const { reviewAction, shouldConfirmUpdateChange, initApprovalReviewConfig } = useFormReviewAction({
     formKey,
@@ -219,6 +236,9 @@
   });
 
   function getItemComponent(item: FormCreateField) {
+    if (item.type === FieldTypeEnum.RICH_TEXT) {
+      return CrmFormCreateComponents.advancedComponents.richText;
+    }
     if (item.type === FieldTypeEnum.INPUT || item.resourceFieldId) {
       return CrmFormCreateComponents.basicComponents.singleText;
     }
