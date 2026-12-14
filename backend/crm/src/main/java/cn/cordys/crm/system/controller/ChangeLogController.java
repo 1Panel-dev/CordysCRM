@@ -6,9 +6,11 @@ import cn.cordys.common.dto.BasePageRequest;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.Pager;
 import cn.cordys.common.permission.CsPermission;
+import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.system.dto.response.ChangeLogResponse;
 import cn.cordys.crm.system.service.ChangeLogService;
+import cn.cordys.security.SessionUtils;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,6 +39,8 @@ public class ChangeLogController {
 
     @Resource
     private ChangeLogService changeLogService;
+    @Resource
+    private ResourcePermissionService resourcePermissionService;
 
     @PostMapping("/customer/{resourceId}/page")
     @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_READ, resourceId = "{#resourceId}",
@@ -126,10 +130,11 @@ public class ChangeLogController {
     }
 
     @PostMapping("/{customFormId}/{resourceId}/page")
-    @CsPermission(value = PermissionConstants.CUSTOM_FORM_READ)
     @Operation(summary = "分页获取自定义表单数据变更记录")
     public Pager<List<ChangeLogResponse>> customFormPage(@PathVariable String customFormId,
             @PathVariable String resourceId, @Validated @RequestBody BasePageRequest request) {
+        resourcePermissionService.checkCustomFormChangeLogPermission(customFormId, resourceId, SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId());
         return page(customFormId, resourceId, request);
     }
 
