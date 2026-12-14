@@ -7,13 +7,13 @@ import cn.cordys.common.constants.InternalUserView;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.ExportDTO;
-import cn.cordys.common.dto.ExportSelectRequest;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.condition.BaseCondition;
 import cn.cordys.common.dto.stage.StageSortRequest;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsBatchPermission;
 import cn.cordys.common.permission.CsPermission;
+import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.utils.ConditionFilterUtils;
@@ -21,6 +21,7 @@ import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.order.domain.Order;
 import cn.cordys.crm.order.dto.request.OrderAddRequest;
 import cn.cordys.crm.order.dto.request.OrderExportRequest;
+import cn.cordys.crm.order.dto.request.OrderExportSelectRequest;
 import cn.cordys.crm.order.dto.request.OrderPageRequest;
 import cn.cordys.crm.order.dto.request.OrderStageRequest;
 import cn.cordys.crm.order.dto.request.OrderUpdateRequest;
@@ -64,6 +65,8 @@ public class OrderController {
     private OrderService orderService;
     @Resource
     private DataScopeService dataScopeService;
+    @Resource
+    private RelatedResourcePermissionService relatedResourcePermissionService;
     @Resource
     private ResourcePermissionService resourcePermissionService;
     @Resource
@@ -187,11 +190,21 @@ public class OrderController {
     @PostMapping("/export-select")
     @Operation(summary = "导出选中订单")
     @RequiresPermissions({ PermissionConstants.ORDER_READ, PermissionConstants.ORDER_EXPORT })
-    public String exportSelect(@Validated @RequestBody ExportSelectRequest request) {
+    public String exportSelect(@Validated @RequestBody OrderExportSelectRequest request) {
         String userId = SessionUtils.getUserId();
         String orgId = OrganizationContext.getOrganizationId();
+        String customerId = request.getCustomerId();
         DeptDataPermissionDTO deptDataPermission;
-        if (InternalUserView.isVisible(request.getViewId(), PermissionConstants.ORDER_READ)) {
+        if (customerId != null) {
+            resourcePermissionService.checkResourcePermission(PermissionConstants.CUSTOMER_MANAGEMENT_READ, customerId,
+                    FormKeyConstants.CUSTOMER, userId, orgId);
+            var roleScope = dataScopeService.getDeptDataPermission(userId, orgId, InternalUserView.ALL.name(),
+                    PermissionConstants.ORDER_READ);
+            var collaborationScope = relatedResourcePermissionService.getCustomerTabDataPermission(customerId,
+                    userId, orgId);
+            deptDataPermission = relatedResourcePermissionService.mergeCustomerTabDataPermission(roleScope,
+                    collaborationScope, orgId);
+        } else if (InternalUserView.isVisible(request.getViewId(), PermissionConstants.ORDER_READ)) {
             deptDataPermission = dataScopeService.getDeptDataPermission(userId, orgId, request.getViewId(),
                     PermissionConstants.ORDER_READ);
         } else {

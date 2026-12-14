@@ -16,9 +16,14 @@ import java.util.List;
 
 public interface ExtOrderMapper extends StatisticSqlMapper {
 
+    default List<OrderListResponse> list(OrderPageRequest request, String orgId, String userId,
+            DeptDataPermissionDTO deptDataPermission, boolean source) {
+        return list(request, orgId, userId, deptDataPermission, source, null);
+    }
+
     List<OrderListResponse> list(@Param("request") OrderPageRequest request, @Param("orgId") String orgId,
             @Param("userId") String userId, @Param("dataPermission") DeptDataPermissionDTO deptDataPermission,
-            @Param("source") boolean source);
+            @Param("source") boolean source, @Param("selectedIds") List<String> selectedIds);
 
     OrderGetResponse getDetail(@Param("id") String id);
 
