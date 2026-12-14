@@ -3,6 +3,7 @@ package cn.cordys.crm.customer.service;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.permission.ResourcePermissionService;
+import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.approval.constants.ApprovalStatus;
@@ -83,9 +84,11 @@ class CustomerAssociationPermissionServiceTest {
         Customer customer = customer("customer", "other-sales");
         customer.setOrganizationId("other-org");
         when(customers.selectByPrimaryKey("customer")).thenReturn(customer);
-        assertThrows(GenericException.class, () -> controller.add(request));
+        assertEquals(CrmHttpResultCode.FORBIDDEN,
+                assertThrows(GenericException.class, () -> controller.add(request)).getErrorCode());
         customer.setOrganizationId("org");
-        assertThrows(GenericException.class, () -> controller.add(request));
+        assertEquals(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR,
+                assertThrows(GenericException.class, () -> controller.add(request)).getErrorCode());
         verify(mutations, never()).add(any(), any(), any());
 
         when(dataScope.hasDataPermission("sales", "org", "other-sales",
@@ -123,12 +126,14 @@ class CustomerAssociationPermissionServiceTest {
         when(customers.selectByPrimaryKey("customer")).thenReturn(customer("customer", "sales"));
         when(dataScope.hasDataPermission("sales", "org", "sales",
                 PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE)).thenReturn(true);
-        assertThrows(GenericException.class, () -> mutations().batchDelete(List.of("valid", "missing")));
+        assertEquals(CrmHttpResultCode.FORBIDDEN, assertThrows(GenericException.class,
+                () -> mutations().batchDelete(List.of("valid", "missing"))).getErrorCode());
         CustomerCollaboration denied = new CustomerCollaboration();
         denied.setCustomerId("other-customer");
         when(collaborations.selectByPrimaryKey("denied")).thenReturn(denied);
         when(customers.selectByPrimaryKey("other-customer")).thenReturn(customer("other-customer", "other-sales"));
-        assertThrows(GenericException.class, () -> mutations().batchDelete(List.of("valid", "denied")));
+        assertEquals(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR, assertThrows(GenericException.class,
+                () -> mutations().batchDelete(List.of("valid", "denied"))).getErrorCode());
         verify(collaborations, never()).deleteByIds(anyList());
     }
 
@@ -142,8 +147,10 @@ class CustomerAssociationPermissionServiceTest {
         CustomerCollaborationUpdateRequest request = new CustomerCollaborationUpdateRequest();
         request.setId("collaboration");
         CustomerCollaborationService mutations = mutations();
-        assertThrows(GenericException.class, () -> mutations.delete("collaboration"));
-        assertThrows(GenericException.class, () -> mutations.update(request, "sales"));
+        assertEquals(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR,
+                assertThrows(GenericException.class, () -> mutations.delete("collaboration")).getErrorCode());
+        assertEquals(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR,
+                assertThrows(GenericException.class, () -> mutations.update(request, "sales")).getErrorCode());
         verify(collaborations, never()).deleteByPrimaryKey(any());
         verify(collaborationWrites, never()).updatePermission(any(), any(), any(), any(), anyLong());
     }
