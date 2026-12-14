@@ -67,9 +67,19 @@
             <property name="orgParameter" value="orgId"/>
         </include>
 
-        <if test="request.customerId != null and request.customerId != ''">
-            and ct.customer_id = #{request.customerId}
-        </if>
+        <choose>
+            <when test="selectedIds != null">
+                and ct.customer_id = #{request.customerId}
+                and c.organization_id = #{orgId}
+                and ct.id in
+                <foreach collection="selectedIds" item="id" open="(" close=")" separator=",">
+                    #{id}
+                </foreach>
+            </when>
+            <when test="request.customerId != null and request.customerId != ''">
+                and ct.customer_id = #{request.customerId}
+            </when>
+        </choose>
 
         <if test="dataPermission != null and dataPermission.self">
             and ct.owner = #{userId}

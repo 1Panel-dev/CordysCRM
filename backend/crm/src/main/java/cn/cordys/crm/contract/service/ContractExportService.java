@@ -1,6 +1,7 @@
 package cn.cordys.crm.contract.service;
 
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.InternalUserView;
 import cn.cordys.common.dto.ExportDTO;
 import cn.cordys.common.dto.FieldExportMeta;
 import cn.cordys.common.dto.stage.StageConfigResponse;
@@ -8,10 +9,12 @@ import cn.cordys.common.service.BaseExportService;
 import cn.cordys.common.util.TimeUtils;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
+import cn.cordys.crm.contract.dto.request.ContractExportSelectRequest;
 import cn.cordys.crm.contract.dto.request.ContractPageRequest;
 import cn.cordys.crm.contract.dto.response.ContractListResponse;
 import cn.cordys.crm.contract.mapper.ExtContractMapper;
 import cn.cordys.crm.contract.mapper.ExtContractStageConfigMapper;
+import cn.cordys.crm.customer.dto.request.CustomerContractPageRequest;
 import cn.cordys.crm.system.excel.domain.MergeResult;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
@@ -80,7 +83,17 @@ public class ContractExportService extends BaseExportService {
         var deptDataPermission = exportParam.getDeptDataPermission();
         List<ContractListResponse> exportList;
         if (CollectionUtils.isNotEmpty(exportParam.getSelectIds())) {
-            exportList = extContractMapper.getListByIds(exportParam.getSelectIds(), userId, orgId, deptDataPermission);
+            if (exportParam.getSelectRequest() instanceof ContractExportSelectRequest selected
+                    && selected.getCustomerId() != null) {
+                var request = new CustomerContractPageRequest();
+                request.setCustomerId(selected.getCustomerId());
+                request.setViewId(InternalUserView.ALL.name());
+                exportList = extContractMapper.list(request, orgId, userId, deptDataPermission, false,
+                        exportParam.getSelectIds());
+            } else {
+                exportList = extContractMapper.getListByIds(exportParam.getSelectIds(), userId, orgId,
+                        deptDataPermission);
+            }
             List<ContractListResponse> contractListResponses = filterExportPermission(exportList, orgId);
             return Pair.of(contractListResponses, contractListResponses.size());
         } else {
