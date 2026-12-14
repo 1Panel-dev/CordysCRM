@@ -2,6 +2,7 @@ package cn.cordys.crm.contract.service;
 
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.InternalUserView;
 import cn.cordys.common.dto.ExportDTO;
 import cn.cordys.common.dto.FieldExportMeta;
 import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
@@ -10,9 +11,11 @@ import cn.cordys.common.service.BaseExportService;
 import cn.cordys.common.util.TimeUtils;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
+import cn.cordys.crm.contract.dto.request.ContractInvoiceExportSelectRequest;
 import cn.cordys.crm.contract.dto.request.ContractInvoicePageRequest;
 import cn.cordys.crm.contract.dto.response.ContractInvoiceListResponse;
 import cn.cordys.crm.contract.mapper.ExtContractInvoiceMapper;
+import cn.cordys.crm.customer.dto.request.CustomerContractInvoicePageRequest;
 import cn.cordys.crm.system.dto.field.SelectField;
 import cn.cordys.crm.system.excel.domain.MergeResult;
 import com.github.pagehelper.PageHelper;
@@ -72,8 +75,17 @@ public class ContractInvoiceExportService extends BaseExportService {
         var deptDataPermission = exportParam.getDeptDataPermission();
         List<ContractInvoiceListResponse> exportList;
         if (CollectionUtils.isNotEmpty(exportParam.getSelectIds())) {
-            exportList = extContractInvoiceMapper.getListByIds(exportParam.getSelectIds(), userId, orgId,
-                    deptDataPermission);
+            if (exportParam.getSelectRequest() instanceof ContractInvoiceExportSelectRequest selected
+                    && selected.getCustomerId() != null) {
+                var request = new CustomerContractInvoicePageRequest();
+                request.setCustomerId(selected.getCustomerId());
+                request.setViewId(InternalUserView.ALL.name());
+                exportList = extContractInvoiceMapper.list(request, orgId, userId, deptDataPermission,
+                        exportParam.getSelectIds());
+            } else {
+                exportList = extContractInvoiceMapper.getListByIds(exportParam.getSelectIds(), userId, orgId,
+                        deptDataPermission);
+            }
             List<ContractInvoiceListResponse> contractInvoiceListResponses = filterExportPermission(exportList, orgId);
             return Pair.of(contractInvoiceListResponses, contractInvoiceListResponses.size());
         } else {
