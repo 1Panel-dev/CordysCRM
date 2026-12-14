@@ -17,9 +17,14 @@ import java.util.List;
 
 public interface ExtContractMapper extends StatisticSqlMapper {
 
+    default List<ContractListResponse> list(ContractPageRequest request, String orgId, String userId,
+            DeptDataPermissionDTO deptDataPermission, boolean source) {
+        return list(request, orgId, userId, deptDataPermission, source, null);
+    }
+
     List<ContractListResponse> list(@Param("request") ContractPageRequest request, @Param("orgId") String orgId,
             @Param("userId") String userId, @Param("dataPermission") DeptDataPermissionDTO deptDataPermission,
-            @Param("source") boolean source);
+            @Param("source") boolean source, @Param("selectedIds") List<String> selectedIds);
 
     ContractGetResponse getDetail(@Param("id") String id);
 

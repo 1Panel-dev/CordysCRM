@@ -7,13 +7,13 @@ import cn.cordys.common.constants.InternalUserView;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.ExportDTO;
-import cn.cordys.common.dto.ExportSelectRequest;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.condition.BaseCondition;
 import cn.cordys.common.dto.stage.StageSortRequest;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsBatchPermission;
 import cn.cordys.common.permission.CsPermission;
+import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.utils.ConditionFilterUtils;
@@ -22,6 +22,7 @@ import cn.cordys.crm.clue.dto.request.ContractDetailPaymentPlanPageRequest;
 import cn.cordys.crm.contract.domain.Contract;
 import cn.cordys.crm.contract.dto.request.ContractAddRequest;
 import cn.cordys.crm.contract.dto.request.ContractExportRequest;
+import cn.cordys.crm.contract.dto.request.ContractExportSelectRequest;
 import cn.cordys.crm.contract.dto.request.ContractPageRequest;
 import cn.cordys.crm.contract.dto.request.ContractPaymentRecordPageRequest;
 import cn.cordys.crm.contract.dto.request.ContractStageRequest;
@@ -83,6 +84,8 @@ public class ContractController {
     private DataScopeService dataScopeService;
     @Resource
     private ResourcePermissionService resourcePermissionService;
+    @Resource
+    private RelatedResourcePermissionService relatedResourcePermissionService;
     @Resource
     private ContractPaymentPlanService contractPaymentPlanService;
     @Resource
@@ -213,11 +216,21 @@ public class ContractController {
     @PostMapping("/export-select")
     @Operation(summary = "导出选中合同")
     @RequiresPermissions({ PermissionConstants.CONTRACT_READ, PermissionConstants.CONTRACT_EXPORT })
-    public String exportSelect(@Validated @RequestBody ExportSelectRequest request) {
+    public String exportSelect(@Validated @RequestBody ContractExportSelectRequest request) {
         String userId = SessionUtils.getUserId();
         String orgId = OrganizationContext.getOrganizationId();
+        String customerId = request.getCustomerId();
         DeptDataPermissionDTO deptDataPermission;
-        if (InternalUserView.isVisible(request.getViewId(), PermissionConstants.CONTRACT_READ)) {
+        if (customerId != null) {
+            resourcePermissionService.checkResourcePermission(PermissionConstants.CUSTOMER_MANAGEMENT_READ, customerId,
+                    FormKeyConstants.CUSTOMER, userId, orgId);
+            var roleScope = dataScopeService.getDeptDataPermission(userId, orgId, InternalUserView.ALL.name(),
+                    PermissionConstants.CONTRACT_READ);
+            var collaborationScope = relatedResourcePermissionService.getCustomerTabDataPermission(customerId,
+                    userId, orgId);
+            deptDataPermission = relatedResourcePermissionService.mergeCustomerTabDataPermission(roleScope,
+                    collaborationScope, orgId);
+        } else if (InternalUserView.isVisible(request.getViewId(), PermissionConstants.CONTRACT_READ)) {
             deptDataPermission = dataScopeService.getDeptDataPermission(userId, orgId, request.getViewId(),
                     PermissionConstants.CONTRACT_READ);
         } else {
