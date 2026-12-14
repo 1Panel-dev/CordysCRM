@@ -9,7 +9,7 @@ export default {
   'mine.pleaseInputVerificationCode': '请输入验证码',
   'mine.pleaseInputPassWord': '请输入密码',
   'mine.pleaseInputConfirmPassWord': '请再次确认密码',
-  'mine.repeatPassWord': '重复密码',
+  'mine.repeatPassWord': '确认新密码',
   'mine.newPassWord': '新密码',
   'mine.passwordDiff': '两次密码不一致',
   'mine.retryGetCode': '{count} 秒重新获取',
