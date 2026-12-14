@@ -45,7 +45,7 @@ const aiApi = useAiApi(CDR);
 const processApi = useProcess(CDR);
 const changeLogApi = useChangeLogApi(CDR);
 
-export const { getChangeLogPage } = changeLogApi;
+export const { getChangeLogList } = changeLogApi;
 
 export const {
   getFollowPlanDetail,

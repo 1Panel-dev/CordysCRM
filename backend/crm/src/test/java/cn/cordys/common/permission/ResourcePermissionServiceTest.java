@@ -3,11 +3,9 @@ package cn.cordys.common.permission;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.PermissionConstants;
-import cn.cordys.common.dto.BasePageRequest;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.ExportSelectRequest;
 import cn.cordys.common.exception.GenericException;
-import cn.cordys.common.pager.Pager;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.util.Translator;
@@ -55,7 +53,6 @@ import cn.cordys.crm.system.service.ChangeLogService;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import cn.cordys.security.SessionUtils;
-import com.github.pagehelper.PageHelper;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.junit.jupiter.api.AfterEach;
@@ -84,7 +81,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -920,7 +917,7 @@ class ResourcePermissionServiceTest {
         instance.setResourceId(resourceId);
         instance.setType(formType);
         MockHttpServletRequest request = new MockHttpServletRequest("POST",
-                "/change/log/" + formType + "/" + resourceId + "/page");
+                "/change/log/" + formType + "/" + resourceId + "/list");
         if (taskGrant) {
             bindApprovalTask(task, instance);
             request.addParameter("approvalTaskId", task.getId());
@@ -941,38 +938,33 @@ class ResourcePermissionServiceTest {
         AspectJProxyFactory factory = new AspectJProxyFactory(controller);
         factory.addAspect(aspect);
         ChangeLogController endpoint = factory.getProxy();
-        BiFunction<String, BasePageRequest, Pager<List<ChangeLogResponse>>> query = switch (formType) {
-        case "custom-form-a" -> (id, params) -> endpoint.customFormPage(formType, id, params);
-        case FormKeyConstants.CUSTOMER -> endpoint::customerPage;
-        case FormKeyConstants.CLUE -> endpoint::cluePage;
-        case FormKeyConstants.OPPORTUNITY -> endpoint::opportunityPage;
-        case FormKeyConstants.QUOTATION -> endpoint::quotationPage;
-        case FormKeyConstants.CONTRACT -> endpoint::contractPage;
-        case FormKeyConstants.INVOICE -> endpoint::invoicePage;
-        case FormKeyConstants.ORDER -> endpoint::orderPage;
+        Function<String, List<ChangeLogResponse>> query = switch (formType) {
+        case "custom-form-a" -> id -> endpoint.customFormList(formType, id);
+        case FormKeyConstants.CUSTOMER -> endpoint::customerList;
+        case FormKeyConstants.CLUE -> endpoint::clueList;
+        case FormKeyConstants.OPPORTUNITY -> endpoint::opportunityList;
+        case FormKeyConstants.QUOTATION -> endpoint::quotationList;
+        case FormKeyConstants.CONTRACT -> endpoint::contractList;
+        case FormKeyConstants.INVOICE -> endpoint::invoiceList;
+        case FormKeyConstants.ORDER -> endpoint::orderList;
         default -> throw new IllegalArgumentException(formType);
         };
-        BasePageRequest page = new BasePageRequest();
-        page.setCurrent(1);
-        page.setPageSize(20);
 
         try (var roles = mockPermissions();
                 var session = mockStatic(SessionUtils.class, withSettings().mockMaker(MockMakers.INLINE));
                 var org = mockStatic(OrganizationContext.class, withSettings().mockMaker(MockMakers.INLINE))) {
             session.when(SessionUtils::getUserId).thenReturn("sales");
             org.when(OrganizationContext::getOrganizationId).thenReturn("org");
-            assertEquals(history, query.apply(resourceId, page).getList());
-            assertThrows(GenericException.class, () -> query.apply("other-id", page));
+            assertEquals(history, query.apply(resourceId));
+            assertThrows(GenericException.class, () -> query.apply("other-id"));
             if (!taskGrant) {
                 instance.setType(FormKeyConstants.CONTACT);
-                assertThrows(GenericException.class, () -> query.apply(resourceId, page));
+                assertThrows(GenericException.class, () -> query.apply(resourceId));
                 instance.setType(formType);
             }
             when(relatedPermissions.isIsolatedData(formType, resourceId, "sales", "org")).thenReturn(true);
-            assertThrows(GenericException.class, () -> query.apply(resourceId, page));
+            assertThrows(GenericException.class, () -> query.apply(resourceId));
             verify(logs).list(formType, resourceId, "org");
-        } finally {
-            PageHelper.clearPage();
         }
     }
 

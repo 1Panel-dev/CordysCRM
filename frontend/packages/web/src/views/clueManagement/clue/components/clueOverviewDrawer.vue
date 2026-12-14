@@ -103,7 +103,7 @@
           :source-id="sourceId"
           :approval-task-id="props.approvalTaskId"
           :comment-mention-id="props.commentMentionId"
-          :fetcher="(params) => getChangeLogPage(FormDesignKeyEnum.CLUE, params)"
+          :fetcher="(params) => getChangeLogList(FormDesignKeyEnum.CLUE, params)"
         />
         <template v-for="item in customDetailTabTableList" :key="String(item.tab.name)">
           <div v-if="activeTab === item.tab.name" class="h-full px-[24px] pt-[24px]">
@@ -169,7 +169,7 @@
   import convertClueModal from './convertClueModal.vue';
   import transformRecord from './transformRecord.vue';
 
-  import { batchTransferClue, deleteClue, getChangeLogPage, getClueHeaderList } from '@/api/modules';
+  import { batchTransferClue, deleteClue, getChangeLogList, getClueHeaderList } from '@/api/modules';
   import { defaultTransferForm } from '@/config/opportunity';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
   import useApprovalResourceAction from '@/hooks/useApprovalResourceAction';

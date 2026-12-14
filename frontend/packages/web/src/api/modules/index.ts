@@ -63,7 +63,7 @@ const orderApi = useOrderApi(CDR);
 const customFormApi = useCustomFormApi(CDR);
 const processApi = useProcessApi(CDR);
 
-export const { getChangeLogPage } = changeLogApi;
+export const { getChangeLogList } = changeLogApi;
 
 export const {
   addCustomForm,

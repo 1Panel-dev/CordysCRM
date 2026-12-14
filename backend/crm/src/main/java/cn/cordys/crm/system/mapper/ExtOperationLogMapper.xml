@@ -56,7 +56,8 @@
             <foreach collection="modules" item="module" open="(" separator="," close=")">
                 #{module}
             </foreach>
-        ORDER BY t.create_time DESC
+        ORDER BY t.create_time DESC, t.id DESC
+        LIMIT #{limit}
     </select>
 
 </mapper>

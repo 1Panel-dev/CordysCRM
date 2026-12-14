@@ -4,8 +4,7 @@
       {{ props.title || t('common.changeRecord') }}
     </div>
     <CrmList
-      ref="changeRecordListRef"
-      v-model="records"
+      :key="recordKey"
       class="min-h-0 flex-1"
       :load-list-api="loadRecords"
       :close-init-load="!props.sourceId || !props.formKey"
@@ -68,13 +67,13 @@
 
   import { OperationTypeEnum } from '@lib/shared/enums/systemEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
-  import type { ChangeRecordQueryParams } from '@lib/shared/models/changeRecord';
   import type { CommonList } from '@lib/shared/models/common';
   import type { OperationLogDetail } from '@lib/shared/models/system/log';
 
-  import CrmAvatar from '@/components/business/crm-avatar/index.vue';
   import CrmList from '@/components/pure/crm-list/index.vue';
-  import { getChangeLogPage } from '@/api/modules';
+  import CrmAvatar from '@/components/business/crm-avatar/index.vue';
+
+  import { getChangeLogList } from '@/api/modules';
 
   const props = defineProps<{
     sourceId: string;
@@ -85,16 +84,27 @@
   }>();
 
   const { t } = useI18n();
-  const records = ref<OperationLogDetail[]>([]);
-  const changeRecordListRef = ref<InstanceType<typeof CrmList>>();
+  const recordKey = computed(() =>
+    JSON.stringify([props.formKey, props.sourceId, props.approvalTaskId, props.commentMentionId])
+  );
+  let allRecords: OperationLogDetail[] | undefined;
 
-  function loadRecords(params: ChangeRecordQueryParams): Promise<CommonList<OperationLogDetail>> {
-    return getChangeLogPage(props.formKey, {
-      ...params,
-      sourceId: props.sourceId,
-      approvalTaskId: props.approvalTaskId,
-      commentMentionId: props.commentMentionId,
-    });
+  async function loadRecords(params: { current: number; pageSize: number }): Promise<CommonList<OperationLogDetail>> {
+    const { current, pageSize } = params;
+    if (current === 1 || !allRecords) {
+      allRecords = undefined;
+      const key = recordKey.value;
+      const result = await getChangeLogList(props.formKey, {
+        sourceId: props.sourceId,
+        approvalTaskId: props.approvalTaskId,
+        commentMentionId: props.commentMentionId,
+      });
+      if (key !== recordKey.value) return { current, pageSize, total: 0, list: [] };
+      allRecords = result;
+    }
+    const list = allRecords;
+    const start = (current - 1) * pageSize;
+    return { current, pageSize, total: list.length, list: list.slice(start, start + pageSize) };
   }
 
   function getDiffValue(displayValue?: unknown, value?: unknown) {
@@ -125,14 +135,6 @@
     };
     return t(typeLabelMap[type as OperationTypeEnum] || '');
   }
-
-  watch(
-    () => [props.sourceId, props.formKey],
-    () => {
-      records.value = [];
-      nextTick(() => changeRecordListRef.value?.loadList(true));
-    }
-  );
 </script>
 
 <style scoped lang="less">

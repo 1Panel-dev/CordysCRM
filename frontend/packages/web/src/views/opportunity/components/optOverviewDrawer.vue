@@ -151,7 +151,7 @@
           :source-id="sourceId"
           :approval-task-id="props.approvalTaskId"
           :comment-mention-id="props.commentMentionId"
-          :fetcher="(params) => getChangeLogPage(FormDesignKeyEnum.BUSINESS, params)"
+          :fetcher="(params) => getChangeLogList(FormDesignKeyEnum.BUSINESS, params)"
         />
         <template v-for="item in customDetailTabTableList" :key="String(item.tab.name)">
           <div v-if="activeTab === item.tab.name" class="h-full px-[24px] pt-[24px]">
@@ -203,7 +203,7 @@
   import CrmWorkflowCard from '@/components/business/crm-workflow-card/index.vue';
   import quotationTable from './quotation/quotationTable.vue';
 
-  import { deleteOpt, getChangeLogPage, getOpportunityStageConfig, transferOpt, updateOptStage } from '@/api/modules';
+  import { deleteOpt, getChangeLogList, getOpportunityStageConfig, transferOpt, updateOptStage } from '@/api/modules';
   import { defaultTransferForm } from '@/config/opportunity';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
   import useApprovalResourceAction from '@/hooks/useApprovalResourceAction';
