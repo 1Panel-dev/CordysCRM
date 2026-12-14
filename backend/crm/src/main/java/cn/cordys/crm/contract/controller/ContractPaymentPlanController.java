@@ -3,20 +3,23 @@ package cn.cordys.crm.contract.controller;
 import cn.cordys.aspectj.constants.LogModule;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.FormKeyConstants;
+import cn.cordys.common.constants.InternalUserView;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.ExportDTO;
-import cn.cordys.common.dto.ExportSelectRequest;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsBatchPermission;
 import cn.cordys.common.permission.CsPermission;
+import cn.cordys.common.permission.RelatedResourcePermissionService;
+import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.contract.domain.ContractPaymentPlan;
 import cn.cordys.crm.contract.dto.request.ContractPaymentPlanAddRequest;
 import cn.cordys.crm.contract.dto.request.ContractPaymentPlanExportRequest;
+import cn.cordys.crm.contract.dto.request.ContractPaymentPlanExportSelectRequest;
 import cn.cordys.crm.contract.dto.request.ContractPaymentPlanPageRequest;
 import cn.cordys.crm.contract.dto.request.ContractPaymentPlanUpdateRequest;
 import cn.cordys.crm.contract.dto.response.ContractPaymentPlanGetResponse;
@@ -61,6 +64,10 @@ public class ContractPaymentPlanController {
     private ContractPaymentPlanExportService contractPaymentPlanExportService;
     @Resource
     private DataScopeService dataScopeService;
+    @Resource
+    private ResourcePermissionService resourcePermissionService;
+    @Resource
+    private RelatedResourcePermissionService relatedResourcePermissionService;
     @Resource
     private ModuleFormCacheService moduleFormCacheService;
 
@@ -139,18 +146,36 @@ public class ContractPaymentPlanController {
 
     @PostMapping("/export-select")
     @Operation(summary = "导出选中回款计划")
-    @CsBatchPermission(value = PermissionConstants.CONTRACT_PAYMENT_PLAN_EXPORT, resourceId = "{#request.ids}", formType = FormKeyConstants.CONTRACT_PAYMENT_PLAN)
-    public String exportSelect(@Validated @RequestBody ExportSelectRequest request) {
-        DeptDataPermissionDTO deptDataPermission = dataScopeService.getDeptDataPermission(SessionUtils.getUserId(),
-                OrganizationContext.getOrganizationId(), PermissionConstants.CONTRACT_PAYMENT_PLAN_READ);
+    @CsPermission(PermissionConstants.CONTRACT_PAYMENT_PLAN_EXPORT)
+    public String exportSelect(@Validated @RequestBody ContractPaymentPlanExportSelectRequest request) {
+        String userId = SessionUtils.getUserId();
+        String orgId = OrganizationContext.getOrganizationId();
+        String customerId = request.getCustomerId();
+        String permission = PermissionConstants.CONTRACT_PAYMENT_PLAN_READ;
+        DeptDataPermissionDTO deptDataPermission;
+        if (customerId != null) {
+            resourcePermissionService.checkPermission(permission);
+            resourcePermissionService.checkResourcePermission(PermissionConstants.CUSTOMER_MANAGEMENT_READ, customerId,
+                    FormKeyConstants.CUSTOMER, userId, orgId);
+            var roleScope = dataScopeService.getDeptDataPermission(userId, orgId, InternalUserView.ALL.name(),
+                    permission);
+            var collaborationScope = relatedResourcePermissionService.getCustomerTabDataPermission(customerId,
+                    userId, orgId);
+            deptDataPermission = relatedResourcePermissionService.mergeCustomerTabDataPermission(roleScope,
+                    collaborationScope, orgId);
+        } else {
+            resourcePermissionService.checkBatchResourcePermission(PermissionConstants.CONTRACT_PAYMENT_PLAN_EXPORT,
+                    request.getIds(), FormKeyConstants.CONTRACT_PAYMENT_PLAN, userId, orgId);
+            deptDataPermission = dataScopeService.getDeptDataPermission(userId, orgId, permission);
+        }
         ExportDTO exportDTO = ExportDTO.builder()
                 .exportType(ExportConstants.ExportType.CONTRACT_PAYMENT_PLAN.name())
                 .fileName(request.getFileName())
                 .headList(request.getHeadList())
                 .logModule(LogModule.CONTRACT_PAYMENT)
                 .locale(LocaleContextHolder.getLocale())
-                .orgId(OrganizationContext.getOrganizationId())
-                .userId(SessionUtils.getUserId())
+                .orgId(orgId)
+                .userId(userId)
                 .deptDataPermission(deptDataPermission)
                 .selectIds(request.getIds())
                 .selectRequest(request)

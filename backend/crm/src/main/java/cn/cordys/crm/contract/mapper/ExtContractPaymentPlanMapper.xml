@@ -58,9 +58,19 @@
             and cpp.contract_id = #{request.contractId}
         </if>
 
-        <if test="request.customerId != null and request.customerId != ''">
-            and c.customer_id = #{request.customerId}
-        </if>
+        <choose>
+            <when test="selectedIds != null">
+                and c.customer_id = #{request.customerId}
+                and c.organization_id = #{orgId}
+                and cpp.id in
+                <foreach collection="selectedIds" item="id" open="(" close=")" separator=",">
+                    #{id}
+                </foreach>
+            </when>
+            <when test="request.customerId != null and request.customerId != ''">
+                and c.customer_id = #{request.customerId}
+            </when>
+        </choose>
 
         <if test="request.keyword != null and request.keyword != ''">
             and cpp.name like concat('%', #{request.keyword},'%')
