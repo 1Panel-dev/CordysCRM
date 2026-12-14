@@ -183,7 +183,7 @@ public class StatisticFieldService {
             Map.entry(FormKey.ORDER.getKey(), "sales_order"));
 
     /** 自定义表单数据统一落在 custom_form_data，具体表单由请求中的 formKey 再限定。 */
-    private static String dataTable(String formKey) {
+    static String dataTable(String formKey) {
         return FORM_KEY_TABLE.getOrDefault(formKey, "custom_form_data");
     }
 

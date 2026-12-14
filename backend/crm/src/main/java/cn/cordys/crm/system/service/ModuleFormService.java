@@ -194,6 +194,8 @@ public class ModuleFormService {
     @Resource
     private ModuleFieldService moduleFieldService;
     @Resource
+    private RichTextImageService richTextImageService;
+    @Resource
     private SerialNumGenerator serialNumGenerator;
     @Resource
     private PlatformTransactionManager transactionManager;
@@ -352,6 +354,15 @@ public class ModuleFormService {
                 saveFields(saveParam.getFields(), form.getId(), currentUserId);
             }
 
+            for (ModuleField field : fields) {
+                if (FieldType.RICH_TEXT.name().equals(field.getType())
+                        && saveParam.getFields().stream().noneMatch(newField ->
+                                field.getId().equals(newField.getId())
+                                        && FieldType.RICH_TEXT.name().equals(newField.getType()))) {
+                    richTextImageService.removeField(currentOrgId, form, field.getId());
+                }
+            }
+
             // 统计字段刷新: 由 StatisticFieldService 对比新旧配置, 配置没改就不刷新。
             // 必须在事务提交后触发, 否则异步线程读到的是尚未提交的旧配置。
             if (statisticFieldInvolved) {
@@ -416,11 +427,14 @@ public class ModuleFormService {
         ModuleForm form = getModuleFormByKey(formKey, orgId);
         LambdaQueryWrapper<ModuleField> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ModuleField::getFormId, form.getId());
-        List<String> ids = moduleFieldMapper.selectListByLambda(wrapper).stream().map(ModuleField::getId).toList();
+        List<ModuleField> fields = moduleFieldMapper.selectListByLambda(wrapper);
+        List<String> ids = fields.stream().map(ModuleField::getId).toList();
         if (!ids.isEmpty()) {
             extModuleFieldMapper.deletePropByIds(ids);
             extModuleFieldMapper.deleteByIds(ids);
         }
+        fields.stream().filter(field -> FieldType.RICH_TEXT.name().equals(field.getType()))
+                .forEach(field -> richTextImageService.removeField(orgId, form, field.getId()));
         moduleFormBlobMapper.deleteByPrimaryKey(form.getId());
         moduleFormMapper.deleteByPrimaryKey(form.getId());
     }

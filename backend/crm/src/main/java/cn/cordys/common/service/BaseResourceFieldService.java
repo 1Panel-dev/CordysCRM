@@ -28,6 +28,8 @@ import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.request.UploadTransferRequest;
 import cn.cordys.crm.system.service.AttachmentService;
 import cn.cordys.crm.system.service.ModuleFormService;
+import cn.cordys.crm.system.service.RichTextDocument;
+import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.EntityTableMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
@@ -45,6 +47,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -71,6 +74,8 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
     private BaseMapper<ModuleField> moduleFieldMapper;
     @Resource
     private FieldReferenceService fieldReferenceService;
+    @Resource
+    private RichTextImageService richTextImageService;
 
     private static final String ROW_BIZ_ID = "id";
     public static final String DETAIL_FIELD_PARAM_NAME = FieldReferenceService.DETAIL_FIELD_PARAM_NAME;
@@ -202,6 +207,13 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
         businessFieldRepeatCheck(orgId, resource, update ? List.of(resourceId) : List.of(), allFields);
 
         syncAttachmentFields(orgId, resourceId, userId, allFields, fieldValueMap);
+        for (BaseField field : allFields) {
+            BaseModuleFieldValue submitted = fieldValueMap.get(field.getId());
+            if (FieldType.RICH_TEXT.name().equals(field.getType()) && submitted != null && !submitted.valid()
+                    && StringUtils.isBlank(field.getResourceFieldId())) {
+                richTextImageService.saveField(getFormKey(), orgId, resourceId, userId, field.getId(), null);
+            }
+        }
 
         // 处理字段值
         Map<String, String> serialNumCache = new HashMap<>(2);
@@ -243,6 +255,12 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
                     customFieldResolver.validate(field, fieldValue.getFieldValue());
                     // 将参数值转换成字符串入库
                     String strValue = customFieldResolver.convertToString(field, fieldValue.getFieldValue());
+                    if (FieldType.RICH_TEXT.name().equals(field.getType())) {
+                        strValue = richTextImageService.saveField(getFormKey(), orgId, resourceId, userId,
+                                field.getId(), strValue);
+                        // 快照和操作日志仍使用本次提交的字段对象，统一使用实际入库的正文。
+                        fieldValue.setFieldValue(RichTextDocument.read(strValue));
+                    }
                     if (field.isBlob()) {
                         customerFieldBlobs.add(supplyNewResource(this::newResourceFieldBlob, resourceId,
                                 fieldValue.getFieldId(), strValue));
@@ -288,8 +306,10 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
                 subFieldMap.put(f.getId(), f);
             }
         });
+        List<Map<String, Object>> normalizedRows = null;
         int rowId = 1;
         for (Map<String, Object> subValue : subValues) {
+            Map<String, Object> normalizedRow = null;
             // 子表行数据, 如果存在ID, 则使用旧ID作为bizId, 不存在则生成一个唯一ID, 保证行数据关联正确
             String bizId = subValue.containsKey("id") ? subValue.get("id").toString() : IDGenerator.nextStr();
             int fieldSize = fields.size();
@@ -314,6 +334,15 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
                     continue;
                 }
                 String strValue = customFieldResolver.convertToString(field, kv.getValue());
+                if (FieldType.RICH_TEXT.name().equals(field.getType())) {
+                    strValue = RichTextDocument.withoutManagedImages(strValue);
+                    if (!Objects.equals(strValue, kv.getValue())) {
+                        if (normalizedRow == null) {
+                            normalizedRow = new LinkedHashMap<>(subValue);
+                        }
+                        normalizedRow.put(kv.getKey(), RichTextDocument.read(strValue));
+                    }
+                }
                 if (field.isBlob()) {
                     V v = supplyNewResource(this::newResourceFieldBlob, resourceId, kv.getKey(), strValue);
                     setResourceFieldValue(v, "rowId", String.valueOf(rowId));
@@ -336,7 +365,17 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
                 setResourceFieldValue(rowMarker, "bizId", bizId);
                 fields.add(rowMarker);
             }
+            // 仅复制发生变更的行，兼容调用方传入不可变的行或列表。
+            if (normalizedRow != null) {
+                if (normalizedRows == null) {
+                    normalizedRows = new ArrayList<>(subValues);
+                }
+                normalizedRows.set(rowId - 1, normalizedRow);
+            }
             rowId++;
+        }
+        if (normalizedRows != null) {
+            fieldValue.setFieldValue(normalizedRows);
         }
     }
 
@@ -587,6 +626,7 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
         V blobExample = newResourceFieldBlob();
         blobExample.setResourceId(resourceId);
         getResourceFieldBlobMapper().delete(blobExample);
+        reconcileDeletedRichTextFields(List.of(resourceId));
     }
 
     /**
@@ -602,6 +642,21 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
         LambdaQueryWrapper<V> blobWrapper = new LambdaQueryWrapper<>();
         blobWrapper.in(BaseResourceField::getResourceId, resourceIds);
         getResourceFieldBlobMapper().deleteByLambda(blobWrapper);
+        reconcileDeletedRichTextFields(resourceIds);
+    }
+
+    /**
+     * 统一处理编辑重建和资源删除。提交前读取最终字段值，再清理已失效的图片引用。
+     */
+    private void reconcileDeletedRichTextFields(List<String> resourceIds) {
+        String orgId = OrganizationContext.getOrganizationId();
+        for (String resourceId : resourceIds.stream().distinct().sorted().toList()) {
+            richTextImageService.afterFieldRowsDeleted(orgId, resourceId,
+                    () -> getResourceFieldBlob(List.of(resourceId)).stream()
+                            .filter(row -> row.getFieldValue() != null)
+                            .collect(Collectors.groupingBy(BaseResourceField::getFieldId,
+                                    Collectors.mapping(row -> row.getFieldValue().toString(), Collectors.toList()))));
+        }
     }
 
     /**
@@ -638,6 +693,10 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
                     customFieldResolver.validate(fieldConfig, fieldValue.getFieldValue());
                     // 将参数值转换成字符串入库
                     String strValue = customFieldResolver.convertToString(fieldConfig, fieldValue.getFieldValue());
+                    if (FieldType.RICH_TEXT.name().equals(fieldConfig.getType())) {
+                        strValue = RichTextDocument.withoutManagedImages(strValue);
+                        fieldValue.setFieldValue(RichTextDocument.read(strValue));
+                    }
                     for (String resourceId : resourceIds) {
                         if (fieldConfig.isBlob()) {
                             customerFieldBlobs.add(supplyNewResource(this::newResourceFieldBlob, resourceId,
@@ -669,7 +728,12 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
         // 校验参数值
         customFieldResolver.validate(field, request.getFieldValue());
         // 将参数值转换成字符串入库
-        String strValue = customFieldResolver.convertToString(field, request.getFieldValue());
+        String convertedValue = customFieldResolver.convertToString(field, request.getFieldValue());
+        boolean richText = FieldType.RICH_TEXT.name().equals(field.getType());
+        String strValue = richText ? RichTextDocument.withoutManagedImages(convertedValue) : convertedValue;
+        if (richText) {
+            request.setFieldValue(RichTextDocument.read(strValue));
+        }
         if (moduleField == null) {
             throw new GenericException(Translator.get("module.field.not_exist"));
         }
@@ -701,6 +765,9 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
             example.eq(BaseResourceField::getFieldId, request.getFieldId());
             example.in(BaseResourceField::getResourceId, request.getIds());
             getResourceFieldBlobMapper().deleteByLambda(example);
+            if (FieldType.RICH_TEXT.name().equals(moduleField.getType())) {
+                reconcileDeletedRichTextFields(request.getIds());
+            }
         } else {
             // 先删除
             LambdaQueryWrapper<T> example = new LambdaQueryWrapper<>();
@@ -780,6 +847,11 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
                     customFieldResolver.validate(base, fieldValue.getFieldValue());
                     // 将参数值转换成字符串入库
                     String strValue = customFieldResolver.convertToString(base, fieldValue.getFieldValue());
+                    if (FieldType.RICH_TEXT.name().equals(base.getType())) {
+                        strValue = richTextImageService.saveField(getFormKey(), orgId, resourceId, userId,
+                                base.getId(), StringUtils.defaultString(strValue));
+                        fieldValue.setFieldValue(RichTextDocument.read(strValue));
+                    }
                     if (base.isBlob()) {
                         V fieldBlob = newResourceFieldBlob();
                         fieldBlob.setId(resourceField.getId());

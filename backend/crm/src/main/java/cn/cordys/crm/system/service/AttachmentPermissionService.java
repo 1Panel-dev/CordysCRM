@@ -117,7 +117,7 @@ public class AttachmentPermissionService {
                 userId, orgId);
     }
 
-    private void checkBusinessPermission(String resourceId, String userId, String orgId) {
+    void checkBusinessPermission(String resourceId, String userId, String orgId) {
         for (ResourceAccessContextProvider provider : contextProviders) {
             if (provider.getAccessContext(resourceId, orgId) == null) {
                 continue;

@@ -15,6 +15,7 @@ import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.ModuleFormService;
+import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.mybatis.BaseMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,6 +61,7 @@ class ContractAttachmentSnapshotTest {
         snapshots = mock(BaseMapper.class);
         ReflectionTestUtils.setField(service, "contractFieldService", fields);
         ReflectionTestUtils.setField(service, "snapshotBaseMapper", snapshots);
+        ReflectionTestUtils.setField(service, "richTextImageService", mock(RichTextImageService.class));
     }
 
     @Test

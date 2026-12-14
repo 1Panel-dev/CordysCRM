@@ -52,6 +52,7 @@ import cn.cordys.crm.system.dto.request.UploadTransferRequest;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.notice.common.NoticeSendContext;
 import cn.cordys.crm.system.service.AttachmentService;
+import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
@@ -107,6 +108,8 @@ public class ApprovalActionService {
     private BaseMapper<ApprovalRecord> approvalRecordMapper;
     @Resource
     private AttachmentService attachmentService;
+    @Resource
+    private RichTextImageService richTextImageService;
     @Resource
     private BaseMapper<ApprovalInstanceAttachment> approvalInstanceAttachmentMapper;
     @Resource
@@ -307,6 +310,7 @@ public class ApprovalActionService {
         String currentSnapshotData = handler.getPreUpdateSnapshotData(resourceId, userId, orgId);
         // 回退成功后清理快照
         approvalResourceSnapshotMapper.deleteByPrimaryKey(snapshot.getId());
+        richTextImageService.removeSnapshot(orgId, snapshot.getId());
         attachmentService.cleanupSnapshotAttachments(snapshot, currentSnapshotData, orgId, userId);
     }
 

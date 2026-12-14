@@ -35,6 +35,7 @@ import cn.cordys.crm.product.dto.request.ProductPricePageRequest;
 import cn.cordys.crm.product.dto.response.ProductPriceGetResponse;
 import cn.cordys.crm.product.dto.response.ProductPriceResponse;
 import cn.cordys.crm.product.mapper.ExtProductPriceMapper;
+import cn.cordys.crm.system.constants.FieldType;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.constants.SheetKey;
 import cn.cordys.crm.system.dto.field.SerialNumberField;
@@ -50,6 +51,7 @@ import cn.cordys.crm.system.excel.listener.CustomFieldCheckEventListener;
 import cn.cordys.crm.system.excel.listener.CustomFieldImportEventListener;
 import cn.cordys.crm.system.excel.listener.CustomFieldMergeCellEventListener;
 import cn.cordys.crm.system.service.AttachmentService;
+import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.service.ModuleFieldExtService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
@@ -128,6 +130,8 @@ public class ProductPriceService {
     private BaseMapper<OpportunityQuotationFieldBlob> opportunityQuotationFieldBlobBaseMapper;
     @Resource
     private AttachmentService attachmentService;
+    @Resource
+    private RichTextImageService richTextImageService;
     @Resource
     private SqlSessionFactory sqlSessionFactory;
     @Resource
@@ -867,7 +871,14 @@ public class ProductPriceService {
                         blob.setId(IDGenerator.nextStr());
                         blob.setResourceId(targetId);
 
-                        if (attachmentFieldIds.contains(blob.getFieldId()) && blob.getFieldValue() != null) {
+                        BaseField config = fieldConfigMap.get(blob.getFieldId());
+                        if (config != null && FieldType.RICH_TEXT.name().equals(config.getType())
+                                && blob.getFieldValue() != null) {
+                            String copy = richTextImageService.copyField(currentOrg, currentUser, sourceId,
+                                    FormKey.PRICE.getKey(), blob.getFieldId(), blob.getFieldValue());
+                            blob.setFieldValue(richTextImageService.saveField(FormKey.PRICE.getKey(), currentOrg,
+                                    targetId, currentUser, blob.getFieldId(), copy));
+                        } else if (attachmentFieldIds.contains(blob.getFieldId()) && blob.getFieldValue() != null) {
                             List<String> attachmentIds = JSON.parseArray(
                                     blob.getFieldValue().toString(),
                                     String.class);

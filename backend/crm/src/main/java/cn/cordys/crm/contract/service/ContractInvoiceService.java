@@ -77,6 +77,7 @@ import cn.cordys.crm.system.service.DictService;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.ModuleFormService;
+import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
 import cn.cordys.excel.utils.EasyExcelExporter;
@@ -99,6 +100,7 @@ import org.mybatis.spring.SqlSessionUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
@@ -130,6 +132,10 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
     private ModuleFormService moduleFormService;
     @Resource
     private BaseMapper<ContractInvoiceSnapshot> snapshotBaseMapper;
+    @Resource
+    private RichTextImageService richTextImageService;
+    @Resource
+    private TransactionTemplate transactionTemplate;
     @Resource
     private ExtContractInvoiceMapper extContractInvoiceMapper;
     @Resource
@@ -260,6 +266,22 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
     /**
      * 保存合同快照
      */
+    private void syncBusinessSnapshot(String orgId, ContractInvoiceSnapshot snapshot) {
+        richTextImageService.syncBusinessSnapshot(orgId, snapshot.getInvoiceId(), snapshot.getId(),
+                snapshot.getInvoiceValue(), snapshot.getInvoiceProp());
+    }
+
+    private void deleteBusinessSnapshots(LambdaQueryWrapper<ContractInvoiceSnapshot> query) {
+        deleteBusinessSnapshots(query, OrganizationContext.getOrganizationId());
+    }
+
+    private void deleteBusinessSnapshots(LambdaQueryWrapper<ContractInvoiceSnapshot> query, String orgId) {
+        List<ContractInvoiceSnapshot> snapshots = snapshotBaseMapper.selectListByLambda(query);
+        snapshotBaseMapper.deleteByLambda(query);
+        snapshots.forEach(snapshot -> richTextImageService.removeBusinessSnapshot(orgId, snapshot.getId()));
+    }
+
+
     private void saveSnapshot(ContractInvoice invoice, ModuleFormConfigDTO moduleFormConfigDTO,
             ContractInvoiceGetResponse response) {
         ContractInvoiceSnapshot snapshot = new ContractInvoiceSnapshot();
@@ -268,6 +290,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         snapshot.setInvoiceProp(JSON.toJSONString(moduleFormConfigDTO));
         snapshot.setInvoiceValue(JSON.toJSONString(response));
         snapshotBaseMapper.insert(snapshot);
+        syncBusinessSnapshot(invoice.getOrganizationId(), snapshot);
     }
 
     /**
@@ -330,7 +353,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
                     }
                 }
             }
-            snapshotBaseMapper.deleteByLambda(delWrapper);
+            deleteBusinessSnapshots(delWrapper);
             //保存快照
             List<BaseModuleFieldValue> resolveFieldValues = moduleFormService.resolveSnapshotFields(moduleFields,
                     moduleFormConfigDTO, invoiceFieldService, invoice.getId());
@@ -387,7 +410,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         //删除快照
         LambdaQueryWrapper<ContractInvoiceSnapshot> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ContractInvoiceSnapshot::getInvoiceId, id);
-        snapshotBaseMapper.deleteByLambda(wrapper);
+        deleteBusinessSnapshots(wrapper);
         // 删完再重算, 此时被删的那条已经不在, 不会被统计进去。
         statisticFieldService.refreshAfterRelatedDelete(statisticScope);
 
@@ -869,6 +892,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
             ContractInvoiceGetResponse snapshotRes = get(contractInvoice, response.getModuleFields(), formConfig);
             snapshot.setInvoiceValue(JSON.toJSONString(snapshotRes));
             snapshotBaseMapper.update(snapshot);
+            syncBusinessSnapshot(OrganizationContext.getOrganizationId(), snapshot);
         }
         // 记录审批后置字段更新日志
         baseService.handleUpdateLogWithSubTable(originInvoice, contractInvoice, originFields,
@@ -1165,21 +1189,26 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
                         }
                     });
                     logService.batchAdd(logs);
-                    LambdaQueryWrapper<ContractInvoiceSnapshot> delWrapper = new LambdaQueryWrapper<>();
-                    delWrapper.in(ContractInvoiceSnapshot::getInvoiceId,
+                }
+                }
+                // 导入入口不持有事务，快照替换和图片引用更新应作为同一批次提交。
+                transactionTemplate.executeWithoutResult(status -> {
+                    if (importType == ImportType.UPDATE) {
+                        LambdaQueryWrapper<ContractInvoiceSnapshot> snapshotQuery = new LambdaQueryWrapper<>();
+                        snapshotQuery.in(ContractInvoiceSnapshot::getInvoiceId,
+                                invoices.stream().map(ContractInvoice::getId).toList());
+                        deleteBusinessSnapshots(snapshotQuery, currentOrg);
+                    }
+                    List<ContractInvoiceGetResponse> contractInvoiceGetResponses = batchGetSimpleByIds(
                             invoices.stream().map(ContractInvoice::getId).toList());
-                    snapshotBaseMapper.deleteByLambda(delWrapper);
-                }
-                }
-                List<ContractInvoiceGetResponse> contractInvoiceGetResponses = batchGetSimpleByIds(
-                        invoices.stream().map(ContractInvoice::getId).toList());
-                contractInvoiceGetResponses.forEach(response -> {
-                    // 保存表单配置快照
-                    List<BaseModuleFieldValue> resolveFieldValues = moduleFormService.resolveSnapshotFields(
-                            response.getModuleFields(), moduleFormConfigDTO, invoiceFieldService, response.getId());
-                    ContractInvoiceGetResponse contractInvoiceGetResponse = get(response, resolveFieldValues,
-                            moduleFormConfigDTO);
-                    saveSnapshot(response, saveModuleFormConfigDTO, contractInvoiceGetResponse);
+                    contractInvoiceGetResponses.forEach(response -> {
+                        // 保存表单配置快照
+                        List<BaseModuleFieldValue> resolveFieldValues = moduleFormService.resolveSnapshotFields(
+                                response.getModuleFields(), moduleFormConfigDTO, invoiceFieldService, response.getId());
+                        ContractInvoiceGetResponse contractInvoiceGetResponse = get(response, resolveFieldValues,
+                                moduleFormConfigDTO);
+                        saveSnapshot(response, saveModuleFormConfigDTO, contractInvoiceGetResponse);
+                    });
                 });
             };
             CustomFieldImportEventListener<ContractInvoice> eventListener = new CustomFieldImportEventListener<>(fields,

@@ -92,6 +92,7 @@ import cn.cordys.crm.system.notice.common.NoticeSendContext;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.ModuleFormService;
+import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.crm.system.service.StageAdvancedConfigService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
@@ -115,6 +116,7 @@ import org.mybatis.spring.SqlSessionUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.core.type.TypeReference;
 
@@ -148,6 +150,10 @@ public class OrderService implements ApprovalResourceHandler {
     private ModuleFormService moduleFormService;
     @Resource
     private BaseMapper<OrderSnapshot> snapshotBaseMapper;
+    @Resource
+    private RichTextImageService richTextImageService;
+    @Resource
+    private TransactionTemplate transactionTemplate;
     @Resource
     private ExtOrderMapper extOrderMapper;
     @Resource
@@ -252,6 +258,22 @@ public class OrderService implements ApprovalResourceHandler {
     /**
      * 保存订单快照
      */
+    private void syncBusinessSnapshot(String orgId, OrderSnapshot snapshot) {
+        richTextImageService.syncBusinessSnapshot(orgId, snapshot.getOrderId(), snapshot.getId(),
+                snapshot.getOrderValue(), snapshot.getOrderProp());
+    }
+
+    private void deleteBusinessSnapshots(LambdaQueryWrapper<OrderSnapshot> query) {
+        deleteBusinessSnapshots(query, OrganizationContext.getOrganizationId());
+    }
+
+    private void deleteBusinessSnapshots(LambdaQueryWrapper<OrderSnapshot> query, String orgId) {
+        List<OrderSnapshot> snapshots = snapshotBaseMapper.selectListByLambda(query);
+        snapshotBaseMapper.deleteByLambda(query);
+        snapshots.forEach(snapshot -> richTextImageService.removeBusinessSnapshot(orgId, snapshot.getId()));
+    }
+
+
     private void saveSnapshot(Order order, ModuleFormConfigDTO moduleFormConfigDTO, OrderGetResponse response) {
         //移除response中moduleFields 集合里 的 BaseModuleFieldValue 的 fieldId="products"的数据，避免快照数据过大
         if (CollectionUtils.isNotEmpty(response.getModuleFields())) {
@@ -267,6 +289,7 @@ public class OrderService implements ApprovalResourceHandler {
         snapshot.setOrderProp(JSON.toJSONString(moduleFormConfigDTO));
         snapshot.setOrderValue(JSON.toJSONString(response));
         snapshotBaseMapper.insert(snapshot);
+        syncBusinessSnapshot(order.getOrganizationId(), snapshot);
     }
 
     private OrderGetResponse get(Order order, List<BaseModuleFieldValue> orderFields,
@@ -464,7 +487,7 @@ public class OrderService implements ApprovalResourceHandler {
                     originFields.addAll(originModuleFields);
                 }
             }
-            snapshotBaseMapper.deleteByLambda(delWrapper);
+            deleteBusinessSnapshots(delWrapper);
             //保存快照
             List<BaseModuleFieldValue> resolveFieldValues = moduleFormService.resolveSnapshotFields(moduleFields,
                     moduleFormConfigDTO, orderFieldService, order.getId());
@@ -533,7 +556,7 @@ public class OrderService implements ApprovalResourceHandler {
         //删除快照
         LambdaQueryWrapper<OrderSnapshot> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(OrderSnapshot::getOrderId, id);
-        snapshotBaseMapper.deleteByLambda(wrapper);
+        deleteBusinessSnapshots(wrapper);
         // 删完再重算, 此时被删的那条已经不在, 不会被统计进去。
         statisticFieldService.refreshAfterRelatedDelete(statisticScope);
         // 添加日志上下文
@@ -592,7 +615,7 @@ public class OrderService implements ApprovalResourceHandler {
         approvalTodoService.deletePendingTasksByResourceIds(deleteIds);
         LambdaQueryWrapper<OrderSnapshot> wrapper = new LambdaQueryWrapper<>();
         wrapper.in(OrderSnapshot::getOrderId, deleteIds);
-        snapshotBaseMapper.deleteByLambda(wrapper);
+        deleteBusinessSnapshots(wrapper);
         // 删完再重算, 此时被删的那批已经不在, 不会被统计进去。
         statisticFieldService.refreshAfterRelatedDelete(statisticScope);
 
@@ -768,6 +791,7 @@ public class OrderService implements ApprovalResourceHandler {
             OrderGetResponse snapshotRes = get(order, response.getModuleFields(), formConfig);
             snapshot.setOrderValue(JSON.toJSONString(snapshotRes));
             snapshotBaseMapper.update(snapshot);
+            syncBusinessSnapshot(OrganizationContext.getOrganizationId(), snapshot);
         }
         // 记录审批后置字段更新日志
         baseService.handleUpdateLogWithSubTable(originOrder, order, originFields,
@@ -1046,6 +1070,7 @@ public class OrderService implements ApprovalResourceHandler {
             OrderGetResponse snapshotRes = get(newOrder, orderFields, orderFormConfig);
             snapshot.setOrderValue(JSON.toJSONString(snapshotRes));
             snapshotBaseMapper.update(snapshot);
+            syncBusinessSnapshot(OrganizationContext.getOrganizationId(), snapshot);
         }
     }
 
@@ -1110,7 +1135,7 @@ public class OrderService implements ApprovalResourceHandler {
 
         LambdaQueryWrapper<OrderSnapshot> delWrapper = new LambdaQueryWrapper<>();
         delWrapper.in(OrderSnapshot::getOrderId, permittedIds);
-        snapshotBaseMapper.deleteByLambda(delWrapper);
+        deleteBusinessSnapshots(delWrapper);
 
         List<Order> latestOrders = orderMapper.selectByIds(permittedIds);
         Map<String, Order> latestOrderMap = latestOrders.stream().collect(Collectors.toMap(Order::getId, item -> item));
@@ -1142,6 +1167,7 @@ public class OrderService implements ApprovalResourceHandler {
         }
         if (CollectionUtils.isNotEmpty(snapshots)) {
             snapshotBaseMapper.batchInsert(snapshots);
+            snapshots.forEach(snapshot -> syncBusinessSnapshot(orgId, snapshot));
         }
 
         // 消息通知: old 取改前实体与改前字段值, new 取改后实体与改后字段值
@@ -1572,19 +1598,25 @@ public class OrderService implements ApprovalResourceHandler {
                         }
                     });
                     logService.batchAdd(logs);
-                    LambdaQueryWrapper<OrderSnapshot> delWrapper = new LambdaQueryWrapper<>();
-                    delWrapper.in(OrderSnapshot::getOrderId, orders.stream().map(Order::getId).toList());
-                    snapshotBaseMapper.deleteByLambda(delWrapper);
                 }
                 }
-                List<OrderGetResponse> orderGetResponses = batchGetSimpleByIds(
-                        orders.stream().map(Order::getId).toList());
-                orderGetResponses.forEach(response -> {
-                    // 保存表单配置快照
-                    List<BaseModuleFieldValue> resolveFieldValues = moduleFormService.resolveSnapshotFields(
-                            response.getModuleFields(), moduleFormConfigDTO, orderFieldService, response.getId());
-                    OrderGetResponse orderGetResponse = get(response, resolveFieldValues, moduleFormConfigDTO);
-                    saveSnapshot(response, saveModuleFormConfigDTO, orderGetResponse);
+                // 导入入口不持有事务，快照替换和图片引用更新应作为同一批次提交。
+                transactionTemplate.executeWithoutResult(status -> {
+                    if (importType == ImportType.UPDATE) {
+                        LambdaQueryWrapper<OrderSnapshot> snapshotQuery = new LambdaQueryWrapper<>();
+                        snapshotQuery.in(OrderSnapshot::getOrderId,
+                                orders.stream().map(Order::getId).toList());
+                        deleteBusinessSnapshots(snapshotQuery, currentOrg);
+                    }
+                    List<OrderGetResponse> orderGetResponses = batchGetSimpleByIds(
+                            orders.stream().map(Order::getId).toList());
+                    orderGetResponses.forEach(response -> {
+                        // 保存表单配置快照
+                        List<BaseModuleFieldValue> resolveFieldValues = moduleFormService.resolveSnapshotFields(
+                                response.getModuleFields(), moduleFormConfigDTO, orderFieldService, response.getId());
+                        OrderGetResponse orderGetResponse = get(response, resolveFieldValues, moduleFormConfigDTO);
+                        saveSnapshot(response, saveModuleFormConfigDTO, orderGetResponse);
+                    });
                 });
             };
             CustomFieldImportEventListener<Order> eventListener = new CustomFieldImportEventListener<>(fields,
