@@ -57,9 +57,19 @@
             AND 0
         </if>
 
-        <if test="request.customerId != null and request.customerId != ''">
-            and c.customer_id = #{request.customerId}
-        </if>
+        <choose>
+            <when test="selectedIds != null">
+                and c.customer_id = #{request.customerId}
+                and c.organization_id = #{currentOrg}
+                and cpr.id in
+                <foreach collection="selectedIds" item="id" open="(" close=")" separator=",">
+                    #{id}
+                </foreach>
+            </when>
+            <when test="request.customerId != null and request.customerId != ''">
+                and c.customer_id = #{request.customerId}
+            </when>
+        </choose>
 
         <if test="request.keyword != null and request.keyword != ''">
             and cpr.name like concat('%', #{request.keyword},'%')
