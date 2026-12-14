@@ -900,7 +900,10 @@ class ResourcePermissionServiceTest {
             "customer, false", "customer, true",
             "clue, false", "clue, true",
             "opportunity, false", "opportunity, true",
-            "quotation, false", "quotation, true"
+            "quotation, false", "quotation, true",
+            "contract, false", "contract, true",
+            "invoice, false", "invoice, true",
+            "order, false", "order, true"
     })
     void changeLogAcceptsApprovalReadGrantWithoutRolePermission(String formType, boolean taskGrant) {
         ResourceAccessContextProvider provider = mock(ResourceAccessContextProvider.class);
@@ -941,6 +944,9 @@ class ResourcePermissionServiceTest {
         case FormKeyConstants.CLUE -> endpoint::cluePage;
         case FormKeyConstants.OPPORTUNITY -> endpoint::opportunityPage;
         case FormKeyConstants.QUOTATION -> endpoint::quotationPage;
+        case FormKeyConstants.CONTRACT -> endpoint::contractPage;
+        case FormKeyConstants.INVOICE -> endpoint::invoicePage;
+        case FormKeyConstants.ORDER -> endpoint::orderPage;
         default -> throw new IllegalArgumentException(formType);
         };
         BasePageRequest page = new BasePageRequest();
@@ -955,7 +961,7 @@ class ResourcePermissionServiceTest {
             assertEquals(history, query.apply(resourceId, page).getList());
             assertThrows(GenericException.class, () -> query.apply("other-id", page));
             if (!taskGrant) {
-                instance.setType(FormKeyConstants.ORDER);
+                instance.setType(FormKeyConstants.CONTACT);
                 assertThrows(GenericException.class, () -> query.apply(resourceId, page));
                 instance.setType(formType);
             }
