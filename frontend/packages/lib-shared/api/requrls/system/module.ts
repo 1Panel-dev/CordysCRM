@@ -71,6 +71,7 @@ export const GetFieldBusinessTitleListUrl = '/field/source/business-title';
 export const GetFieldRefDetailListUrl = '/field/source/ref-detail'; // 批量获取数据源字段详情
 export const GetFieldConfigUrl = '/field/source/config'; // 获取数据源表单配置
 
+export const UploadRichTextImageUrl = '/rich-text/image/upload';
 export const UploadTempFileUrl = '/pic/upload/temp'; // 上传临时图片
 export const PreviewPictureUrl = '/pic/preview'; // 预览图片
 export const DownloadPictureUrl = '/pic/download'; // 下载图片

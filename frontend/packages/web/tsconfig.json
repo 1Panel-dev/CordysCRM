@@ -8,6 +8,10 @@
   "compilerOptions": {
     "baseUrl": "./",
     "paths": {
+      // 当前模块解析方式不会读取 Vue 菜单子路径的 exports 类型映射。
+      "@tiptap/vue-3/menus": [
+        "./node_modules/@tiptap/vue-3/dist/menus/index.d.ts"
+      ],
       // 路径映射
       "@/*": [
         "./src/*"

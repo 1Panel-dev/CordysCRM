@@ -159,6 +159,9 @@
     if (type === FieldTypeEnum.TEXTAREA) {
       return CrmFormCreateComponents.basicComponents.textarea;
     }
+    if (type === FieldTypeEnum.RICH_TEXT) {
+      return CrmFormCreateComponents.advancedComponents.richText;
+    }
     if (type === FieldTypeEnum.INPUT_NUMBER) {
       return CrmFormCreateComponents.basicComponents.inputNumber;
     }

@@ -19,6 +19,7 @@ export interface Result<T = any> {
 
 // multipart/form-data: upload file
 export interface UploadFileParams {
+  formFields?: Record<string, string | undefined>;
   // Other parameters
   data?: Recordable;
   // File parameter interface field name

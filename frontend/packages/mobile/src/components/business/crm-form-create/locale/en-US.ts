@@ -1,4 +1,6 @@
 export default {
+  'formCreate.richText.previewImage': 'Preview image',
+  'formCreate.richText.required': 'Open this form on a computer to fill in {name}.',
   'formCreate.createTitle': 'Create {name}',
   'formCreate.editTitle': 'Update {name}',
   'formCreate.customer': 'Account',

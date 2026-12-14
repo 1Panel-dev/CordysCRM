@@ -523,6 +523,13 @@ export const basicFields: FormCreateField[] = [
   tagInputDefaultFieldConfig,
 ];
 
+const richTextDefaultFieldConfig: FormCreateField = {
+  ...textareaDefaultFieldConfig,
+  type: FieldTypeEnum.RICH_TEXT,
+  name: 'crmFormDesign.richText',
+  rules: [],
+};
+
 export const pictureDefaultFieldConfig: FormCreateField = {
   id: '',
   type: FieldTypeEnum.PICTURE,
@@ -772,6 +779,7 @@ export const statisticsDefaultFieldConfig: FormCreateField = {
 };
 
 export const advancedFields: FormCreateField[] = [
+  richTextDefaultFieldConfig,
   pictureDefaultFieldConfig,
   locationDefaultFieldConfig,
   phoneDefaultFieldConfig,
@@ -818,6 +826,7 @@ export const rules: FormCreateFieldRule[] = [
 export const showRulesMap: Partial<Record<FieldTypeEnum, FieldRuleEnum[]>> = {
   [FieldTypeEnum.INPUT]: [FieldRuleEnum.REQUIRED, FieldRuleEnum.UNIQUE],
   [FieldTypeEnum.TEXTAREA]: [FieldRuleEnum.REQUIRED],
+  [FieldTypeEnum.RICH_TEXT]: [FieldRuleEnum.REQUIRED],
   [FieldTypeEnum.INPUT_NUMBER]: [FieldRuleEnum.REQUIRED],
   [FieldTypeEnum.DATE_TIME]: [FieldRuleEnum.REQUIRED],
   [FieldTypeEnum.RADIO]: [FieldRuleEnum.REQUIRED],

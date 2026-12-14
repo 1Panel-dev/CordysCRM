@@ -50,6 +50,17 @@
           <div v-else>-</div>
         </div>
       </template>
+      <template #[FieldTypeEnum.RICH_TEXT]="{ item }">
+        <div class="field-line flex w-full items-start">
+          <div
+            class="mr-[16px] shrink-0 whitespace-nowrap text-[var(--text-n2)]"
+            :style="{ width: props.labelWidth || '120px' }"
+          >
+            {{ item.label }}
+          </div>
+          <RichText :value="item.value" :label="item.label" readonly />
+        </div>
+      </template>
       <!-- 链接字段 -->
       <template #[FieldTypeEnum.LINK]="{ item }">
         <div class="field-line flex w-full items-center">
@@ -294,6 +305,7 @@
   import CrmFileList from '@/components/business/crm-file-list/index.vue';
   import CrmDateTime from '@/components/business/crm-form-create/components/basic/dateTime.vue';
   import CrmFormCreateDivider from '@/components/business/crm-form-create/components/basic/divider.vue';
+  import RichText from '@/components/business/crm-form-create/components/richText/index.vue';
   import { clearCustomFormConfigCache } from '@/components/business/crm-form-create/config';
   import type { AttachmentInfo, FormCreateField } from '@/components/business/crm-form-create/types';
   import type { FormulaDataSourceMap } from '@/components/business/crm-formula/formula-runtime/types.js';
@@ -415,6 +427,7 @@
           item.fieldInfo &&
           [
             FieldTypeEnum.TEXTAREA,
+            FieldTypeEnum.RICH_TEXT,
             FieldTypeEnum.DIVIDER,
             FieldTypeEnum.ATTACHMENT,
             FieldTypeEnum.SUB_PRICE,

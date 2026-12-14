@@ -15,6 +15,7 @@ export default {
   'crmFormDesign.departmentSelectMultiple': '部门多选',
   'crmFormDesign.divider': '分割线',
   'crmFormDesign.picture': '图片',
+  'crmFormDesign.richText': '富文本',
   'crmFormDesign.location': '地址',
   'crmFormDesign.phone': '手机',
   'crmFormDesign.phone.area.china': '中国',

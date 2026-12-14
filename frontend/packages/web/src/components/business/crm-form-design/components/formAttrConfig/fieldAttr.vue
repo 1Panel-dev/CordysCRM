@@ -1003,7 +1003,7 @@
           ignore-rule
         />
         <CrmTextArea
-          v-else-if="fieldConfig.type === FieldTypeEnum.TEXTAREA"
+          v-else-if="[FieldTypeEnum.TEXTAREA, FieldTypeEnum.RICH_TEXT].includes(fieldConfig.type)"
           v-model:value="fieldConfig.defaultValue"
           :show-button="false"
           :min="0"

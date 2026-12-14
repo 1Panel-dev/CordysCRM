@@ -99,6 +99,9 @@ export class CordysAxios {
         formData.append(fileName, item.file, item.file.name);
       });
     }
+    Object.entries(params.formFields ?? {}).forEach(([key, value]) => {
+      if (value !== undefined) formData.append(key, value);
+    });
     if (params.request) {
       const requestData = JSON.stringify(params.request);
       formData.append('request', new Blob([requestData], { type: ContentTypeEnum.JSON }));

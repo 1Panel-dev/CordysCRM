@@ -25,6 +25,7 @@ import {
   parseModuleFieldValue,
   singleTypes,
 } from '@lib/shared/method/formCreate';
+import { createRichTextFromPlainText } from '@lib/shared/method/richText';
 import type { ModuleField } from '@lib/shared/models/common';
 import type { CollaborationType } from '@lib/shared/models/customer';
 import type { CustomFormDetail } from '@lib/shared/models/customForm';
@@ -96,6 +97,7 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
     viewSize: 'large',
   }); // 表单属性配置
   const formDetail = ref<Record<string, any>>({});
+  const formResetVersion = ref(0);
   const originFormDetail = ref<Record<string, any>>({});
   const moduleFormConfig = ref<FormDesignConfigDetailParams>();
   const customFormConfig = ref<CustomFormDetail>();
@@ -600,11 +602,11 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
         fieldInfo: item,
         tooltipPosition: 'top-end',
       });
-    } else if (item.type === FieldTypeEnum.TEXTAREA) {
+    } else if ([FieldTypeEnum.TEXTAREA, FieldTypeEnum.RICH_TEXT].includes(item.type)) {
       descriptions.value.push({
         label: item.name,
         value: parseFormDetailValue(item, form),
-        slotName: FieldTypeEnum.TEXTAREA,
+        slotName: item.type,
         fieldInfo: item,
         tooltipPosition: 'top-end',
       });
@@ -1435,6 +1437,9 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
   }
 
   function initFormCreateFieldDefaultValue(field: FormCreateField) {
+    if (field.type === FieldTypeEnum.RICH_TEXT && !field.resourceFieldId) {
+      return createRichTextFromPlainText(field.defaultValue);
+    }
     let defaultValue = field.defaultValue || '';
     if (field.resourceFieldId && field.defaultValue) {
       defaultValue = parseModuleFieldValue(
@@ -1536,6 +1541,8 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
   }
 
   function resetForm() {
+    // 让富文本在保存并继续时重新建立撤销历史，即使新旧字段值相同。
+    formResetVersion.value += 1;
     formDetail.value = {};
     fieldList.value.forEach((item) => {
       if (!item.resourceFieldId) {
@@ -1645,6 +1652,7 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
     unsaved,
     formConfig,
     formDetail,
+    formResetVersion,
     originFormDetail,
     formCreateTitle,
     collaborationType,

@@ -31,6 +31,11 @@ export default mergeConfig(
           changeOrigin: true,
           rewrite: (path: string) => path.replace(/^\/front/, ''),
         },
+        '/rich-text': {
+          target: process.env.VITE_DEV_DOMAIN,
+          changeOrigin: true,
+          rewrite: (path: string) => path.replace(/^\/front\/rich-text/, ''),
+        },
         '/pic': {
           target: process.env.VITE_DEV_DOMAIN,
           changeOrigin: true,

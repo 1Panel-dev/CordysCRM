@@ -58,6 +58,13 @@
 
   import { FieldRuleEnum, FieldTypeEnum, FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import {
+    formatFormulaResultValue,
+    getDisplayFieldText,
+    getFieldItemId,
+    specialBusinessKeyMap,
+  } from '@lib/shared/method/formCreate';
+  import { createRichTextFromPlainText } from '@lib/shared/method/richText';
 
   import CrmPageWrapper from '@/components/pure/crm-page-wrapper/index.vue';
   import ChangeDescriptionPopup from '@/components/business/crm-approval/changeDescriptionPopup.vue';
@@ -71,12 +78,6 @@
 
   import { rules } from '@cordys/web/src/components/business/crm-form-create/config';
   import { FormCreateField, FormCreateFieldRule } from '@cordys/web/src/components/business/crm-form-create/types';
-  import {
-    formatFormulaResultValue,
-    getDisplayFieldText,
-    getFieldItemId,
-    specialBusinessKeyMap,
-  } from '@lib/shared/method/formCreate';
   import { safeParseFormula } from '@cordys/web/src/components/business/crm-formula-editor/utils';
 
   const route = useRoute();
@@ -133,7 +134,8 @@
   const showChangeDescription = ref(false);
 
   function getItemComponent(item: FormCreateField) {
-    const type = item.type;
+    const { type } = item;
+    if (type === FieldTypeEnum.RICH_TEXT) return CrmFormCreateComponents.advancedComponents.richText;
     if (type === FieldTypeEnum.INPUT || item.resourceFieldId) {
       return CrmFormCreateComponents.basicComponents.singleText;
     }
@@ -472,6 +474,9 @@
       mobileFieldList.value.forEach((item) => {
         if (!isEdit.value && !formDetail.value[item.id]) {
           let defaultValue = item.defaultValue || '';
+          if (item.type === FieldTypeEnum.RICH_TEXT && !item.resourceFieldId) {
+            defaultValue = createRichTextFromPlainText(item.defaultValue);
+          }
           if ([FieldTypeEnum.DATE_TIME, FieldTypeEnum.INPUT_NUMBER].includes(item.type)) {
             defaultValue = Number(defaultValue) || null;
           }

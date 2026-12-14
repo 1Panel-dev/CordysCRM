@@ -34,6 +34,7 @@ export function getExportColumns(
         item.type !== 'selection' &&
         item.key !== 'crmTableOrder' &&
         item.filedType !== FieldTypeEnum.PICTURE &&
+        item.filedType !== FieldTypeEnum.RICH_TEXT &&
         (supportShowFields || !item.resourceFieldId) // 部分表单支持导出显示字段
     )
     .map((e) => {

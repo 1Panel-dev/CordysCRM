@@ -381,6 +381,7 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
       formDescriptionShowControlRulesSet(form);
       fieldList.value.forEach((item) => {
         if (item.show === false || !item.readable) return;
+        if (item.type === FieldTypeEnum.RICH_TEXT && item.mobile === false) return;
         const value = item.businessKey
           ? form[item.businessKey]
           : form.moduleFields?.find((mf) => mf.fieldId === item.id)?.fieldValue;
