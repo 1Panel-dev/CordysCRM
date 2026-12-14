@@ -36,9 +36,11 @@ public class CustomerAssociationPermissionService {
     public void checkCollaborationWritePermission(String customerId) {
         String orgId = OrganizationContext.getOrganizationId();
         Customer customer = StringUtils.isBlank(customerId) ? null : customerMapper.selectByPrimaryKey(customerId);
-        if (StringUtils.isBlank(orgId) || customer == null || !orgId.equals(customer.getOrganizationId())
-                || !canUpdate(customer, orgId)) {
+        if (StringUtils.isBlank(orgId) || customer == null || !orgId.equals(customer.getOrganizationId())) {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+        if (!canUpdate(customer, orgId)) {
+            throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
         }
     }
 
