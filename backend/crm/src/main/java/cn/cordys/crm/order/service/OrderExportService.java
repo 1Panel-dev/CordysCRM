@@ -1,6 +1,7 @@
 package cn.cordys.crm.order.service;
 
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.InternalUserView;
 import cn.cordys.common.dto.ExportDTO;
 import cn.cordys.common.dto.FieldExportMeta;
 import cn.cordys.common.dto.stage.StageConfigResponse;
@@ -8,6 +9,8 @@ import cn.cordys.common.service.BaseExportService;
 import cn.cordys.common.util.TimeUtils;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
+import cn.cordys.crm.customer.dto.request.CustomerOrderPageRequest;
+import cn.cordys.crm.order.dto.request.OrderExportSelectRequest;
 import cn.cordys.crm.order.dto.request.OrderPageRequest;
 import cn.cordys.crm.order.dto.response.OrderListResponse;
 import cn.cordys.crm.order.mapper.ExtOrderMapper;
@@ -74,7 +77,17 @@ public class OrderExportService extends BaseExportService {
         var deptDataPermission = exportParam.getDeptDataPermission();
         List<OrderListResponse> exportList;
         if (CollectionUtils.isNotEmpty(exportParam.getSelectIds())) {
-            exportList = extOrderMapper.getListByIds(exportParam.getSelectIds(), userId, orgId, deptDataPermission);
+            if (exportParam.getSelectRequest() instanceof OrderExportSelectRequest selected
+                    && selected.getCustomerId() != null) {
+                var request = new CustomerOrderPageRequest();
+                request.setCustomerId(selected.getCustomerId());
+                request.setViewId(InternalUserView.ALL.name());
+                exportList = extOrderMapper.list(request, orgId, userId, deptDataPermission, false,
+                        exportParam.getSelectIds());
+            } else {
+                exportList = extOrderMapper.getListByIds(exportParam.getSelectIds(), userId, orgId,
+                        deptDataPermission);
+            }
             List<OrderListResponse> orderListResponses = filterExportPermission(exportList, orgId);
             return Pair.of(orderListResponses, orderListResponses.size());
         } else {
