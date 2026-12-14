@@ -77,6 +77,9 @@ https://www.tapd.cn/1234567890/bugtrace/bugs/view?bug_id=1123456789001000123
 
 仅在用户明确要求 push 时执行。用户明确说"提交并 push"时先提交再 push；只说"提交"时不要 push。
 
+- 本仓库的常规推送目标为 `origin`（`git@github.com:1Panel-dev/CordysCRM.git`）。用户明确要求 push 后，核对 `git remote get-url --push origin` 与此地址一致，再按下面的分支规则直接推送，无需再次确认。其他远端须由用户指定。
+- 当前功能已有对应的远端 `pr@...` 分支时，确认该分支的远端提交是本地提交的祖先，直接用 refspec 快进更新原分支。已有 PR 的后续提交继续走原分支，即使本地相对基分支已有多个提交。只有首次推送这批改动时，才按下文选择 `pr` 或 `repr`。
+
 push 到远端的**分支名必须遵循固定模板**（用于触发 GitHub Actions 的自动建 PR / 自动 rebase）。本地分支保持 `feat/<slug>` / `fix/<slug>` 不变，用 refspec 映射成规范名。
 
 ### 远端分支命名规范
