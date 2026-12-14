@@ -296,7 +296,7 @@ export default {
   'system.personal.getCode': '获取验证码',
   'system.personal.retry': '重新获取',
   'system.personal.currentPassword': '当前密码',
-  'system.personal.changePasswordTip': '您正在使用初始密码。请修改密码后重新登录。',
+  'system.personal.changePasswordTip': '您正在使用初始密码，请修改密码后重新登录。',
   'system.personal.password': '新密码',
   'system.personal.confirmNewPassWord': '确认新密码',
   'system.personal.reInput.password': '请再次输入密码',
