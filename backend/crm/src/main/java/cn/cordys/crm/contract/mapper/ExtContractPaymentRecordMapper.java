@@ -28,9 +28,15 @@ public interface ExtContractPaymentRecordMapper extends StatisticSqlMapper {
      * @param deptDataPermission 数据权限
      * @return 回款记录列表
      */
+    default List<ContractPaymentRecordResponse> list(ContractPaymentRecordPageRequest request, String currentUser,
+            String currentOrg, DeptDataPermissionDTO deptDataPermission) {
+        return list(request, currentUser, currentOrg, deptDataPermission, null);
+    }
+
     List<ContractPaymentRecordResponse> list(@Param("request") ContractPaymentRecordPageRequest request,
             @Param("currentUser") String currentUser,
-            @Param("currentOrg") String currentOrg, @Param("dataPermission") DeptDataPermissionDTO deptDataPermission);
+            @Param("currentOrg") String currentOrg, @Param("dataPermission") DeptDataPermissionDTO deptDataPermission,
+            @Param("selectedIds") List<String> selectedIds);
 
     /**
      * 通过ID集合获取回款记录

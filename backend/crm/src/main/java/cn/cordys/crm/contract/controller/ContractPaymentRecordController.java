@@ -3,20 +3,23 @@ package cn.cordys.crm.contract.controller;
 import cn.cordys.aspectj.constants.LogModule;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.FormKeyConstants;
+import cn.cordys.common.constants.InternalUserView;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.ExportDTO;
-import cn.cordys.common.dto.ExportSelectRequest;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsBatchPermission;
 import cn.cordys.common.permission.CsPermission;
+import cn.cordys.common.permission.RelatedResourcePermissionService;
+import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.contract.domain.ContractPaymentRecord;
 import cn.cordys.crm.contract.dto.request.ContractPaymentRecordAddRequest;
 import cn.cordys.crm.contract.dto.request.ContractPaymentRecordExportRequest;
+import cn.cordys.crm.contract.dto.request.ContractPaymentRecordExportSelectRequest;
 import cn.cordys.crm.contract.dto.request.ContractPaymentRecordPageRequest;
 import cn.cordys.crm.contract.dto.request.ContractPaymentRecordStatisticRequest;
 import cn.cordys.crm.contract.dto.request.ContractPaymentRecordUpdateRequest;
@@ -64,6 +67,10 @@ public class ContractPaymentRecordController {
     private ModuleFormCacheService moduleFormCacheService;
     @Resource
     private DataScopeService dataScopeService;
+    @Resource
+    private ResourcePermissionService resourcePermissionService;
+    @Resource
+    private RelatedResourcePermissionService relatedResourcePermissionService;
     @Resource
     private ContractPaymentRecordService contractPaymentRecordService;
     @Resource
@@ -171,14 +178,32 @@ public class ContractPaymentRecordController {
 
     @PostMapping("/export-select")
     @Operation(summary = "导出选中回款记录")
-    @CsBatchPermission(value = PermissionConstants.CONTRACT_PAYMENT_RECORD_EXPORT, resourceId = "{#request.ids}", formType = FormKeyConstants.CONTRACT_PAYMENT_RECORD)
-    public String exportSelect(@Validated @RequestBody ExportSelectRequest request) {
-        DeptDataPermissionDTO deptDataPermission = dataScopeService.getDeptDataPermission(SessionUtils.getUserId(),
-                OrganizationContext.getOrganizationId(), PermissionConstants.CONTRACT_PAYMENT_RECORD_READ);
+    @CsPermission(PermissionConstants.CONTRACT_PAYMENT_RECORD_EXPORT)
+    public String exportSelect(@Validated @RequestBody ContractPaymentRecordExportSelectRequest request) {
+        String userId = SessionUtils.getUserId();
+        String orgId = OrganizationContext.getOrganizationId();
+        String customerId = request.getCustomerId();
+        String permission = PermissionConstants.CONTRACT_PAYMENT_RECORD_READ;
+        DeptDataPermissionDTO deptDataPermission;
+        if (customerId != null) {
+            resourcePermissionService.checkPermission(permission);
+            resourcePermissionService.checkResourcePermission(PermissionConstants.CUSTOMER_MANAGEMENT_READ, customerId,
+                    FormKeyConstants.CUSTOMER, userId, orgId);
+            var roleScope = dataScopeService.getDeptDataPermission(userId, orgId, InternalUserView.ALL.name(),
+                    permission);
+            var collaborationScope = relatedResourcePermissionService.getCustomerTabDataPermission(customerId,
+                    userId, orgId);
+            deptDataPermission = relatedResourcePermissionService.mergeCustomerTabDataPermission(roleScope,
+                    collaborationScope, orgId);
+        } else {
+            resourcePermissionService.checkBatchResourcePermission(PermissionConstants.CONTRACT_PAYMENT_RECORD_EXPORT,
+                    request.getIds(), FormKeyConstants.CONTRACT_PAYMENT_RECORD, userId, orgId);
+            deptDataPermission = dataScopeService.getDeptDataPermission(userId, orgId, permission);
+        }
         ExportDTO exportDTO = ExportDTO.builder().exportType(ExportConstants.ExportType.CONTRACT_PAYMENT_RECORD.name())
                 .fileName(request.getFileName()).headList(request.getHeadList())
                 .logModule(LogModule.CONTRACT_PAYMENT_RECORD).locale(LocaleContextHolder.getLocale())
-                .orgId(OrganizationContext.getOrganizationId()).userId(SessionUtils.getUserId())
+                .orgId(orgId).userId(userId)
                 .deptDataPermission(deptDataPermission).selectIds(request.getIds())
                 .selectRequest(request).formKey(FormKey.CONTRACT_PAYMENT_RECORD.getKey())
                 .build();
