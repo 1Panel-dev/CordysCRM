@@ -817,7 +817,12 @@
           },
         }),
     },
-    permission: ['OPPORTUNITY_MANAGEMENT:UPDATE', 'OPPORTUNITY_MANAGEMENT:DELETE', 'OPPORTUNITY_MANAGEMENT:TRANSFER'],
+    permission: [
+      'OPPORTUNITY_MANAGEMENT:UPDATE',
+      'OPPORTUNITY_MANAGEMENT:DELETE',
+      'OPPORTUNITY_MANAGEMENT:TRANSFER',
+      ...(props.isCustomerTab ? ['OPPORTUNITY_MANAGEMENT:EXPORT'] : []),
+    ],
     hiddenTotal: computed(() => !!props.hiddenTotal),
     readonly: props.readonly,
     opportunityStage: stageConfig.value?.stageConfigList || [],
