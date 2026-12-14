@@ -20,6 +20,7 @@ import cn.cordys.crm.system.dto.field.InputField;
 import cn.cordys.crm.system.dto.field.InputNumberField;
 import cn.cordys.crm.system.dto.field.PictureField;
 import cn.cordys.crm.system.dto.field.ProductSubField;
+import cn.cordys.crm.system.dto.field.RichTextField;
 import cn.cordys.crm.system.dto.field.TextAreaField;
 import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.field.base.RuleProp;
@@ -27,7 +28,9 @@ import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.request.UploadTransferRequest;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.service.AttachmentService;
+import cn.cordys.crm.system.mapper.ExtRichTextImageMapper;
 import cn.cordys.crm.system.service.ModuleFormService;
+import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.mybatis.BaseMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,6 +55,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -348,6 +352,46 @@ class BaseResourceFieldServiceTest {
         order.verify(fixture.attachments()).processTemp(transfer.capture());
         assertEquals(List.of(changeAttachment ? "new-file" : "old-file"), transfer.getValue().getTempFileIds());
         verify(fixture.blobs(), never()).batchInsert(any());
+    }
+
+    @Test
+    void snapshotAndBlobUseTheSameSanitizedRichText() {
+        RichTextField field = new RichTextField();
+        field.setType("RICH_TEXT");
+        field.setId("rich-text");
+        AttachmentFixture fixture = attachmentFixture(List.of(field));
+        DefaultUidGenerator generator = new DefaultUidGenerator();
+        ReflectionTestUtils.setField(generator, "workerIdAssigner", (WorkerIdAssigner) () -> 1L);
+        generator.init();
+        ApplicationContext context = (ApplicationContext) ReflectionTestUtils.getField(CommonBeanFactory.class, "context");
+        when(context.getBean(DefaultUidGenerator.class)).thenReturn(generator);
+        RichTextImageService images = new RichTextImageService();
+        ReflectionTestUtils.setField(images, "extRichTextImageMapper", mock(ExtRichTextImageMapper.class));
+        ReflectionTestUtils.setField(fixture.service(), "richTextImageService", images);
+        CustomFormData record = new CustomFormData();
+        record.setId("record-1");
+        Object clean = JSON.MAPPER.readTree("""
+                {"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"正文"}]}]}
+                """);
+        Object submittedDocument = JSON.parseObject("""
+                {"type":"doc","content":[
+                  {"type":"paragraph","content":[{"type":"text","text":"正文"}]},
+                  {"type":"image","attrs":{"src":"https://example.com/p.png"}}
+                ]}
+                """);
+        List<BaseModuleFieldValue> submitted = new ArrayList<>(
+                List.of(new BaseModuleFieldValue(field.getId(), submittedDocument)));
+
+        fixture.service().saveModuleField(record, "org-1", "user-1", submitted, false);
+
+        verify(fixture.blobs()).batchInsert(argThat(rows ->
+                rows.size() == 1 && clean.equals(JSON.MAPPER.readTree(rows.getFirst().getFieldValue().toString()))));
+        assertEquals(clean, submitted.getFirst().getFieldValue());
+        ModuleFormConfigDTO config = new ModuleFormConfigDTO();
+        config.setFields(new ArrayList<>(List.of(field)));
+        List<BaseModuleFieldValue> snapshot = new ModuleFormService().resolveSnapshotFields(submitted, config,
+                fixture.service(), record.getId());
+        assertEquals(clean, snapshot.getFirst().getFieldValue());
     }
 
     private AttachmentField attachmentField(String id) {

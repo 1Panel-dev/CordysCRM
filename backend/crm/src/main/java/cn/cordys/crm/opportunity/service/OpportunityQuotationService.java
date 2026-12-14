@@ -71,6 +71,7 @@ import cn.cordys.crm.system.service.DictService;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.ModuleFormService;
+import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
 import cn.cordys.mybatis.BaseMapper;
@@ -135,6 +136,8 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
     private BaseMapper<OpportunityQuotation> opportunityQuotationMapper;
     @Resource
     private BaseMapper<OpportunityQuotationSnapshot> snapshotBaseMapper;
+    @Resource
+    private RichTextImageService richTextImageService;
     @Resource
     private BaseMapper<ContractField> contractFieldMapper;
     @Resource
@@ -222,6 +225,19 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
      * @param moduleFormConfigDTO  报价单表单配置
      * @param response             报价单详情响应类
      */
+    private void syncBusinessSnapshot(String orgId, OpportunityQuotationSnapshot snapshot) {
+        richTextImageService.syncBusinessSnapshot(orgId, snapshot.getQuotationId(), snapshot.getId(),
+                snapshot.getQuotationValue(), snapshot.getQuotationProp());
+    }
+
+    private void deleteBusinessSnapshots(LambdaQueryWrapper<OpportunityQuotationSnapshot> query) {
+        List<OpportunityQuotationSnapshot> snapshots = snapshotBaseMapper.selectListByLambda(query);
+        snapshotBaseMapper.deleteByLambda(query);
+        String orgId = OrganizationContext.getOrganizationId();
+        snapshots.forEach(snapshot -> richTextImageService.removeBusinessSnapshot(orgId, snapshot.getId()));
+    }
+
+
     private void saveSnapshot(OpportunityQuotation opportunityQuotation, ModuleFormConfigDTO moduleFormConfigDTO,
             OpportunityQuotationGetResponse response) {
         OpportunityQuotationSnapshot snapshot = new OpportunityQuotationSnapshot();
@@ -235,6 +251,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
         snapshot.setQuotationProp(JSON.toJSONString(moduleFormConfigDTO));
         snapshot.setQuotationValue(JSON.toJSONString(response));
         snapshotBaseMapper.insert(snapshot);
+        syncBusinessSnapshot(opportunityQuotation.getOrganizationId(), snapshot);
     }
 
     /**
@@ -551,6 +568,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
             }
             first.setQuotationValue(JSON.toJSONString(response));
             snapshotBaseMapper.update(first);
+            syncBusinessSnapshot(OrganizationContext.getOrganizationId(), first);
         }
     }
 
@@ -670,6 +688,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
                     response.getModuleFields(), formConfig);
             snapshot.setQuotationValue(JSON.toJSONString(snapshotRes));
             snapshotBaseMapper.update(snapshot);
+            syncBusinessSnapshot(OrganizationContext.getOrganizationId(), snapshot);
         }
         // 记录审批后置字段更新日志
         baseService.handleUpdateLogWithSubTable(originQuotation, quotation, originFields,
@@ -782,7 +801,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
         //删除快照
         LambdaQueryWrapper<OpportunityQuotationSnapshot> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(OpportunityQuotationSnapshot::getQuotationId, id);
-        snapshotBaseMapper.deleteByLambda(wrapper);
+        deleteBusinessSnapshots(wrapper);
 
         //记录日志
         saveSateChangeLog(organizationId, null, userId, LogType.DELETE, opportunityQuotation);
@@ -925,7 +944,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
                 originFields.addAll(moduleFields1);
             }
         }
-        snapshotBaseMapper.deleteByLambda(delWrapper);
+        deleteBusinessSnapshots(delWrapper);
         //保存快照
         List<BaseModuleFieldValue> resolveFieldValues = moduleFormService.resolveSnapshotFields(moduleFields,
                 moduleFormConfigDTO, opportunityQuotationFieldService, opportunityQuotation.getId());
@@ -1156,7 +1175,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
 
         LambdaQueryWrapper<OpportunityQuotationSnapshot> delWrapper = new LambdaQueryWrapper<>();
         delWrapper.in(OpportunityQuotationSnapshot::getQuotationId, permittedIds);
-        snapshotBaseMapper.deleteByLambda(delWrapper);
+        deleteBusinessSnapshots(delWrapper);
 
         List<OpportunityQuotation> latestQuotations = opportunityQuotationMapper.selectByIds(permittedIds);
         Map<String, OpportunityQuotation> latestQuotationMap = latestQuotations.stream()
@@ -1194,6 +1213,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
         }
         if (CollectionUtils.isNotEmpty(snapshots)) {
             snapshotBaseMapper.batchInsert(snapshots);
+            snapshots.forEach(snapshot -> syncBusinessSnapshot(organizationId, snapshot));
         }
 
         // 消息通知: old 取改前实体与改前字段值, new 取改后实体与改后字段值, 供动作/字段两类触发判断

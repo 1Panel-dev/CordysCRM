@@ -2,12 +2,14 @@ package cn.cordys.crm.approval.service;
 
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.uid.IDGenerator;
+import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.approval.constants.ApprovalStatus;
 import cn.cordys.crm.approval.domain.ApprovalResourceSnapshot;
 import cn.cordys.crm.approval.handler.ApprovalResourceHandler;
 import cn.cordys.crm.approval.mapper.ExtApprovalInstanceMapper;
 import cn.cordys.crm.approval.mapper.ExtApprovalResourceSnapshotMapper;
 import cn.cordys.crm.system.service.AttachmentService;
+import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.mybatis.BaseMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +42,7 @@ class ApprovalSnapshotAttachmentLifecycleTest {
     private ExtApprovalResourceSnapshotMapper snapshotQueries;
     private BaseMapper<ApprovalResourceSnapshot> snapshotMapper;
     private AttachmentService attachments;
+    private RichTextImageService richTextImages;
     private ApprovalResourceSnapshot snapshot;
 
     @BeforeEach
@@ -52,6 +55,9 @@ class ApprovalSnapshotAttachmentLifecycleTest {
         snapshotQueries = mock(ExtApprovalResourceSnapshotMapper.class);
         snapshotMapper = mock(BaseMapper.class);
         attachments = mock(AttachmentService.class);
+        richTextImages = mock(RichTextImageService.class);
+        ReflectionTestUtils.setField(resourceService, "richTextImageService", richTextImages);
+        ReflectionTestUtils.setField(actionService, "richTextImageService", richTextImages);
         ReflectionTestUtils.setField(resourceService, "extApprovalResourceSnapshotMapper", snapshotQueries);
         ReflectionTestUtils.setField(resourceService, "approvalResourceSnapshotMapper", snapshotMapper);
         ReflectionTestUtils.setField(resourceService, "attachmentService", attachments);
@@ -84,9 +90,13 @@ class ApprovalSnapshotAttachmentLifecycleTest {
         }
 
         ArgumentCaptor<ApprovalResourceSnapshot> saved = ArgumentCaptor.forClass(ApprovalResourceSnapshot.class);
-        InOrder order = inOrder(snapshotQueries, snapshotMapper);
+        InOrder order = inOrder(snapshotQueries, snapshotMapper, richTextImages);
         order.verify(snapshotQueries).deleteByResourceId("contract-1");
         order.verify(snapshotMapper).insert(saved.capture());
+        order.verify(richTextImages).copySnapshotReferences(
+                OrganizationContext.getOrganizationId(), "contract-1", "snapshot-new", replacement);
+        order.verify(richTextImages).removeSnapshot(
+                OrganizationContext.getOrganizationId(), "snapshot-old");
         verifyNoInteractions(attachments);
         assertEquals("snapshot-new", saved.getValue().getId());
         assertEquals(replacement, saved.getValue().getSnapshotData());

@@ -61,6 +61,7 @@ import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.field.base.SubField;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.service.AttachmentService;
+import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.mybatis.BaseMapper;
@@ -126,6 +127,8 @@ public class ApprovalResourceService {
     private BaseMapper<ApprovalResourceSnapshot> approvalResourceSnapshotMapper;
     @Resource
     private AttachmentService attachmentService;
+    @Resource
+    private RichTextImageService richTextImageService;
     @Resource
     private ApprovalFlowService approvalFlowService;
     @Resource
@@ -516,6 +519,7 @@ public class ApprovalResourceService {
             return;
         }
         // 快照保存失败必须中止编辑，避免审批结束时无法恢复原数据。
+        ApprovalResourceSnapshot previous = extApprovalResourceSnapshotMapper.selectByResourceId(resourceId);
         extApprovalResourceSnapshotMapper.deleteByResourceId(resourceId);
         ApprovalResourceSnapshot snapshot = new ApprovalResourceSnapshot();
         snapshot.setId(IDGenerator.nextStr());
@@ -528,6 +532,12 @@ public class ApprovalResourceService {
         snapshot.setUpdateTime(System.currentTimeMillis());
         snapshot.setUpdateUser(userId);
         approvalResourceSnapshotMapper.insert(snapshot);
+        String orgId = OrganizationContext.getOrganizationId();
+        // 先登记新快照引用，再释放旧快照引用，避免仍在快照中的图片进入回收队列。
+        richTextImageService.copySnapshotReferences(orgId, resourceId, snapshot.getId(), snapshotData);
+        if (previous != null) {
+            richTextImageService.removeSnapshot(orgId, previous.getId());
+        }
     }
 
     /**
@@ -544,6 +554,7 @@ public class ApprovalResourceService {
         }
         String currentSnapshotData = handler.getPreUpdateSnapshotData(resourceId, userId, orgId);
         approvalResourceSnapshotMapper.deleteByPrimaryKey(snapshot.getId());
+        richTextImageService.removeSnapshot(orgId, snapshot.getId());
         attachmentService.cleanupSnapshotAttachments(snapshot, currentSnapshotData, orgId, userId);
     }
 

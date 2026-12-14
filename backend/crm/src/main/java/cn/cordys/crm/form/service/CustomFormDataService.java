@@ -761,6 +761,18 @@ public class CustomFormDataService implements ApprovalResourceHandler {
         }
     }
 
+    public void checkRichTextUploadPermission(String formId, String resourceId, String userId, String orgId) {
+        if (resourceId == null) {
+            checkCreatePermission(getManageDataScope(formId, userId, orgId));
+            return;
+        }
+        CustomFormData data = customFormDataMapper.selectByPrimaryKey(resourceId);
+        if (data == null || !Objects.equals(formId, data.getCustomFormId())) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+        checkWritePermission(userId, orgId, data);
+    }
+
     private void checkWritePermission(String userId, String orgId, CustomFormData originData) {
         checkCurrentOrganization(originData, orgId);
 

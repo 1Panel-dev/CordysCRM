@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.cordys.crm.system.mapper.ExtRichTextImageMapper">
+    <resultMap id="image" type="cn.cordys.crm.system.mapper.ExtRichTextImageMapper$Image">
+        <constructor>
+            <idArg column="id" javaType="java.lang.String"/>
+            <arg column="organization_id" javaType="java.lang.String"/>
+            <arg column="form_id" javaType="java.lang.String"/>
+            <arg column="upload_field_id" javaType="java.lang.String"/>
+            <arg column="upload_user" javaType="java.lang.String"/>
+            <arg column="resource_id" javaType="java.lang.String"/>
+            <arg column="mime" javaType="java.lang.String"/>
+            <arg column="file_size" javaType="_long"/>
+            <arg column="status" javaType="cn.cordys.crm.system.constants.RichTextImageStatus"/>
+            <arg column="expires_at" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="reference" type="cn.cordys.crm.system.mapper.ExtRichTextImageMapper$Reference">
+        <constructor>
+            <idArg column="image_id" javaType="java.lang.String"/>
+            <arg column="organization_id" javaType="java.lang.String"/>
+            <arg column="form_id" javaType="java.lang.String"/>
+            <arg column="resource_id" javaType="java.lang.String"/>
+            <arg column="source_type" javaType="cn.cordys.crm.system.constants.RichTextImageSource"/>
+            <arg column="source_id" javaType="java.lang.String"/>
+            <arg column="field_id" javaType="java.lang.String"/>
+            <arg column="snapshot_readable" javaType="_boolean"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="cleanupCandidate" type="cn.cordys.crm.system.mapper.ExtRichTextImageMapper$CleanupCandidate">
+        <constructor>
+            <idArg column="image_id" javaType="java.lang.String"/>
+            <arg column="scheduled_at" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="imageColumns">
+        select id, organization_id, form_id, upload_field_id, upload_user, resource_id, mime, file_size, status,
+               coalesce(expires_at, 0) as expires_at
+        from rich_text_image
+    </sql>
+
+    <sql id="referenceColumns">
+        select image_id, organization_id, form_id, resource_id, source_type, source_id, field_id, snapshot_readable
+        from rich_text_image_ref
+    </sql>
+
+    <insert id="insertImage">
+        insert into rich_text_image
+        (id, organization_id, form_id, upload_field_id, upload_user, resource_id, mime, file_size, status, expires_at)
+        values (#{id}, #{organizationId}, #{formId}, #{fieldId}, #{userId}, #{resourceId}, #{mime}, #{size},
+                #{status}, #{expiresAt})
+    </insert>
+
+    <update id="finishUpload">
+        update rich_text_image set status = #{temporary}, expires_at = #{expiresAt}
+        where id = #{id} and status = #{uploading} and expires_at > #{now}
+    </update>
+
+    <select id="find" useCache="false" flushCache="true" resultMap="image">
+        <include refid="imageColumns"/>
+        where id = #{id}
+        <if test="lock">for update</if>
+    </select>
+
+    <update id="bind">
+        update rich_text_image set status = #{status}, resource_id = #{resourceId}, expires_at = null
+        where id = #{imageId}
+    </update>
+
+    <select id="referenceSource" resultMap="reference">
+        <include refid="referenceColumns"/>
+        where organization_id = #{orgId} and source_type = #{type} and source_id = #{sourceId}
+    </select>
+
+    <select id="referenceField" resultMap="reference">
+        <include refid="referenceColumns"/>
+        where organization_id = #{orgId} and form_id = #{formId} and field_id = #{fieldId}
+          and source_type = #{type}
+    </select>
+
+    <select id="lockRichTextField" useCache="false" flushCache="true" resultType="java.lang.String">
+        select id from sys_module_field
+        where id = #{fieldId} and form_id = #{formId} and type = #{type} for share
+    </select>
+
+    <!-- 自定义表单共用数据表，清理批次同时限定组织和表单。表名取自内置映射。 -->
+    <select id="lockFieldValueIds" useCache="false" flushCache="true" resultType="java.lang.String">
+        select blob.id from `${resourceTable}_field_blob` blob
+        join `${resourceTable}` resource on resource.id = blob.resource_id
+        where blob.field_id = #{fieldId} and resource.organization_id = #{orgId}
+        <if test="customFormId != null">and resource.custom_form_id = #{customFormId}</if>
+        order by blob.id limit 500 for update
+    </select>
+
+    <delete id="deleteFieldValues">
+        delete from `${resourceTable}_field_blob` where id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+    <select id="referenceImage" resultMap="reference">
+        <include refid="referenceColumns"/>
+        where image_id = #{imageId}
+    </select>
+
+    <!-- 持有图片行锁后做当前读，以已提交引用判断是否可以回收。 -->
+    <select id="lockReferencedImageId" useCache="false" flushCache="true" resultType="java.lang.String">
+        select image_id from rich_text_image_ref where image_id = #{imageId} limit 1 for share
+    </select>
+
+    <insert id="addReference">
+        insert into rich_text_image_ref
+        (image_id, organization_id, form_id, resource_id, source_type, source_id, field_id, snapshot_readable)
+        values (#{imageId}, #{organizationId}, #{formId}, #{resourceId}, #{sourceType}, #{sourceId}, #{fieldId},
+                #{snapshotReadable})
+        on duplicate key update snapshot_readable = #{snapshotReadable}
+    </insert>
+
+    <delete id="removeReference">
+        delete from rich_text_image_ref
+        where organization_id = #{organizationId} and form_id = #{formId} and source_type = #{sourceType}
+          and source_id = #{sourceId} and field_id = #{fieldId} and image_id = #{imageId}
+    </delete>
+
+    <update id="markPendingDelete">
+        update rich_text_image set status = #{status}, expires_at = null where id = #{imageId}
+    </update>
+
+    <insert id="insertCleanupTask">
+        insert into rich_text_image_cleanup (image_id, next_run_at)
+        values (#{imageId}, #{now}) on duplicate key update image_id = image_id
+    </insert>
+
+    <!-- 每次限定一个状态，按过期时间和 InnoDB 二级索引附带的主键继续扫描。 -->
+    <select id="expired" resultMap="cleanupCandidate">
+        select id as image_id, expires_at as scheduled_at
+        from rich_text_image
+        where status = #{status} and expires_at &lt;= #{now}
+        <if test="after != null">
+            and (expires_at &gt; #{after.scheduledAt}
+                 or (expires_at = #{after.scheduledAt} and id &gt; #{after.imageId}))
+        </if>
+        order by expires_at, id limit 100
+    </select>
+
+    <!-- 同一时间可能有多条任务，使用图片 ID 区分分页边界。 -->
+    <select id="due" resultMap="cleanupCandidate">
+        select image_id, next_run_at as scheduled_at
+        from rich_text_image_cleanup
+        where next_run_at &lt;= #{now}
+        <if test="after != null">
+            and (next_run_at &gt; #{after.scheduledAt}
+                 or (next_run_at = #{after.scheduledAt} and image_id &gt; #{after.imageId}))
+        </if>
+        order by next_run_at, image_id limit 100
+    </select>
+
+    <select id="lockTask" useCache="false" flushCache="true" resultType="java.lang.Integer">
+        select attempts from rich_text_image_cleanup
+        where image_id = #{id} and next_run_at &lt;= #{now} for update
+    </select>
+
+    <update id="retry">
+        update rich_text_image_cleanup set attempts = #{attempts}, next_run_at = #{nextRun} where image_id = #{id}
+    </update>
+
+    <delete id="deleteCleanupTask">
+        delete from rich_text_image_cleanup where image_id = #{id}
+    </delete>
+
+    <delete id="deletePendingImage">
+        delete from rich_text_image where id = #{id} and status = #{status}
+    </delete>
+</mapper>

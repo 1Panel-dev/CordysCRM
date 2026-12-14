@@ -103,6 +103,7 @@ import cn.cordys.crm.opportunity.service.OpportunityService;
 import cn.cordys.crm.product.mapper.ExtProductMapper;
 import cn.cordys.crm.product.service.ProductService;
 import cn.cordys.crm.system.constants.DictModule;
+import cn.cordys.crm.system.constants.FieldType;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.constants.message.TemplateEnum;
@@ -131,6 +132,7 @@ import cn.cordys.crm.system.service.DictService;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.ModuleFormService;
+import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
 import cn.cordys.excel.utils.EasyExcelExporter;
@@ -139,6 +141,7 @@ import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import cn.idev.excel.FastExcelFactory;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
+import cn.cordys.security.SessionUtils;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -162,6 +165,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -210,6 +214,8 @@ public class ClueService implements ApprovalResourceHandler {
     private ModuleFormCacheService moduleFormCacheService;
     @Resource
     private ModuleFormService moduleFormService;
+    @Resource
+    private RichTextImageService richTextImageService;
     @Resource
     private CommonNoticeSendService commonNoticeSendService;
     @Resource
@@ -1370,6 +1376,8 @@ public class ClueService implements ApprovalResourceHandler {
      * @param opportunityId 商机ID
      */
     public void batchCopyCluePlanAndRecord(String clueId, String customerId, String opportunityId, String contactId) {
+        String orgId = OrganizationContext.getOrganizationId();
+        String userId = SessionUtils.getUserId();
         // 记录
         LambdaQueryWrapper<FollowUpRecord> recordLambdaQueryWrapper = new LambdaQueryWrapper<>();
         recordLambdaQueryWrapper.eq(FollowUpRecord::getClueId, clueId).eq(FollowUpRecord::getType,
@@ -1385,6 +1393,9 @@ public class ClueService implements ApprovalResourceHandler {
             fieldBlobLambdaQueryWrapper.in(FollowUpRecordFieldBlob::getResourceId, ids);
             List<FollowUpRecordFieldBlob> followUpRecordFieldBlobs = followUpRecordFieldBlobMapper
                     .selectListByLambda(fieldBlobLambdaQueryWrapper);
+            Set<String> richTextFields = moduleFormService.getAllFields(FormKey.FOLLOW_RECORD.getKey(), orgId)
+                    .stream().filter(field -> FieldType.RICH_TEXT.name().equals(field.getType()))
+                    .map(BaseField::getId).collect(Collectors.toSet());
             followUpRecords.forEach(record -> {
                 String recordId = IDGenerator.nextStr();
                 followUpRecordFields.stream()
@@ -1396,6 +1407,13 @@ public class ClueService implements ApprovalResourceHandler {
                 followUpRecordFieldBlobs.stream()
                         .filter(recordFieldBlob -> Strings.CS.equals(recordFieldBlob.getResourceId(), record.getId()))
                         .forEach(fieldBlob -> {
+                            if (richTextFields.contains(fieldBlob.getFieldId())
+                                    && fieldBlob.getFieldValue() != null) {
+                                String copy = richTextImageService.copyField(orgId, userId, record.getId(),
+                                        FormKey.FOLLOW_RECORD.getKey(), fieldBlob.getFieldId(), fieldBlob.getFieldValue());
+                                fieldBlob.setFieldValue(richTextImageService.saveField(FormKey.FOLLOW_RECORD.getKey(),
+                                        orgId, recordId, userId, fieldBlob.getFieldId(), copy));
+                            }
                             fieldBlob.setId(IDGenerator.nextStr());
                             fieldBlob.setResourceId(recordId);
                         });
@@ -1426,6 +1444,9 @@ public class ClueService implements ApprovalResourceHandler {
             fieldBlobLambdaQueryWrapper.in(FollowUpPlanFieldBlob::getResourceId, ids);
             List<FollowUpPlanFieldBlob> followUpPlanFieldBlobs = followUpPlanFieldBlobMapper
                     .selectListByLambda(fieldBlobLambdaQueryWrapper);
+            Set<String> richTextFields = moduleFormService.getAllFields(FormKey.FOLLOW_PLAN.getKey(), orgId)
+                    .stream().filter(field -> FieldType.RICH_TEXT.name().equals(field.getType()))
+                    .map(BaseField::getId).collect(Collectors.toSet());
             followUpPlans.forEach(plan -> {
                 String planId = IDGenerator.nextStr();
                 followUpPlanFields.stream()
@@ -1437,6 +1458,13 @@ public class ClueService implements ApprovalResourceHandler {
                 followUpPlanFieldBlobs.stream()
                         .filter(planFieldBlob -> Strings.CS.equals(planFieldBlob.getResourceId(), plan.getId()))
                         .forEach(fieldBlob -> {
+                            if (richTextFields.contains(fieldBlob.getFieldId())
+                                    && fieldBlob.getFieldValue() != null) {
+                                String copy = richTextImageService.copyField(orgId, userId, plan.getId(),
+                                        FormKey.FOLLOW_PLAN.getKey(), fieldBlob.getFieldId(), fieldBlob.getFieldValue());
+                                fieldBlob.setFieldValue(richTextImageService.saveField(FormKey.FOLLOW_PLAN.getKey(),
+                                        orgId, planId, userId, fieldBlob.getFieldId(), copy));
+                            }
                             fieldBlob.setId(IDGenerator.nextStr());
                             fieldBlob.setResourceId(planId);
                         });
@@ -1513,6 +1541,8 @@ public class ClueService implements ApprovalResourceHandler {
         addRequest.setOwner(customerLinkFillDTO.getEntity() == null
                 || StringUtils.isEmpty(customerLinkFillDTO.getEntity().getOwner()) ? clue.getOwner()
                 : customerLinkFillDTO.getEntity().getOwner());
+        richTextImageService.copyFieldValues(orgId, currentUser, clue.getId(), FormKey.CUSTOMER.getKey(),
+                customerFormConfig.getFields(), customerLinkFillDTO.getFields());
         addRequest.setModuleFields(customerLinkFillDTO.getFields());
         addRequest.setFollower(clue.getFollower());
         addRequest.setFollowTime(clue.getFollowTime());
@@ -1558,6 +1588,8 @@ public class ClueService implements ApprovalResourceHandler {
         if (StringUtils.isEmpty(addRequest.getContactId())) {
             addRequest.setContactId(contactId);
         }
+        richTextImageService.copyFieldValues(orgId, currentUser, clue.getId(), FormKey.OPPORTUNITY.getKey(),
+                opportunityFormConfig.getFields(), opportunityLinkFillDTO.getFields());
         addRequest.setModuleFields(opportunityLinkFillDTO.getFields());
         addRequest.setFollower(clue.getFollower());
         addRequest.setFollowTime(clue.getFollowTime());

@@ -98,6 +98,7 @@ import cn.cordys.crm.system.service.DictService;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.ModuleFormService;
+import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.crm.system.service.StageAdvancedConfigService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
@@ -124,6 +125,7 @@ import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.core.type.TypeReference;
 
@@ -158,6 +160,10 @@ public class ContractService implements ApprovalResourceHandler {
     private ModuleFormService moduleFormService;
     @Resource
     private BaseMapper<ContractSnapshot> snapshotBaseMapper;
+    @Resource
+    private RichTextImageService richTextImageService;
+    @Resource
+    private TransactionTemplate transactionTemplate;
     @Resource
     private ExtContractMapper extContractMapper;
     @Resource
@@ -276,6 +282,22 @@ public class ContractService implements ApprovalResourceHandler {
     /**
      * 保存合同快照
      */
+    private void syncBusinessSnapshot(String orgId, ContractSnapshot snapshot) {
+        richTextImageService.syncBusinessSnapshot(orgId, snapshot.getContractId(), snapshot.getId(),
+                snapshot.getContractValue(), snapshot.getContractProp());
+    }
+
+    private void deleteBusinessSnapshots(LambdaQueryWrapper<ContractSnapshot> query) {
+        deleteBusinessSnapshots(query, OrganizationContext.getOrganizationId());
+    }
+
+    private void deleteBusinessSnapshots(LambdaQueryWrapper<ContractSnapshot> query, String orgId) {
+        List<ContractSnapshot> snapshots = snapshotBaseMapper.selectListByLambda(query);
+        snapshotBaseMapper.deleteByLambda(query);
+        snapshots.forEach(snapshot -> richTextImageService.removeBusinessSnapshot(orgId, snapshot.getId()));
+    }
+
+
     private void saveSnapshot(Contract contract, ModuleFormConfigDTO moduleFormConfigDTO,
             ContractGetResponse response) {
         //移除response中moduleFields 集合里 的 BaseModuleFieldValue 的 fieldId="products"的数据，避免快照数据过大
@@ -292,6 +314,7 @@ public class ContractService implements ApprovalResourceHandler {
         snapshot.setContractProp(JSON.toJSONString(moduleFormConfigDTO));
         snapshot.setContractValue(JSON.toJSONString(response));
         snapshotBaseMapper.insert(snapshot);
+        syncBusinessSnapshot(contract.getOrganizationId(), snapshot);
     }
 
     private ContractGetResponse get(Contract contract, List<BaseModuleFieldValue> contractFields,
@@ -474,7 +497,7 @@ public class ContractService implements ApprovalResourceHandler {
             //删除快照
             LambdaQueryWrapper<ContractSnapshot> delWrapper = new LambdaQueryWrapper<>();
             delWrapper.eq(ContractSnapshot::getContractId, request.getId());
-            snapshotBaseMapper.deleteByLambda(delWrapper);
+            deleteBusinessSnapshots(delWrapper);
             //保存快照
             List<BaseModuleFieldValue> resolveFieldValues = moduleFormService.resolveSnapshotFields(moduleFields,
                     moduleFormConfigDTO, contractFieldService, contract.getId());
@@ -588,7 +611,7 @@ public class ContractService implements ApprovalResourceHandler {
         approvalTodoService.deletePendingTasksByResourceIds(deleteIds);
         LambdaQueryWrapper<ContractSnapshot> wrapper = new LambdaQueryWrapper<>();
         wrapper.in(ContractSnapshot::getContractId, deleteIds);
-        snapshotBaseMapper.deleteByLambda(wrapper);
+        deleteBusinessSnapshots(wrapper);
         // 删完再重算, 此时被删的那批已经不在, 不会被统计进去。
         statisticFieldService.refreshAfterRelatedDelete(statisticScope);
 
@@ -632,7 +655,7 @@ public class ContractService implements ApprovalResourceHandler {
         //删除快照
         LambdaQueryWrapper<ContractSnapshot> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ContractSnapshot::getContractId, id);
-        snapshotBaseMapper.deleteByLambda(wrapper);
+        deleteBusinessSnapshots(wrapper);
         // 删完再重算, 此时被删的那条已经不在, 不会被统计进去。
         statisticFieldService.refreshAfterRelatedDelete(statisticScope);
         // 添加日志上下文
@@ -906,6 +929,7 @@ public class ContractService implements ApprovalResourceHandler {
             ContractGetResponse snapshotRes = get(newContract, orderFields, orderFormConfig);
             snapshot.setContractValue(JSON.toJSONString(snapshotRes));
             snapshotBaseMapper.update(snapshot);
+            syncBusinessSnapshot(OrganizationContext.getOrganizationId(), snapshot);
         }
     }
 
@@ -1109,6 +1133,7 @@ public class ContractService implements ApprovalResourceHandler {
             ContractGetResponse snapshotRes = get(contract, response.getModuleFields(), formConfig);
             snapshot.setContractValue(JSON.toJSONString(snapshotRes));
             snapshotBaseMapper.update(snapshot);
+            syncBusinessSnapshot(OrganizationContext.getOrganizationId(), snapshot);
         }
         // 记录审批后置字段更新日志
         baseService.handleUpdateLogWithSubTable(originContract, contract, originFields,
@@ -1283,7 +1308,7 @@ public class ContractService implements ApprovalResourceHandler {
         // 批量删除旧快照（1次）
         LambdaQueryWrapper<ContractSnapshot> delWrapper = new LambdaQueryWrapper<>();
         delWrapper.in(ContractSnapshot::getContractId, permittedIds);
-        snapshotBaseMapper.deleteByLambda(delWrapper);
+        deleteBusinessSnapshots(delWrapper);
 
         // 批量重新获取最新合同数据，因为业务字段已更新（1次替代N次）
         List<Contract> latestContracts = contractMapper.selectByIds(permittedIds);
@@ -1320,6 +1345,7 @@ public class ContractService implements ApprovalResourceHandler {
         }
         if (CollectionUtils.isNotEmpty(snapshots)) {
             snapshotBaseMapper.batchInsert(snapshots);
+            snapshots.forEach(snapshot -> syncBusinessSnapshot(organizationId, snapshot));
         }
 
         // 消息通知: old 取改前实体与改前字段值, new 取改后实体与改后字段值
@@ -1768,21 +1794,26 @@ public class ContractService implements ApprovalResourceHandler {
                         }
                     });
                     logService.batchAdd(logs);
-                    //删除快照
-                    LambdaQueryWrapper<ContractSnapshot> wrapper = new LambdaQueryWrapper<>();
-                    wrapper.in(ContractSnapshot::getContractId, ids);
-                    snapshotBaseMapper.deleteByLambda(wrapper);
                 }
             }
 
-            List<ContractGetResponse> contractGetResponses = batchGetSimpleByIds(
-                    contracts.stream().map(Contract::getId).toList());
-            contractGetResponses.forEach(response -> {
-                // 保存表单配置快照
-                List<BaseModuleFieldValue> resolveFieldValues = moduleFormService.resolveSnapshotFields(
-                        response.getModuleFields(), moduleFormConfigDTO, contractFieldService, response.getId());
-                ContractGetResponse contractGetResponse = get(response, resolveFieldValues, moduleFormConfigDTO);
-                saveSnapshot(response, saveModuleFormConfigDTO, contractGetResponse);
+            // 导入入口不持有事务，快照替换和图片引用更新应作为同一批次提交。
+            transactionTemplate.executeWithoutResult(status -> {
+                if (importType == ImportType.UPDATE) {
+                    LambdaQueryWrapper<ContractSnapshot> snapshotQuery = new LambdaQueryWrapper<>();
+                    snapshotQuery.in(ContractSnapshot::getContractId,
+                            contracts.stream().map(Contract::getId).toList());
+                    deleteBusinessSnapshots(snapshotQuery, currentOrg);
+                }
+                List<ContractGetResponse> contractGetResponses = batchGetSimpleByIds(
+                        contracts.stream().map(Contract::getId).toList());
+                contractGetResponses.forEach(response -> {
+                    // 保存表单配置快照
+                    List<BaseModuleFieldValue> resolveFieldValues = moduleFormService.resolveSnapshotFields(
+                            response.getModuleFields(), moduleFormConfigDTO, contractFieldService, response.getId());
+                    ContractGetResponse contractGetResponse = get(response, resolveFieldValues, moduleFormConfigDTO);
+                    saveSnapshot(response, saveModuleFormConfigDTO, contractGetResponse);
+                });
             });
         };
 
