@@ -40,7 +40,7 @@ public class ChangeLogController {
 
     @PostMapping("/customer/{resourceId}/page")
     @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_READ, resourceId = "{#resourceId}",
-            formType = FormKeyConstants.CUSTOMER, allowCustomerMention = true)
+            formType = FormKeyConstants.CUSTOMER, allowChangeLogMention = true)
     @Operation(summary = "分页获取客户变更记录")
     public Pager<List<ChangeLogResponse>> customerPage(@PathVariable String resourceId,
             @Validated @RequestBody BasePageRequest request) {
@@ -48,7 +48,8 @@ public class ChangeLogController {
     }
 
     @PostMapping("/clue/{resourceId}/page")
-    @CsPermission(value = PermissionConstants.CLUE_MANAGEMENT_READ, resourceId = "{#resourceId}", formType = FormKeyConstants.CLUE)
+    @CsPermission(value = PermissionConstants.CLUE_MANAGEMENT_READ, resourceId = "{#resourceId}",
+            formType = FormKeyConstants.CLUE, allowChangeLogMention = true)
     @Operation(summary = "分页获取线索变更记录")
     public Pager<List<ChangeLogResponse>> cluePage(@PathVariable String resourceId,
             @Validated @RequestBody BasePageRequest request) {
@@ -56,7 +57,8 @@ public class ChangeLogController {
     }
 
     @PostMapping("/opportunity/{resourceId}/page")
-    @CsPermission(value = PermissionConstants.OPPORTUNITY_MANAGEMENT_READ, resourceId = "{#resourceId}", formType = FormKeyConstants.OPPORTUNITY)
+    @CsPermission(value = PermissionConstants.OPPORTUNITY_MANAGEMENT_READ, resourceId = "{#resourceId}",
+            formType = FormKeyConstants.OPPORTUNITY, allowChangeLogMention = true)
     @Operation(summary = "分页获取商机变更记录")
     public Pager<List<ChangeLogResponse>> opportunityPage(@PathVariable String resourceId,
             @Validated @RequestBody BasePageRequest request) {
@@ -64,7 +66,8 @@ public class ChangeLogController {
     }
 
     @PostMapping("/quotation/{resourceId}/page")
-    @CsPermission(value = PermissionConstants.OPPORTUNITY_QUOTATION_READ, resourceId = "{#resourceId}", formType = FormKeyConstants.QUOTATION)
+    @CsPermission(value = PermissionConstants.OPPORTUNITY_QUOTATION_READ, resourceId = "{#resourceId}",
+            formType = FormKeyConstants.QUOTATION, allowChangeLogMention = true)
     @Operation(summary = "分页获取报价单变更记录")
     public Pager<List<ChangeLogResponse>> quotationPage(@PathVariable String resourceId,
             @Validated @RequestBody BasePageRequest request) {

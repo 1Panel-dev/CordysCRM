@@ -37,7 +37,7 @@ public @interface CsPermission {
     String formType() default "";
 
     /**
-     * 仅用于客户变更记录的审批评论 @ 只读授权。
+     * 仅用于变更记录分页查询的审批评论 @ 只读授权。
      */
-    boolean allowCustomerMention() default false;
+    boolean allowChangeLogMention() default false;
 }
