@@ -1,6 +1,7 @@
 package cn.cordys.common.permission;
 
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.DataScopeService;
@@ -187,6 +188,35 @@ public class ResourcePermissionService {
         if (!permitted) {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
+    }
+
+    /** 自定义表单变更记录沿用模块查看权限，审批入口额外授予当前记录的只读权限。 */
+    public void checkCustomFormChangeLogPermission(String formId, String resourceId, String userId, String orgId) {
+        if (PermissionUtils.hasPermission(PermissionConstants.CUSTOM_FORM_READ)) {
+            return;
+        }
+        if (StringUtils.isAnyBlank(formId, resourceId, userId, orgId) || FormKey.ofKey(formId) != null) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+        boolean granted = hasApprovalCommentMentionPermission(resourceId, userId, orgId, formId, true)
+                || hasCustomFormChangeLogTask(formId, resourceId, userId, orgId);
+        if (!granted || relatedResourcePermissionService.isIsolatedData(formId, resourceId, userId, orgId)) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+    }
+
+    private boolean hasCustomFormChangeLogTask(String formId, String resourceId, String userId, String orgId) {
+        String taskId = resolveApprovalTaskId();
+        if (taskId == null) {
+            return false;
+        }
+        ApprovalTask task = approvalTaskMapper.selectByPrimaryKey(taskId);
+        if (task == null || !userId.equals(task.getApproverId())) {
+            return false;
+        }
+        ApprovalInstance instance = extApprovalInstanceMapper.selectByTaskId(taskId, orgId);
+        return instance != null && instance.getId().equals(task.getInstanceId())
+                && formId.equals(instance.getType()) && resourceId.equals(instance.getResourceId());
     }
 
     public boolean hasApprovalTaskPermission(String resourceId, String userId) {

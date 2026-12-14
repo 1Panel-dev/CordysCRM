@@ -897,6 +897,7 @@ class ResourcePermissionServiceTest {
 
     @ParameterizedTest
     @CsvSource({
+            "custom-form-a, false", "custom-form-a, true",
             "customer, false", "customer, true",
             "clue, false", "clue, true",
             "opportunity, false", "opportunity, true",
@@ -933,10 +934,12 @@ class ResourcePermissionServiceTest {
         when(logs.list(formType, resourceId, "org")).thenReturn(history);
         ChangeLogController controller = new ChangeLogController();
         ReflectionTestUtils.setField(controller, "changeLogService", logs);
+        ReflectionTestUtils.setField(controller, "resourcePermissionService", service);
         AspectJProxyFactory factory = new AspectJProxyFactory(controller);
         factory.addAspect(aspect);
         ChangeLogController endpoint = factory.getProxy();
         BiFunction<String, BasePageRequest, Pager<List<ChangeLogResponse>>> query = switch (formType) {
+        case "custom-form-a" -> (id, params) -> endpoint.customFormPage(formType, id, params);
         case FormKeyConstants.CUSTOMER -> endpoint::customerPage;
         case FormKeyConstants.CLUE -> endpoint::cluePage;
         case FormKeyConstants.OPPORTUNITY -> endpoint::opportunityPage;
@@ -1033,6 +1036,44 @@ class ResourcePermissionServiceTest {
             assertFalse(service.hasApprovalViewPermission(clue.getId(), "sales", "org"));
             assertThrows(GenericException.class, () -> service.checkResourcePermission(PermissionConstants.CLUE_MANAGEMENT_READ,
                     clue.getId(), FormKeyConstants.CLUE, "sales", "org"));
+        }
+    }
+
+    @Test
+    void customFormChangeLogKeepsOrdinaryReadPermissionWithoutApproval() {
+        try (var roles = mockPermissions()) {
+            assertThrows(GenericException.class,
+                    () -> service.checkCustomFormChangeLogPermission("form-a", "record", "sales", "org"));
+            roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.CUSTOM_FORM_READ)).thenReturn(true);
+            assertDoesNotThrow(() -> service.checkCustomFormChangeLogPermission("form-a", "record", "sales", "org"));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void customFormChangeLogRequiresMatchingFormUserAndOrganization(boolean taskGrant) {
+        ApprovalInstance instance;
+        if (taskGrant) {
+            ApprovalTask task = pendingTask("task-id");
+            instance = pendingInstance(task);
+            bindApprovalTask(task, instance);
+            withApprovalTaskHeader(task.getId());
+        } else {
+            instance = bindCommentMention("POST", false);
+        }
+        instance.setType("form-a");
+        instance.setResourceId("record");
+
+        try (var ignored = mockPermissions()) {
+            assertThrows(GenericException.class,
+                    () -> service.checkCustomFormChangeLogPermission("form-b", "record", "sales", "org"));
+            assertThrows(GenericException.class,
+                    () -> service.checkCustomFormChangeLogPermission("form-a", "record", "another-user", "org"));
+            assertThrows(GenericException.class,
+                    () -> service.checkCustomFormChangeLogPermission("form-a", "record", "sales", "another-org"));
+            instance.setType(FormKeyConstants.CLUE);
+            assertThrows(GenericException.class,
+                    () -> service.checkCustomFormChangeLogPermission(FormKeyConstants.CLUE, "record", "sales", "org"));
         }
     }
 
