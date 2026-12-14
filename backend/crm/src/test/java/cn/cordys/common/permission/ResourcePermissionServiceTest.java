@@ -7,6 +7,7 @@ import cn.cordys.common.dto.BasePageRequest;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.ExportSelectRequest;
 import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.pager.Pager;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.util.Translator;
@@ -83,6 +84,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -894,20 +896,27 @@ class ResourcePermissionServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void customerChangeLogAcceptsApprovalReadGrantWithoutRolePermission(boolean taskGrant) {
-        ResourceAccessContextProvider customerProvider = mock(ResourceAccessContextProvider.class);
-        ResourceAccessContext customerContext = new ResourceAccessContext();
-        customerContext.setOwnerId("other-sales");
-        when(customerProvider.getFormType()).thenReturn(FormKeyConstants.CUSTOMER);
-        when(customerProvider.getAccessContext(anyString(), eq("org"))).thenReturn(customerContext);
-        register(List.of(customerProvider));
+    @CsvSource({
+            "customer, false", "customer, true",
+            "clue, false", "clue, true",
+            "opportunity, false", "opportunity, true",
+            "quotation, false", "quotation, true"
+    })
+    void changeLogAcceptsApprovalReadGrantWithoutRolePermission(String formType, boolean taskGrant) {
+        ResourceAccessContextProvider provider = mock(ResourceAccessContextProvider.class);
+        ResourceAccessContext context = new ResourceAccessContext();
+        context.setOwnerId("other-sales");
+        when(provider.getFormType()).thenReturn(formType);
+        when(provider.getAccessContext(anyString(), eq("org"))).thenReturn(context);
+        register(List.of(provider));
 
         ApprovalTask task = pendingTask("task-id");
         ApprovalInstance instance = pendingInstance(task);
-        instance.setResourceId("customer-id");
-        instance.setType(FormKeyConstants.CUSTOMER);
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/change/log/customer/customer-id/page");
+        String resourceId = formType + "-id";
+        instance.setResourceId(resourceId);
+        instance.setType(formType);
+        MockHttpServletRequest request = new MockHttpServletRequest("POST",
+                "/change/log/" + formType + "/" + resourceId + "/page");
         if (taskGrant) {
             bindApprovalTask(task, instance);
             request.addParameter("approvalTaskId", task.getId());
@@ -921,12 +930,19 @@ class ResourcePermissionServiceTest {
         ReflectionTestUtils.setField(aspect, "resourcePermissionService", service);
         ChangeLogService logs = mock(ChangeLogService.class);
         List<ChangeLogResponse> history = List.of(new ChangeLogResponse());
-        when(logs.list(FormKeyConstants.CUSTOMER, "customer-id", "org")).thenReturn(history);
+        when(logs.list(formType, resourceId, "org")).thenReturn(history);
         ChangeLogController controller = new ChangeLogController();
         ReflectionTestUtils.setField(controller, "changeLogService", logs);
         AspectJProxyFactory factory = new AspectJProxyFactory(controller);
         factory.addAspect(aspect);
         ChangeLogController endpoint = factory.getProxy();
+        BiFunction<String, BasePageRequest, Pager<List<ChangeLogResponse>>> query = switch (formType) {
+        case FormKeyConstants.CUSTOMER -> endpoint::customerPage;
+        case FormKeyConstants.CLUE -> endpoint::cluePage;
+        case FormKeyConstants.OPPORTUNITY -> endpoint::opportunityPage;
+        case FormKeyConstants.QUOTATION -> endpoint::quotationPage;
+        default -> throw new IllegalArgumentException(formType);
+        };
         BasePageRequest page = new BasePageRequest();
         page.setCurrent(1);
         page.setPageSize(20);
@@ -936,13 +952,16 @@ class ResourcePermissionServiceTest {
                 var org = mockStatic(OrganizationContext.class, withSettings().mockMaker(MockMakers.INLINE))) {
             session.when(SessionUtils::getUserId).thenReturn("sales");
             org.when(OrganizationContext::getOrganizationId).thenReturn("org");
-            assertEquals(history, endpoint.customerPage("customer-id", page).getList());
-
-            when(relatedPermissions.isIsolatedData(FormKeyConstants.CUSTOMER, "customer-id", "sales", "org"))
-                    .thenReturn(true);
-            assertThrows(GenericException.class, () -> endpoint.customerPage("customer-id", page));
-            assertThrows(GenericException.class, () -> endpoint.customerPage("other-customer-id", page));
-            verify(logs).list(FormKeyConstants.CUSTOMER, "customer-id", "org");
+            assertEquals(history, query.apply(resourceId, page).getList());
+            assertThrows(GenericException.class, () -> query.apply("other-id", page));
+            if (!taskGrant) {
+                instance.setType(FormKeyConstants.ORDER);
+                assertThrows(GenericException.class, () -> query.apply(resourceId, page));
+                instance.setType(formType);
+            }
+            when(relatedPermissions.isIsolatedData(formType, resourceId, "sales", "org")).thenReturn(true);
+            assertThrows(GenericException.class, () -> query.apply(resourceId, page));
+            verify(logs).list(formType, resourceId, "org");
         } finally {
             PageHelper.clearPage();
         }

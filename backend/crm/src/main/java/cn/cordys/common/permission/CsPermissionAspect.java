@@ -55,7 +55,7 @@ public class CsPermissionAspect {
             String resourceId = resolveResourceId(method, joinPoint.getArgs(), resourceIdExpr);
             // 校验 (1 && 2 && 3)
             resourcePermissionService.checkResourcePermission(permission, resourceId, formType, userId, orgId,
-                    annotation.allowCustomerMention());
+                    annotation.allowChangeLogMention());
         }
     }
 

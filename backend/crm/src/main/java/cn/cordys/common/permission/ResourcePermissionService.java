@@ -88,7 +88,7 @@ public class ResourcePermissionService {
     }
 
     void checkResourcePermission(String permission, String resourceId, String formType, String userId,
-            String orgId, boolean allowCustomerMention) {
+            String orgId, boolean allowChangeLogMention) {
         if (StringUtils.isBlank(resourceId)) {
             checkPermission(permission);
             return;
@@ -96,7 +96,7 @@ public class ResourcePermissionService {
 
         // 评论提及仅授予关联业务数据的读取权限。
         if (permission != null && permission.endsWith(":READ")
-                && hasApprovalCommentMentionPermission(resourceId, userId, orgId, formType, allowCustomerMention)) {
+                && hasApprovalCommentMentionPermission(resourceId, userId, orgId, formType, allowChangeLogMention)) {
             checkApprovalGrantIsolation(permission, resourceId, formType, userId, orgId);
             return;
         }
@@ -212,11 +212,11 @@ public class ResourcePermissionService {
     }
 
     private boolean hasApprovalCommentMentionPermission(String resourceId, String userId, String orgId, String formType,
-            boolean allowCustomerMention) {
+            boolean allowChangeLogMention) {
         if (StringUtils.isBlank(resourceId)) {
             return false;
         }
-        ApprovalInstance instance = getApprovalCommentMentionInstance(userId, orgId, allowCustomerMention);
+        ApprovalInstance instance = getApprovalCommentMentionInstance(userId, orgId, allowChangeLogMention);
         return instance != null && resourceId.equals(instance.getResourceId())
                 && (StringUtils.isBlank(formType) || formType.equals(instance.getType()));
     }
@@ -230,14 +230,14 @@ public class ResourcePermissionService {
     }
 
     private ApprovalInstance getApprovalCommentMentionInstance(String userId, String orgId,
-            boolean allowCustomerMention) {
+            boolean allowChangeLogMention) {
         if (StringUtils.isAnyBlank(userId, orgId)
                 || !(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)) {
             return null;
         }
         HttpServletRequest request = attributes.getRequest();
         String method = request.getMethod();
-        if (!"GET".equalsIgnoreCase(method) && !(allowCustomerMention && "POST".equalsIgnoreCase(method))) {
+        if (!"GET".equalsIgnoreCase(method) && !(allowChangeLogMention && "POST".equalsIgnoreCase(method))) {
             return null;
         }
         String mentionId = StringUtils.trimToNull(request.getHeader("Approval-Comment-Mention-Id"));
