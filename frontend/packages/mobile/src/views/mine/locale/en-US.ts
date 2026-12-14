@@ -8,7 +8,7 @@ export default {
   'mine.changePasswordTip': 'You are using an initial password. Change it, then sign in again.',
   'mime. PleaseInputVerificationCode': 'Please enter the authentication code',
   'mine.pleaseInputPassWord': 'Please enter your password ',
-  'mime. PleaseInputConfirmPassWord': 'Please confirm password again',
+  'mine.pleaseInputConfirmPassWord': 'Please confirm your password',
   'mine.repeatPassWord': 'Repeat password ',
   'mine.newPassWord': 'New password ',
   'mine.passwordDiff': 'Two passwords do not match ',

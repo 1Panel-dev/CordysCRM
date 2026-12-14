@@ -26,6 +26,7 @@ export default {
   'common.signRead': 'Sign Read',
   'common.noData': 'No Data',
   'common.edit': 'Edit',
+  'common.save': 'Save',
   'common.writeRecord': 'Write Follow Record',
   'common.transfer': 'Transfer',
   'common.delete': 'Delete',

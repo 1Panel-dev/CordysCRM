@@ -907,7 +907,7 @@ public class ApprovalFlowService {
                     linkResponse.setToNodeId(link.getToNodeId());
                     return linkResponse;
                 })
-                .collect(Collectors.toList());
+                .toList();
 
         // 按 executeTime 分组
         Map<String, List<ApprovalNodeResponse>> nodesByExecuteTime = allNodes.stream()

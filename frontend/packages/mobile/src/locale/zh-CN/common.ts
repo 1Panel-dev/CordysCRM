@@ -26,6 +26,7 @@ export default {
   'common.signRead': '标为已读',
   'common.noData': '暂无数据',
   'common.edit': '编辑',
+  'common.save': '保存',
   'common.writeRecord': '写跟进',
   'common.transfer': '转移',
   'common.delete': '删除',
