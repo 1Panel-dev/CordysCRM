@@ -1,12 +1,15 @@
 package cn.cordys.crm.contract.service;
 
+import cn.cordys.common.constants.InternalUserView;
 import cn.cordys.common.dto.ExportDTO;
 import cn.cordys.common.service.BaseExportService;
 import cn.cordys.common.util.TimeUtils;
 import cn.cordys.common.util.Translator;
+import cn.cordys.crm.contract.dto.request.ContractPaymentPlanExportSelectRequest;
 import cn.cordys.crm.contract.dto.request.ContractPaymentPlanPageRequest;
 import cn.cordys.crm.contract.dto.response.ContractPaymentPlanListResponse;
 import cn.cordys.crm.contract.mapper.ExtContractPaymentPlanMapper;
+import cn.cordys.crm.customer.dto.request.CustomerContractPaymentPlanPageRequest;
 import cn.cordys.crm.system.excel.domain.MergeResult;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
@@ -52,6 +55,14 @@ public class ContractPaymentPlanExportService extends BaseExportService {
         var userId = exportParam.getUserId();
         var deptDataPermission = exportParam.getDeptDataPermission();
         if (CollectionUtils.isNotEmpty(exportParam.getSelectIds())) {
+            if (exportParam.getSelectRequest() instanceof ContractPaymentPlanExportSelectRequest selected
+                    && selected.getCustomerId() != null) {
+                var request = new CustomerContractPaymentPlanPageRequest();
+                request.setCustomerId(selected.getCustomerId());
+                request.setViewId(InternalUserView.ALL.name());
+                return extContractPaymentPlanMapper.list(request, userId, orgId, deptDataPermission,
+                        exportParam.getSelectIds());
+            }
             return extContractPaymentPlanMapper.getListByIds(exportParam.getSelectIds(), userId, orgId,
                     deptDataPermission);
         }
