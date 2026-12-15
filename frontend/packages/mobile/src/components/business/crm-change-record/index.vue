@@ -80,12 +80,19 @@
     formKey: string;
     title?: string;
     approvalTaskId?: string;
+    approvalInstanceId?: string;
     commentMentionId?: string;
   }>();
 
   const { t } = useI18n();
   const recordKey = computed(() =>
-    JSON.stringify([props.formKey, props.sourceId, props.approvalTaskId, props.commentMentionId])
+    JSON.stringify([
+      props.formKey,
+      props.sourceId,
+      props.approvalTaskId,
+      props.approvalInstanceId,
+      props.commentMentionId,
+    ])
   );
   let allRecords: OperationLogDetail[] | undefined;
 
@@ -97,6 +104,7 @@
       const result = await getChangeLogList(props.formKey, {
         sourceId: props.sourceId,
         approvalTaskId: props.approvalTaskId,
+        approvalInstanceId: props.approvalInstanceId,
         commentMentionId: props.commentMentionId,
       });
       if (key !== recordKey.value) return { current, pageSize, total: 0, list: [] };

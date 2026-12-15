@@ -83,6 +83,7 @@
     fetcher: ChangeRecordFetcher;
     title?: string;
     approvalTaskId?: string;
+    approvalInstanceId?: string;
     commentMentionId?: string;
   }>();
 
@@ -105,6 +106,7 @@
       const list = await props.fetcher({
         sourceId: props.sourceId,
         approvalTaskId: props.approvalTaskId,
+        approvalInstanceId: props.approvalInstanceId,
         commentMentionId: props.commentMentionId,
       });
       if (id === requestId) {
@@ -136,7 +138,7 @@
   }
 
   watch(
-    [() => props.sourceId, () => props.approvalTaskId, () => props.commentMentionId],
+    [() => props.sourceId, () => props.approvalTaskId, () => props.approvalInstanceId, () => props.commentMentionId],
     () => {
       allRecords.value = [];
       loadRecords();

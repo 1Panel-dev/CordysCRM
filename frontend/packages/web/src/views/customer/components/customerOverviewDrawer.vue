@@ -315,6 +315,7 @@
           v-if="activeTab === 'changeRecord'"
           :source-id="props.sourceId"
           :approval-task-id="props.approvalTaskId"
+          :approval-instance-id="props.approvalInstanceId"
           :comment-mention-id="props.commentMentionId"
           :fetcher="(params) => getChangeLogList(FormDesignKeyEnum.CUSTOMER, params)"
         />
@@ -431,6 +432,7 @@
     sourceId: string;
     readonly?: boolean;
     approvalTaskId?: string;
+    approvalInstanceId?: string;
     commentMentionId?: string;
   }>();
   const emit = defineEmits<{

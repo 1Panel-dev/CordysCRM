@@ -227,7 +227,7 @@ public class CustomFormService {
         return resp;
     }
 
-    void checkRelatedReadForm(String formId, String orgId) {
+    public void checkRelatedReadForm(String formId, String orgId) {
         CustomForm form = customFormMapper.selectByPrimaryKey(formId);
         if (form == null || !Strings.CS.equals(form.getOrganizationId(), orgId)) {
             throw new GenericException(CrmHttpResultCode.NOT_FOUND);
