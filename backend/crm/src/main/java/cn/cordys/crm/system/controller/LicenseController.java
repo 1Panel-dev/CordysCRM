@@ -33,6 +33,6 @@ public class LicenseController {
     @Operation(summary = "添加License")
     @RequiresPermissions(PermissionConstants.LICENSE_EDIT)
     public LicenseDTO addLicense(@RequestBody StringNode licenseCode) {
-        return licenseService.add(licenseCode.asText(), SessionUtils.getUserId());
+        return licenseService.add(licenseCode.asString(), SessionUtils.getUserId());
     }
 }

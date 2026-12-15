@@ -52,7 +52,7 @@ public final class RichTextDocument {
         }
         try {
             JsonNode node = value instanceof String json ? JSON.MAPPER.readTree(json) : JSON.MAPPER.valueToTree(value);
-            if (node instanceof ObjectNode document && "doc".equals(document.path("type").asText())) {
+            if (node instanceof ObjectNode document && "doc".equals(document.path("type").asString())) {
                 return document;
             }
         } catch (JacksonException | IllegalArgumentException e) {
@@ -70,7 +70,7 @@ public final class RichTextDocument {
     }
 
     private static void visit(ObjectNode node, Set<String> images, Map<String, String> replacements) {
-        if (!node.path("type").isTextual() || node.has("text") && !node.path("text").isTextual()) {
+        if (!node.path("type").isString() || node.has("text") && !node.path("text").isString()) {
             throw invalidDocument();
         }
         if (node.path("attrs") instanceof ObjectNode attrs) {
@@ -81,13 +81,14 @@ public final class RichTextDocument {
                 throw invalidDocument();
             }
             for (int i = marks.size() - 1; i >= 0; i--) {
-                if (!(marks.get(i) instanceof ObjectNode mark) || !mark.path("type").isTextual()) {
+                if (!(marks.get(i) instanceof ObjectNode mark) || !mark.path("type").isString()) {
                     throw invalidDocument();
                 }
                 if (mark.path("attrs") instanceof ObjectNode attrs) {
                     removeEventAttributes(attrs);
                 }
-                if ("link".equals(mark.path("type").asText()) && !safeLink(mark.path("attrs").path("href").asText())) {
+                if ("link".equals(mark.path("type").asString())
+                        && !safeLink(mark.path("attrs").path("href").asString())) {
                     marks.remove(i);
                 }
             }
@@ -102,8 +103,8 @@ public final class RichTextDocument {
             if (!(children.get(i) instanceof ObjectNode child)) {
                 throw invalidDocument();
             }
-            if ("image".equals(child.path("type").asText())) {
-                var matcher = IMAGE_PATH.matcher(child.path("attrs").path("src").asText());
+            if ("image".equals(child.path("type").asString())) {
+                var matcher = IMAGE_PATH.matcher(child.path("attrs").path("src").asString());
                 if (!matcher.matches()) {
                     children.remove(i);
                     continue;

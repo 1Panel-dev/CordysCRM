@@ -1837,7 +1837,7 @@ public class ContractService implements ApprovalResourceHandler {
      */
     private List<String> serialNumberRules(Contract contract, SerialNumberField serialField) {
         String placeholder = "${" + serialField.getName() + "}";
-        if (!StringUtils.contains(contract.getName(), placeholder)) {
+        if (!Strings.CS.contains(contract.getName(), placeholder)) {
             return serialField.getSerialNumberRules();
         }
         return serialField.getSerialNumberRules(serialNumberPrefix(contract.getName(), placeholder));

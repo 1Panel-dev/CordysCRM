@@ -430,8 +430,11 @@ class NoticeTransactionTest {
     }
 
     private <T> T transactionalProxy(T target) {
+        TransactionInterceptor transactions = new TransactionInterceptor();
+        transactions.setTransactionManager(transactionManager);
+        transactions.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
         ProxyFactory factory = new ProxyFactory(target);
-        factory.addAdvice(new TransactionInterceptor(transactionManager, new AnnotationTransactionAttributeSource()));
+        factory.addAdvice(transactions);
         return (T) factory.getProxy();
     }
 }

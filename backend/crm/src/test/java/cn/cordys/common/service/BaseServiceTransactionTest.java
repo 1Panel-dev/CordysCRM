@@ -48,7 +48,9 @@ class BaseServiceTransactionTest {
     void setUp() throws Exception {
         when(dataSource.getConnection()).thenReturn(connection);
         when(connection.getAutoCommit()).thenReturn(true);
-        transactions = new TransactionInterceptor(new DataSourceTransactionManager(dataSource), attributes);
+        transactions = new TransactionInterceptor();
+        transactions.setTransactionManager(new DataSourceTransactionManager(dataSource));
+        transactions.setTransactionAttributeSource(attributes);
     }
 
     @Test

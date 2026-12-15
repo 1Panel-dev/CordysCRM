@@ -7,7 +7,7 @@ import cn.cordys.security.SessionConstants;
 import cn.cordys.security.SessionUser;
 import cn.cordys.security.SessionUtils;
 import cn.cordys.security.UserDTO;
-import org.apache.shiro.subject.SimplePrincipalCollection;
+import org.apache.shiro.subject.ImmutablePrincipalCollection;
 import org.apache.shiro.subject.Subject;
 import org.apache.shiro.util.ThreadContext;
 import org.apache.shiro.web.mgt.DefaultWebSecurityManager;
@@ -50,7 +50,7 @@ class CsrfFilterTest {
         manager.setSessionManager(new ServletContainerSessionManager());
         WebSubject.Builder builder = new WebSubject.Builder(manager, new MockHttpServletRequest(),
                 new MockHttpServletResponse());
-        builder.principals(new SimplePrincipalCollection("user-1", "test")).authenticated(true);
+        builder.principals(ImmutablePrincipalCollection.ofSinglePrincipal("user-1", "test")).authenticated(true);
         Subject subject = builder.buildWebSubject();
         ThreadContext.bind(subject);
         UserDTO account = new UserDTO();

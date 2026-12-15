@@ -216,8 +216,8 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
         }
         for (JsonNode node : nodes) {
             JsonNode numberNode = node.get("number");
-            if (numberNode != null && StringUtils.isNotBlank(numberNode.asText())) {
-                nodeMap.put(numberNode.asText(), node);
+            if (numberNode != null && StringUtils.isNotBlank(numberNode.asString())) {
+                nodeMap.put(numberNode.asString(), node);
             }
         }
         return nodeMap;
@@ -336,7 +336,7 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
      */
     private String getNodeName(JsonNode node) {
         JsonNode nameNode = node.get("name");
-        return nameNode != null ? nameNode.asText() : "";
+        return nameNode != null ? nameNode.asString() : "";
     }
 
     /**
@@ -507,7 +507,7 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
             return null;
         }
         JsonNode fieldNode = node.get(field);
-        return fieldNode != null ? fieldNode.asText() : null;
+        return fieldNode != null ? fieldNode.asString() : null;
     }
 
     /**
@@ -916,8 +916,8 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
 
             List<String> conditionParts = new ArrayList<>();
             for (JsonNode condition : conditionsNode) {
-                String nameValue = condition.has("name") ? condition.get("name").asText() : "";
-                String operator = condition.has("operator") ? condition.get("operator").asText() : "";
+                String nameValue = condition.has("name") ? condition.get("name").asString() : "";
+                String operator = condition.has("operator") ? condition.get("operator").asString() : "";
 
                 String fieldName = translateConditionFieldName(nameValue, fieldMap);
                 String operatorName = Translator.get("approval_flow.condition.operator." + operator.toLowerCase(),
@@ -927,7 +927,7 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
                 sb.append(fieldName).append("-").append(operatorName);
 
                 if ("DYNAMICS".equals(operator) && condition.has("value") && !condition.get("value").isNull()) {
-                    String dynamicValue = condition.get("value").asText();
+                    String dynamicValue = condition.get("value").asString();
                     String dynamicName = translateDynamicTimeValue(dynamicValue);
                     sb.append("-").append(dynamicName);
                 } else if (!Strings.CS.equalsAny(operator, "NOT_EQUAL_ORIGINAL", "EMPTY", "NOT_EMPTY")
@@ -1017,7 +1017,7 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
                     return translated != null ? translated.toString() : "";
                 }
             } catch (Exception e) {
-                return valueNode.asText("");
+                return valueNode.asString("");
             }
         }
         // 系统字段值翻译：根据 businessKey 判断字段类型
@@ -1026,7 +1026,7 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
         }
         // owner → 用户名称
         if ("owner".equals(fieldName)) {
-            return translateMemberList(valueNode.asText(""));
+            return translateMemberList(valueNode.asString(""));
         }
         if (fieldName.toLowerCase().contains("user")) {
             return translateMemberList(valueNode);
@@ -1043,18 +1043,18 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
         }
         // approvalStatus → 审批状态
         if ("approvalStatus".equals(fieldName)) {
-            return Translator.get("approval_flow.condition.approval_status." + valueNode.asText("").toLowerCase(),
-                    valueNode.asText(""));
+            return Translator.get("approval_flow.condition.approval_status." + valueNode.asString("").toLowerCase(),
+                    valueNode.asString(""));
         }
 
         if (valueNode.isArray()) {
             List<String> items = new ArrayList<>();
             for (JsonNode item : valueNode) {
-                items.add(item.asText(""));
+                items.add(item.asString(""));
             }
             return String.join(", ", items);
         }
-        return valueNode.asText("");
+        return valueNode.asString("");
     }
 
     /**

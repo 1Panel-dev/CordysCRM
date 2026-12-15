@@ -55,6 +55,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.type.TypeReference;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -72,7 +73,7 @@ public class ThirdDepartmentService {
     private static final String DEPT_TREE_CACHE_KEY = "dept_tree_cache::";
     private static final String PERMISSION_CACHE_PATTERN = "permission_cache*%s";
     private static final int SCAN_COUNT = 100;
-    private static final long SYNC_STATUS_EXPIRE_SECONDS = 3600; // 同步状态过期时间1小时
+    private static final Duration SYNC_STATUS_TTL = Duration.ofHours(1);
 
     @Resource
     private TokenService tokenService;
@@ -384,11 +385,7 @@ public class ThirdDepartmentService {
             statusInfo.put("status", "SYNCING");
 
             String statusJson = JSON.toJSONString(statusInfo);
-            stringRedisTemplate.opsForValue().set(
-                    key,
-                    statusJson,
-                    SYNC_STATUS_EXPIRE_SECONDS,
-                    java.util.concurrent.TimeUnit.SECONDS);
+            stringRedisTemplate.opsForValue().set(key, statusJson, SYNC_STATUS_TTL);
             log.info("已存入同步状态到Redis， key: {}, status: {}, operatorId: {}", key, statusJson, operatorId);
         } catch (Exception e) {
             log.error("存入同步状态到Redis失败", e);

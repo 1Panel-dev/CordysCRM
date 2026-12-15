@@ -140,7 +140,7 @@ public class AnalyticsQueryRequest extends AnalyticsInput {
 
         private Object scalar(JsonParser parser, DeserializationContext context) {
             return switch (parser.currentToken()) {
-            case VALUE_STRING -> parser.getText();
+            case VALUE_STRING -> parser.getString();
             case VALUE_NUMBER_INT, VALUE_NUMBER_FLOAT -> parser.getDecimalValue();
             case VALUE_NULL -> null;
             default -> context.reportInputMismatch(Object.class, "Condition values must be strings or numbers");
