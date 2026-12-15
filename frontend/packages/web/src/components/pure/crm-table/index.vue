@@ -25,7 +25,10 @@
             :disabled="!!notShowTable"
             :hidden-column-keys="props.hiddenColumnKeys"
             :no-pagination="props.noPagination"
+            :aggregate-fields="aggregateFieldOptions"
+            :saved-aggregate-fields="savedAggregateFields"
             @change-columns-setting="changeColumnsSetting"
+            @change-aggregate-fields="saveAggregateFields"
           />
 
           <n-button
@@ -62,8 +65,11 @@
           :table-key="realTableKey"
           :hidden-column-keys="props.hiddenColumnKeys"
           :no-pagination="props.noPagination"
+          :aggregate-fields="aggregateFieldOptions"
+          :saved-aggregate-fields="savedAggregateFields"
           :disabled="!!notShowTable"
           @change-columns-setting="changeColumnsSetting"
+          @change-aggregate-fields="saveAggregateFields"
         />
         <n-button
           v-if="!attrs.hiddenAllScreen && !props.actionConfig"
@@ -123,9 +129,15 @@
         </template>
       </n-data-table>
     </template>
-    <template v-if="!attrs.hiddenTotal || (attrs.hiddenTotal && isFullScreen && props.noPagination) || hasFinished">
+    <div
+      v-if="!attrs.hiddenTotal || (attrs.hiddenTotal && isFullScreen && props.noPagination) || hasFinished"
+      class="flex shrink-0 flex-col"
+      :class="{ 'crm-table-footer': showAggregateSummary || !showPagePagination }"
+    >
+      <AggregateSummary v-if="showAggregateSummary" :groups="summaryGroups" :values="props.aggregateValues" />
       <CrmPagination
-        v-if="paginationType === 'pagePagination' && !props.noPagination && !notShowTable"
+        v-if="showPagePagination"
+        :class="{ 'pt-[4px]': showAggregateSummary }"
         :item-count="(attrs.crmPagination as PaginationProps)?.itemCount"
         :page-size="(attrs.crmPagination as PaginationProps)?.pageSize"
         :page="(attrs.crmPagination as PaginationProps)?.page"
@@ -136,9 +148,12 @@
       >
         <slot name="totalRight"></slot>
       </CrmPagination>
-      <div v-else class="crm-table-bottom-tip flex text-center">
-        <div :class="`flex flex-1 items-start`">
-          <div v-if="(!attrs.hiddenTotal || (attrs.hiddenTotal && isFullScreen)) && !attrs.customTotal">
+      <div v-else class="flex h-[30px] text-center leading-[30px]">
+        <div :class="`flex min-w-0 flex-1 items-center`">
+          <div
+            v-if="(!attrs.hiddenTotal || (attrs.hiddenTotal && isFullScreen)) && !attrs.customTotal"
+            class="shrink-0"
+          >
             {{ t('crmPagination.total', { count: (attrs.crmPagination as PaginationProps)?.itemCount }) }}
           </div>
           <slot name="totalRight"></slot>
@@ -160,7 +175,7 @@
           </n-button>
         </div>
       </div>
-    </template>
+    </div>
   </div>
 </template>
 
@@ -169,15 +184,25 @@
   import { cloneDeep, isEqual } from 'lodash-es';
 
   import { OperatorEnum } from '@lib/shared/enums/commonEnum';
+  import { FieldTypeEnum } from '@lib/shared/enums/formDesignEnum';
   import { SpecialColumnEnum, TableKeyEnum } from '@lib/shared/enums/tableEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
-  import type { FilterConditionItem, SortParams, TableDraggedParams } from '@lib/shared/models/common';
+  import type { AggregateField, FilterConditionItem, SortParams, TableDraggedParams } from '@lib/shared/models/common';
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import type { ActionsItem } from '@/components/pure/crm-more-action/type';
   import CrmPagination from '@/components/pure/crm-pagination/index.vue';
-  import type { CrmDataTableColumn, PaginationType, TableStorageConfigItem } from '@/components/pure/crm-table/type';
+  import {
+    type AggregateFieldConfig,
+    type AggregateValues,
+    type CrmDataTableColumn,
+    MAX_AGGREGATE_FIELDS,
+    type PaginationType,
+    type TableStorageConfigItem,
+  } from '@/components/pure/crm-table/type';
   import CrmTagGroup from '@/components/pure/crm-tag-group/index.vue';
+  import type { FormCreateField } from '@/components/business/crm-form-create/types';
+  import AggregateSummary from './components/aggregateSummary.vue';
   import BatchAction from './components/batchAction.vue';
   import ColumnSetting from './components/columnSetting.vue';
   import FilterMenu from './components/filterMenu.vue';
@@ -219,8 +244,13 @@
     hiddenColumnKeys?: string[]; // 仅运行时隐藏，不影响表头配置缓存
     noPagination?: boolean; // 不使用分页功能
     tableKey?: TableKeyEnum | string;
+    aggregateFields?: FormCreateField[];
+    defaultAggregateFields?: AggregateFieldConfig[];
+    aggregateValues?: AggregateValues;
+    showAggregateSummaryWithoutTable?: boolean;
   }>();
   const emit = defineEmits<{
+    (e: 'aggregateFieldsChange', fields: AggregateField[]): void;
     (e: 'pageChange', value: number): void;
     (e: 'pageSizeChange', value: number): void;
     (e: 'filterChange', value: FilterConditionItem[]): void;
@@ -252,6 +282,58 @@
   }
 
   const realTableKey = computed(() => props.tableKey || (attrs.tableKey as TableKeyEnum));
+  const savedAggregateFields = ref<AggregateFieldConfig[]>([]);
+  watch(
+    [realTableKey, () => props.defaultAggregateFields],
+    async ([tableKey, defaults], _, onCleanup) => {
+      let stale = false;
+      onCleanup(() => {
+        stale = true;
+      });
+      const fields = tableKey ? await tableStore.getAggregateFields(tableKey, defaults) : [];
+      if (!stale) savedAggregateFields.value = fields;
+    },
+    { immediate: true }
+  );
+
+  async function saveAggregateFields(fields: AggregateFieldConfig[]) {
+    const tableKey = realTableKey.value;
+    await tableStore.setAggregateFields(tableKey, fields);
+    if (tableKey === realTableKey.value) savedAggregateFields.value = fields;
+  }
+
+  const aggregateFieldOptions = computed(() =>
+    props.aggregateFields?.filter(
+      (field) =>
+        field.readable &&
+        ([FieldTypeEnum.INPUT_NUMBER, FieldTypeEnum.STATISTIC].includes(field.type) ||
+          // 系统金额公式对应数值列，历史配置可能没有声明结果格式。
+          (field.type === FieldTypeEnum.FORMULA &&
+            (field.businessKey === 'amount' || field.formulaResultFormat === 'number')))
+    )
+  );
+
+  const summaryGroups = computed(() => {
+    const groups = savedAggregateFields.value.flatMap((config) => {
+      if (config.selected === false) return [];
+      const field = aggregateFieldOptions.value?.find(
+        (item) => (item.resourceFieldId ? item.id : item.businessKey || item.id) === config.fieldId
+      );
+      return field && config.methods.length ? [{ ...config, name: field.name }] : [];
+    });
+    return groups.slice(0, MAX_AGGREGATE_FIELDS);
+  });
+
+  const showAggregateSummary = computed(
+    () => summaryGroups.value.length > 0 && (!props.notShowTable || props.showAggregateSummaryWithoutTable)
+  );
+
+  watch(summaryGroups, (groups) => {
+    emit(
+      'aggregateFieldsChange',
+      groups.map(({ fieldId, methods }) => ({ fieldId, methods }))
+    );
+  });
 
   function handleFiltersChange(filters: DataTableFilterState, initiatorColumn: DataTableBaseColumn) {
     if (!attrs.showPagination) return;
@@ -577,6 +659,9 @@
   }
 
   const paginationType = ref<PaginationType>();
+  const showPagePagination = computed(
+    () => paginationType.value === 'pagePagination' && !props.noPagination && !props.notShowTable
+  );
   async function initPaginationType(load: boolean = false) {
     if (attrs.showSetting) {
       paginationType.value = await tableStore.getTablePaginationType(realTableKey.value);
@@ -991,14 +1076,12 @@
   :deep(.n-data-table-td) {
     vertical-align: middle;
   }
-  .crm-table-bottom-tip {
+  .crm-table-footer {
     position: sticky;
     bottom: 0;
     left: 0;
     z-index: 999;
     width: 100%;
-    height: 30px;
-    line-height: 30px;
     border-radius: 4px 4px 12px 12px;
     background: var(--text-n10);
     box-shadow: 0 -4px 10px rgb(100 103 103 / 5%);

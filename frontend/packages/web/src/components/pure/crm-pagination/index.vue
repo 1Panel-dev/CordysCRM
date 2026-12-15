@@ -12,7 +12,7 @@
     <div v-else v-show="props.showTotal" class="total text-[var(--text-n2)]">
       {{ t('crmPagination.total', { count: props.itemCount }) }}
     </div>
-    <div class="mr-auto flex items-center">
+    <div class="mr-auto flex min-w-0 items-center">
       <slot></slot>
     </div>
     <n-pagination

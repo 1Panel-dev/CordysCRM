@@ -10,7 +10,7 @@ import type { CustomFormDetail } from '@lib/shared/models/customForm';
 import type { StageConfigItem } from '@lib/shared/models/opportunity';
 import type { FormDesignConfigDetailParams, FormDetailTabPageQuery } from '@lib/shared/models/system/module';
 
-import type { CrmDataTableColumn } from '@/components/pure/crm-table/type';
+import type { AggregateFieldConfig, CrmDataTableColumn } from '@/components/pure/crm-table/type';
 import useTable from '@/components/pure/crm-table/useTable';
 import {
   getFormConfigApiMap,
@@ -132,6 +132,16 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
     [FormDesignKeyEnum.CUSTOM_FORM]: TableKeyEnum.CUSTOM_FORM,
   };
   const noPaginationKey = [FormDesignKeyEnum.CUSTOMER_CONTACT];
+  const defaultAggregateFields: AggregateFieldConfig[] = [];
+  if (
+    [FormDesignKeyEnum.BUSINESS, FormDesignKeyEnum.CONTRACT, FormDesignKeyEnum.ORDER].includes(
+      props.formKey as FormDesignKeyEnum
+    )
+  ) {
+    defaultAggregateFields.push({ fieldId: 'amount', methods: ['SUM', 'AVG'] });
+  } else if (props.formKey === FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD) {
+    defaultAggregateFields.push({ fieldId: 'recordAmount', methods: ['SUM', 'AVG'] });
+  }
   // 存储地址类型字段集合
   const addressFieldIds = ref<string[]>([]);
   // 存储行业类型字段集合
@@ -620,6 +630,8 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
       hiddenTotal: props.hiddenTotal,
       hiddenAllScreen: props.hiddenAllScreen,
       hiddenRefresh: props.hiddenRefresh,
+      aggregateFields: fieldList.value,
+      defaultAggregateFields,
       hiddenColumnKeys: props.showApprovalStatus?.value ? [] : ['approvalStatus'],
       contextQueryParams: props.detailTabQuery,
     },
@@ -632,6 +644,11 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
       });
     }
   );
+
+  // 让汇总设置能用最新的字段名和类型来判断哪些字段可选
+  watch(fieldList, (fields) => {
+    useTableRes.propsRes.value.aggregateFields = fields;
+  });
 
   const relatedDataDirty = ref(false);
   useRelatedDataListener((formId) => {

@@ -231,7 +231,7 @@
             @refresh="initCollaborators"
           />
         </div>
-        <div v-if="activeTab === 'contract'" class="h-full p-[24px]">
+        <div v-if="activeTab === 'contract'" class="h-full px-[24px] pt-[24px]">
           <Suspense>
             <ContractTable
               :key="String(detailReadonly)"
@@ -246,7 +246,7 @@
             />
           </Suspense>
         </div>
-        <div v-if="activeTab === 'contractPayment'" class="h-full p-[24px]">
+        <div v-if="activeTab === 'contractPayment'" class="h-full px-[24px] pt-[24px]">
           <Suspense>
             <PaymentTable
               :key="String(detailReadonly)"
@@ -261,7 +261,7 @@
             />
           </Suspense>
         </div>
-        <div v-if="activeTab === 'contractPaymentRecord'" class="h-full p-[24px]">
+        <div v-if="activeTab === 'contractPaymentRecord'" class="h-full px-[24px] pt-[24px]">
           <Suspense>
             <PaymentRecordTable
               :key="String(detailReadonly)"
@@ -276,7 +276,7 @@
             />
           </Suspense>
         </div>
-        <div v-if="activeTab === 'invoice'" class="h-full p-[24px]">
+        <div v-if="activeTab === 'invoice'" class="h-full px-[24px] pt-[24px]">
           <Suspense>
             <InvoiceTable
               :key="String(detailReadonly)"
