@@ -81,9 +81,11 @@
           and source_type = #{type}
     </select>
 
+    <!-- 使用 MariaDB 和 MySQL 均支持的共享锁，允许并发保存并阻止事务期间删除字段。 -->
     <select id="lockRichTextField" useCache="false" flushCache="true" resultType="java.lang.String">
         select id from sys_module_field
-        where id = #{fieldId} and form_id = #{formId} and type = #{type} for share
+        where id = #{fieldId} and form_id = #{formId} and type = #{type}
+        lock in share mode
     </select>
 
     <!-- 自定义表单共用数据表，清理批次同时限定组织和表单。表名取自内置映射。 -->
@@ -107,7 +109,8 @@
 
     <!-- 持有图片行锁后做当前读，以已提交引用判断是否可以回收。 -->
     <select id="lockReferencedImageId" useCache="false" flushCache="true" resultType="java.lang.String">
-        select image_id from rich_text_image_ref where image_id = #{imageId} limit 1 for share
+        select image_id from rich_text_image_ref where image_id = #{imageId} limit 1
+        lock in share mode
     </select>
 
     <insert id="addReference">
