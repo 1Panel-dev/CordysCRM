@@ -30,6 +30,8 @@ import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.service.BaseService;
+import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.uid.SerialNumGenerator;
 import cn.cordys.common.uid.utils.EnumUtils;
@@ -168,6 +170,8 @@ public class ContractService implements ApprovalResourceHandler {
     private ExtContractMapper extContractMapper;
     @Resource
     private ModuleFormCacheService moduleFormCacheService;
+    @Resource
+    private ListStatisticService listStatisticService;
     @Resource
     private PermissionCache permissionCache;
     @Resource
@@ -1390,6 +1394,11 @@ public class ContractService implements ApprovalResourceHandler {
      */
     public ContractStatisticResponse searchStatistic(BaseCondition request, String userId, String orgId,
             DeptDataPermissionDTO deptDataPermission) {
+        if (request instanceof ListStatisticRequest statistic
+                && CollectionUtils.isNotEmpty(statistic.getAggregateFields())) {
+            return listStatisticService.aggregate(FormKey.CONTRACT, statistic, userId, orgId,
+                    deptDataPermission, extContractMapper, new ContractStatisticResponse());
+        }
         ContractStatisticResponse response = extContractMapper.searchStatistic(request, orgId, userId,
                 deptDataPermission);
         return Optional.ofNullable(response).orElse(new ContractStatisticResponse());

@@ -6,6 +6,7 @@ import cn.cordys.common.dto.ChartAnalysisDbRequest;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.chart.ChartResult;
+import cn.cordys.common.statistic.ListStatisticMapper;
 import cn.cordys.common.statistic.StatisticSqlMapper;
 import cn.cordys.crm.customer.dto.request.CustomerMergeRequest;
 import cn.cordys.crm.home.dto.request.HomeStatisticSearchWrapperRequest;
@@ -24,7 +25,7 @@ import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 
-public interface ExtOpportunityMapper extends StatisticSqlMapper {
+public interface ExtOpportunityMapper extends StatisticSqlMapper, ListStatisticMapper {
 
     default List<OpportunityListResponse> list(OpportunityPageRequest request, String orgId, String userId,
             DeptDataPermissionDTO deptDataPermission, boolean source) {

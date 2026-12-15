@@ -3,6 +3,7 @@ package cn.cordys.crm.contract.mapper;
 import cn.cordys.common.dto.BatchUpdateDbParam;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.condition.BaseCondition;
+import cn.cordys.common.statistic.ListStatisticMapper;
 import cn.cordys.common.statistic.StatisticSqlMapper;
 import cn.cordys.crm.contract.domain.Contract;
 import cn.cordys.crm.contract.dto.request.ContractPageRequest;
@@ -15,7 +16,7 @@ import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 
-public interface ExtContractMapper extends StatisticSqlMapper {
+public interface ExtContractMapper extends StatisticSqlMapper, ListStatisticMapper {
 
     default List<ContractListResponse> list(ContractPageRequest request, String orgId, String userId,
             DeptDataPermissionDTO deptDataPermission, boolean source) {

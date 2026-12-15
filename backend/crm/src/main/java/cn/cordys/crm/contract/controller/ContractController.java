@@ -8,7 +8,6 @@ import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.ExportDTO;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
-import cn.cordys.common.dto.condition.BaseCondition;
 import cn.cordys.common.dto.stage.StageSortRequest;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsBatchPermission;
@@ -16,6 +15,7 @@ import cn.cordys.common.permission.CsPermission;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.common.statistic.ListStatisticRequest;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.clue.dto.request.ContractDetailPaymentPlanPageRequest;
@@ -322,7 +322,7 @@ public class ContractController {
     @PostMapping("/statistic")
     @RequiresPermissions(PermissionConstants.CONTRACT_READ)
     @Operation(summary = "合同统计")
-    public ContractStatisticResponse searchStatistic(@Validated @RequestBody BaseCondition request) {
+    public ContractStatisticResponse searchStatistic(@Validated @RequestBody ListStatisticRequest request) {
         ConditionFilterUtils.parseCondition(request, FormKey.CONTRACT.getKey());
         DeptDataPermissionDTO deptDataPermission = dataScopeService.getDeptDataPermission(SessionUtils.getUserId(),
                 OrganizationContext.getOrganizationId(), request.getViewId(), PermissionConstants.CONTRACT_READ);

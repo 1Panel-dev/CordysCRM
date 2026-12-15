@@ -3,6 +3,7 @@ package cn.cordys.crm.order.mapper;
 import cn.cordys.common.dto.BatchUpdateDbParam;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.condition.BaseCondition;
+import cn.cordys.common.statistic.ListStatisticMapper;
 import cn.cordys.common.statistic.StatisticSqlMapper;
 import cn.cordys.crm.customer.dto.request.CustomerMergeRequest;
 import cn.cordys.crm.order.domain.Order;
@@ -14,7 +15,7 @@ import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 
-public interface ExtOrderMapper extends StatisticSqlMapper {
+public interface ExtOrderMapper extends StatisticSqlMapper, ListStatisticMapper {
 
     default List<OrderListResponse> list(OrderPageRequest request, String orgId, String userId,
             DeptDataPermissionDTO deptDataPermission, boolean source) {

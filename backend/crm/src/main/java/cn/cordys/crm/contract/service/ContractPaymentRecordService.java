@@ -26,6 +26,7 @@ import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.uid.SerialNumGenerator;
 import cn.cordys.common.uid.utils.EnumUtils;
@@ -132,6 +133,8 @@ public class ContractPaymentRecordService {
     private ModuleFieldExtService moduleFieldExtService;
     @Resource
     private ModuleFormCacheService moduleFormCacheService;
+    @Resource
+    private ListStatisticService listStatisticService;
     @Resource
     private BaseMapper<Contract> contractMapper;
     @Resource
@@ -911,6 +914,10 @@ public class ContractPaymentRecordService {
      */
     public ContractPaymentRecordStatisticResponse searchStatistic(ContractPaymentRecordStatisticRequest request,
             String userId, String orgId, DeptDataPermissionDTO deptDataPermission) {
+        if (CollectionUtils.isNotEmpty(request.getAggregateFields())) {
+            return listStatisticService.aggregate(FormKey.CONTRACT_PAYMENT_RECORD, request, userId, orgId,
+                    deptDataPermission, extContractPaymentRecordMapper, new ContractPaymentRecordStatisticResponse());
+        }
         ContractPaymentRecordStatisticResponse response = extContractPaymentRecordMapper.searchStatistic(request, orgId,
                 userId, deptDataPermission);
         return Optional.ofNullable(response).orElse(new ContractPaymentRecordStatisticResponse());
