@@ -4,10 +4,7 @@
 
     <sql id="notificationCategory">
         CASE
-            WHEN sys_notification.resource_type = 'CUSTOM_FORM'
-                THEN COALESCE(NULLIF(sys_notification.form_type, ''), sys_notification.resource_type)
-            WHEN SUBSTRING_INDEX(sys_notification.resource_type, '_', 1) IN ('CUSTOMER', 'CLUE', 'OPPORTUNITY')
-                THEN SUBSTRING_INDEX(sys_notification.resource_type, '_', 1)
+            WHEN sys_notification.form_type = 'APPROVAL' THEN sys_notification.form_type
             ELSE sys_notification.resource_type
         END
     </sql>

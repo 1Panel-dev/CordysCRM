@@ -181,13 +181,8 @@ public class NotificationControllerTests extends BaseTest {
             NotificationCategoryDTO first = categories.stream()
                     .filter(category -> firstFormId.equals(category.getKey()))
                     .findFirst().orElseThrow();
-            Assertions.assertEquals(1, first.getUnreadCount());
-            Assertions.assertEquals(2, first.getTotalCount());
-            NotificationCategoryDTO second = categories.stream()
-                    .filter(category -> secondFormId.equals(category.getKey()))
-                    .findFirst().orElseThrow();
-            Assertions.assertEquals(0, second.getUnreadCount());
-            Assertions.assertEquals(1, second.getTotalCount());
+            Assertions.assertEquals(0, first.getUnreadCount());
+            Assertions.assertEquals(1, first.getTotalCount());
 
             request.setReceiver(null);
             request.setResourceType(firstFormId);
@@ -197,7 +192,7 @@ public class NotificationControllerTests extends BaseTest {
             response = JSON.parseObject(result.getResponse().getContentAsString(StandardCharsets.UTF_8),
                     ResultHolder.class);
             Pager<?> page = JSON.parseObject(JSON.toJSONString(response.getData()), Pager.class);
-            Assertions.assertEquals(2, ((List<?>) page.getList()).size());
+            Assertions.assertEquals(1, ((List<?>) page.getList()).size());
         } finally {
             extNotificationMapper.deleteByResourceId(resourceId);
         }
