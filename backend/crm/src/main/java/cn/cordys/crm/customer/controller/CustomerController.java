@@ -13,7 +13,6 @@ import cn.cordys.common.dto.ExportSelectRequest;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.chart.ChartResult;
-import cn.cordys.common.dto.condition.BaseCondition;
 import cn.cordys.common.dto.condition.FilterCondition;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.Pager;
@@ -23,6 +22,7 @@ import cn.cordys.common.permission.CsPermission;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.common.statistic.ListStatisticRequest;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.contract.dto.request.ContractPaymentRecordPageRequest;
@@ -386,6 +386,18 @@ public class CustomerController {
                 OrganizationContext.getOrganizationId(), deptDataPermission);
     }
 
+    @PostMapping("/contract/statistic/{accountId}")
+    @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_READ, resourceId = "{#accountId}", formType = FormKeyConstants.CUSTOMER)
+    @Operation(summary = "客户详情-合同列表筛选汇总")
+    public CustomerContractStatisticResponse customerContractStatistic(@PathVariable String accountId,
+            @Validated @RequestBody ListStatisticRequest request) {
+        prepareCustomerStatistic(accountId, request, FormKey.CONTRACT);
+        DeptDataPermissionDTO scope = getRelatedDataPermission(accountId, request.getViewId(),
+                PermissionConstants.CONTRACT_READ);
+        return contractService.customerListStatistic(request, SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId(), scope);
+    }
+
     @PostMapping("/contract/payment-plan/page")
     @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_READ, resourceId = "{#request.customerId}", formType = FormKeyConstants.CUSTOMER)
     @Operation(summary = "客户详情-合同回款计划列表")
@@ -451,8 +463,18 @@ public class CustomerController {
     @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_READ, resourceId = "{#accountId}", formType = FormKeyConstants.CUSTOMER)
     @Operation(summary = "客户详情-订单列表统计")
     public OrderStatisticResponse calculateCustomerOrderStatistic(@PathVariable String accountId,
-            @Validated @RequestBody BaseCondition request) {
-        request.setViewId(InternalUserView.ALL.name());
+            @Validated @RequestBody ListStatisticRequest request) {
+        prepareCustomerStatistic(accountId, request, FormKey.ORDER);
+        DeptDataPermissionDTO deptDataPermission = getRelatedDataPermission(accountId, request.getViewId(),
+                PermissionConstants.ORDER_READ);
+        return orderService.searchStatistic(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId(),
+                deptDataPermission);
+    }
+
+    /**
+     * 路径客户与用户筛选同时生效。和详情列表一样，先解析视图条件，再按 ALL 获取标签权限。
+     */
+    private void prepareCustomerStatistic(String accountId, ListStatisticRequest request, FormKey form) {
         FilterCondition customer = new FilterCondition();
         customer.setName("customerId");
         customer.setOperator(FilterCondition.CombineConditionOperator.EQUALS.name());
@@ -460,11 +482,8 @@ public class CustomerController {
         List<FilterCondition> filters = new ArrayList<>(request.getFilters());
         filters.add(customer);
         request.setFilters(filters);
-        ConditionFilterUtils.parseCondition(request, FormKey.ORDER.getKey());
-        DeptDataPermissionDTO deptDataPermission = getRelatedDataPermission(accountId, request.getViewId(),
-                PermissionConstants.ORDER_READ);
-        return orderService.searchStatistic(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId(),
-                deptDataPermission);
+        ConditionFilterUtils.parseCondition(request, form.getKey());
+        request.setViewId(InternalUserView.ALL.name());
     }
 
     private DeptDataPermissionDTO getRelatedDataPermission(String customerId, String viewId, String permission) {

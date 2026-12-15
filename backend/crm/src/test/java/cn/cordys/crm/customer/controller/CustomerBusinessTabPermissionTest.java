@@ -4,18 +4,23 @@ import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.ExportDTO;
-import cn.cordys.common.dto.condition.BaseCondition;
 import cn.cordys.common.dto.condition.FilterCondition;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticRequest.AggregateField;
+import cn.cordys.common.statistic.ListStatisticRequest.Method;
+import cn.cordys.common.statistic.ListStatisticService;
+import cn.cordys.common.util.JSON;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.contract.dto.response.CustomerPaymentRecordStatisticResponse;
 import cn.cordys.crm.contract.dto.response.CustomerContractStatisticResponse;
 import cn.cordys.crm.contract.dto.response.CustomerInvoiceStatisticResponse;
+import cn.cordys.crm.contract.mapper.ExtContractMapper;
 import cn.cordys.crm.contract.service.ContractInvoiceService;
 import cn.cordys.crm.contract.service.ContractPaymentRecordService;
 import cn.cordys.crm.contract.service.ContractService;
@@ -25,6 +30,9 @@ import cn.cordys.crm.opportunity.dto.request.OpportunityExportSelectRequest;
 import cn.cordys.crm.opportunity.service.OpportunityExportService;
 import cn.cordys.crm.order.dto.response.OrderStatisticResponse;
 import cn.cordys.crm.order.service.OrderService;
+import cn.cordys.crm.system.dto.field.InputNumberField;
+import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
+import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.security.SessionUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,19 +47,24 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class CustomerBusinessTabPermissionTest {
@@ -148,7 +161,8 @@ class CustomerBusinessTabPermissionTest {
         scope.setAll(!self);
         scope.setSelf(self);
         when(related.getCustomerTabDataPermission("customer-a", "user-a", "org-a")).thenReturn(scope);
-        BaseCondition request = new BaseCondition();
+        ListStatisticRequest request = new ListStatisticRequest();
+        request.setAggregateFields(List.of(new AggregateField("amount", Set.of(Method.MAX))));
         request.setViewId("role-view");
         request.setKeyword("订单");
         FilterCondition filter = new FilterCondition();
@@ -168,6 +182,7 @@ class CustomerBusinessTabPermissionTest {
             conditions.verify(() -> ConditionFilterUtils.parseCondition(request, FormKey.ORDER.getKey()));
             assertEquals("ALL", request.getViewId());
             assertEquals("订单", request.getKeyword());
+            assertEquals("amount", request.getAggregateFields().getFirst().fieldId());
             assertEquals(2, request.getFilters().size());
             assertSame(filter, request.getFilters().getFirst());
             FilterCondition customer = request.getFilters().getLast();
@@ -178,6 +193,56 @@ class CustomerBusinessTabPermissionTest {
         verify(orders).searchStatistic(request, "user-a", "org-a", scope);
         verify(permissions).checkPermission(PermissionConstants.ORDER_READ);
         verify(dataScope).getDeptDataPermission("user-a", "org-a", "ALL", PermissionConstants.ORDER_READ);
+    }
+
+    @Test
+    void customerContractPostFiltersByPathAndGetKeepsTimelineResponse() throws Exception {
+        var mapper = mock(ExtContractMapper.class);
+        var contracts = new ContractService();
+        ReflectionTestUtils.setField(contracts, "extContractMapper", mapper);
+        ReflectionTestUtils.setField(contracts, "listStatisticService", statistics(FormKey.CONTRACT));
+        ReflectionTestUtils.setField(controller, "contractService", contracts);
+        var scope = new DeptDataPermissionDTO();
+        scope.setSelf(true);
+        when(related.getCustomerTabDataPermission("customer-a", "user-a", "org-a")).thenReturn(scope);
+        var old = new CustomerContractStatisticResponse();
+        old.setTotalAmount(BigDecimal.TEN);
+        when(mapper.calculateContractStatisticByCustomerId("customer-a", "user-a", "org-a", scope)).thenReturn(old);
+        var amount = new BigDecimal("123456789.123456789");
+        when(mapper.aggregateList(any(), eq("org-a"), eq("user-a"), same(scope), any()))
+                .thenReturn(Map.of("amount", amount, "v0_MIN", BigDecimal.ZERO));
+        var mvc = MockMvcBuilders.standaloneSetup(controller).build();
+        String url = "/account/contract/statistic/customer-a";
+        mvc.perform(get(url)).andExpect(status().isOk()).andExpect(jsonPath("$.totalAmount").value(10))
+                .andExpect(jsonPath("$.aggregateValues").doesNotHaveJsonPath());
+        try (var conditions = mockStatic(ConditionFilterUtils.class)) {
+            conditions.when(() -> ConditionFilterUtils.getValidConditions(any())).thenCallRealMethod();
+            var result = mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content("""
+                    {"keyword":"contract","filters":[{"name":"customerId","operator":"EQUALS","value":"other"}],
+                     "aggregateFields":[{"fieldId":"custom","methods":["MIN"]}]}
+                    """)).andExpect(status().isOk()).andExpect(jsonPath("$.aggregateValues.custom.MIN").value(0))
+                    .andReturn();
+            assertEquals(amount, JSON.parseObject(result.getResponse().getContentAsString(),
+                    CustomerContractStatisticResponse.class).getTotalAmount());
+            var request = ArgumentCaptor.forClass(ListStatisticRequest.class);
+            verify(mapper).aggregateList(request.capture(), eq("org-a"), eq("user-a"), same(scope), any());
+            assertEquals("ALL", request.getValue().getViewId());
+            assertEquals("contract", request.getValue().getKeyword());
+            assertEquals(List.of("other", "customer-a"),
+                    request.getValue().getFilters().stream().map(FilterCondition::getValue).toList());
+            conditions.verify(() -> ConditionFilterUtils.parseCondition(request.getValue(), FormKey.CONTRACT.getKey()));
+        }
+    }
+
+    private ListStatisticService statistics(FormKey form) {
+        var number = new InputNumberField();
+        number.setId("custom");
+        number.setReadable(true);
+        var config = new ModuleFormConfigDTO();
+        config.setFields(List.of(number));
+        var cache = mock(ModuleFormCacheService.class);
+        when(cache.getConfig(form.getKey(), "org-a")).thenReturn(config);
+        return new ListStatisticService(cache);
     }
 
     @Test

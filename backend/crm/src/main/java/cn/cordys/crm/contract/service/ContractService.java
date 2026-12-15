@@ -1209,6 +1209,18 @@ public class ContractService implements ApprovalResourceHandler {
         return extContractMapper.calculateContractStatisticByCustomerId(customerId, userId, orgId, deptDataPermission);
     }
 
+    /**
+     * 客户详情 POST 已加入路径中的客户条件，合同总额和自定义汇总使用同一批筛选结果。
+     */
+    public CustomerContractStatisticResponse customerListStatistic(ListStatisticRequest request, String userId,
+            String orgId, DeptDataPermissionDTO permission) {
+        var result = listStatisticService.query(FormKey.CONTRACT, request, userId, orgId, permission, extContractMapper);
+        CustomerContractStatisticResponse response = new CustomerContractStatisticResponse();
+        response.setTotalAmount(result.amount());
+        response.setAggregateValues(result.aggregateValues());
+        return response;
+    }
+
     public String getContractName(String id) {
         Contract contract = contractMapper.selectByPrimaryKey(id);
         return Optional.ofNullable(contract).map(Contract::getName).orElse(null);
