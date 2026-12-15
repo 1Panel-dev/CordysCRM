@@ -1,6 +1,11 @@
 export default {
   'common.collaborationVisible': 'Visible Through Collaboration',
   'common.changeRecord': 'Change record',
+  'common.changeRecord.operator': 'Changed by',
+  'common.changeRecord.allOperators': 'All operators',
+  'common.changeRecord.search': 'Enter a keyword to search',
+  'common.changeRecord.noMatches': 'No matching change records',
+  'common.changeRecord.loadError': 'Could not load change records',
   'common.pleaseSelectMember': 'Please select a member',
   'common.add': 'Add',
   'common.saveAndContinue': 'Save & continue',

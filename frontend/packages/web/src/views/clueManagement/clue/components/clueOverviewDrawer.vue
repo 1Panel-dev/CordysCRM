@@ -100,6 +100,8 @@
         </Suspense>
         <CrmChangeRecord
           v-else-if="activeTab === 'changeRecord'"
+          v-model:keyword="changeKeyword"
+          v-model:operator="changeOperator"
           :source-id="sourceId"
           :approval-task-id="props.approvalTaskId"
           :comment-mention-id="props.commentMentionId"
@@ -143,6 +145,7 @@
   import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { ReasonTypeEnum } from '@lib/shared/enums/moduleEnum';
   import { ProcessStatusEnum } from '@lib/shared/enums/process';
+  import { useChangeRecordFilters } from '@lib/shared/hooks/useChangeRecords';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { characterLimit } from '@lib/shared/method';
   import type { ClueListItem } from '@lib/shared/models/clue';
@@ -190,6 +193,7 @@
   const show = defineModel<boolean>('show', {
     required: true,
   });
+  const { keyword: changeKeyword, operator: changeOperator } = useChangeRecordFilters([show, () => props.detail?.id]);
 
   const emit = defineEmits<{
     (e: 'approvalSuccess'): void;
