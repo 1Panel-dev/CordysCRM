@@ -363,7 +363,8 @@ class ApprovalActionServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "FINISHED_INSTANCE", "OTHER_NODE", "OLD_ROUND", "CLEARED_ROUND", "OLD_SIGN_NODE" })
+    @ValueSource(strings = { "FINISHED_INSTANCE", "OTHER_NODE", "OLD_ROUND", "CLEARED_ROUND", "MISSING_ROUND",
+            "OLD_SIGN_NODE" })
     void approveRejectsTasksOutsideTheCurrentNodeOrRound(String scenario) {
         ApprovalTask task = task("task-1", ApprovalTaskType.NL, ApprovalStatus.APPROVING, 1);
         ApprovalInstance instance = prepareApproval(task, false);
@@ -372,6 +373,7 @@ class ApprovalActionServiceTest {
         case "OTHER_NODE" -> instance.setCurrentNodeId("NEXT001");
         case "OLD_ROUND" -> when(extInstanceMapper.getNodeRound(instance.getId(), task.getNodeId())).thenReturn(2);
         case "CLEARED_ROUND" -> task.setNodeRound(-1);
+        case "MISSING_ROUND" -> task.setNodeRound(null);
         case "OLD_SIGN_NODE" -> {
             task.setType(ApprovalTaskType.SN.name());
             instance.setCurrentNodeId("NEXT001");

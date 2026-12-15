@@ -674,9 +674,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         ContractInvoiceSnapshot snapshot = snapshotBaseMapper.selectListByLambda(wrapper).stream().findFirst()
                 .orElse(null);
         if (snapshot != null) {
-            ContractInvoiceGetResponse getResponse = JSON.parseObject(snapshot.getInvoiceValue(),
-                    ContractInvoiceGetResponse.class);
-            return getResponse;
+            return JSON.parseObject(snapshot.getInvoiceValue(), ContractInvoiceGetResponse.class);
         }
         return null;
     }

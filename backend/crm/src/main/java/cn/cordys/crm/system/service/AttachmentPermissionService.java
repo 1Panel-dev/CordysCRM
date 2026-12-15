@@ -101,19 +101,19 @@ public class AttachmentPermissionService {
             resourceId = comment.getResourceId();
             if ((extApprovalTaskMapper.existsResourceParticipant(resourceId, userId, orgId)
                     || (readOnly && extApprovalCommentMapper.existsMention(resourceId, userId, orgId)))
-                    && !isIsolatedApprovalResource(resourceId, userId, orgId)) {
+                    && passesApprovalIsolationCheck(resourceId, userId, orgId)) {
                 return;
             }
         } else if (extApprovalTaskMapper.existsAttachmentParticipant(attachment.getId(), resourceId, userId, orgId)
-                && !isIsolatedApprovalResource(resourceId, userId, orgId)) {
+                && passesApprovalIsolationCheck(resourceId, userId, orgId)) {
             return;
         }
         checkBusinessPermission(resourceId, userId, orgId);
     }
 
-    private boolean isIsolatedApprovalResource(String resourceId, String userId, String orgId) {
+    private boolean passesApprovalIsolationCheck(String resourceId, String userId, String orgId) {
         ApprovalInstance instance = extApprovalCommentMapper.selectLatestInstance(resourceId, orgId);
-        return instance != null && relatedResourcePermissionService.isIsolatedData(instance.getType(), resourceId,
+        return instance == null || !relatedResourcePermissionService.isIsolatedData(instance.getType(), resourceId,
                 userId, orgId);
     }
 
