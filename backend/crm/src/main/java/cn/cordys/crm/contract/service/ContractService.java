@@ -1177,7 +1177,7 @@ public class ContractService implements ApprovalResourceHandler {
                 return true;
             }
             List<CirculationFieldValue> circulationFieldValues = JSON.parseObject(config.getFieldConfig(),
-                    new TypeReference<List<CirculationFieldValue>>() {
+                    new TypeReference<>() {
                     });
             List<ResourceApprovalFieldUpdateParam> fields = new ArrayList<>();
             circulationFieldValues.forEach(field -> {
@@ -1725,9 +1725,7 @@ public class ContractService implements ApprovalResourceHandler {
                     CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
 
                     if (CollectionUtils.isNotEmpty(contracts)) {
-                        contracts.forEach(contract -> {
-                            batchMapper.updateContract(contract);
-                        });
+                        contracts.forEach(batchMapper::updateContract);
                     }
 
                     if (CollectionUtils.isNotEmpty(contractFields)) {

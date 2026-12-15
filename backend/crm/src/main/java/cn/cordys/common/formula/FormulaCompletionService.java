@@ -7,6 +7,7 @@ import cn.cordys.crm.system.constants.FieldType;
 import cn.cordys.crm.system.dto.field.FormulaField;
 import cn.cordys.crm.system.dto.field.InputField;
 import cn.cordys.crm.system.dto.field.InputNumberField;
+import cn.cordys.crm.system.dto.field.SerialNumberField;
 import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.field.base.SubField;
 import lombok.extern.slf4j.Slf4j;
@@ -314,18 +315,14 @@ public class FormulaCompletionService {
         if (StringUtils.isNotBlank(field.getResourceFieldId())) {
             return null;
         }
-        if (field instanceof cn.cordys.crm.system.dto.field.SerialNumberField serialField
-                && Strings.CI.equals(serialField.getPrefixType(), "formula")) {
-            return serialField.getFormula();
-        }
-        if (field instanceof FormulaField formulaField) {
-            return formulaField.getFormula();
-        }
-        if (field instanceof InputField inputField
-                && Strings.CI.equals(inputField.getDefaultValueType(), "formula")) {
-            return inputField.getFormula();
-        }
-        return null;
+        return switch (field) {
+        case SerialNumberField serialField when Strings.CI.equals(serialField.getPrefixType(), "formula") ->
+            serialField.getFormula();
+        case FormulaField formulaField -> formulaField.getFormula();
+        case InputField inputField when Strings.CI.equals(inputField.getDefaultValueType(), "formula") ->
+            inputField.getFormula();
+        default -> null;
+        };
     }
 
     private String runtimeFieldId(BaseField field) {

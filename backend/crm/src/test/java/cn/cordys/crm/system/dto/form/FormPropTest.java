@@ -26,9 +26,9 @@ class FormPropTest {
 
         List<FormValidationRule> rules = formProp.getValidationRules();
         assertEquals(2, rules.size());
-        assertEquals("amount > 1000", rules.get(0).getFormula());
-        assertEquals("金额必须大于 1000", rules.get(0).getMessage());
-        assertTrue(rules.get(0).getAllowIgnore());
+        assertEquals("amount > 1000", rules.getFirst().getFormula());
+        assertEquals("金额必须大于 1000", rules.getFirst().getMessage());
+        assertTrue(rules.getFirst().getAllowIgnore());
         // 未显式配置时默认阻止提交
         assertFalse(rules.get(1).getAllowIgnore());
     }

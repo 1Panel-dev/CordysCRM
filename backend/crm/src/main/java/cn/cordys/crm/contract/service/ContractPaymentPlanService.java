@@ -713,9 +713,7 @@ public class ContractPaymentPlanService {
                     CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
 
                     if (CollectionUtils.isNotEmpty(paymentPlans)) {
-                        paymentPlans.forEach(paymentPlan -> {
-                            paymentPlanBatchMapper.updatePaymentPlan(paymentPlan);
-                        });
+                        paymentPlans.forEach(paymentPlanBatchMapper::updatePaymentPlan);
                     }
 
                     if (CollectionUtils.isNotEmpty(paymentPlanFields)) {

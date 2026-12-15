@@ -31,6 +31,7 @@ import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.mapping.BoundSql;
+import org.apache.ibatis.mapping.ParameterMapping;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -154,7 +155,7 @@ class ApprovalResourceServiceTest {
                 ORDER BY ai.submit_time DESC, ai.id DESC LIMIT 1 FOR UPDATE
                 """.replaceAll("\\s+", " ").trim(), sql.getSql().replaceAll("\\s+", " ").trim());
         assertEquals(List.of("resourceId", "formKey", "organizationId"),
-                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
         Transactional transaction = ApprovalResourceService.class
                 .getMethod("revoke", ApprovalResourceBaseParam.class, String.class, String.class)
                 .getAnnotation(Transactional.class);
@@ -416,7 +417,7 @@ class ApprovalResourceServiceTest {
                 sql.getSql().replaceAll("\\s+", " ").trim());
         assertEquals("custom_form_data".equals(table) ? List.of("id", "organizationId", "formKey")
                         : List.of("id", "organizationId"),
-                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
         assertTrue(statement.isFlushCacheRequired());
         assertFalse(statement.isUseCache());
         var statusStatement = configuration
@@ -729,7 +730,7 @@ class ApprovalResourceServiceTest {
                 )
                 """.replaceAll("\\s+", " ").trim(), sql.getSql().replaceAll("\\s+", " ").trim());
         assertEquals(List.of("resourceId", "organizationId", "userId", "userId"),
-                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
         assertEquals("org-a", parameters.get(sql.getParameterMappings().get(1).getProperty()));
     }
 
@@ -766,7 +767,7 @@ class ApprovalResourceServiceTest {
                 )
                 """.replaceAll("\\s+", " ").trim(), sql.getSql().replaceAll("\\s+", " ").trim());
         assertEquals(List.of("attachmentId", "resourceId", "organizationId", "userId", "userId"),
-                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
         assertEquals(List.of("attachment-a", "resource-a", "org-a", "user-a", "user-a"),
                 sql.getParameterMappings().stream().map(mapping -> parameters.get(mapping.getProperty())).toList());
     }

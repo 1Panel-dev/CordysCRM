@@ -219,11 +219,10 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
     }
 
     /**
-     * 保存商机报价单快照
+     * 报价单快照写入后，同步快照中富文本字段的图片引用。
      *
-     * @param opportunityQuotation 报价单实体
-     * @param moduleFormConfigDTO  报价单表单配置
-     * @param response             报价单详情响应类
+     * @param orgId    报价单所属组织 ID
+     * @param snapshot 已保存的报价单快照
      */
     private void syncBusinessSnapshot(String orgId, OpportunityQuotationSnapshot snapshot) {
         richTextImageService.syncBusinessSnapshot(orgId, snapshot.getQuotationId(), snapshot.getId(),
@@ -237,7 +236,13 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
         snapshots.forEach(snapshot -> richTextImageService.removeBusinessSnapshot(orgId, snapshot.getId()));
     }
 
-
+    /**
+     * 过滤空字段后保存报价单快照，并登记快照中的图片引用。
+     *
+     * @param opportunityQuotation 报价单实体
+     * @param moduleFormConfigDTO  保存快照时使用的报价单表单配置
+     * @param response             报价单详情，保存前会原地过滤空字段
+     */
     private void saveSnapshot(OpportunityQuotation opportunityQuotation, ModuleFormConfigDTO moduleFormConfigDTO,
             OpportunityQuotationGetResponse response) {
         OpportunityQuotationSnapshot snapshot = new OpportunityQuotationSnapshot();

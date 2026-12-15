@@ -104,7 +104,7 @@ public class SSRFValidator {
             for (InetAddress addr : addresses) {
                 validateIpAddress(addr);
             }
-            return Collections.unmodifiableList(Arrays.asList(addresses));
+            return List.of(addresses);
         } catch (UnknownHostException e) {
             throw new IllegalArgumentException("无法解析主机名: " + host, e);
         }

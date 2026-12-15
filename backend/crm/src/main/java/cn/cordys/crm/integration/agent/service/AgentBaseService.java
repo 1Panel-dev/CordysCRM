@@ -584,12 +584,12 @@ public class AgentBaseService extends DashboardSortService {
                 HttpHeaders.AUTHORIZATION,
                 MediaType.APPLICATION_JSON,
                 MediaType.APPLICATION_JSON);
-        var map = JSON.parseObject(body, Map.class);
+        var map = JSON.parseToMap(body);
         if ((Integer) map.get("code") != 200) {
             throw new GenericException("获取版本异常，错误信息：" + map.get("message"));
         }
 
-        var dataMap = (Map) map.get("data");
+        var dataMap = (Map<?, ?>) map.get("data");
         return (String) dataMap.get("edition");
     }
 

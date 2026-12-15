@@ -63,16 +63,16 @@ public class LocalRealm extends AuthorizingRealm {
         if (authenticationToken instanceof UsernamePasswordToken token) {
             return loginLocalMode(token.getUsername(), String.valueOf(token.getPassword()));
         }
-        if (!(authenticationToken instanceof VerifiedUserToken token)) {
+        if (!(authenticationToken instanceof VerifiedUserToken(String userId))) {
             throw new UnsupportedTokenException();
         }
 
-        UserDTO user = getUserWithOutAuthenticate(token.userId());
+        UserDTO user = getUserWithOutAuthenticate(userId);
         Session session = SecurityUtils.getSubject().getSession();
         SessionUser sessionUser = SessionUser.fromUser(user, (String) session.getId());
         sessionUser.setVerifiedWithoutPassword(true);
         session.setAttribute(SessionConstants.ATTR_USER, sessionUser);
-        return new SimpleAuthenticationInfo(user.getId(), token.getCredentials(), getName());
+        return new SimpleAuthenticationInfo(user.getId(), authenticationToken.getCredentials(), getName());
     }
 
     @Override

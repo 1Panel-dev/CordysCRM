@@ -163,7 +163,7 @@ public class CustomTemplateWriteHandler implements RowWriteHandler, SheetWriteHa
                     if (k instanceof InputField inputField) {
                         if (Strings.CI.equals(inputField.getDefaultValueType(), "formula")
                                 && StringUtils.isNotBlank(inputField.getFormula())) {
-                            Map map = JSON.parseObject(inputField.getFormula(), Map.class);
+                            Map<String, Object> map = JSON.parseToMap(inputField.getFormula());
                             setComment(v, map.get("display").toString());
                         }
                     }

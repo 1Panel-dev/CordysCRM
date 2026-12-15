@@ -360,9 +360,7 @@ class ClueControllerTests extends BaseTest {
         MvcResult mvcResult = this.requestPostWithOkAndReturn(DEFAULT_PAGE, request);
         Pager<List<ClueListResponse>> pageResult = getPageResult(mvcResult, ClueListResponse.class);
         List<ClueListResponse> clueList = pageResult.getList();
-        clueList.forEach(clue -> {
-            batchIds.add(clue.getId());
-        });
+        clueList.forEach(clue -> batchIds.add(clue.getId()));
         BatchPoolReasonRequest reasonRequest = new BatchPoolReasonRequest();
         reasonRequest.setIds(batchIds);
         this.requestPostWithOk(BATCH_TO_POOL, reasonRequest);

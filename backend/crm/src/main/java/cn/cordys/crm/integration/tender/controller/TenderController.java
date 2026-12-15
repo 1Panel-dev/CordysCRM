@@ -25,7 +25,7 @@ public class TenderController {
     @GetMapping("/application/config")
     @Operation(summary = "获取标讯设置")
     @RequiresPermissions(PermissionConstants.TENDER_READ)
-    public ThirdConfigBaseDTO getApplicationConfig() {
+    public ThirdConfigBaseDTO<?> getApplicationConfig() {
         return integrationConfigService.getApplicationConfig(OrganizationContext.getOrganizationId(),
                 SessionUtils.getUserId(), ThirdConfigTypeConstants.TENDER.name());
     }

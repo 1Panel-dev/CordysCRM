@@ -67,7 +67,7 @@ public class BusinessTitleCheckEventListener extends AnalysisEventListener<Map<I
         if (Strings.CI.equals(request.getImportType(), ImportType.UPDATE.name()) &&
                 !headMap.values()
                         .stream()
-                        .anyMatch(head -> BusinessTitleImportFiled.ID.containsHead(head))) {
+                        .anyMatch(BusinessTitleImportFiled.ID::containsHead)) {
             throw new GenericException(Translator.getWithArgs("illegal_header", BusinessTitleImportFiled.ID.name()));
         }
         List<String> headList = heads.stream().flatMap(List::stream).toList();

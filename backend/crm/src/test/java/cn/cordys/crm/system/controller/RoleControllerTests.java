@@ -345,9 +345,7 @@ class RoleControllerTests extends BaseTest {
         List<UserRole> userRoles = userRoleMapper.select(example);
         Set<String> userIdSet = userRoles.stream().map(UserRole::getUserId).collect(Collectors.toSet());
         Assertions.assertEquals(pageResult.size(), userRoles.size());
-        pageResult.forEach(user -> {
-            Assertions.assertTrue(userIdSet.contains(user.getUserId()));
-        });
+        pageResult.forEach(user -> Assertions.assertTrue(userIdSet.contains(user.getUserId())));
 
         // @@校验权限
         requestPostPermissionTest(PermissionConstants.SYSTEM_ROLE_READ, USER_PAGE, request);
@@ -438,10 +436,8 @@ class RoleControllerTests extends BaseTest {
                     Assertions.assertTrue(roleNode.getInternal());
                 }
                 List<UserRole> userRoles = userRoleMapper.select(userRole);
-                userRoles.forEach(user -> {
-                    Assertions.assertTrue(roleNode.getChildren().stream()
-                            .anyMatch(child -> Strings.CS.equals(child.getId(), user.getUserId())));
-                });
+                userRoles.forEach(user -> Assertions.assertTrue(roleNode.getChildren().stream()
+                        .anyMatch(child -> Strings.CS.equals(child.getId(), user.getUserId()))));
             }
         });
 

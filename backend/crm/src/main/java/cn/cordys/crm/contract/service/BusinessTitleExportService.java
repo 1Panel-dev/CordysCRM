@@ -60,7 +60,7 @@ public class BusinessTitleExportService extends BaseExportService {
     }
 
     private List<Object> buildData(List<ExportHeadDTO> headList, BusinessTitleListResponse data) {
-        var dataList = new ArrayList<Object>(headList.size());
+        List<Object> dataList = new ArrayList<>(headList.size());
         var systemFieldMap = getSystemFieldMap(data);
         return transModuleFieldValue(headList, systemFieldMap, new HashMap<>(), dataList, new HashMap<>());
     }

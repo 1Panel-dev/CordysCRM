@@ -627,9 +627,7 @@ public class ContractPaymentRecordService {
                     CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
 
                     if (CollectionUtils.isNotEmpty(records)) {
-                        records.forEach(record -> {
-                            batchMapper.updateRecord(record);
-                        });
+                        records.forEach(batchMapper::updateRecord);
                     }
 
                     if (CollectionUtils.isNotEmpty(recordFields)) {

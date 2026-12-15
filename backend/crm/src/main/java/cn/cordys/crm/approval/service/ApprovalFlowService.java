@@ -1362,7 +1362,7 @@ public class ApprovalFlowService {
 
         if (fieldName.contains(".") && actualValue instanceof List<?> listValues) {
             for (Object listValue : listValues) {
-                if (listValue instanceof Map map) {
+                if (listValue instanceof Map<?, ?> map) {
                     Object subFileValue = map.get(getFieldIdForSubFieldId(fieldName));
                     boolean match = matchFieldValue(subFileValue, expectedValue, operator);
                     if (match) {

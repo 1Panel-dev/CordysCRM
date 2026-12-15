@@ -122,9 +122,8 @@ public class RoleLogService extends BaseModuleLogService {
 
     private String getPermissionColumnName(Map<String, List<String>> permissionMap) {
         var sb = new StringBuilder();
-        permissionMap.forEach((resource, names) -> {
-            sb.append(resource).append(": ").append(String.join(",", names)).append("\n");
-        });
+        permissionMap.forEach((resource, names) ->
+                sb.append(resource).append(": ").append(String.join(",", names)).append("\n"));
         return sb.toString();
     }
 

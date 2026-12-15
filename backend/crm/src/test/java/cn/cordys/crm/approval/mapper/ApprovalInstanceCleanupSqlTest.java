@@ -2,6 +2,7 @@ package cn.cordys.crm.approval.mapper;
 
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.mapping.BoundSql;
+import org.apache.ibatis.mapping.ParameterMapping;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -74,7 +75,7 @@ class ApprovalInstanceCleanupSqlTest {
                 .getBoundSql(parameters);
         assertEquals(expectedSql.replaceAll("\\s+", " ").trim(), sql.getSql().replaceAll("\\s+", " ").trim());
         assertEquals(List.of("instanceId", "nodeId", "nodeRound"),
-                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
         assertEquals(List.of("instance-a", "node-b", round),
                 sql.getParameterMappings().stream().map(mapping -> parameters.get(mapping.getProperty())).toList());
     }

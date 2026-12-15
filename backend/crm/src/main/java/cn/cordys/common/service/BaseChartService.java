@@ -5,7 +5,6 @@ import cn.cordys.common.dto.ChartAnalysisDbRequest;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.chart.ChartCategoryAxisDbParam;
 import cn.cordys.common.dto.chart.ChartResult;
-import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.utils.IndustryUtils;
 import cn.cordys.common.utils.RegionUtils;
@@ -87,16 +86,14 @@ public class BaseChartService {
             }
 
             if (categoryAxisField.isLocation() && chartResult.getCategoryAxis() != null) {
-                AbstractModuleFieldResolver customFieldResolver = ModuleFieldResolverFactory
-                        .getResolver(categoryAxisField.getType());
+                var customFieldResolver = ModuleFieldResolverFactory.getFieldResolver(categoryAxisField);
                 chartResult.setCategoryAxisName(String.valueOf(
                         customFieldResolver.transformToValue(categoryAxisField, chartResult.getCategoryAxis())));
                 chartResult.setCategoryAxis(RegionUtils.getCode(chartResult.getCategoryAxis()));
             }
 
             if (subCategoryAxisField != null && subCategoryAxisField.isLocation()) {
-                AbstractModuleFieldResolver customFieldResolver = ModuleFieldResolverFactory
-                        .getResolver(subCategoryAxisField.getType());
+                var customFieldResolver = ModuleFieldResolverFactory.getFieldResolver(subCategoryAxisField);
                 chartResult.setSubCategoryAxisName(String.valueOf(
                         customFieldResolver.transformToValue(categoryAxisField, chartResult.getSubCategoryAxis())));
                 chartResult.setSubCategoryAxis(RegionUtils.getCode(chartResult.getSubCategoryAxis()));

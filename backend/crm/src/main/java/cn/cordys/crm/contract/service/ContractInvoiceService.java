@@ -1120,9 +1120,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
                     CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
 
                     if (CollectionUtils.isNotEmpty(invoices)) {
-                        invoices.forEach(invoice -> {
-                            batchMapper.updateInvoice(invoice);
-                        });
+                        invoices.forEach(batchMapper::updateInvoice);
                     }
 
                     if (CollectionUtils.isNotEmpty(invoiceFields)) {

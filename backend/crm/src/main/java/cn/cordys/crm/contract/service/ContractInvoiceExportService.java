@@ -5,7 +5,6 @@ import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.InternalUserView;
 import cn.cordys.common.dto.ExportDTO;
 import cn.cordys.common.dto.FieldExportMeta;
-import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.service.BaseExportService;
 import cn.cordys.common.util.TimeUtils;
@@ -114,8 +113,7 @@ public class ContractInvoiceExportService extends BaseExportService {
                 meta -> Strings.CI.equals(meta.getBusinessKey(), BusinessModuleField.INVOICE_TAX_RATE.getBusinessKey()))
                 .findFirst().orElse(null);
         if (taxRate != null && taxRate.getField() != null && data.getTaxRate() != null) {
-            AbstractModuleFieldResolver customFieldResolver = ModuleFieldResolverFactory
-                    .getResolver(taxRate.getField().getType());
+            var customFieldResolver = ModuleFieldResolverFactory.getFieldResolver(taxRate.getField());
             systemFieldMap.put("taxRate", customFieldResolver.transformToValue(taxRate.getField(),
                     data.getTaxRate().stripTrailingZeros().toPlainString()));
         }

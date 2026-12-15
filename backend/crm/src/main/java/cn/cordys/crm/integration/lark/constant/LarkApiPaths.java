@@ -11,30 +11,26 @@ public interface LarkApiPaths {
     String LARK_SUITE_USER_INFO_URL = "https://open.larksuite.com/open-apis/authen/v1/user_info";
 
     /**
-     * 获取子部门列表
-     * GET
-     * https://open.feishu.cn/open-apis/contact/v3/departments/{department_id}/children
+     * 获取子部门列表。
+     * {@code GET} {@value}，其中 {@code {0}} 为部门 ID。
      */
     String LARK_CHILDREN_DEPARTMENT_URL = "https://open.feishu.cn/open-apis/contact/v3/departments/{0}/children";
 
     /**
-     * 获取部门直属用户
-     * GET
-     * https://open.feishu.cn/open-apis/contact/v3/users/find_by_department
+     * 获取部门直属用户。
+     * {@code GET} {@value}
      */
     String LARK_DEPARTMENT_USERS_URL = "https://open.feishu.cn/open-apis/contact/v3/users/find_by_department";
 
     /**
-     * 发送消息给用户
-     * POST
-     * https://open.feishu.cn/open-apis/im/v1/messages
+     * 发送消息给用户。
+     * {@code POST} {@value}
      */
     String LARK_SEND_MESSAGE_URL = "https://open.feishu.cn/open-apis/im/v1/messages";
 
     /**
-     * 获取企业信息
-     * GET
-     * https://open.feishu.cn/open-apis/tenant/v2/tenant/query
+     * 获取企业信息。
+     * {@code GET} {@value}
      */
     String LARK_TENANT_INFO_URL = "https://open.feishu.cn/open-apis/tenant/v2/tenant/query";
 }

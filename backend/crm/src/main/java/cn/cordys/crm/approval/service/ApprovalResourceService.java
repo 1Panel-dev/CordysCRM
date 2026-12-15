@@ -14,7 +14,6 @@ import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourceAccessContext;
 import cn.cordys.common.permission.ResourceAccessContextProvider;
 import cn.cordys.common.permission.ResourcePermissionService;
-import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.DataScopeService;
@@ -91,7 +90,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -1059,11 +1057,10 @@ public class ApprovalResourceService {
      * @return 字段值显示名称
      */
     private String resolveFieldValueName(List<BaseField> fields, String fieldId, Object fieldValue) {
-        String valueName = fieldValue instanceof List ? JSON.toJSONString(fieldValue) : fieldValue.toString();
+        String valueName = fieldValue instanceof List<?> ? JSON.toJSONString(fieldValue) : fieldValue.toString();
         for (BaseField field : fields) {
             if (Strings.CS.equals(field.getId(), fieldId) || Strings.CS.equals(field.getBusinessKey(), fieldId)) {
-                AbstractModuleFieldResolver customFieldResolver = ModuleFieldResolverFactory
-                        .getResolver(field.getType());
+                var customFieldResolver = ModuleFieldResolverFactory.getFieldResolver(field);
                 // 将数据库中的字符串值,转换为对应的对象值
                 valueName = customFieldResolver.transformToValue(field, valueName).toString();
             }
@@ -1268,7 +1265,7 @@ public class ApprovalResourceService {
             String body = HttpClientUtils
                     .sendGetRequest(StringUtils.isNotBlank(url) ? url : webHookConfig.getWebHookUrl(), headers);
             log.info("GET请求webhook返回result：{}", body);
-            return JSON.parseObject(body, new TypeReference<HashMap<String, Object>>() {
+            return JSON.parseObject(body, new TypeReference<>() {
             });
         } catch (Exception e) {
             log.error("GET调用WebHook异常", e);
@@ -1321,7 +1318,7 @@ public class ApprovalResourceService {
             log.info("POST请求解析参数：{}", queryBody);
             String body = HttpClientUtils.sendPostRequest(webHookConfig.getWebHookUrl(), queryBody, headers);
             log.info("POST请求webhook返回result：{}", body);
-            return JSON.parseObject(body, new TypeReference<HashMap<String, Object>>() {
+            return JSON.parseObject(body, new TypeReference<>() {
             });
         } catch (Exception e) {
             log.error("POST调用WebHook异常：{}", e);
@@ -1348,21 +1345,16 @@ public class ApprovalResourceService {
             List<BaseModuleFieldValue> fieldValues, String resourceId) {
         if (node.isObject()) {
             ObjectNode objNode = (ObjectNode) node;
-            Iterator<Map.Entry<String, JsonNode>> fields = objNode.properties().iterator();
-            while (fields.hasNext()) {
-                Map.Entry<String, JsonNode> entry = fields.next();
+            for (Map.Entry<String, JsonNode> entry : objNode.properties()) {
                 JsonNode childNode = entry.getValue();
                 if (childNode.isString()) {
                     String text = childNode.asString();
                     Object value = replaceText(text, moduleFields, fieldValues, resourceId);
-                    if (value instanceof Integer intValue) {
-                        objNode.put(entry.getKey(), intValue);
-                    } else if (value instanceof Long longValue) {
-                        objNode.put(entry.getKey(), longValue);
-                    } else if (value instanceof Boolean booleanValue) {
-                        objNode.put(entry.getKey(), booleanValue);
-                    } else {
-                        objNode.put(entry.getKey(), String.valueOf(value));
+                    switch (value) {
+                    case Integer intValue -> objNode.put(entry.getKey(), intValue);
+                    case Long longValue -> objNode.put(entry.getKey(), longValue);
+                    case Boolean booleanValue -> objNode.put(entry.getKey(), booleanValue);
+                    case null, default -> objNode.put(entry.getKey(), String.valueOf(value));
                     }
                 } else {
                     replacePlaceholders(childNode, moduleFields, fieldValues, resourceId);

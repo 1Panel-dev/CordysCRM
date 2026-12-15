@@ -364,17 +364,15 @@ public class ScheduleReminderResolver {
     }
 
     private boolean isTruthy(Object value) {
-        if (value == null) {
-            return false;
+        return switch (value) {
+        case null -> false;
+        case Boolean bool -> bool;
+        case Number number -> number.longValue() != 0;
+        default -> {
+            String text = value.toString();
+            yield "true".equalsIgnoreCase(text) || "1".equals(text);
         }
-        if (value instanceof Boolean bool) {
-            return bool;
-        }
-        if (value instanceof Number number) {
-            return number.longValue() != 0;
-        }
-        String text = value.toString();
-        return "true".equalsIgnoreCase(text) || "1".equals(text);
+        };
     }
 
     private Long number(Object value) {

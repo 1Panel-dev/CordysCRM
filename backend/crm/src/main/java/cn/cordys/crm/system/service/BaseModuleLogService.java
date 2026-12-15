@@ -3,7 +3,6 @@ package cn.cordys.crm.system.service;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.JsonDifferenceDTO;
 import cn.cordys.common.dto.OptionDTO;
-import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.util.CommonBeanFactory;
@@ -289,11 +288,7 @@ public abstract class BaseModuleLogService {
                                             ? subField.getBusinessKey()
                                             : subField.getId();
                                     if (Strings.CS.equals(subKey, finalDifferColumn)) {
-                                        if (subOptionMap.containsKey(finalDifferColumn)) {
-                                            setColumnValueName(subOptionMap.get(finalDifferColumn), differ, subField);
-                                        } else {
-                                            setColumnValueName(null, differ, subField);
-                                        }
+                                        setColumnValueName(subOptionMap.get(finalDifferColumn), differ, subField);
                                     }
                                 }
                             }
@@ -373,11 +368,7 @@ public abstract class BaseModuleLogService {
             if (differ.getOldValue() != null) {
                 Object ov = transformFieldValue(moduleField, differ.getOldValue());
                 if (ov == null || StringUtils.isBlank(ov.toString())) {
-                    if (differ.getOldValue() instanceof List) {
-                        differ.setOldValueName(String.join(",", (List) differ.getOldValue()));
-                    } else {
-                        differ.setOldValueName(differ.getOldValue());
-                    }
+                    differ.setOldValueName(displayValue(differ.getOldValue()));
                 } else {
                     differ.setOldValueName(ov);
                 }
@@ -385,11 +376,7 @@ public abstract class BaseModuleLogService {
             if (differ.getNewValue() != null) {
                 Object nv = transformFieldValue(moduleField, differ.getNewValue());
                 if (nv == null || StringUtils.isBlank(nv.toString())) {
-                    if (differ.getNewValue() instanceof List) {
-                        differ.setNewValueName(String.join(",", (List) differ.getNewValue()));
-                    } else {
-                        differ.setNewValueName(differ.getNewValue());
-                    }
+                    differ.setNewValueName(displayValue(differ.getNewValue()));
                 } else {
                     differ.setNewValueName(nv);
                 }
@@ -409,11 +396,17 @@ public abstract class BaseModuleLogService {
         }
     }
 
+    private Object displayValue(Object value) {
+        return value instanceof List<?> values
+                ? values.stream().map(CharSequence.class::cast).collect(Collectors.joining(","))
+                : value;
+    }
+
     public Object transformFieldValue(BaseField field, Object value) {
-        AbstractModuleFieldResolver customFieldResolver = ModuleFieldResolverFactory.getResolver(field.getType());
+        var customFieldResolver = ModuleFieldResolverFactory.getFieldResolver(field);
         // 将数据库中的字符串值,转换为对应的对象值
         return customFieldResolver.transformToValue(field,
-                value instanceof List ? JSON.toJSONString(value) : value.toString());
+                value instanceof List<?> ? JSON.toJSONString(value) : value.toString());
     }
 
     private String formatDataTime(String value, SimpleDateFormat simpleDateFormat) {

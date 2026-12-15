@@ -520,9 +520,9 @@ class BaseResourceFieldServiceTest {
                 new ArrayList<>());
 
         assertEquals(2, savedFields.size());
-        assertEquals("id", savedFields.get(0).getFieldId());
-        assertEquals("1", savedFields.get(0).getRowId());
-        assertEquals("row-1", savedFields.get(0).getBizId());
+        assertEquals("id", savedFields.getFirst().getFieldId());
+        assertEquals("1", savedFields.getFirst().getRowId());
+        assertEquals("row-1", savedFields.getFirst().getBizId());
         assertEquals("2", savedFields.get(1).getRowId());
 
         when(fieldMapper.selectListByLambda(any())).thenReturn(List.of(savedFields.get(1)));
@@ -532,9 +532,9 @@ class BaseResourceFieldServiceTest {
 
         List<BaseModuleFieldValue> values = service.getModuleFieldValuesByResourceId("record-1");
         assertEquals(1, values.size());
-        List<Map<String, Object>> restoredRows = (List<Map<String, Object>>) values.get(0).getFieldValue();
+        List<Map<String, Object>> restoredRows = (List<Map<String, Object>>) values.getFirst().getFieldValue();
         assertEquals(2, restoredRows.size());
-        assertNotNull(restoredRows.get(0).get("id"));
+        assertNotNull(restoredRows.getFirst().get("id"));
         assertEquals("row-2", restoredRows.get(1).get("id"));
         assertEquals("保留值", restoredRows.get(1).get("child-field"));
 

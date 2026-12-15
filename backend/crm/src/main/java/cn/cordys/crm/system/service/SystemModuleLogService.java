@@ -212,7 +212,7 @@ public class SystemModuleLogService extends BaseModuleLogService {
                 details.add(optionName(tab.getRelatedField()));
             }
             details.add(Translator.get(Boolean.FALSE.equals(tab.getEnable()) ? "log.enable.false" : "log.enable.true"));
-            details.add(0, tab.getName());
+            details.addFirst(tab.getName());
             return String.join(" - ", details);
         }).collect(Collectors.joining("\n"));
     }
@@ -252,7 +252,7 @@ public class SystemModuleLogService extends BaseModuleLogService {
                                 + configNameMap.getOrDefault(item.getTargetId(), "")
                                 + ": " + Translator.get("log.enable." + String.valueOf(item.getEnable()));
                         List<CirculationFieldValue> circulationFieldValues = JSON.parseObject(item.getFieldConfig(),
-                                new TypeReference<List<CirculationFieldValue>>() {
+                                new TypeReference<>() {
                                 });
                         if (CollectionUtils.isNotEmpty(circulationFieldValues)) {
                             String title = Translator.get("advanced_circulation_condition") + "\n" +

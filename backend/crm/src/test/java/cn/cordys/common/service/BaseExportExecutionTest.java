@@ -22,6 +22,7 @@ import cn.cordys.registry.ExportThreadRegistry;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -225,7 +226,7 @@ class BaseExportExecutionTest {
             assertEquals("3.50", sheet.getRow(2).getCell(2).getStringCellValue());
             assertEquals("", sheet.getRow(3).getCell(2).getStringCellValue());
             assertEquals("3.50", sheet.getRow(4).getCell(2).getStringCellValue());
-            List<String> merged = sheet.getMergedRegions().stream().map(region -> region.formatAsString()).toList();
+            List<String> merged = sheet.getMergedRegions().stream().map(CellRangeAddress::formatAsString).toList();
             assertTrue(merged.containsAll(List.of("A3:A4", "C3:C4", "A5:A6", "C5:C6")));
         }
     }
