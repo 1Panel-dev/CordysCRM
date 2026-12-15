@@ -212,15 +212,14 @@ public class CustomFieldCheckEventListener extends AnalysisEventListener<Map<Int
                 String value = entry.getValue();
                 realHeadMap.put(key, value + "_" + headMap.get(key));
             }
-            this.headMap = realHeadMap;
         } else {
             for (Map.Entry<Integer, String> entry : headMap.entrySet()) {
                 Integer key = entry.getKey();
                 String value = entry.getValue();
                 realHeadMap.put(key, value + "_" + value);
             }
-            this.headMap = realHeadMap;
         }
+        this.headMap = realHeadMap;
         this.checkHeadMap = headMap;
         cacheFieldColumnIndex();
         this.businessFieldMap = Arrays.stream(BusinessModuleField.values())

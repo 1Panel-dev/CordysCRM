@@ -65,11 +65,8 @@ public class BaseFollowUpService {
     }
 
     public boolean hasPermission(String orgId, String userId, String permission, String owner) {
-        if (PermissionUtils.hasPermission(permission)
-                && dataScopeService.hasDataPermission(userId, orgId, owner, permission)) {
-            return true;
-        }
-        return false;
+        return PermissionUtils.hasPermission(permission)
+                && dataScopeService.hasDataPermission(userId, orgId, owner, permission);
     }
 
     protected boolean hasFollowDataPermission(String orgId, String userId, String permission, String owner) {

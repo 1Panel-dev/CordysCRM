@@ -126,9 +126,6 @@ public abstract class AbstractModuleFieldResolver<T extends BaseField> {
     }
 
     protected boolean isBlankOrNullStr(String value) {
-        if (StringUtils.isBlank(value) || Strings.CI.equals(value, "null")) {
-            return true;
-        }
-        return false;
+        return StringUtils.isBlank(value) || Strings.CI.equals(value, "null");
     }
 }
