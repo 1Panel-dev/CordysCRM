@@ -21,6 +21,7 @@ import cn.cordys.crm.contract.dto.response.CustomerPaymentRecordStatisticRespons
 import cn.cordys.crm.contract.dto.response.CustomerContractStatisticResponse;
 import cn.cordys.crm.contract.dto.response.CustomerInvoiceStatisticResponse;
 import cn.cordys.crm.contract.mapper.ExtContractMapper;
+import cn.cordys.crm.contract.mapper.ExtContractPaymentRecordMapper;
 import cn.cordys.crm.contract.service.ContractInvoiceService;
 import cn.cordys.crm.contract.service.ContractPaymentRecordService;
 import cn.cordys.crm.contract.service.ContractService;
@@ -51,6 +52,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -232,6 +234,35 @@ class CustomerBusinessTabPermissionTest {
                     request.getValue().getFilters().stream().map(FilterCondition::getValue).toList());
             conditions.verify(() -> ConditionFilterUtils.parseCondition(request.getValue(), FormKey.CONTRACT.getKey()));
         }
+    }
+
+    @Test
+    void customerPaymentAddsOnlyRequestedValuesToExistingAmounts() {
+        var mapper = mock(ExtContractPaymentRecordMapper.class);
+        var records = new ContractPaymentRecordService();
+        ReflectionTestUtils.setField(records, "extContractPaymentRecordMapper", mapper);
+        ReflectionTestUtils.setField(records, "listStatisticService", statistics(FormKey.CONTRACT_PAYMENT_RECORD));
+        var scope = new DeptDataPermissionDTO();
+        var request = new CustomerContractPaymentRecordStatisticRequest();
+        request.setCustomerId("customer-a");
+        request.setContractId("contract-a");
+        var old = new CustomerPaymentRecordStatisticResponse();
+        old.setTotalAmount(BigDecimal.TEN);
+        old.setReceivedAmount(BigDecimal.ONE);
+        old.setPendingAmount(BigDecimal.valueOf(9));
+        when(mapper.sumCustomerRecordAmount(request, "user-a", "org-a", scope)).thenReturn(old);
+        var timeline = records.sumCustomerPaymentAmount(request, "user-a", "org-a", scope);
+        assertFalse(JSON.toJSONString(timeline).contains("aggregateValues"));
+
+        request.setAggregateFields(List.of(new AggregateField("custom", Set.of(Method.SUM))));
+        when(mapper.aggregateList(same(request), eq("org-a"), eq("user-a"), same(scope), any()))
+                .thenReturn(Map.of("v0_SUM", BigDecimal.valueOf(24)));
+        var result = records.sumCustomerPaymentAmount(request, "user-a", "org-a", scope);
+        assertFalse(JSON.toJSONString(timeline).contains("aggregateValues"));
+        assertEquals(Map.of("custom", Map.of("SUM", BigDecimal.valueOf(24))), result.getAggregateValues());
+        assertEquals(BigDecimal.TEN, result.getTotalAmount());
+        assertEquals(BigDecimal.ONE, result.getReceivedAmount());
+        assertEquals(BigDecimal.valueOf(9), result.getPendingAmount());
     }
 
     private ListStatisticService statistics(FormKey form) {

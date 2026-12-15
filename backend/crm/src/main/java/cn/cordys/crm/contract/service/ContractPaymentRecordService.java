@@ -729,8 +729,17 @@ public class ContractPaymentRecordService {
     public CustomerPaymentRecordStatisticResponse sumCustomerPaymentAmount(
             CustomerContractPaymentRecordStatisticRequest request, String userId, String organizationId,
             DeptDataPermissionDTO deptDataPermission) {
-        return extContractPaymentRecordMapper.sumCustomerRecordAmount(request, userId, organizationId,
-                deptDataPermission);
+        // 原三项金额以合同为基础，新增字段只汇总当前客户列表中可见的回款记录。
+        CustomerPaymentRecordStatisticResponse response = extContractPaymentRecordMapper.sumCustomerRecordAmount(
+                request, userId, organizationId, deptDataPermission);
+        if (CollectionUtils.isNotEmpty(request.getAggregateFields())) {
+            var result = listStatisticService.query(FormKey.CONTRACT_PAYMENT_RECORD, request, userId, organizationId,
+                    deptDataPermission, extContractPaymentRecordMapper);
+            // 同一会话中的时间轴查询可能复用原金额对象，按需汇总不能写回该对象。
+            response = BeanUtils.copyBean(new CustomerPaymentRecordStatisticResponse(), response);
+            response.setAggregateValues(result.aggregateValues());
+        }
+        return response;
     }
 
     /**
