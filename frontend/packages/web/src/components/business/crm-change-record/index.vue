@@ -116,6 +116,7 @@
     fetcher: ChangeRecordFetcher;
     title?: string;
     approvalTaskId?: string;
+    approvalInstanceId?: string;
     commentMentionId?: string;
   }>();
 
@@ -131,11 +132,14 @@
   const { records, loading, failed, emptyText, operatorOptions, showMore, refresh, HighlightText } = useChangeRecords(
     keyword,
     operator,
-    () => props.sourceId && JSON.stringify([props.sourceId, props.approvalTaskId, props.commentMentionId]),
+    () =>
+      props.sourceId &&
+      JSON.stringify([props.sourceId, props.approvalTaskId, props.approvalInstanceId, props.commentMentionId]),
     () =>
       props.fetcher({
         sourceId: props.sourceId,
         approvalTaskId: props.approvalTaskId,
+        approvalInstanceId: props.approvalInstanceId,
         commentMentionId: props.commentMentionId,
       }),
     getTypeLabel

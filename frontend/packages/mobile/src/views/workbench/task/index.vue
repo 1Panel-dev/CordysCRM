@@ -386,13 +386,18 @@
   }
 
   function goDetail(item: ApprovalTodoItemWithPool) {
+    const formKey = getDetailFormKey(item);
+    const initiated =
+      activeName.value === ApprovalListTypeEnum.INITIATED &&
+      (formKey === FormDesignKeyEnum.CUSTOMER || formKey === FormDesignKeyEnum.CUSTOM_FORM);
     router.push({
       name: WorkbenchRouteEnum.WORKBENCH_APPROVAL,
       query: {
         id: item.resourceId,
-        formKey: getDetailFormKey(item),
+        formKey,
         customFormId: formKeyMap[item.resourceType] ? undefined : item.resourceType,
         taskId: item.approvalTaskId,
+        approvalInstanceId: initiated ? item.approvalInstanceId : undefined,
         commentMentionId: item.commentMentionId,
         approvalStatus: item.approvalOperation,
         poolId: item.poolId ? item.poolId : undefined,

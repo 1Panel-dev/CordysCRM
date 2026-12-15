@@ -112,6 +112,7 @@
     formKey: string;
     title?: string;
     approvalTaskId?: string;
+    approvalInstanceId?: string;
     commentMentionId?: string;
   }>();
 
@@ -146,7 +147,13 @@
   const resourceKey = () =>
     props.formKey &&
     props.sourceId &&
-    JSON.stringify([props.formKey, props.sourceId, props.approvalTaskId, props.commentMentionId]);
+    JSON.stringify([
+      props.formKey,
+      props.sourceId,
+      props.approvalTaskId,
+      props.approvalInstanceId,
+      props.commentMentionId,
+    ]);
   const { keyword, operator } = useChangeRecordFilters([resourceKey]);
   const { records, finished, loading, failed, emptyText, operatorOptions, showMore, refresh, HighlightText } =
     useChangeRecords(
@@ -157,6 +164,7 @@
         getChangeLogList(props.formKey, {
           sourceId: props.sourceId,
           approvalTaskId: props.approvalTaskId,
+          approvalInstanceId: props.approvalInstanceId,
           commentMentionId: props.commentMentionId,
         }),
       getTypeLabel
