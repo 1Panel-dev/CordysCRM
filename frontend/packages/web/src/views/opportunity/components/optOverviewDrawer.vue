@@ -148,6 +148,8 @@
         </div>
         <CrmChangeRecord
           v-if="activeTab === 'changeRecord'"
+          v-model:keyword="changeKeyword"
+          v-model:operator="changeOperator"
           :source-id="sourceId"
           :approval-task-id="props.approvalTaskId"
           :comment-mention-id="props.commentMentionId"
@@ -178,6 +180,7 @@
 
   import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { ProcessStatusEnum } from '@lib/shared/enums/process';
+  import { useChangeRecordFilters } from '@lib/shared/hooks/useChangeRecords';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { characterLimit } from '@lib/shared/method';
   import type { CollaborationType, TransferParams } from '@lib/shared/models/customer';
@@ -238,6 +241,10 @@
   const showOptOverviewDrawer = defineModel<boolean>('show', {
     required: true,
   });
+  const { keyword: changeKeyword, operator: changeOperator } = useChangeRecordFilters([
+    showOptOverviewDrawer,
+    () => props.detail?.id,
+  ]);
 
   const transferForm = ref<TransferParams>({
     owner: null,

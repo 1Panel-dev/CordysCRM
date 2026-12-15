@@ -57,6 +57,8 @@
         </div>
         <CrmChangeRecord
           v-if="activeTab === 'changeRecord'"
+          v-model:keyword="changeKeyword"
+          v-model:operator="changeOperator"
           :source-id="props.sourceId"
           :fetcher="(params) => getChangeLogList(FormDesignKeyEnum.CONTRACT_PAYMENT, params)"
         />
@@ -84,6 +86,7 @@
 
   import { ContractPaymentPlanEnum } from '@lib/shared/enums/contractEnum';
   import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
+  import { useChangeRecordFilters } from '@lib/shared/hooks/useChangeRecords';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { CollaborationType } from '@lib/shared/models/customer';
   import type { FormConfig, FormViewSize } from '@lib/shared/models/system/module';
@@ -119,6 +122,7 @@
   const visible = defineModel<boolean>('visible', {
     required: true,
   });
+  const { keyword: changeKeyword, operator: changeOperator } = useChangeRecordFilters([visible, () => props.sourceId]);
 
   const Message = useMessage();
   const { openModal } = useModal();
