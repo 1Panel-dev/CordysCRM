@@ -51,6 +51,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -164,9 +165,12 @@ public class OrderController {
 
     @GetMapping("/download/{id}")
     @CsPermission(value = PermissionConstants.ORDER_DOWNLOAD, resourceId = "{#id}", formType = FormKeyConstants.ORDER)
-    @Operation(summary = "下载订单日志记录")
-    public void download(@PathVariable("id") String id) {
-        orderService.download(id, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
+    @Operation(summary = "校验订单下载权限，预检时不记录下载日志")
+    public void download(@PathVariable("id") String id,
+            @RequestParam(name = "checkOnly", defaultValue = "false") boolean checkOnly) {
+        if (!checkOnly) {
+            orderService.download(id, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
+        }
     }
 
     @PostMapping("/statistic")

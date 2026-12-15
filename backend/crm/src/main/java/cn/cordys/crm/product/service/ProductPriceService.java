@@ -601,9 +601,7 @@ public class ProductPriceService {
                 CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
 
                 if (CollectionUtils.isNotEmpty(prices)) {
-                    prices.forEach(price -> {
-                        batchMapper.updateProductPrice(price);
-                    });
+                    prices.forEach(batchMapper::updateProductPrice);
                 }
 
                 if (CollectionUtils.isNotEmpty(priceFields)) {

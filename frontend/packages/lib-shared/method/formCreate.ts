@@ -3,6 +3,7 @@ import { useI18n } from '../hooks/useI18n';
 import type { LeadTransitionCustomerRecordRes } from '../models/clue';
 import type { CommonList, ModuleField } from '../models/common';
 import { formatTimeValue, getCityPath, getIndustryPath } from './index';
+import { readRichText } from './richText';
 import type { FormCreateField, FormDetail } from '@cordys/web/src/components/business/crm-form-create/types';
 
 export const linkAllAcceptTypes = [FieldTypeEnum.INPUT, FieldTypeEnum.TEXTAREA];
@@ -70,6 +71,11 @@ export function getRuleType(item: FormCreateField) {
 }
 
 export function getNormalFieldValue(item: FormCreateField, value: any) {
+  if (item.type === FieldTypeEnum.RICH_TEXT) {
+    // 编辑器内的字符串和详情返回的对象统一按 Tiptap 文档对象提交，清空字段时显式传 null。
+    const doc = readRichText(value);
+    return doc ? { version: 1, doc } : null;
+  }
   if (item.type === FieldTypeEnum.DATA_SOURCE && !value) {
     return '';
   }

@@ -376,7 +376,7 @@ public class MessageNotificationService {
                                 .eq(MessageTask::getTaskType, taskType)
                                 .eq(MessageTask::getName, name))
                 .stream()
-                .anyMatch(task -> !StringUtils.equals(task.getId(), excludeId));
+                .anyMatch(task -> !Strings.CS.equals(task.getId(), excludeId));
         if (duplicate) {
             throw new GenericException(Translator.get("message.name_repeat"));
         }

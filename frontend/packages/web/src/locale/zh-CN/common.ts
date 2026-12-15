@@ -1,6 +1,11 @@
 export default {
   'common.collaborationVisible': '协作可见',
   'common.changeRecord': '变更记录',
+  'common.changeRecord.operator': '变更人',
+  'common.changeRecord.allOperators': '全部变更人',
+  'common.changeRecord.search': '输入关键字搜索',
+  'common.changeRecord.noMatches': '没有匹配的变更记录',
+  'common.changeRecord.loadError': '变更记录加载失败',
   'common.pleaseSelectMember': '请选择成员',
   'common.add': '添加',
   'common.saveAndContinue': '保存并继续添加',

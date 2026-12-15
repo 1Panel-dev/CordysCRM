@@ -192,8 +192,9 @@ class ModuleFormCacheServiceTest {
 
     private ModuleFormCacheService transactionalService(int fieldCount,
             DataSourceTransactionManager transactionManager) {
-        TransactionInterceptor transactions = new TransactionInterceptor(transactionManager,
-                new AnnotationTransactionAttributeSource());
+        TransactionInterceptor transactions = new TransactionInterceptor();
+        transactions.setTransactionManager(transactionManager);
+        transactions.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
         ProxyFactory formFactory = new ProxyFactory(new ModuleFormService());
         formFactory.addAdvice(transactions);
 

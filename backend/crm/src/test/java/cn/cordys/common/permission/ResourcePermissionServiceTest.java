@@ -45,6 +45,10 @@ import cn.cordys.crm.opportunity.domain.Opportunity;
 import cn.cordys.crm.opportunity.domain.OpportunityQuotation;
 import cn.cordys.crm.opportunity.service.OpportunityQuotationResourceAccessContextProvider;
 import cn.cordys.crm.opportunity.service.OpportunityResourceAccessContextProvider;
+import cn.cordys.crm.order.controller.OrderController;
+import cn.cordys.crm.order.domain.Order;
+import cn.cordys.crm.order.service.OrderResourceAccessContextProvider;
+import cn.cordys.crm.order.service.OrderService;
 import cn.cordys.crm.product.controller.ProductController;
 import cn.cordys.crm.product.domain.Product;
 import cn.cordys.crm.product.service.ProductResourceAccessContextProvider;
@@ -55,6 +59,7 @@ import cn.cordys.crm.system.service.ChangeLogService;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import cn.cordys.security.SessionUtils;
+import jakarta.servlet.ServletException;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.junit.jupiter.api.AfterEach;
@@ -75,6 +80,7 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -108,6 +114,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class ResourcePermissionServiceTest {
     private final ResourcePermissionService service = new ResourcePermissionService();
@@ -373,6 +381,55 @@ class ResourcePermissionServiceTest {
             assertDoesNotThrow(() -> batch("opportunity"));
             assertDoesNotThrow(() -> batch("quotation"));
         });
+    }
+
+    @Test
+    void orderDownloadChecksDataScopeBeforeLoggingEvenWhenCollaborationAllowsReading() throws Exception {
+        OrderResourceAccessContextProvider provider = new OrderResourceAccessContextProvider();
+        @SuppressWarnings("unchecked")
+        BaseMapper<Order> orderMapper = mock(BaseMapper.class);
+        ReflectionTestUtils.setField(provider, "orderMapper", orderMapper);
+        Order order = new Order();
+        order.setOrganizationId("org");
+        order.setOwner("other-sales");
+        when(orderMapper.selectByPrimaryKey("order-id")).thenReturn(order);
+        register(List.of(provider));
+        DeptDataPermissionDTO self = new DeptDataPermissionDTO();
+        self.setSelf(true);
+        doReturn(self).when(dataScope).getDeptDataPermission(eq("sales"), eq("org"), anyString());
+        when(relatedPermissions.hasRelatedReadPermission(FormKeyConstants.ORDER, "order-id", "sales", "org"))
+                .thenReturn(true);
+
+        OrderService orders = mock(OrderService.class);
+        OrderController controller = new OrderController();
+        ReflectionTestUtils.setField(controller, "orderService", orders);
+        CsPermissionAspect aspect = new CsPermissionAspect();
+        ReflectionTestUtils.setField(aspect, "resourcePermissionService", service);
+        AspectJProxyFactory factory = new AspectJProxyFactory(controller);
+        factory.addAspect(aspect);
+        OrderController endpoint = factory.getProxy();
+        var mvc = MockMvcBuilders.standaloneSetup(endpoint).build();
+        String url = "/order/download/order-id";
+        try (var roles = mockPermissions();
+                var session = mockStatic(SessionUtils.class, withSettings().mockMaker(MockMakers.INLINE));
+                var org = mockStatic(OrganizationContext.class, withSettings().mockMaker(MockMakers.INLINE))) {
+            session.when(SessionUtils::getUserId).thenReturn("sales");
+            org.when(OrganizationContext::getOrganizationId).thenReturn("org");
+            roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.ORDER_READ)).thenReturn(true);
+            roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.ORDER_DOWNLOAD)).thenReturn(true);
+            assertDoesNotThrow(() -> endpoint.getSnapshot("order-id"));
+            for (String checkOnly : List.of("true", "false")) {
+                ServletException denied = assertThrows(ServletException.class,
+                        () -> mvc.perform(get(url).param("checkOnly", checkOnly)));
+                assertEquals(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR,
+                        ((GenericException) denied.getCause()).getErrorCode());
+            }
+            order.setOwner("sales");
+            mvc.perform(get(url).param("checkOnly", "true")).andExpect(status().isOk());
+            verify(orders, never()).download(anyString(), anyString(), anyString());
+            mvc.perform(get(url)).andExpect(status().isOk());
+            verify(orders).download("order-id", "sales", "org");
+        }
     }
 
     @Test

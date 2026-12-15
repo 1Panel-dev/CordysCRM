@@ -1352,8 +1352,8 @@ public class ApprovalResourceService {
             while (fields.hasNext()) {
                 Map.Entry<String, JsonNode> entry = fields.next();
                 JsonNode childNode = entry.getValue();
-                if (childNode.isTextual()) {
-                    String text = childNode.asText();
+                if (childNode.isString()) {
+                    String text = childNode.asString();
                     Object value = replaceText(text, moduleFields, fieldValues, resourceId);
                     if (value instanceof Integer intValue) {
                         objNode.put(entry.getKey(), intValue);

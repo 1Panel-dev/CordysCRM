@@ -22,7 +22,7 @@ class RichTextFieldTest {
         RichTextField richTextField = assertInstanceOf(RichTextField.class, field);
         assertEquals("field-1", richTextField.getId());
         assertEquals("富文本", richTextField.getName());
-        assertEquals("doc", JSON.MAPPER.valueToTree(richTextField.getDefaultValue()).path("type").asText());
+        assertEquals("doc", JSON.MAPPER.valueToTree(richTextField.getDefaultValue()).path("type").asString());
         assertTrue(JSON.toJSONString(richTextField).contains("\"type\":\"RICH_TEXT\""));
     }
 

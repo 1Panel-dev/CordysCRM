@@ -1,14 +1,17 @@
 package cn.cordys.crm.system.service;
 
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.JSON;
 import cn.cordys.context.OrganizationContext;
+import cn.cordys.crm.approval.aspect.HitApprovalAspect;
 import cn.cordys.crm.form.service.CustomFormDataService;
 import cn.cordys.crm.system.constants.FieldType;
 import cn.cordys.crm.system.constants.RichTextImageSource;
@@ -29,6 +32,7 @@ import cn.cordys.security.SessionUtils;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.io.InputStreamResource;
@@ -68,7 +72,8 @@ import java.util.function.Supplier;
  * <ol>
  *   <li>预上传与预览。前端插图前调用 {@code POST /rich-text/image/upload}，以
  *       {@code multipart/form-data} 传入 {@code file}、{@code formId} 和 {@code fieldId}。
- *       编辑已有记录时同时传 {@code resourceId}，新增记录时可省略。
+ *       {@code formId} 可传内置表单标识、自定义表单 ID 或表单主键，统一按当前组织解析为表单主键。
+ *       编辑已有记录时同时传 {@code resourceId}，审批待办内编辑还可传 {@code approvalTaskId}。
  *       控制器调用 {@code upload} 校验上传权限和图片内容，写文件前登记 {@code UPLOADING}，
  *       写入成功后切换为 {@code TEMP}，返回 {@code imageId}、{@code previewUrl} 和 {@code expiresAt}。
  *       前端把 {@code previewUrl} 写入正文图片节点的 {@code attrs.src}。该地址对应
@@ -132,16 +137,19 @@ public class RichTextImageService {
         String orgId = OrganizationContext.getOrganizationId();
         String userId = SessionUtils.getUserId();
         resourceId = StringUtils.trimToNull(resourceId);
-        ModuleForm form = requireForm(formId, orgId);
-        BaseField field = requireField(formId, fieldId);
-        if (StringUtils.isBlank(userId) || !Boolean.TRUE.equals(field.getEditable())) {
+        if (StringUtils.isAnyBlank(orgId, userId, formId, fieldId)) {
+            throw forbidden();
+        }
+        ModuleForm form = resolveUploadForm(formId, orgId);
+        BaseField field = requireField(form.getId(), fieldId);
+        if (!Boolean.TRUE.equals(field.getEditable())) {
             throw forbidden();
         }
         checkUploadPermission(form, resourceId, userId, orgId);
         String mime = imageMime(file);
         String id = IDGenerator.nextStr();
         // 先登记元数据。即使文件写入中断，清理任务仍能按图片 ID 找到残留文件。
-        extRichTextImageMapper.insertImage(new Image(id, orgId, formId, fieldId, userId, resourceId,
+        extRichTextImageMapper.insertImage(new Image(id, orgId, form.getId(), fieldId, userId, resourceId,
                 mime, file.getSize(), RichTextImageStatus.UPLOADING, System.currentTimeMillis() + UPLOAD_LEASE));
         files.upload(file, fileRequest(id));
         long now = System.currentTimeMillis();
@@ -185,16 +193,20 @@ public class RichTextImageService {
     }
 
     public ResponseEntity<org.springframework.core.io.Resource> preview(String id) {
-        Image image = extRichTextImageMapper.find(id, false);
         String orgId = OrganizationContext.getOrganizationId();
         String userId = SessionUtils.getUserId();
-        if (image == null || StringUtils.isBlank(userId) || !image.organizationId().equals(orgId)) {
+        if (StringUtils.isAnyBlank(id, orgId, userId)) {
+            throw forbidden();
+        }
+        Image image = extRichTextImageMapper.find(id, false);
+        if (image == null || !image.organizationId().equals(orgId)) {
             throw forbidden();
         }
         // 临时图片仅供上传者预览。正式图片的访问权限取决于仍有效的正文或快照引用。
         boolean allowed = switch (image.status()) {
             case TEMP -> image.userId().equals(userId) && image.expiresAt() > System.currentTimeMillis();
-            case BOUND -> extRichTextImageMapper.referenceImage(id).stream().anyMatch(ref -> canRead(ref, userId));
+            case BOUND -> extRichTextImageMapper.referenceImage(id).stream()
+                    .filter(ref -> matchesImage(ref, image)).anyMatch(ref -> canRead(ref, userId));
             default -> false;
         };
         if (!allowed) {
@@ -249,11 +261,12 @@ public class RichTextImageService {
     }
 
     /**
-     * 临时图需匹配上传人和目标字段。已绑定图仅可由同一记录下的同字段或可读引用复用。
+     * 临时图需匹配上传人和目标字段。已绑定图限同一记录复用，业务快照中的图片还须通过历史读取权限校验。
      */
     private void validateBinding(Image image, String orgId, String formId, String resourceId, String userId,
             String fieldId) {
-        if (image == null || !image.organizationId().equals(orgId) || !image.formId().equals(formId)) {
+        if (StringUtils.isAnyBlank(userId, resourceId) || image == null
+                || !image.organizationId().equals(orgId) || !image.formId().equals(formId)) {
             throw new GenericException("Invalid rich text image for field " + fieldId);
         }
         if (image.status() == RichTextImageStatus.TEMP && image.expiresAt() > System.currentTimeMillis()
@@ -263,10 +276,23 @@ public class RichTextImageService {
         }
         if (image.status() == RichTextImageStatus.BOUND && resourceId.equals(image.resourceId())
                 && extRichTextImageMapper.referenceImage(image.id()).stream()
-                        .anyMatch(ref -> ref.fieldId().equals(fieldId) || canRead(ref, userId))) {
+                        .filter(ref -> matchesImage(ref, image))
+                        .anyMatch(ref -> canReuseBoundReference(ref, fieldId, userId))) {
             return;
         }
         throw new GenericException("Unavailable rich text image for field " + fieldId);
+    }
+
+    private boolean canReuseBoundReference(Reference ref, String fieldId, String userId) {
+        // 普通保存可保留当前字段的原图。只有服务端回退可直接恢复审批快照中的同字段原图。
+        boolean existingField = ref.sourceType() == RichTextImageSource.CURRENT
+                || (ref.sourceType() == RichTextImageSource.SNAPSHOT && HitApprovalAspect.isRevertingSnapshot());
+        return (existingField && ref.fieldId().equals(fieldId)) || canRead(ref, userId);
+    }
+
+    private boolean matchesImage(Reference ref, Image image) {
+        return image.organizationId().equals(ref.organizationId()) && image.formId().equals(ref.formId())
+                && Strings.CS.equals(image.resourceId(), ref.resourceId());
     }
 
     public void afterFieldRowsDeleted(String orgId, String resourceId,
@@ -403,7 +429,7 @@ public class RichTextImageService {
         for (Object field : fields) {
             if (field instanceof Map<?, ?> value && value.get("fieldId") instanceof String fieldId
                     && value.get("fieldValue") instanceof Map<?, ?> document
-                    && "doc".equals(document.get("type"))) {
+                    && RichTextDocument.isDocument(document)) {
                 Set<String> ids = RichTextDocument.parse(document).images();
                 if (!ids.isEmpty()) {
                     snapshotImages.put(fieldId, ids);
@@ -433,31 +459,34 @@ public class RichTextImageService {
     }
 
     private boolean canRead(Reference ref, String userId) {
-        try {
-            if (ref.sourceType() == RichTextImageSource.BUSINESS_SNAPSHOT) {
-                // 字段定义可能已删除，历史字段的可见性取自保存快照时的记录。
-                if (!ref.snapshotReadable()) {
-                    return false;
-                }
+        if (ref.sourceType() == RichTextImageSource.BUSINESS_SNAPSHOT) {
+            // 字段定义可能已删除，历史字段的可见性取自保存快照时的记录。
+            if (!ref.snapshotReadable()) {
+                return false;
+            }
+            try {
                 attachmentPermissionService.checkBusinessPermission(ref.resourceId(), userId, ref.organizationId());
                 return true;
+            } catch (GenericException e) {
+                return false;
             }
-            requireForm(ref.formId(), ref.organizationId());
+        }
+        ModuleForm form;
+        try {
+            form = requireForm(ref.formId(), ref.organizationId());
             BaseField field = requireField(ref.formId(), ref.fieldId());
             if (!Boolean.TRUE.equals(field.getReadable())) {
                 return false;
             }
+        } catch (GenericException e) {
+            return false;
+        }
+        try {
             attachmentPermissionService.checkBusinessPermission(ref.resourceId(), userId, ref.organizationId());
             return true;
         } catch (GenericException e) {
-            if (ref.sourceType() != RichTextImageSource.SNAPSHOT) {
-                return false;
-            }
-            ModuleForm form = moduleFormMapper.selectByPrimaryKey(ref.formId());
-            return form != null && ref.organizationId().equals(form.getOrganizationId())
-                    && moduleFormService.getAllFields(form.getId()).stream()
-                            .anyMatch(field -> field.getId().equals(ref.fieldId())
-                                    && Boolean.TRUE.equals(field.getReadable()))
+            // 审批授权只补充资源读取权限，字段类型和可见性仍由表单定义决定。
+            return ref.sourceType() == RichTextImageSource.SNAPSHOT
                     && !relatedResourcePermissionService.isIsolatedData(form.getFormKey(), ref.resourceId(), userId,
                             ref.organizationId())
                     && resourcePermissionService.hasApprovalViewPermission(ref.resourceId(), userId,
@@ -499,6 +528,7 @@ public class RichTextImageService {
             if (source == null || !orgId.equals(source.organizationId()) || !sourceId.equals(source.resourceId())
                     || source.status() != RichTextImageStatus.BOUND
                     || extRichTextImageMapper.referenceImage(id).stream()
+                            .filter(ref -> matchesImage(ref, source))
                             .noneMatch(ref -> ref.sourceType() == RichTextImageSource.CURRENT && canRead(ref, userId))) {
                 throw forbidden();
             }
@@ -528,19 +558,32 @@ public class RichTextImageService {
     }
 
     private ModuleForm findForm(String formKey, String orgId) {
+        if (StringUtils.isAnyBlank(formKey, orgId)) {
+            throw forbidden();
+        }
         ModuleForm example = new ModuleForm();
         example.setOrganizationId(orgId);
         example.setFormKey(formKey);
         ModuleForm form = moduleFormMapper.selectOne(example);
-        if (form == null) {
+        if (form == null || !orgId.equals(form.getOrganizationId())) {
             throw forbidden();
         }
         return form;
     }
 
+    private ModuleForm resolveUploadForm(String identifier, String orgId) {
+        FormKey builtIn = FormKey.ofKey(identifier);
+        if (builtIn != null) {
+            return findForm(builtIn.getKey(), orgId);
+        }
+        // 自定义表单业务 ID 存在 form_key，部分调用方也会直接传表单主键。
+        ModuleForm form = moduleFormMapper.selectByPrimaryKey(identifier);
+        return form != null && orgId.equals(form.getOrganizationId()) ? form : findForm(identifier, orgId);
+    }
+
     private ModuleForm requireForm(String formId, String orgId) {
         ModuleForm form = moduleFormMapper.selectByPrimaryKey(formId);
-        if (form == null || !form.getOrganizationId().equals(orgId)) {
+        if (form == null || StringUtils.isBlank(orgId) || !orgId.equals(form.getOrganizationId())) {
             throw forbidden();
         }
         return form;
@@ -576,9 +619,14 @@ public class RichTextImageService {
             case ORDER -> "ORDER";
         };
         if (resourceId == null) {
+            // 业务新增接口也允许具备合同回款权限的用户登记回款。
+            if (type == FormKey.CONTRACT_PAYMENT_RECORD
+                    && PermissionUtils.hasPermission(PermissionConstants.CONTRACT_PAYMENT)) {
+                return;
+            }
             resourcePermissionService.checkPermission(permissionPrefix + ":ADD");
         } else {
-            resourcePermissionService.checkResourcePermissionWithoutApprovalTask(permissionPrefix + ":UPDATE",
+            resourcePermissionService.checkResourcePermission(permissionPrefix + ":UPDATE",
                     resourceId, form.getFormKey(), userId, orgId);
         }
     }

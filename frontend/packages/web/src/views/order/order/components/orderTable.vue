@@ -226,12 +226,11 @@
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useLocalForage from '@/hooks/useLocalForage';
   import useModal from '@/hooks/useModal';
-  import useOpenNewPage from '@/hooks/useOpenNewPage';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
   import { getExportColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';
 
-  import { FullPageEnum } from '@/enums/routeEnum';
+  import useOrderDownload from './useOrderDownload';
 
   const route = useRoute();
 
@@ -239,7 +238,7 @@
   const Message = useMessage();
   const { currentLocale } = useLocale(Message.loading);
   const { openModal } = useModal();
-  const { openNewPage } = useOpenNewPage();
+  const handleDownload = useOrderDownload();
   const { getItem, setItem } = useLocalForage();
 
   const props = defineProps<{
@@ -475,10 +474,6 @@
     }
     activeSourceId.value = row.id;
     showDetailDrawer.value = true;
-  }
-
-  function handleDownload(id: string) {
-    openNewPage(FullPageEnum.FULL_PAGE_EXPORT_ORDER, { id });
   }
 
   const tableRemoveRefreshSignal = ref({ id: '', key: 0 });

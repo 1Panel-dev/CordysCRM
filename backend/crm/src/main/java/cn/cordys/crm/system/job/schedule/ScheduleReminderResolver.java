@@ -246,7 +246,7 @@ public class ScheduleReminderResolver {
 
     private String columnOfInternalKey(String internalKey) {
         for (BusinessModuleField field : BusinessModuleField.values()) {
-            if (StringUtils.equals(field.getKey(), internalKey)) {
+            if (Strings.CS.equals(field.getKey(), internalKey)) {
                 return camelToSnake(field.getBusinessKey());
             }
         }

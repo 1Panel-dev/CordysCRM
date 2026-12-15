@@ -101,6 +101,8 @@
         </div>
         <CrmChangeRecord
           v-if="activeTab === 'changeRecord'"
+          v-model:keyword="changeKeyword"
+          v-model:operator="changeOperator"
           :source-id="props.sourceId"
           :approval-task-id="props.approvalTaskId"
           :comment-mention-id="props.commentMentionId"
@@ -146,6 +148,7 @@
 
   import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { ProcessStatusEnum } from '@lib/shared/enums/process';
+  import { useChangeRecordFilters } from '@lib/shared/hooks/useChangeRecords';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { characterLimit } from '@lib/shared/method';
   import { CollaborationType } from '@lib/shared/models/customer';
@@ -185,12 +188,11 @@
   import useFormDetailTabs from '@/hooks/useFormDetailTabs';
   import useFormDetailTabTable from '@/hooks/useFormDetailTabTable';
   import useModal from '@/hooks/useModal';
-  import useOpenNewPage from '@/hooks/useOpenNewPage';
   import { useRelatedDetailRefresh } from '@/hooks/useRelatedDataRefresh';
   import useUpdateReviewChange from '@/hooks/useUpdateReviewChange';
   import { hasAnyPermission } from '@/utils/permission';
 
-  import { FullPageEnum } from '@/enums/routeEnum';
+  import useOrderDownload from './useOrderDownload';
 
   const props = defineProps<{
     sourceId: string;
@@ -209,6 +211,7 @@
   const visible = defineModel<boolean>('visible', {
     required: true,
   });
+  const { keyword: changeKeyword, operator: changeOperator } = useChangeRecordFilters([visible, () => props.sourceId]);
 
   const Message = useMessage();
   const { openModal } = useModal();
@@ -217,7 +220,7 @@
   const detailInfo = ref();
   const formConfig = ref<FormConfig>();
   const detailTabConfig = ref<FormConfig>();
-  const { openNewPage } = useOpenNewPage();
+  const handleDownload = useOrderDownload();
 
   const stageConfig = ref<OpportunityStageConfig>();
   async function initStageConfig() {
@@ -417,10 +420,6 @@
   const formCreateDrawerVisible = ref(false);
   function handleEdit() {
     formCreateDrawerVisible.value = true;
-  }
-
-  function handleDownload(id: string) {
-    openNewPage(FullPageEnum.FULL_PAGE_EXPORT_ORDER, { id });
   }
 
   function handleRevoke() {

@@ -20,6 +20,7 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -153,7 +154,7 @@ public class WeComNoticeSender extends AbstractNoticeSender {
         if (route == null) {
             return null;
         }
-        String baseUrl = appendServerPortIfMissing(StringUtils.removeEnd(baseUrlObj.toString().trim(), "/"));
+        String baseUrl = appendServerPortIfMissing(Strings.CS.removeEnd(baseUrlObj.toString().trim(), "/"));
         return baseUrl + "/#/" + route.path() + "?" + route.idParam() + "=" + resourceIdObj;
     }
 
