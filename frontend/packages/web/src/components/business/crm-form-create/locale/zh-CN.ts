@@ -47,6 +47,7 @@ export default {
   'crmFormCreate.richText.imageLoading': '正在加载图片…',
   'crmFormCreate.richText.imagePreviewFailed': '图片加载失败',
   'crmFormCreate.richText.retry': '重试',
+  'crmFormCreate.richText.contentTooLarge': '「{name}」内容过大，请精简后再保存',
   'crmFormCreate.advanced.uploadTip': '拖拽或单击后粘贴图片，单张 {size} MB以内',
   'crmFormCreate.advanced.waitForUpload': '请等待文件上传完成后再提交',
   'crmFormCreate.advanced.uploadFailed': '文件上传失败，请重试或删除后再提交',

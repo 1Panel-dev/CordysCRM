@@ -207,6 +207,7 @@
 
   function getItemExtraProps(item: FormCreateField) {
     const extraProps: Record<string, any> = {};
+    if (item.type === FieldTypeEnum.RICH_TEXT) extraProps.approvalTaskId = lastPageParams?.approvalTaskId;
 
     if (
       [
