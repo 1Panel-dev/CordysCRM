@@ -539,6 +539,41 @@
         </if>
     </sql>
 
+    <!-- 主列表和汇总复用业务 Mapper 的 listScope。只按记录去重，等额的不同记录都要计入汇总。 -->
+    <sql id="listAggregate">
+        <bind name="source" value="false"/>
+        <bind name="selectedIds" value="null"/>
+        SELECT SUM(amount) AS amount, SUM(amount) / COUNT(*) AS averageAmount
+        <foreach collection="fields" item="field" index="i">
+            <!-- 统计函数来自枚举，别名由序号和枚举名生成，字段 ID 只参与参数绑定。 -->
+            <foreach collection="field.methods" item="method">
+                , ${method.name()}(v${i}) AS v${i}_${method.name()}
+            </foreach>
+        </foreach>
+        FROM (
+            SELECT DISTINCT ${mainTableAlias}.id, ${mainTableAlias}.${amountColumn} AS amount
+            <foreach collection="fields" item="field" index="i">
+                , <choose>
+                    <when test="field.column != null">
+                        ${mainTableAlias}.${field.column}
+                    </when>
+                    <otherwise>
+                        <!-- 只取主记录的数值，避免空串和非数值被数据库隐式转换为零。 -->
+                        (SELECT CASE WHEN TRIM(f.field_value) REGEXP '^[+-]?[0-9]+([.][0-9]+)?([eE][+-]?[0-9]+)?$'
+                                     THEN CAST(f.field_value AS DECIMAL(65, 20)) END
+                         FROM ${valueFieldTable} f
+                         WHERE f.resource_id = ${mainTableAlias}.id AND f.field_id = #{field.fieldId}
+                           AND (f.ref_sub_id IS NULL OR f.ref_sub_id = '')
+                           AND (f.row_id IS NULL OR f.row_id = ''))
+                    </otherwise>
+                </choose> AS v${i}
+            </foreach>
+            <include refid="listScope">
+                <property name="list" value="false"/>
+            </include>
+        ) aggregate_rows
+    </sql>
+
     <!--
         统计字段聚合时的取值来源: 业务字段取目标表单主表自己的列, 自定义字段取字段值表(别名 stat)。
 
