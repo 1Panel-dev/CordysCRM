@@ -44,6 +44,8 @@ export default {
   'crmFormCreate.richText.image': 'Image',
   'crmFormCreate.richText.imageUploading': 'Uploading image…',
   'crmFormCreate.richText.imageFailed': 'Image upload failed',
+  'crmFormCreate.richText.imageLoading': 'Loading image…',
+  'crmFormCreate.richText.imagePreviewFailed': 'Could not load image',
   'crmFormCreate.richText.retry': 'Retry',
   'crmFormCreate.advanced.uploadTip': 'Drag or click to paste the image, single image within {size} MB',
   'crmFormCreate.advanced.waitForUpload': 'Please wait for files to finish uploading before submitting',

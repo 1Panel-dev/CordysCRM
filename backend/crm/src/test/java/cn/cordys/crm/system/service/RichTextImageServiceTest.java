@@ -1,32 +1,46 @@
 package cn.cordys.crm.system.service;
 
 import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.permission.ResourcePermissionService;
+import cn.cordys.common.uid.IDGenerator;
+import cn.cordys.context.OrganizationContext;
+import cn.cordys.crm.approval.aspect.HitApprovalAspect;
+import cn.cordys.crm.form.service.CustomFormDataService;
 import cn.cordys.crm.system.constants.RichTextImageSource;
 import cn.cordys.crm.system.dto.field.RichTextField;
 import cn.cordys.crm.system.constants.RichTextImageStatus;
+import cn.cordys.crm.system.domain.ModuleForm;
 import cn.cordys.crm.system.mapper.ExtRichTextImageMapper;
 import cn.cordys.crm.system.mapper.ExtRichTextImageMapper.CleanupCandidate;
 import cn.cordys.crm.system.mapper.ExtRichTextImageMapper.Image;
 import cn.cordys.file.engine.FileCenter;
 import cn.cordys.file.engine.FileRepository;
 import cn.cordys.crm.system.mapper.ExtRichTextImageMapper.Reference;
+import cn.cordys.mybatis.BaseMapper;
+import cn.cordys.security.SessionUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -51,6 +65,84 @@ class RichTextImageServiceTest {
     @AfterEach
     void clearTransaction() {
         TransactionSynchronizationManager.clear();
+    }
+
+    @Test
+    void uploadUsesOrganizationFormIdAndAppliesRecordUpdatePermission() throws IOException {
+        ModuleForm form = prepareUploadForm("contract", "org");
+        ResourcePermissionService permissions = mock(ResourcePermissionService.class);
+        ReflectionTestUtils.setField(service, "resourcePermissionService", permissions);
+        ReflectionTestUtils.setField(service, "files", mock(FileCommonService.class));
+        when(extRichTextImageMapper.finishUpload(eq("1"), anyLong(), anyLong(), eq(RichTextImageStatus.TEMP),
+                eq(RichTextImageStatus.UPLOADING))).thenReturn(1);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", bytes);
+        MockMultipartFile file = new MockMultipartFile("file", "test.png", "image/png", bytes.toByteArray());
+
+        try (var organization = mockStatic(OrganizationContext.class); var session = mockStatic(SessionUtils.class);
+                var ids = mockStatic(IDGenerator.class)) {
+            organization.when(OrganizationContext::getOrganizationId).thenReturn("org");
+            session.when(SessionUtils::getUserId).thenReturn("user");
+            ids.when(IDGenerator::nextStr).thenReturn("1");
+
+            assertThat(service.upload(file, "CONTRACT", "field", "record").imageId()).isEqualTo("1");
+        }
+
+        verify(permissions).checkResourcePermission("CONTRACT:UPDATE", "record", "contract", "user", "org");
+        verify(extRichTextImageMapper).insertImage(argThat(image -> form.getId().equals(image.formId())
+                && "org".equals(image.organizationId()) && "record".equals(image.resourceId())));
+    }
+
+    @Test
+    void uploadUsesCustomFormBusinessIdForPermission() {
+        prepareUploadForm("custom-form", "org");
+        CustomFormDataService permissions = mock(CustomFormDataService.class);
+        ReflectionTestUtils.setField(service, "customFormDataService", permissions);
+        GenericException forbidden = new GenericException("denied");
+        doThrow(forbidden).when(permissions).checkRichTextUploadPermission("custom-form", null, "user", "org");
+
+        try (var organization = mockStatic(OrganizationContext.class); var session = mockStatic(SessionUtils.class)) {
+            organization.when(OrganizationContext::getOrganizationId).thenReturn("org");
+            session.when(SessionUtils::getUserId).thenReturn("user");
+
+            assertThatThrownBy(() -> service.upload(new MockMultipartFile("file", new byte[0]), "custom-form",
+                    "field", null)).isSameAs(forbidden);
+        }
+        verify(extRichTextImageMapper, never()).insertImage(any());
+    }
+
+    @Test
+    void uploadRejectsBuiltInFormFromAnotherOrganization() {
+        prepareUploadForm("contract", "org");
+        try (var organization = mockStatic(OrganizationContext.class); var session = mockStatic(SessionUtils.class)) {
+            organization.when(OrganizationContext::getOrganizationId).thenReturn("another-org");
+            session.when(SessionUtils::getUserId).thenReturn("user");
+
+            assertThatThrownBy(() -> service.upload(new MockMultipartFile("file", new byte[0]), "contract",
+                    "field", null)).isInstanceOf(GenericException.class);
+        }
+        verify(extRichTextImageMapper, never()).insertImage(any());
+    }
+
+    @SuppressWarnings("unchecked")
+    private ModuleForm prepareUploadForm(String formKey, String orgId) {
+        BaseMapper<ModuleForm> mapper = mock(BaseMapper.class);
+        ModuleForm form = new ModuleForm();
+        form.setId("form");
+        form.setFormKey(formKey);
+        form.setOrganizationId(orgId);
+        when(mapper.selectOne(argThat(probe -> formKey.equals(probe.getFormKey())
+                && orgId.equals(probe.getOrganizationId())))).thenReturn(form);
+        ReflectionTestUtils.setField(service, "moduleFormMapper", mapper);
+
+        ModuleFormService forms = mock(ModuleFormService.class);
+        RichTextField field = new RichTextField();
+        field.setId("field");
+        field.setType("RICH_TEXT");
+        field.setEditable(true);
+        when(forms.getAllFields(form.getId())).thenReturn(List.of(field));
+        ReflectionTestUtils.setField(service, "moduleFormService", forms);
+        return form;
     }
 
     @Test
@@ -99,9 +191,9 @@ class RichTextImageServiceTest {
         when(extRichTextImageMapper.find("1", true)).thenReturn(new Image("1", "org", "form", "field", "user",
                 "record", "image/png", 100, RichTextImageStatus.BOUND, 0));
         service.syncBusinessSnapshot("org", "record", "snapshot", """
-                {"moduleFields":[{"fieldId":"field","fieldValue":{"type":"doc","content":[
+                {"moduleFields":[{"fieldId":"field","fieldValue":{"version":1,"doc":{"type":"doc","content":[
                   {"type":"image","attrs":{"src":"/rich-text/image/preview/1"}}
-                ]}}]}
+                ]}}}]}
                 """, """
                 {"fields":[{"id":"field","type":"RICH_TEXT","readable":true}]}
                 """);
@@ -136,6 +228,21 @@ class RichTextImageServiceTest {
         doThrow(new GenericException("forbidden")).when(permissions).checkBusinessPermission("record", "other", "org");
         boolean denied = ReflectionTestUtils.invokeMethod(service, "canRead", historical, "other");
         assertThat(denied).isFalse();
+    }
+
+    @Test
+    void approvalSnapshotOnlyImageCannotBeRestoredByAnOrdinaryFieldSaveWithoutReadAccess() {
+        prepareUploadForm("contract", "org");
+        Reference snapshot = new Reference("1", "org", "form", "record", RichTextImageSource.SNAPSHOT,
+                "snapshot", "field");
+        Image image = new Image("1", "org", "form", "field", "user", "record", "image/png", 100,
+                RichTextImageStatus.BOUND, 0);
+        when(extRichTextImageMapper.referenceImage("1")).thenReturn(List.of(snapshot));
+        Runnable bindImage = () -> ReflectionTestUtils.invokeMethod(service, "validateBinding", image,
+                "org", "form", "record", "user", "field");
+
+        assertThatThrownBy(bindImage::run).isInstanceOf(GenericException.class);
+        HitApprovalAspect.executeSnapshotRevert(bindImage);
     }
 
     @Test

@@ -2,6 +2,7 @@ export interface RichTextImageUploadParams {
   formId: string;
   fieldId: string;
   resourceId?: string;
+  approvalTaskId?: string;
 }
 
 /** 富文本图片上传接口的返回值。 */

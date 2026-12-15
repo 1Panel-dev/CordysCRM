@@ -44,6 +44,8 @@ export default {
   'crmFormCreate.richText.image': '图片',
   'crmFormCreate.richText.imageUploading': '正在上传图片…',
   'crmFormCreate.richText.imageFailed': '图片上传失败',
+  'crmFormCreate.richText.imageLoading': '正在加载图片…',
+  'crmFormCreate.richText.imagePreviewFailed': '图片加载失败',
   'crmFormCreate.richText.retry': '重试',
   'crmFormCreate.advanced.uploadTip': '拖拽或单击后粘贴图片，单张 {size} MB以内',
   'crmFormCreate.advanced.waitForUpload': '请等待文件上传完成后再提交',
