@@ -27,7 +27,11 @@
                 :src="`${PreviewPictureUrl}/${img}?userId=${userStore.userInfo.id}`"
               />
             </div>
-            <CrmRichText v-else-if="col.fieldConfig?.type === FieldTypeEnum.RICH_TEXT" :value="row[col.key]" />
+            <CrmRichText
+              v-else-if="col.fieldConfig?.type === FieldTypeEnum.RICH_TEXT"
+              :value="row[col.key]"
+              :approval-task-id="approvalTaskId"
+            />
             <div v-else> {{ col.fieldConfig ? initFieldValueText(col.fieldConfig, col.key, row[col.key]) : '-' }}</div>
           </td>
         </tr>
@@ -58,6 +62,7 @@
 
   const props = defineProps<{
     subFields: FormCreateField[];
+    approvalTaskId?: string;
     sumColumns?: string[];
     optionMap?: Record<string, any[]>;
     data: Record<string, any>[];

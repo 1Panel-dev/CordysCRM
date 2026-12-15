@@ -3,16 +3,14 @@
 </template>
 
 <script setup lang="ts">
-  import { showImagePreview } from 'vant';
-
-  import { useI18n } from '@lib/shared/hooks/useI18n';
   import { readRichText } from '@lib/shared/method/richText';
   import type { RichTextMark, RichTextNode } from '@lib/shared/models/richText';
 
+  import RichTextImage from './richTextImage.vue';
+
   import type { VNodeChild } from 'vue';
 
-  const props = defineProps<{ value?: unknown }>();
-  const { t } = useI18n();
+  const props = defineProps<{ value?: unknown; approvalTaskId?: string }>();
   const doc = computed(() => readRichText(props.value));
 
   function applyMark(content: VNodeChild, mark: RichTextMark): VNodeChild {
@@ -84,17 +82,7 @@
         ]);
       case 'image': {
         const { src, width, alt } = node.attrs ?? {};
-        if (!src) return null;
-        return h(
-          'button',
-          {
-            'type': 'button',
-            'class': 'image-preview',
-            'aria-label': t('formCreate.richText.previewImage'),
-            'onClick': () => showImagePreview({ images: [src], closeable: true }),
-          },
-          [h('img', { src, width: width && width > 0 ? width : undefined, alt: alt || '', loading: 'lazy' })]
-        );
+        return src ? h(RichTextImage, { src, width, alt, approvalTaskId: props.approvalTaskId }) : null;
       }
       default:
         return children;

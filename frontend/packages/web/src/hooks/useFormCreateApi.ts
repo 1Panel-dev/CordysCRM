@@ -29,6 +29,7 @@ import { createRichTextFromPlainText } from '@lib/shared/method/richText';
 import type { ModuleField } from '@lib/shared/models/common';
 import type { CollaborationType } from '@lib/shared/models/customer';
 import type { CustomFormDetail } from '@lib/shared/models/customForm';
+import { richTextFieldLimits } from '@lib/shared/models/richText';
 import type { FormConfig, FormDesignConfigDetailParams } from '@lib/shared/models/system/module';
 
 import type { Description } from '@/components/pure/crm-description/index.vue';
@@ -1570,10 +1571,9 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
         customFormId: customFormConfig.value?.id ?? props.customFormId?.value,
         id: props.sourceId?.value,
       };
-      fieldList.value.forEach((item) => {
-        if (item.resourceFieldId) {
-          return;
-        }
+      const fields = fieldList.value.filter((item) => !item.resourceFieldId);
+      for (let i = 0; i < fields.length; i++) {
+        const item = fields[i];
         if (item.subFields?.length) {
           const refResourceFieldIds: string[] = [];
           item.subFields.forEach((subField) => {
@@ -1594,12 +1594,20 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
           // 存在业务字段，则按照业务字段的key存储
           params[item.businessKey] = form[item.id] ?? '';
         } else {
-          params.moduleFields.push({
-            fieldId: item.id,
-            fieldValue: getNormalFieldValue(item, form[item.id] === t('common.optionNotExist') ? '' : form[item.id]),
-          });
+          const fieldValue = getNormalFieldValue(
+            item,
+            form[item.id] === t('common.optionNotExist') ? '' : form[item.id]
+          );
+          if (item.type === FieldTypeEnum.RICH_TEXT && fieldValue) {
+            const bytes = new TextEncoder().encode(JSON.stringify(fieldValue)).byteLength;
+            if (bytes > richTextFieldLimits.contentSizeBytes) {
+              Message.warning(t('crmFormCreate.richText.contentTooLarge', { name: item.name }));
+              return;
+            }
+          }
+          params.moduleFields.push({ fieldId: item.id, fieldValue });
         }
-      });
+      }
 
       if (needModuleFormConfigParamsType.includes(props.formKey.value)) {
         params.moduleFormConfigDTO = moduleFormConfig.value;

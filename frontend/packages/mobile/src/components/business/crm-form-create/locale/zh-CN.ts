@@ -1,5 +1,6 @@
 export default {
   'formCreate.richText.previewImage': '预览图片',
+  'formCreate.richText.retryPreview': '图片加载失败，点击重试',
   'formCreate.richText.required': '请在电脑端填写{name}',
   'formCreate.createTitle': '新建{name}',
   'formCreate.editTitle': '更新{name}',
