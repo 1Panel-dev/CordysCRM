@@ -26,7 +26,7 @@ public class SyncUserScheduleJob extends BaseScheduleJob {
         List<String> departmentIds;
         if (StringUtils.isNotBlank(context.getJobDetail().getJobDataMap().getString("config"))) {
             List<OptionDTO> optionDTOS = JSON.parseObject(context.getJobDetail().getJobDataMap().getString("config"),
-                    new TypeReference<List<OptionDTO>>() {
+                    new TypeReference<>() {
                     });
             departmentIds = optionDTOS.stream().map(OptionDTO::getId).filter(Objects::nonNull).map(String::valueOf)
                     .toList();

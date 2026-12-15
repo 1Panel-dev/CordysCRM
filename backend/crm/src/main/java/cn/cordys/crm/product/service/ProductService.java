@@ -484,9 +484,7 @@ public class ProductService {
                     CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
 
                     if (CollectionUtils.isNotEmpty(products)) {
-                        products.forEach(product -> {
-                            batchMapper.updateProduct(product);
-                        });
+                        products.forEach(batchMapper::updateProduct);
                     }
 
                     if (CollectionUtils.isNotEmpty(productFields)) {

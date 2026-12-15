@@ -38,6 +38,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorCompletionService;
@@ -712,7 +713,7 @@ public class FormulaDecimalRecalculateService {
             snapshotField.setFormulaResultFormat(currentField.getFormulaResultFormat());
             changed = true;
         }
-        if (!equals(snapshotField.getDecimalPlaces(), currentField.getDecimalPlaces())) {
+        if (!Objects.equals(snapshotField.getDecimalPlaces(), currentField.getDecimalPlaces())) {
             snapshotField.setDecimalPlaces(currentField.getDecimalPlaces());
             changed = true;
         }
@@ -720,7 +721,7 @@ public class FormulaDecimalRecalculateService {
             snapshotField.setPrecision(currentField.getPrecision());
             changed = true;
         }
-        if (!equals(snapshotField.getShowThousandsSeparator(), currentField.getShowThousandsSeparator())) {
+        if (!Objects.equals(snapshotField.getShowThousandsSeparator(), currentField.getShowThousandsSeparator())) {
             snapshotField.setShowThousandsSeparator(currentField.getShowThousandsSeparator());
             changed = true;
         }
@@ -863,10 +864,7 @@ public class FormulaDecimalRecalculateService {
         if (currentAmount == null) {
             return newAmount != null && newAmount.compareTo(BigDecimal.ZERO) != 0;
         }
-        if (newAmount == null) {
-            return currentAmount.compareTo(BigDecimal.ZERO) != 0;
-        }
-        return currentAmount.compareTo(newAmount) != 0;
+        return currentAmount.compareTo(Objects.requireNonNullElse(newAmount, BigDecimal.ZERO)) != 0;
     }
 
     private <T> Set<String> getOrganizationIds(List<T> resources, Function<T, String> organizationGetter) {
@@ -882,10 +880,6 @@ public class FormulaDecimalRecalculateService {
     private boolean valueChanged(Object oldValue, Object newValue) {
         return !Strings.CS.equals(oldValue == null ? null : oldValue.toString(),
                 newValue == null ? null : newValue.toString());
-    }
-
-    private boolean equals(Object left, Object right) {
-        return left == null ? right == null : left.equals(right);
     }
 
     @FunctionalInterface

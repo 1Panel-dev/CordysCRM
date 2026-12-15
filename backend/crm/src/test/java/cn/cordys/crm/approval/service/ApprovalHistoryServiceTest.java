@@ -6,6 +6,7 @@ import cn.cordys.crm.approval.dto.ApprovalInstanceDetail;
 import cn.cordys.crm.approval.mapper.ExtApprovalInstanceMapper;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.mapping.BoundSql;
+import org.apache.ibatis.mapping.ParameterMapping;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -168,7 +169,7 @@ class ApprovalHistoryServiceTest {
         assertTrue(sql.contains("where ai.resource_id = ? and afv.organization_id = ?"));
         assertTrue(sql.contains("order by ai.submit_time desc, ai.id desc"));
         assertEquals(List.of("resourceId", "organizationId"), listSql.getParameterMappings().stream()
-                .map(mapping -> mapping.getProperty()).toList());
+                .map(ParameterMapping::getProperty).toList());
     }
 
     private ApprovalInstance instance(String id, ApprovalStatus status, String nodeId) {

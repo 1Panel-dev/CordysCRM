@@ -2,7 +2,6 @@ package cn.cordys.common.utils;
 
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.dto.OptionDTO;
-import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.util.TimeUtils;
 import cn.cordys.common.util.Translator;
@@ -42,8 +41,7 @@ public class OpportunityFieldUtils {
             BaseField possible = fieldConfigMap.values().stream()
                     .filter(field -> Strings.CI.equals(field.getBusinessKey(), "possible")).findFirst().orElse(null);
             if (possible != null && data.getPossible() != null) {
-                AbstractModuleFieldResolver customFieldResolver = ModuleFieldResolverFactory
-                        .getResolver(possible.getType());
+                var customFieldResolver = ModuleFieldResolverFactory.getFieldResolver(possible);
                 systemFieldMap.put("possible", customFieldResolver.transformToValue(possible,
                         data.getPossible().stripTrailingZeros().toPlainString()));
             }

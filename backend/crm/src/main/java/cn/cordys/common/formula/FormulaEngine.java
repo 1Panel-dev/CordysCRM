@@ -256,10 +256,10 @@ public class FormulaEngine {
     }
 
     private boolean isDateField(FormulaNode node, FormulaEvaluationContext context) {
-        if (!(node instanceof FormulaNode.Field field)) {
+        if (!(node instanceof FormulaNode.Field(String fieldId))) {
             return false;
         }
-        FormulaFieldMetadata metadata = context.metadata(field.fieldId());
+        FormulaFieldMetadata metadata = context.metadata(fieldId);
         return metadata != null && metadata.valueType() == ValueType.DATE;
     }
 
@@ -565,24 +565,16 @@ public class FormulaEngine {
     }
 
     private boolean toBoolean(Object value) {
-        Object scalar = normalizeScalar(value);
-        if (scalar == null) {
-            return false;
-        }
-        if (scalar instanceof Boolean bool) {
-            return bool;
-        }
-        if (scalar instanceof Number number) {
-            return number.doubleValue() != 0D;
-        }
-        if (scalar instanceof String text) {
+        return switch (normalizeScalar(value)) {
+        case null -> false;
+        case Boolean bool -> bool;
+        case Number number -> number.doubleValue() != 0D;
+        case String text -> {
             String normalized = text.trim().toLowerCase(Locale.ROOT);
-            if (normalized.isEmpty() || "false".equals(normalized)) {
-                return false;
-            }
-            return true;
+            yield !normalized.isEmpty() && !"false".equals(normalized);
         }
-        return true;
+        default -> true;
+        };
     }
 
     private boolean toJavaScriptBoolean(Object value) {
@@ -593,27 +585,20 @@ public class FormulaEngine {
     }
 
     private double toNumber(Object value) {
-        Object scalar = normalizeScalar(value);
-        if (scalar == null) {
-            return 0D;
-        }
-        if (scalar instanceof Number number) {
-            return number.doubleValue();
-        }
-        if (scalar instanceof Boolean bool) {
-            return bool ? 1D : 0D;
-        }
-        if (scalar instanceof String text) {
-            if (text.trim().isEmpty()) {
-                return 0D;
-            }
+        return switch (normalizeScalar(value)) {
+        case null -> 0D;
+        case Number number -> number.doubleValue();
+        case Boolean bool -> bool ? 1D : 0D;
+        case String text -> {
+            String normalized = text.trim();
             try {
-                return Double.parseDouble(text.trim());
+                yield normalized.isEmpty() ? 0D : Double.parseDouble(normalized);
             } catch (NumberFormatException ignored) {
-                return Double.NaN;
+                yield Double.NaN;
             }
         }
-        return Double.NaN;
+        default -> Double.NaN;
+        };
     }
 
     private double parseFieldNumber(Object rawValue) {

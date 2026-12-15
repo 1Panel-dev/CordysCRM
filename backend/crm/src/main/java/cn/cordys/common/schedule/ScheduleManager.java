@@ -194,9 +194,8 @@ public class ScheduleManager {
      * @param jobDataMap 任务数据
      * @throws SchedulerException 如果添加或更新任务失败
      */
-    public void addOrUpdateCronJob(JobKey jobKey, TriggerKey triggerKey, Class jobClass, String cron,
-            JobDataMap jobDataMap)
-            throws SchedulerException {
+    public void addOrUpdateCronJob(JobKey jobKey, TriggerKey triggerKey, Class<? extends Job> jobClass, String cron,
+            JobDataMap jobDataMap) throws SchedulerException {
         log.info("AddOrUpdateCronJob: {}", jobKey.getName() + "," + triggerKey.getGroup());
 
         if (scheduler.checkExists(triggerKey)) {
@@ -233,7 +232,7 @@ public class ScheduleManager {
      * @param cron       Cron 表达式
      * @throws SchedulerException 如果添加或更新任务失败
      */
-    public void addOrUpdateCronJob(JobKey jobKey, TriggerKey triggerKey, Class jobClass, String cron)
+    public void addOrUpdateCronJob(JobKey jobKey, TriggerKey triggerKey, Class<? extends Job> jobClass, String cron)
             throws SchedulerException {
         addOrUpdateCronJob(jobKey, triggerKey, jobClass, cron, null);
     }

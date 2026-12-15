@@ -205,12 +205,12 @@ public abstract class BaseTest {
     }
 
     protected <T> Pager<List<T>> getPageResult(MvcResult mvcResult, Class<T> clazz) throws Exception {
-        Map<String, Object> pagerResult = (Map<String, Object>) parseResponse(mvcResult).get("data");
+        Map<?, ?> pagerResult = (Map<?, ?>) parseResponse(mvcResult).get("data");
         List<T> list = JSON.parseArray(JSON.toJSONString(pagerResult.get("list")), clazz);
-        Pager pager = new Pager();
-        pager.setPageSize(Long.valueOf(pagerResult.get("pageSize").toString()));
-        pager.setCurrent(Long.valueOf(pagerResult.get("current").toString()));
-        pager.setTotal(Long.valueOf(pagerResult.get("total").toString()));
+        Pager<List<T>> pager = new Pager<>();
+        pager.setPageSize(Long.parseLong(pagerResult.get("pageSize").toString()));
+        pager.setCurrent(Long.parseLong(pagerResult.get("current").toString()));
+        pager.setTotal(Long.parseLong(pagerResult.get("total").toString()));
         pager.setList(list);
         return pager;
     }
@@ -398,14 +398,13 @@ public abstract class BaseTest {
         MockMultipartHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders.multipart(getBasePath() + url,
                 uriVariables);
         paramMap.forEach((key, value) -> {
-            List list = value;
-            for (Object o : list) {
+            for (Object o : value) {
                 try {
                     if (o == null) {
                         continue;
                     }
                     MockMultipartFile multipartFile;
-                    if (o instanceof List listObject) {
+                    if (o instanceof List<?> listObject) {
                         if (CollectionUtils.isEmpty(listObject)) {
                             continue;
                         }

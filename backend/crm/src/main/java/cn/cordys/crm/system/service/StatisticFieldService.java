@@ -1226,10 +1226,9 @@ public class StatisticFieldService {
      * 顺带从返回结果里把那个值读出来。所以这里必须落到记录级。
      * </p>
      * <p>
-     * 用 {@link ResourcePermissionService#checkResourcePermission} 而不是自己拼权限位与数据范围:
-     * 那个方法一次性覆盖了「角色权限位 + 数据范围 + 审批状态 + 资源存在且属于本组织」四件事,
-     * 各模块的资源读取接口走的都是它, 手动刷新跟着走才能保证「列表里看得到就能刷新」。
-     * 自己拼一份的话, 漏掉审批状态这类规则时不会有任何编译期报错。
+     * 手动刷新与各模块的资源读取接口共用
+     * {@link ResourcePermissionService#checkResourcePermission(String, String, String, String, String) 记录级权限校验}，
+     * 统一检查角色权限、数据范围、审批状态，以及资源是否存在且属于当前组织。
      * </p>
      * <p>
      * 一件事只能传一个权限码, 而有的表单登记了多个可读权限(比如跟进记录就分了全部/本人等),
@@ -1364,10 +1363,8 @@ public class StatisticFieldService {
      * 不拼 {@code col = null} 这种恒不成立的条件。
      * </p>
      * <p>
-     * <b>为什么不在这里一并解析成 SQL 条件</b>: 右值随数据变, 而
-     * {@link ConditionFilterUtils#parseCondition} 是把值一起解析进去的。按当前数据的值逐条重新解析,
-     * 代价是每条数据都要重建一次目标表单配置; 所以这里只把「右值从哪来」定下来,
-     * 真正的解析留到 {@link #resolveScopeConditions}。
+     * {@link ConditionFilterUtils#parseCondition(BaseCondition, String) 解析条件}时会用到当前记录的右值。
+     * 为避免逐条重建目标表单配置，这里只确定右值来源，留到 {@link #resolveScopeConditions} 再解析。
      * </p>
      *
      * @param combineSearch 统计范围条件, 已由 {@link StatisticConditionConverter} 从配置的弹窗结构转好
@@ -1441,10 +1438,9 @@ public class StatisticFieldService {
     /**
      * 把统计范围条件解析成可以直接拼 SQL 的形式, 右值按当前这条数据现取。
      * <p>
-     * <b>为什么要逐条数据做一次</b>: 条件右值可能取自宿主记录(字段对字段比较), 每条数据的值都不同,
-     * 而 {@link ConditionFilterUtils#parseCondition} 是把值一起解析进去的。
-     * 复用同一份解析而不是另写一套, 是为了让「统计范围」与列表页、与数据源字段的候选项过滤
-     * 永远对同一个字面量得出同一个结果。
+     * 字段间比较的右值随宿主记录变化，因此需要逐条调用
+     * {@link ConditionFilterUtils#parseCondition(BaseCondition, String) 条件解析方法}，
+     * 使统计范围与列表页、数据源候选项的过滤规则一致。
      * </p>
      * <p>
      * <b>右值取不到时整条条件丢掉</b>: 与前端数据源候选项的口径一致 ——

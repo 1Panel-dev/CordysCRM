@@ -338,10 +338,9 @@ public class ResourceLogService {
             for (BaseField field : moduleFormConfigDTO.getFields()) {
                 if (field.isSubField()) {
                     if (field instanceof SubField objectSubField) {
-                        objectSubField.getSubFields().forEach(subField -> {
-                            nameMap.put(StringUtils.isNotBlank(subField.getBusinessKey()) ? subField.getBusinessKey()
-                                    : subField.getId(), subField.getName());
-                        });
+                        objectSubField.getSubFields().forEach(subField -> nameMap.put(
+                                StringUtils.isNotBlank(subField.getBusinessKey()) ? subField.getBusinessKey()
+                                        : subField.getId(), subField.getName()));
                     }
                 }
             }

@@ -2,6 +2,7 @@ package cn.cordys.crm.approval.mapper;
 
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.mapping.BoundSql;
+import org.apache.ibatis.mapping.ParameterMapping;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -43,7 +44,7 @@ class ApprovalFlowPresentationSqlTest {
                         + " WHERE organization_id = ? AND approval_status = 'APPROVING' )",
                 sql.getSql().replaceAll("\\s+", " ").trim());
         assertEquals(List.of("organizationId"),
-                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
         assertEquals("org-a", ((Map<?, ?>) sql.getParameterObject()).get("organizationId"));
     }
 
@@ -57,7 +58,7 @@ class ApprovalFlowPresentationSqlTest {
                         + " AND in_shared_pool IS FALSE )",
                 sql.getSql().replaceAll("\\s+", " ").trim());
         assertEquals(List.of("organizationId"),
-                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
         assertEquals("org-a", ((Map<?, ?>) sql.getParameterObject()).get("organizationId"));
     }
 
@@ -71,7 +72,7 @@ class ApprovalFlowPresentationSqlTest {
                         + " AND in_shared_pool IS TRUE )",
                 sql.getSql().replaceAll("\\s+", " ").trim());
         assertEquals(List.of("organizationId"),
-                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
         assertEquals("org-a", ((Map<?, ?>) sql.getParameterObject()).get("organizationId"));
     }
 
@@ -86,7 +87,7 @@ class ApprovalFlowPresentationSqlTest {
                         + " AND in_shared_pool IS TRUE AND pool_id = ? )",
                 sql.getSql().replaceAll("\\s+", " ").trim());
         assertEquals(List.of("organizationId", "poolId"),
-                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
         Map<?, ?> parameters = (Map<?, ?>) sql.getParameterObject();
         assertEquals(List.of("org-a", poolId),
                 sql.getParameterMappings().stream().map(mapping -> parameters.get(mapping.getProperty())).toList());
@@ -101,7 +102,7 @@ class ApprovalFlowPresentationSqlTest {
                         + " AND approval_status = 'APPROVING' AND custom_form_id = ? )",
                 sql.getSql().replaceAll("\\s+", " ").trim());
         assertEquals(List.of("organizationId", "formKey"),
-                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
         Map<?, ?> parameters = (Map<?, ?>) sql.getParameterObject();
         assertEquals(List.of("org-a", formKey),
                 sql.getParameterMappings().stream().map(mapping -> parameters.get(mapping.getProperty())).toList());

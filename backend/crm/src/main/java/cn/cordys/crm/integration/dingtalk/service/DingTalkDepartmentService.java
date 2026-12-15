@@ -173,7 +173,7 @@ public class DingTalkDepartmentService {
     private List<Long> getAllSubDepartmentIds(String accessToken, String dingTalkDepartmentId) {
         List<Long> departmentIds = new ArrayList<>();
         Queue<Long> deptQueue = new LinkedList<>();
-        deptQueue.offer(StringUtils.isNotBlank(dingTalkDepartmentId) ? Long.valueOf(dingTalkDepartmentId) : 1L);
+        deptQueue.offer(StringUtils.isNotBlank(dingTalkDepartmentId) ? Long.parseLong(dingTalkDepartmentId) : 1L);
 
         while (!deptQueue.isEmpty()) {
             Long currentDeptId = deptQueue.poll();

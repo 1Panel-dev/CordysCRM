@@ -80,7 +80,7 @@ class BaseCommentServiceTest {
         recordService("owner").add(request, "operator", "org-a");
 
         assertEquals(1, sent.size());
-        NoticeSendContext context = sent.get(0);
+        NoticeSendContext context = sent.getFirst();
         assertEquals(NotificationConstants.Module.FOLLOW_UP, context.getTaskType());
         assertEquals(NotificationConstants.Event.FOLLOW_UP_RECORD_COMMENT, context.getAction());
         assertEquals(Map.of("owner", "owner"), context.getNewValues());
@@ -101,7 +101,7 @@ class BaseCommentServiceTest {
         assertEquals(2, sent.size());
         NoticeSendContext reply = find(NotificationConstants.Event.FOLLOW_UP_RECORD_COMMENT_REPALY);
         assertEquals("replied", reply.getReplyToUserId());
-        assertEquals(NotificationConstants.Event.FOLLOW_UP_RECORD_COMMENT, sent.get(0).getAction());
+        assertEquals(NotificationConstants.Event.FOLLOW_UP_RECORD_COMMENT, sent.getFirst().getAction());
     }
 
     @Test
@@ -140,7 +140,7 @@ class BaseCommentServiceTest {
         planService().add(request, "operator", "org-a");
 
         assertEquals(1, sent.size());
-        NoticeSendContext context = sent.get(0);
+        NoticeSendContext context = sent.getFirst();
         assertEquals(NotificationConstants.Module.FOLLOW_UP, context.getTaskType());
         assertEquals(NotificationConstants.Event.FOLLOW_UP_PLAN_COMMENT, context.getAction());
         assertEquals(Map.of("owner", "owner"), context.getNewValues());

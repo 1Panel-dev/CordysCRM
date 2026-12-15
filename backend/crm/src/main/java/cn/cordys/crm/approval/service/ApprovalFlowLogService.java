@@ -42,7 +42,6 @@ import tools.jackson.databind.json.JsonMapper;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -276,9 +275,7 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
         Set<String> comparedFields = new HashSet<>();
 
         // 比较旧节点中的属性
-        Iterator<String> oldFields = oldNode.propertyNames().iterator();
-        while (oldFields.hasNext()) {
-            String field = oldFields.next();
+        for (String field : oldNode.propertyNames()) {
             if (!propertyNames.containsKey(field) || comparedFields.contains(field)) {
                 continue;
             }
@@ -308,9 +305,7 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
         }
 
         // 检查新增的属性
-        Iterator<String> newFields = newNode.propertyNames().iterator();
-        while (newFields.hasNext()) {
-            String field = newFields.next();
+        for (String field : newNode.propertyNames()) {
             if (!propertyNames.containsKey(field) || comparedFields.contains(field)) {
                 continue;
             }
@@ -1034,27 +1029,24 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
         if (fieldName.contains("department")) {
             return translateDepartmentList(valueNode);
         }
-        // stage → 阶段名称
-        if ("stage".equals(fieldName)) {
-            return translateStageValue(valueNode);
+        return switch (fieldName) {
+        case "stage" -> translateStageValue(valueNode);
+        case "invalid" -> translateInvalidValue(valueNode);
+        case "approvalStatus" -> {
+            String status = valueNode.asString("");
+            yield Translator.get("approval_flow.condition.approval_status." + status.toLowerCase(), status);
         }
-        if ("invalid".equals(fieldName)) {
-            return translateInvalidValue(valueNode);
-        }
-        // approvalStatus → 审批状态
-        if ("approvalStatus".equals(fieldName)) {
-            return Translator.get("approval_flow.condition.approval_status." + valueNode.asString("").toLowerCase(),
-                    valueNode.asString(""));
-        }
-
-        if (valueNode.isArray()) {
+        default -> {
+            if (!valueNode.isArray()) {
+                yield valueNode.asString("");
+            }
             List<String> items = new ArrayList<>();
             for (JsonNode item : valueNode) {
                 items.add(item.asString(""));
             }
-            return String.join(", ", items);
+            yield String.join(", ", items);
         }
-        return valueNode.asString("");
+        };
     }
 
     /**

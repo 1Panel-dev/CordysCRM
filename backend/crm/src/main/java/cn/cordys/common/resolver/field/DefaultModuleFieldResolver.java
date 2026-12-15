@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * @author jianxing
  */
-public class DefaultModuleFieldResolver extends AbstractModuleFieldResolver {
+public class DefaultModuleFieldResolver extends AbstractModuleFieldResolver<BaseField> {
     @Override
     public void validate(BaseField customField, Object value) {
         // 校验必填

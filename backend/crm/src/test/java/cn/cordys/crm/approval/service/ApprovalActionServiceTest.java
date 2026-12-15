@@ -301,7 +301,7 @@ class ApprovalActionServiceTest {
         service.approve(request, task.getApproverId(), "org-1");
         assertThrows(GenericException.class, () -> service.approve(request, task.getApproverId(), "org-1"));
 
-        ArgumentCaptor<List<ApprovalTask>> nextTasks = ArgumentCaptor.forClass((Class) List.class);
+        ArgumentCaptor<List<ApprovalTask>> nextTasks = ArgumentCaptor.captor();
         verify(taskMapper).batchInsert(nextTasks.capture());
         assertEquals(1, nextTasks.getValue().size());
         assertEquals(1, nextTasks.getValue().getFirst().getNodeRound());
@@ -608,7 +608,6 @@ class ApprovalActionServiceTest {
     }
 
     @Test
-    @SuppressWarnings({ "unchecked", "rawtypes" })
     void backToSignTaskCreatesNewRoundFromRealNode() {
         ApprovalInstance instance = new ApprovalInstance();
         instance.setId("instance-1");
@@ -631,7 +630,7 @@ class ApprovalActionServiceTest {
         assertEquals("NODE001", request.getReturnToFlowNodeId());
         ReflectionTestUtils.invokeMethod(service, "appendBackTasks", request, instance, "submitter", "org-1");
 
-        ArgumentCaptor<List<ApprovalTask>> taskCaptor = ArgumentCaptor.forClass((Class) List.class);
+        ArgumentCaptor<List<ApprovalTask>> taskCaptor = ArgumentCaptor.captor();
         verify(taskMapper).batchInsert(taskCaptor.capture());
         List<ApprovalTask> tasks = taskCaptor.getValue();
         ApprovalTask newRootTask = tasks.get(0);

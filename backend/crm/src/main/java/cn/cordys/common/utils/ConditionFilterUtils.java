@@ -222,11 +222,8 @@ public class ConditionFilterUtils {
 
                         FieldSourceType fieldSourceType = FieldSourceType
                                 .safeValueOf(datasourceField.getDataSourceType());
-                        if (fieldSourceType != null) {
-                            dbCondition.setRefMainTableName(fieldSourceType.getTableName());
-                        } else {
-                            dbCondition.setRefMainTableName(FieldSourceType.CUSTOM_FORM.getTableName());
-                        }
+                        dbCondition.setRefMainTableName(Objects.requireNonNullElse(fieldSourceType,
+                                FieldSourceType.CUSTOM_FORM).getTableName());
                     }
                 }
             }
@@ -372,12 +369,14 @@ public class ConditionFilterUtils {
                 continue;
             }
             Object value = validCondition.getCombineValue();
-            if (value instanceof List arrayValues) {
+            if (value instanceof List<?> arrayValues) {
                 for (int i = 0; i < arrayValues.size(); i++) {
                     Object arrayValue = arrayValues.get(i);
                     if (arrayValue != null && Strings.CS.equals(arrayValue.toString(), InternalUserView.CURRENT_USER)) {
-                        // 替换当前用户的用户ID
-                        arrayValues.set(i, SessionUtils.getUserId());
+                        // 成员字段用字符串 ID，浅拷贝的筛选条件共享原列表，需原地替换占位符。
+                        @SuppressWarnings("unchecked")
+                        List<? super String> members = (List<? super String>) arrayValues;
+                        members.set(i, SessionUtils.getUserId());
                     }
                 }
             }

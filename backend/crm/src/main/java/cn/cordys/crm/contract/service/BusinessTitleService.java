@@ -436,7 +436,7 @@ public class BusinessTitleService {
             }
             }
 
-            var eventListener = new BusinessTitleImportEventListener(clazz, BusinessTitle.class,
+            var eventListener = new BusinessTitleImportEventListener<>(clazz, BusinessTitle.class,
                     getBusinessTitleConfig(orgId), orgId, userId, afterDto, getTemplateHead(), request);
             FastExcelFactory.read(file.getInputStream(), eventListener).headRowNumber(1).ignoreEmptyRow(true).sheet()
                     .doRead();

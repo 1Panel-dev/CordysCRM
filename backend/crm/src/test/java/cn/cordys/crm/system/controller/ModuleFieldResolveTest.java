@@ -4,6 +4,7 @@ import cn.cordys.common.constants.InternalUserView;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.DeptUserTreeNode;
+import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.condition.BaseCondition;
 import cn.cordys.common.dto.condition.CombineSearch;
 import cn.cordys.common.dto.condition.FilterCondition;
@@ -117,7 +118,7 @@ class ModuleFieldResolveTest {
         when(customers.sourceList(any(), eq("user-current"), eq("org-current"), same(permission), eq(true)))
                 .thenReturn(page);
         var result = controller.resolveBusinessId(request("CUSTOMER", "同名客户"));
-        assertEquals(List.of("customer-a", "customer-b"), result.stream().map(v -> v.getIdAsString()).toList());
+        assertEquals(List.of("customer-a", "customer-b"), result.stream().map(OptionDTO::getIdAsString).toList());
         ArgumentCaptor<CustomerPageRequest> requests = ArgumentCaptor.forClass(CustomerPageRequest.class);
         verify(customers, times(2)).sourceList(requests.capture(), eq("user-current"), eq("org-current"),
                 same(permission), eq(true));

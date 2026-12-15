@@ -3,6 +3,7 @@ package cn.cordys.crm.approval.mapper;
 import cn.cordys.crm.approval.domain.ApprovalTask;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.mapping.BoundSql;
+import org.apache.ibatis.mapping.ParameterMapping;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -36,7 +37,7 @@ class ApprovalTaskApproveSqlTest {
                         + "WHERE afv.id = ai.flow_version_id AND afv.organization_id = ? ) FOR UPDATE",
                 sql.getSql().replaceAll("\\s+", " ").trim());
         assertEquals(List.of("taskId", "organizationId"), sql.getParameterMappings().stream()
-                .map(mapping -> mapping.getProperty()).toList());
+                .map(ParameterMapping::getProperty).toList());
     }
 
     @ParameterizedTest
@@ -62,6 +63,6 @@ class ApprovalTaskApproveSqlTest {
         assertTrue(sql.contains("WHERE id = ? AND approver_id = ? AND status = 'APPROVING' AND type != 'CC'"));
         assertEquals(List.of("approvalTask.updateTime", "approvalTask.updateUser", "approvalTask.id",
                         "approvalTask.updateUser"),
-                boundSql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                boundSql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
     }
 }
