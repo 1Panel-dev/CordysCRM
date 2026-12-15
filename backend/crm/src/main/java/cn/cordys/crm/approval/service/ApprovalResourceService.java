@@ -1357,13 +1357,13 @@ public class ApprovalResourceService {
     }
 
     /**
-     * 获取${aa.bb}中的具体值并替换
+     * POST 请求体中的字符串取首个占位符对应的字段值，没有占位符时保留原文。
      */
     private static Object replaceText(String text, List<BaseField> moduleFields, List<BaseModuleFieldValue> fieldValues,
             String resourceId) {
         Pattern pattern = Pattern.compile("\\$\\{([^}]+)\\}");
         Matcher matcher = pattern.matcher(text);
-        while (matcher.find()) {
+        if (matcher.find()) {
             String placeholder = matcher.group(1);
             String[] parts = placeholder.split("\\.");
             return getFieldValueRecursive(parts, 1, moduleFields, fieldValues, resourceId);

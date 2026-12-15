@@ -1,6 +1,7 @@
 package cn.cordys.crm.approval.service;
 
 import cn.cordys.common.constants.PermissionConstants;
+import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
@@ -9,6 +10,7 @@ import cn.cordys.common.permission.ResourceAccessContextProvider;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.util.CommonBeanFactory;
+import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.approval.constants.ApprovalStatus;
 import cn.cordys.crm.approval.constants.ApprovalTaskType;
@@ -20,6 +22,7 @@ import cn.cordys.crm.approval.domain.ApprovalTask;
 import cn.cordys.crm.approval.dto.ApprovalPushParam;
 import cn.cordys.crm.approval.dto.ApprovalResourceBaseParam;
 import cn.cordys.crm.approval.dto.ApprovalResourceState;
+import cn.cordys.crm.approval.dto.WebHookConfig;
 import cn.cordys.crm.approval.mapper.ExtApprovalInstanceMapper;
 import cn.cordys.crm.approval.mapper.ExtApprovalTaskMapper;
 import cn.cordys.crm.customer.domain.Customer;
@@ -27,6 +30,7 @@ import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.service.CustomerResourceAccessContextProvider;
 import cn.cordys.crm.form.domain.CustomFormData;
 import cn.cordys.crm.form.service.CustomFormDataService;
+import cn.cordys.crm.system.dto.field.InputNumberField;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.mybatis.BaseMapper;
@@ -137,6 +141,23 @@ class ApprovalResourceServiceTest {
         ReflectionTestUtils.setField(service, "customFormDataService", customFormDataService);
         ReflectionTestUtils.setField(service, "customFormDataMapper", customFormDataMapper);
         ReflectionTestUtils.setField(service, "approvalResourceQueryService", resourceQueryService);
+    }
+
+    @Test
+    void postBodyUsesFirstPlaceholderValueAndPreservesLiteralText() {
+        WebHookConfig config = new WebHookConfig();
+        config.setWebHookBody("""
+                {"count":"${form.count}${form.id}","note":"原文"}
+                """);
+        InputNumberField field = new InputNumberField();
+        field.setId("count-id");
+        field.setName("count");
+
+        String body = ReflectionTestUtils.invokeMethod(service, "postDataParse", config, List.of(field),
+                List.of(new BaseModuleFieldValue("count-id", 7)), "record-id");
+
+        assertNotNull(body);
+        assertEquals(Map.of("count", 7, "note", "原文"), JSON.parseToMap(body));
     }
 
     @ParameterizedTest

@@ -257,10 +257,7 @@ public class ResourcePermissionService {
     public boolean hasApprovalTaskPermission(String resourceId, String userId) {
         // 从HTTP请求中获取待办任务ID
         String approvalTaskId = resolveApprovalTaskId();
-        if (StringUtils.isNotBlank(approvalTaskId) && isTaskOwner(approvalTaskId, resourceId, userId)) {
-            return true;
-        }
-        return false;
+        return StringUtils.isNotBlank(approvalTaskId) && isTaskOwner(approvalTaskId, resourceId, userId);
     }
 
     public boolean hasApprovalViewPermission(String resourceId, String userId, String orgId) {
@@ -333,11 +330,7 @@ public class ResourcePermissionService {
 
         // 校验任务关联的审批实例资源是否与当前请求的资源一致
         ApprovalInstance instance = approvalInstanceMapper.selectByPrimaryKey(task.getInstanceId());
-        if (instance == null || !resourceId.equals(instance.getResourceId())) {
-            return false;
-        }
-
-        return true;
+        return instance != null && resourceId.equals(instance.getResourceId());
     }
 
     public boolean canEditDuringApproval(String taskId, String resourceId, String formType, String userId,
@@ -450,13 +443,8 @@ public class ResourcePermissionService {
             return false;
         }
 
-        // Check 3: 审批流的状态权限
-        if (checkApprovalStatus && StringUtils.isNotBlank(formType)
-                && !checkStatusPermission(permission, formType, approvalStatus, orgId)) {
-            return false;
-        }
-
-        return true;
+        return !checkApprovalStatus || StringUtils.isBlank(formType)
+                || checkStatusPermission(permission, formType, approvalStatus, orgId);
     }
 
     private boolean hasOwnerDataPermission(String permission, String userId, String orgId, String ownerId,

@@ -33,7 +33,7 @@ public class NumberResolver extends AbstractModuleFieldResolver<InputNumberField
                     || numberField.getMin() != null && number.compareTo(BigDecimal.valueOf(numberField.getMin())) < 0
                     || numberField.getMax() != null && number.compareTo(BigDecimal.valueOf(numberField.getMax())) > 0
                     || numberField.getDecimalPlaces() != null
-                            && number.scale() > (Boolean.TRUE.equals(numberField.getDecimalPlaces())
+                            && number.scale() > (numberField.getDecimalPlaces()
                                     ? numberField.getPrecision()
                                     : 0)) {
                 throwValidateException(numberField.getName());
