@@ -58,7 +58,12 @@
           >
             {{ item.label }}
           </div>
-          <RichText :value="item.value" :label="item.label" readonly />
+          <RichText
+            :value="item.value"
+            :label="item.label"
+            :approval-task-id="otherSaveParams?.approvalTaskId"
+            readonly
+          />
         </div>
       </template>
       <!-- 链接字段 -->

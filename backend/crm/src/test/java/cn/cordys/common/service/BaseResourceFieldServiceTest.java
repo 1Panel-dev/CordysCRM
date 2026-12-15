@@ -371,13 +371,15 @@ class BaseResourceFieldServiceTest {
         CustomFormData record = new CustomFormData();
         record.setId("record-1");
         Object clean = JSON.MAPPER.readTree("""
-                {"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"正文"}]}]}
+                {"version":1,"doc":{"type":"doc","content":[
+                  {"type":"paragraph","content":[{"type":"text","text":"正文"}]}
+                ]}}
                 """);
         Object submittedDocument = JSON.parseObject("""
-                {"type":"doc","content":[
+                {"version":1,"doc":{"type":"doc","content":[
                   {"type":"paragraph","content":[{"type":"text","text":"正文"}]},
                   {"type":"image","attrs":{"src":"https://example.com/p.png"}}
-                ]}
+                ]}}
                 """);
         List<BaseModuleFieldValue> submitted = new ArrayList<>(
                 List.of(new BaseModuleFieldValue(field.getId(), submittedDocument)));

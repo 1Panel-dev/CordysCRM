@@ -8,7 +8,7 @@
   >
     <!-- 图片框使用 inline-block，避免 Chrome 在行末 inline-flex 后首次拼音组词时提前提交。 -->
     <span
-      v-if="node.attrs.src"
+      v-if="previewUrl"
       ref="frame"
       class="crm-rich-text-image-frame relative inline-block max-w-full align-top"
       :class="{ 'crm-rich-text-image-selected': editor.isEditable && selected }"
@@ -18,7 +18,7 @@
     >
       <n-image
         ref="image"
-        :src="node.attrs.src"
+        :src="previewUrl"
         :alt="t('crmFormCreate.richText.image')"
         :preview-disabled="editor.isEditable && !selected"
         class="crm-rich-text-thumbnail w-full"
@@ -63,10 +63,13 @@
       class="flex flex-wrap items-center gap-[8px] rounded-[var(--border-radius-small)] bg-[var(--text-n9)] px-[12px] py-[8px]"
     >
       <span role="status">
-        {{ t(failed ? 'crmFormCreate.richText.imageFailed' : 'crmFormCreate.richText.imageUploading') }}
+        {{ statusText }}
       </span>
+      <n-button v-if="previewFailed" size="tiny" @click="previewAttempt++">
+        {{ t('crmFormCreate.richText.retry') }}
+      </n-button>
       <n-button
-        v-if="failed && editor.isEditable"
+        v-if="!node.attrs.src && failed && editor.isEditable"
         size="tiny"
         @click="extension.options.retry(editor, node.attrs.uploadId)"
       >
@@ -87,15 +90,64 @@
 
   import RichTextToolbarButton from './toolbarButton.vue';
 
+  import { previewRichTextImage } from '@/api/modules';
+
   import { nodeViewProps, NodeViewWrapper } from '@tiptap/vue-3';
 
   // Tiptap 提供当前节点及删除节点等操作，上传状态由编辑器维护。
   const props = defineProps(nodeViewProps);
   const { t } = useI18n();
   const image = ref<ImageInst>();
+  const previewUrl = ref<string>();
+  const previewFailed = ref(false);
+  const previewAttempt = ref(0);
+  const failed = computed(() => props.extension.options.uploadStatus(props.node.attrs.uploadId) === 'failed');
+  const statusText = computed(() => {
+    if (props.node.attrs.src) {
+      return t(
+        previewFailed.value ? 'crmFormCreate.richText.imagePreviewFailed' : 'crmFormCreate.richText.imageLoading'
+      );
+    }
+    return t(failed.value ? 'crmFormCreate.richText.imageFailed' : 'crmFormCreate.richText.imageUploading');
+  });
 
   const frame = ref<HTMLElement>();
   const defaultWidth = ref(0);
+  watch(
+    [() => props.node.attrs.src, () => props.extension.options.approvalTaskId(), previewAttempt],
+    async ([src, approvalTaskId], _previous, onCleanup) => {
+      previewUrl.value = undefined;
+      previewFailed.value = false;
+      defaultWidth.value = 0;
+      if (typeof src !== 'string' || !src) return;
+      // 正文只能引用系统图片，认证请求始终发往固定的预览接口。
+      const imageId = /^\/rich-text\/image\/preview\/([0-9]{1,32})$/.exec(src)?.[1];
+      if (!imageId) {
+        previewFailed.value = true;
+        return;
+      }
+
+      const controller = new AbortController();
+      let objectUrl: string | undefined;
+      onCleanup(() => {
+        controller.abort();
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+      });
+      try {
+        const blob = await previewRichTextImage(imageId, controller.signal, approvalTaskId);
+        if (controller.signal.aborted) return;
+        if (!blob.type.startsWith('image/')) {
+          previewFailed.value = true;
+          return;
+        }
+        objectUrl = URL.createObjectURL(blob);
+        previewUrl.value = objectUrl;
+      } catch {
+        if (!controller.signal.aborted) previewFailed.value = true;
+      }
+    },
+    { immediate: true }
+  );
   const dragWidth = ref<number>();
   const displayWidth = computed(() => dragWidth.value ?? props.node.attrs.width ?? (defaultWidth.value || 360));
   const corners = [
@@ -153,7 +205,6 @@
     if (frame.value) props.updateAttributes({ width: clampWidth(frame.value.getBoundingClientRect().width + delta) });
   }
 
-  const failed = computed(() => props.extension.options.uploadStatus(props.node.attrs.uploadId) === 'failed');
   function preserveImageSelection(event: MouseEvent) {
     if (props.editor.isEditable && event.button === 0) event.preventDefault();
   }

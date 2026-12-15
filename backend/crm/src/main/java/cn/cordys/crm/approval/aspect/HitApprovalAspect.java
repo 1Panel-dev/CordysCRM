@@ -444,6 +444,13 @@ public class HitApprovalAspect {
         executeSkipApproval(ExecuteTimingEnum.UPDATE, updateAction);
     }
 
+    /**
+     * 审批回退由服务端使用已保存的快照执行。
+     */
+    public static boolean isRevertingSnapshot() {
+        return SKIP_APPROVAL.get() == ExecuteTimingEnum.UPDATE;
+    }
+
     private static void executeSkipApproval(ExecuteTimingEnum timing, Runnable action) {
         ExecuteTimingEnum previous = SKIP_APPROVAL.get();
         SKIP_APPROVAL.set(timing);

@@ -65,6 +65,7 @@
   const props = defineProps<{
     value?: unknown;
     uploadParams?: RichTextImageUploadParams;
+    approvalTaskId?: string;
     readonly?: boolean;
     label: string;
     placeholder?: string;
@@ -206,7 +207,11 @@
       };
     },
     addOptions() {
-      return { retry: retryImage, uploadStatus: (id: string) => uploads.get(id)?.status ?? 'failed' };
+      return {
+        retry: retryImage,
+        uploadStatus: (id: string) => uploads.get(id)?.status ?? 'failed',
+        approvalTaskId: () => props.approvalTaskId ?? props.uploadParams?.approvalTaskId,
+      };
     },
     renderHTML() {
       return ['span'];
