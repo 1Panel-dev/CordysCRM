@@ -234,10 +234,10 @@
     openNewPage(AppRouteEnum.FOLLOW_MANAGEMENT_PLAN, { id: item.resourceId });
   }
 
-  function openNewPageCustomForm(item: MessageCenterItem) {
+  function openNewPageCustomForm(item: MessageCenterItem, customFormId: string | undefined = item.formType) {
     openNewPage(AppRouteEnum.CUSTOM_FORM_INDEX, {
       id: item.resourceId,
-      customFormId: item.formType,
+      customFormId,
     });
   }
 
@@ -417,6 +417,8 @@
     CUSTOMER_CONTACT: { permission: ['CUSTOMER_MANAGEMENT_CONTACT:READ'], action: openNewPageCustomerContact },
     OPPORTUNITY: { permission: ['OPPORTUNITY_MANAGEMENT:READ'], action: openNewPageOpportunity },
     BUSINESS: { permission: ['OPPORTUNITY_MANAGEMENT:READ'], action: openNewPageOpportunity },
+    OPPORTUNITY_QUOTATION: { permission: permissionConfig.OPPORTUNITY_QUOTATION_READ, action: openNewPageQuotation },
+    QUOTATION: { permission: permissionConfig.OPPORTUNITY_QUOTATION_READ, action: openNewPageQuotation },
     CONTRACT: { permission: ['CONTRACT:READ'], action: openNewPageContract },
     ORDER: { permission: ['ORDER:READ'], action: openNewPageOrder },
     FOLLOW_RECORD: { permission: ['FOLLOW_RECORD:READ'], action: openNewPageFollowRecord },
@@ -448,10 +450,29 @@
     );
   }
 
+  function getBusinessTypeAction(businessType: string): MessageDetailAction | undefined {
+    const type = businessType.toUpperCase();
+    const subcategory = getNotificationSubcategory(type);
+    const formTypeAction = subcategory ? formTypeDetailConfig[subcategory] : undefined;
+    return formTypeAction || resourceTypeDetailConfig[type];
+  }
+
   function getResourceDetailAction(item: MessageCenterItem): MessageDetailAction | undefined {
-    const resourceTypes = [item.formType, item.resourceType].map((type) => type?.toUpperCase() ?? '').filter(Boolean);
+    const types = [item.resourceType, item.formType].filter((type): type is string => Boolean(type));
+    const resourceTypes = types.map((type) => type.toUpperCase());
 
     if (resourceTypes.includes('APPROVAL')) {
+      const operation = (item.operation ?? '').toUpperCase();
+      const businessType = types.find((type) => type.toUpperCase() !== 'APPROVAL');
+      // 评论通知的 resourceId 为评论ID，无法直接定位业务数据
+      if (businessType && !operation.includes('COMMENT') && businessType.toUpperCase() !== 'CUSTOM_FORM') {
+        return (
+          getBusinessTypeAction(businessType) || {
+            permission: [],
+            action: (approvalItem) => openNewPageCustomForm(approvalItem, businessType),
+          }
+        );
+      }
       return { permission: [], action: openNewPagePendingTodo };
     }
     const subcategory = getNotificationSubcategory(item.formType);

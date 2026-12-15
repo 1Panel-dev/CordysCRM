@@ -143,7 +143,7 @@ public class NotificationControllerTests extends BaseTest {
         String resourceId = IDGenerator.nextStr();
         String firstFormId = IDGenerator.nextStr();
         String secondFormId = IDGenerator.nextStr();
-        Notification firstUnread = newNotice("CUSTOM_FORM");
+        Notification firstUnread = newNotice("CUSTOMER");
         firstUnread.setFormType(firstFormId);
         Notification firstRead = newNotice(firstFormId);
         firstRead.setStatus(NotificationConstants.Status.READ.name());
