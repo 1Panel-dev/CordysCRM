@@ -143,6 +143,8 @@ import type {
   TableExportParams,
   TableExportSelectedParams,
   TableQueryParams,
+  TableStatisticQuery,
+  TableStatisticResponse,
 } from '@lib/shared/models/common';
 import type {
   ContractItem,
@@ -401,8 +403,8 @@ export default function useProductApi(CDR: CordysAxios) {
   }
 
   // 获取客户的订单统计
-  function getCustomerOrderStatistic(id: string, data: TableQueryParams) {
-    return CDR.post<{ amount: number; averageAmount: number }>({ url: `${GetAccountOrderStatisticUrl}/${id}`, data });
+  function getCustomerOrderStatistic(id: string, data: TableStatisticQuery) {
+    return CDR.post<TableStatisticResponse>({ url: `${GetAccountOrderStatisticUrl}/${id}`, data });
   }
 
   // 启用客户联系人
@@ -866,8 +868,8 @@ export default function useProductApi(CDR: CordysAxios) {
     return CDR.post<CommonList<PaymentRecordItem>>({ url: GetAccountPaymentRecordListUrl, data });
   }
 
-  function getAccountPaymentRecordStatistic(data: TableQueryParams) {
-    return CDR.post<ContractPaymentRecordStatisticInfo>(
+  function getAccountPaymentRecordStatistic(data: TableStatisticQuery) {
+    return CDR.post<ContractPaymentRecordStatisticInfo & Pick<TableStatisticResponse, 'aggregateValues'>>(
       { url: GetAccountPaymentRecordStatisticUrl, data },
       { ignoreCancelToken: true }
     );

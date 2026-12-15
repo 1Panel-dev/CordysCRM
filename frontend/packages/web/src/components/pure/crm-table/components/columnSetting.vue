@@ -25,7 +25,7 @@
         <n-radio-button v-for="e in layoutTypeList" :key="e.value" :value="e.value" :label="e.label" />
       </n-radio-group>
     </div>
-    <n-scrollbar class="my-[4px] max-h-[416px] max-w-[250px] px-[4px]">
+    <n-scrollbar class="my-[4px] max-h-[416px] max-w-[340px] px-[4px]">
       <div v-if="layoutType === 'columnHeaderSet'">
         <div class="mb-[4px] flex h-[24px] items-center justify-between pr-[8px] text-[12px]">
           <div class="one-line-text font-medium text-[var(--text-n1)]">
@@ -123,6 +123,53 @@
           />
         </div>
       </div>
+      <div v-else-if="layoutType === 'aggregateSet'" class="px-[4px]">
+        <n-table size="small" :bordered="false" class="aggregate-setting-table">
+          <thead>
+            <tr>
+              <th scope="col"></th>
+              <th scope="col">{{ t('crmTable.columnSetting.aggregateField') }}</th>
+              <th scope="col">{{ t('crmTable.columnSetting.aggregateMethod') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="field in aggregateFieldOptions" :key="field.id">
+              <td>
+                <n-tooltip trigger="hover" :disabled="!isAggregateFieldDisabled(field)">
+                  <template #trigger>
+                    <span class="inline-flex" :class="{ 'cursor-not-allowed': isAggregateFieldDisabled(field) }">
+                      <n-checkbox
+                        :checked="selectedAggregateFieldIds.includes(fieldKey(field))"
+                        :disabled="isAggregateFieldDisabled(field)"
+                        :aria-label="field.name"
+                        @update:checked="(checked) => toggleAggregateField(field, checked)"
+                      />
+                    </span>
+                  </template>
+                  {{ t('crmTable.columnSetting.aggregateLimit') }}
+                </n-tooltip>
+              </td>
+              <td>
+                <n-ellipsis>{{ field.name }}</n-ellipsis>
+              </td>
+              <td>
+                <n-select
+                  size="small"
+                  multiple
+                  :max-tag-count="2"
+                  :value="aggregateMethodsByField[fieldKey(field)] ?? []"
+                  :options="aggregateMethodOptions"
+                  :placeholder="t('common.pleaseSelect')"
+                  @update:value="(methods) => updateAggregateMethods(field, methods)"
+                />
+              </td>
+            </tr>
+            <tr v-if="!aggregateFieldOptions.length">
+              <td colspan="3" class="text-center">{{ t('crmTable.columnSetting.noAggregateField') }}</td>
+            </tr>
+          </tbody>
+        </n-table>
+      </div>
       <div v-else-if="layoutType === 'lineHeightSet'" class="px-[8px]">
         <div class="h-[24px] font-medium text-[var(--text-n1)]">
           {{ t('crmTable.columnSetting.tableLineHeightSettings') }}
@@ -170,17 +217,46 @@
         <n-radio-button value="pagePagination" :label="t('crmTable.columnSetting.pagePagination')" />
       </n-radio-group>
     </n-scrollbar>
+    <div v-if="layoutType === 'aggregateSet' && aggregateSettingsError" class="px-[8px] text-[12px]">
+      {{ t(aggregateSettingsError) }}
+    </div>
+    <div v-if="layoutType === 'aggregateSet'" class="flex justify-end gap-[8px] p-[8px]">
+      <n-button size="small" @click="closeAggregateSettings">{{ t('common.cancel') }}</n-button>
+      <n-button size="small" type="primary" :disabled="!!aggregateSettingsError" @click="confirmAggregateSettings">
+        {{ t('common.confirm') }}
+      </n-button>
+    </div>
   </n-popover>
 </template>
 
 <script setup lang="ts">
-  import { NButton, NPopover, NRadioButton, NRadioGroup, NScrollbar, NSkeleton, NSwitch, NTooltip } from 'naive-ui';
+  import {
+    NButton,
+    NCheckbox,
+    NEllipsis,
+    NPopover,
+    NRadioButton,
+    NRadioGroup,
+    NScrollbar,
+    NSelect,
+    NSkeleton,
+    NSwitch,
+    NTable,
+    NTooltip,
+  } from 'naive-ui';
   import { VueDraggable } from 'vue-draggable-plus';
 
   import { SpecialColumnEnum, TableKeyEnum } from '@lib/shared/enums/tableEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
 
-  import type { CrmDataTableColumn, PaginationType } from '@/components/pure/crm-table/type';
+  import {
+    type AggregateFieldConfig,
+    type AggregateMethod,
+    type CrmDataTableColumn,
+    MAX_AGGREGATE_FIELDS,
+    type PaginationType,
+  } from '@/components/pure/crm-table/type';
+  import type { FormCreateField } from '@/components/business/crm-form-create/types';
 
   import useTableStore from '@/hooks/useTableStore';
 
@@ -189,10 +265,13 @@
     noPagination?: boolean;
     disabled: boolean;
     hiddenColumnKeys?: string[];
+    aggregateFields?: FormCreateField[];
+    savedAggregateFields?: AggregateFieldConfig[];
   }>();
 
   const emit = defineEmits<{
     (e: 'changeColumnsSetting'): void; //  数据发生变化
+    (e: 'changeAggregateFields', value: AggregateFieldConfig[]): void;
   }>();
 
   const { t } = useI18n();
@@ -207,6 +286,47 @@
   const cachedColumns = ref<CrmDataTableColumn[]>([]);
   const activeLayoutType = ref<string>('compact');
   const paginationType = ref<PaginationType>('scrollPagination');
+  const selectedAggregateFieldIds = ref<string[]>([]);
+  const aggregateMethodsByField = ref<Record<string, AggregateMethod[]>>({});
+
+  const aggregateSettingsError = computed(() => {
+    if (selectedAggregateFieldIds.value.length > MAX_AGGREGATE_FIELDS) {
+      return 'crmTable.columnSetting.aggregateLimit';
+    }
+    return '';
+  });
+
+  const aggregateFieldOptions = computed(() => props.aggregateFields ?? []);
+  const aggregateMethodOptions = computed(() => [
+    { label: t('crmTable.columnSetting.sum'), value: 'SUM' },
+    { label: t('crmTable.columnSetting.average'), value: 'AVG' },
+    { label: t('crmTable.columnSetting.max'), value: 'MAX' },
+    { label: t('crmTable.columnSetting.min'), value: 'MIN' },
+  ]);
+
+  function fieldKey(field: FormCreateField) {
+    return field.resourceFieldId ? field.id : field.businessKey || field.id;
+  }
+
+  function isAggregateFieldDisabled(field: FormCreateField) {
+    return (
+      selectedAggregateFieldIds.value.length >= MAX_AGGREGATE_FIELDS &&
+      !selectedAggregateFieldIds.value.includes(fieldKey(field))
+    );
+  }
+
+  function updateAggregateMethods(field: FormCreateField, methods: AggregateMethod[]) {
+    aggregateMethodsByField.value[fieldKey(field)] = methods;
+  }
+
+  function toggleAggregateField(field: FormCreateField, checked: boolean) {
+    const fieldId = fieldKey(field);
+    if (!checked) {
+      selectedAggregateFieldIds.value = selectedAggregateFieldIds.value.filter((id) => id !== fieldId);
+    } else if (!isAggregateFieldDisabled(field) && !selectedAggregateFieldIds.value.includes(fieldId)) {
+      selectedAggregateFieldIds.value.push(fieldId);
+    }
+  }
 
   async function getCachedColumns() {
     const columns = await tableStore.getCanSetColumns(props.tableKey);
@@ -238,6 +358,9 @@
         value: 'pageSet',
         label: t('crmTable.columnSetting.tableLinePageSettings'),
       });
+    }
+    if (props.aggregateFields) {
+      list.push({ value: 'aggregateSet', label: t('crmTable.columnSetting.aggregateSettings') });
     }
     return list;
   });
@@ -289,6 +412,24 @@
     }
   }
 
+  async function closeAggregateSettings() {
+    popoverVisible.value = false;
+    await handleUpdateShow(false);
+  }
+
+  async function confirmAggregateSettings() {
+    if (aggregateSettingsError.value) return;
+    const selectedIds = new Set(selectedAggregateFieldIds.value);
+    const fieldIds = new Set([...selectedIds, ...Object.keys(aggregateMethodsByField.value)]);
+    const fields = Array.from(fieldIds).flatMap((fieldId) => {
+      const methods = aggregateMethodsByField.value[fieldId] ?? [];
+      const selected = selectedIds.has(fieldId);
+      return selected || methods.length ? [{ fieldId, methods, selected }] : [];
+    });
+    await closeAggregateSettings();
+    emit('changeAggregateFields', fields);
+  }
+
   function toggleFixedColumn(ele: CrmDataTableColumn) {
     if (ele.key === SpecialColumnEnum.OPERATION && operationCachedColumn.value) {
       operationCachedColumn.value.fixed = operationCachedColumn.value.fixed ? undefined : 'right';
@@ -327,6 +468,13 @@
     () => popoverVisible.value,
     (val) => {
       if (val && props.tableKey) {
+        const savedFields = (props.savedAggregateFields || []).filter((item) =>
+          aggregateFieldOptions.value.some((field) => fieldKey(field) === item.fieldId)
+        );
+        selectedAggregateFieldIds.value = savedFields
+          .filter((item) => item.selected !== false)
+          .map((item) => item.fieldId);
+        aggregateMethodsByField.value = Object.fromEntries(savedFields.map((item) => [item.fieldId, item.methods]));
         getCachedColumns();
       }
     }
@@ -357,6 +505,21 @@
 </style>
 
 <style lang="less" scoped>
+  .aggregate-setting-table {
+    width: 334px;
+    table-layout: fixed;
+    thead th {
+      font-weight: normal;
+      border-top-width: 1px;
+      background-color: transparent;
+    }
+    th:first-child {
+      width: 32px;
+    }
+    th:last-child {
+      width: 176px;
+    }
+  }
   .layout-type-item {
     padding: 8px;
     width: 83px;

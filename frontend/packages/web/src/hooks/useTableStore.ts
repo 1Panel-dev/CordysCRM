@@ -4,7 +4,12 @@ import { SpecialColumnEnum, TableKeyEnum } from '@lib/shared/enums/tableEnum';
 import { useI18n } from '@lib/shared/hooks/useI18n';
 import { isArraysEqualWithOrder } from '@lib/shared/method/equal';
 
-import type { CrmDataTableColumn, PaginationType, TableStorageConfigItem } from '@/components/pure/crm-table/type';
+import type {
+  AggregateFieldConfig,
+  CrmDataTableColumn,
+  PaginationType,
+  TableStorageConfigItem,
+} from '@/components/pure/crm-table/type';
 
 import useAppStore from '@/store/modules/app';
 
@@ -241,6 +246,19 @@ export default function useTableStore() {
     return tableColumnsMap?.paginationType || 'scrollPagination';
   }
 
+  async function getAggregateFields(tableKey: TableKeyEnum | string, defaults: AggregateFieldConfig[] = []) {
+    const tableColumnsMap = await getTableColumnsMap(tableKey);
+    return tableColumnsMap?.aggregateFields ?? defaults;
+  }
+
+  async function setAggregateFields(tableKey: TableKeyEnum | string, aggregateFields: AggregateFieldConfig[]) {
+    const tableColumnsMap = await getTableColumnsMap(tableKey);
+    if (tableColumnsMap) {
+      tableColumnsMap.aggregateFields = cloneDeep(aggregateFields);
+      await setTableColumnsMap(tableKey, tableColumnsMap);
+    }
+  }
+
   return {
     initColumn,
     getCanSetColumns,
@@ -252,5 +270,7 @@ export default function useTableStore() {
     getTableLineHeight,
     setTablePaginationType,
     getTablePaginationType,
+    getAggregateFields,
+    setAggregateFields,
   };
 }

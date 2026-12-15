@@ -130,6 +130,12 @@ export default function useTable<T>(
     }
   }
 
+  const listConditions = computed(() => ({
+    combineSearch: advanceFilter,
+    ...loadListParams.value,
+    filters: filterItem.value,
+    ...contextQueryParams,
+  }));
   const tableQueryParams = ref<TableQueryParams>({}); // 表格请求参数集合
 
   const sortItem = ref<SortParams>(); // 排序
@@ -173,10 +179,7 @@ export default function useTable<T>(
       tableQueryParams.value = {
         ...(!propsRes.value.showPagination ? {} : await getPaginationParams()),
         sort: sortItem.value,
-        combineSearch: advanceFilter,
-        ...loadListParams.value,
-        filters: filterItem.value,
-        ...contextQueryParams,
+        ...listConditions.value,
       };
       let refreshPage = 0;
       if (refreshId !== undefined) {
@@ -313,6 +316,7 @@ export default function useTable<T>(
     propsRes,
     propsEvent,
     tableQueryParams,
+    listConditions,
     setLoading,
     setLoadListParams,
     resetSortAndFilter,

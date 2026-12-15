@@ -85,7 +85,12 @@ import {
 import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
 import { ModuleConfigEnum, ReasonTypeEnum } from '@lib/shared/enums/moduleEnum';
 import type { ClueListItem } from '@lib/shared/models/clue';
-import type { CommonList, TableQueryParams } from '@lib/shared/models/common';
+import type {
+  CommonList,
+  TableQueryParams,
+  TableStatisticQuery,
+  TableStatisticResponse,
+} from '@lib/shared/models/common';
 import type { BusinessTitleItem, ContractItem, PaymentPlanItem, PaymentRecordItem } from '@lib/shared/models/contract';
 import type { CustomerContractListItem, CustomerListItem } from '@lib/shared/models/customer';
 import { type CustomFormDetail, CustomFormPageItem } from '@lib/shared/models/customForm';
@@ -282,8 +287,12 @@ export default function useProductApi(CDR: CordysAxios) {
   }
 
   // 详情关联标签金额统计（商机、合同、订单、回款记录标签支持），查询条件与标签分页接口保持一致。
-  function getFormDetailTabStatistic(formKey: string, resourceId: string, data: FormDetailTabPageQuery) {
-    return CDR.post<{ amount: number; averageAmount: number }>({
+  function getFormDetailTabStatistic(
+    formKey: string,
+    resourceId: string,
+    data: FormDetailTabPageQuery & TableStatisticQuery
+  ) {
+    return CDR.post<TableStatisticResponse>({
       url: `${GetFormDetailTabPageUrl}/${formKey}/${resourceId}/statistic`,
       data,
     });

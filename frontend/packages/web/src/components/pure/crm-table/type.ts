@@ -2,6 +2,7 @@ import { VNodeChild } from 'vue';
 
 import type { FieldTypeEnum } from '@lib/shared/enums/formDesignEnum';
 import type { TableKeyEnum } from '@lib/shared/enums/tableEnum';
+import type { AggregateField } from '@lib/shared/models/common';
 
 import type { ActionsItem } from '@/components/pure/crm-more-action/type';
 import type { CrmTagGroupProps } from '@/components/pure/crm-tag-group/index.vue';
@@ -75,9 +76,18 @@ export type CrmTableProps<T> = Omit<DataTableProps, 'columns'> & {
   'hiddenAllScreen'?: boolean;
   'containerClass': string; // 容器类名
   'notVirtualScroll'?: boolean;
+  'aggregateFields'?: FormCreateField[];
+  'defaultAggregateFields'?: AggregateFieldConfig[];
 };
 
 export type PaginationType = 'scrollPagination' | 'pagePagination';
+
+export type { AggregateMethod, AggregateValues } from '@lib/shared/models/common';
+export const MAX_AGGREGATE_FIELDS = 3;
+
+export interface AggregateFieldConfig extends AggregateField {
+  selected?: boolean; // 旧配置没有此属性，按已勾选处理
+}
 
 // 表格存储
 export interface TableStorageConfigItem {
@@ -86,6 +96,7 @@ export interface TableStorageConfigItem {
   columnBackup: CrmDataTableColumn[]; // 列配置的备份，用于比较当前定义的列配置是否和备份的列配置相同
   layout?: string;
   paginationType?: PaginationType;
+  aggregateFields?: AggregateFieldConfig[];
 }
 
 export interface BatchActionConfig {

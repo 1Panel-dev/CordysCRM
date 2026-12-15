@@ -3,10 +3,12 @@
     ref="crmTableRef"
     v-model:checked-row-keys="checkedRowKeys"
     v-bind="propsRes"
+    :aggregate-values="aggregateValues"
     :fullscreen-target-ref="props.fullscreenTargetRef"
     :class="`crm-contract-payment-table-${props.formKey}`"
     :not-show-table-filter="isAdvancedSearchMode"
     :action-config="props.readonly ? undefined : actionConfig"
+    @aggregate-fields-change="setAggregateFields"
     @page-change="propsEvent.pageChange"
     @page-size-change="propsEvent.pageSizeChange"
     @sorter-change="propsEvent.sorterChange"
@@ -71,26 +73,6 @@
         @refresh-table-data="searchData"
       />
     </template>
-    <template #totalRight>
-      <div class="ml-[24px]">
-        {{ t('opportunity.averageAmount') }}
-        <span class="ml-[4px]">
-          {{ abbreviateNumber(totalAmountInfo?.averageAmount, '').value }}
-          <span class="unit">
-            {{ abbreviateNumber(totalAmountInfo?.averageAmount, '').unit }}
-          </span>
-        </span>
-      </div>
-      <div class="ml-[24px]">
-        {{ t('opportunity.totalAmount') }}
-        <span class="ml-[4px]">
-          {{ abbreviateNumber(totalAmountInfo?.amount, '').value }}
-          <span class="unit">
-            {{ abbreviateNumber(totalAmountInfo?.amount, '').unit }}
-          </span>
-        </span>
-      </div>
-    </template>
   </CrmTable>
 
   <CrmFormCreateDrawer
@@ -142,7 +124,7 @@
   import { FieldTypeEnum, FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import useLocale from '@lib/shared/locale/useLocale';
-  import { abbreviateNumber, characterLimit } from '@lib/shared/method';
+  import { characterLimit } from '@lib/shared/method';
   import { ExportTableColumnItem } from '@lib/shared/models/common';
   import type { PaymentRecordItem } from '@lib/shared/models/contract';
   import { FormDetailTabQuery } from '@lib/shared/models/system/module';
@@ -175,6 +157,7 @@
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
+  import useTableAggregate from '@/hooks/useTableAggregate';
   import { getExportColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';
 
@@ -493,16 +476,8 @@
     permission: ['CONTRACT_PAYMENT_RECORD:EXPORT'],
     containerClass: `.crm-contract-payment-table-${props.formKey}`,
   });
-  const {
-    propsRes,
-    propsEvent,
-    tableQueryParams,
-    filterItem,
-    advanceFilter,
-    loadList,
-    setLoadListParams,
-    setAdvanceFilter,
-  } = useTableRes;
+  const { propsRes, propsEvent, tableQueryParams, listConditions, loadList, setLoadListParams, setAdvanceFilter } =
+    useTableRes;
   const exportColumns = computed<ExportTableColumnItem[]>(() =>
     getExportColumns(propsRes.value.columns, customFieldsFilterConfig.value as FilterFormItem[], fieldList.value, true)
   );
@@ -517,66 +492,28 @@
 
   const crmTableRef = ref<InstanceType<typeof CrmTable>>();
 
-  const statisticInfo = ref({ amount: 0, averageAmount: 0 });
-  async function getStatistic(_keyword?: string) {
-    try {
+  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate(
+    'recordAmount',
+    async (aggregateFields) => {
+      const query = { ...listConditions.value, aggregateFields };
       if (props.detailTabResourceId) {
-        // 详情标签统计走专用接口，由后端按标签配置追加固定关联条件并校验数据范围。
-        if (!props.detailTabPageFormId || !props.detailTabQuery) return;
-        statisticInfo.value = await getFormDetailTabStatistic(props.detailTabPageFormId, props.detailTabResourceId, {
-          keyword: _keyword ?? keyword.value,
-          combineSearch: advanceFilter,
-          filters: filterItem.value,
+        if (!props.detailTabPageFormId || !props.detailTabQuery) return undefined;
+        return getFormDetailTabStatistic(props.detailTabPageFormId, props.detailTabResourceId, {
+          ...query,
           ...props.detailTabQuery,
         });
-        return;
       }
       if (props.customerId) {
-        const res = await getAccountPaymentRecordStatistic({
-          customerId: props.customerId,
-          keyword: _keyword ?? keyword.value,
-          viewId: activeTab.value,
-          combineSearch: advanceFilter,
-          filters: filterItem.value,
-        });
-        statisticInfo.value = {
-          amount: res.receivedAmount,
-          averageAmount: res.receivedAmount / (propsRes.value.crmPagination?.itemCount || 1),
+        const result = await getAccountPaymentRecordStatistic({ ...query, customerId: props.customerId });
+        return {
+          aggregateValues: result.aggregateValues,
+          amount: result.receivedAmount,
+          averageAmount: result.receivedAmount / (propsRes.value.crmPagination?.itemCount || 1),
         };
-        return;
       }
-      const res = await getPaymentRecordStatistic({
-        keyword: _keyword ?? keyword.value,
-        viewId: activeTab.value,
-        contractId: props.sourceId,
-        combineSearch: advanceFilter,
-        filters: filterItem.value,
-      });
-      statisticInfo.value = res;
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error(error);
+      return getPaymentRecordStatistic({ ...query, contractId: props.sourceId });
     }
-  }
-  const totalAmountInfo = computed(() => {
-    if (checkedRowKeys.value.length > 0) {
-      const amount = propsRes.value.data
-        .filter(
-          (item: PaymentRecordItem) => checkedRowKeys.value.includes(item.id) && item.recordAmount.toString() !== '-'
-        )
-        .reduce((total: number, item: PaymentRecordItem) => {
-          return Number(total) + Number(item.recordAmount.toString().replace(/,/g, '') || 0);
-        }, 0);
-      return {
-        averageAmount: amount / checkedRowKeys.value.length,
-        amount,
-      };
-    }
-    return {
-      averageAmount: statisticInfo.value?.averageAmount ?? 0,
-      amount: statisticInfo.value?.amount ?? 0,
-    };
-  });
+  );
 
   function filterChange(val: any) {
     propsEvent.value.filterChange(val);

@@ -3,13 +3,16 @@
     ref="crmTableRef"
     v-model:checked-row-keys="checkedRowKeys"
     v-bind="propsRes"
+    :aggregate-values="aggregateValues"
     class="crm-contract-table"
     :not-show-table="activeShowType === 'billboard'"
+    show-aggregate-summary-without-table
     :not-show-table-filter="isAdvancedSearchMode"
     :action-config="props.readonly ? undefined : actionConfig"
     :fullscreen-target-ref="props.fullscreenTargetRef"
     :hiddenBackToTop="activeShowType === 'billboard'"
     :customTotal="activeShowType === 'billboard'"
+    @aggregate-fields-change="setAggregateFields"
     @page-change="propsEvent.pageChange"
     @page-size-change="propsEvent.pageSizeChange"
     @sorter-change="propsEvent.sorterChange"
@@ -89,28 +92,8 @@
         @init="handleBillboardInit"
       />
     </template>
-    <template v-if="showStatisticInfo" #totalRight>
-      <div v-if="activeShowType === 'billboard'">
-        {{ t('crmPagination.total', { count: billboardTotalCount }) }}
-      </div>
-      <div class="ml-[24px]">
-        {{ t('opportunity.averageAmount') }}
-        <span class="ml-[4px]">
-          {{ abbreviateNumber(totalAmountInfo?.averageAmount, '').value }}
-          <span class="unit">
-            {{ abbreviateNumber(totalAmountInfo?.averageAmount, '').unit }}
-          </span>
-        </span>
-      </div>
-      <div class="ml-[24px]">
-        {{ t('opportunity.totalAmount') }}
-        <span class="ml-[4px]">
-          {{ abbreviateNumber(totalAmountInfo?.amount, '').value }}
-          <span class="unit">
-            {{ abbreviateNumber(totalAmountInfo?.amount, '').unit }}
-          </span>
-        </span>
-      </div>
+    <template v-if="activeShowType === 'billboard'" #totalRight>
+      <div class="shrink-0">{{ t('crmPagination.total', { count: billboardTotalCount }) }}</div>
     </template>
   </CrmTable>
 
@@ -194,7 +177,7 @@
   import { CirculationTypeEnum } from '@lib/shared/enums/opportunityEnum.js';
   import { ProcessStatusEnum } from '@lib/shared/enums/process';
   import { useI18n } from '@lib/shared/hooks/useI18n';
-  import { abbreviateNumber, characterLimit } from '@lib/shared/method';
+  import { characterLimit } from '@lib/shared/method';
   import { ExportTableColumnItem } from '@lib/shared/models/common';
   import type { ContractItem } from '@lib/shared/models/contract';
   import {
@@ -251,6 +234,7 @@
   import useLocalForage from '@/hooks/useLocalForage';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
+  import useTableAggregate from '@/hooks/useTableAggregate';
   // import useViewChartParams, { STORAGE_VIEW_CHART_KEY, ViewChartResult } from '@/hooks/useViewChartParams';
   import { getExportColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';
@@ -767,7 +751,7 @@
     propsRes,
     propsEvent,
     tableQueryParams,
-    filterItem,
+    listConditions,
     advanceFilter,
     loadList,
     setLoadListParams,
@@ -779,73 +763,40 @@
     tableRefreshId.value += 1;
   }
 
-  const statisticInfo = ref<{ amount: number; averageAmount: number; totalAmount?: number }>({
-    amount: 0,
-    averageAmount: 0,
-  });
-  async function getStatistic(_keyword?: string) {
-    try {
-      if (props.detailTabResourceId) {
-        // 详情标签统计走专用接口，由后端按标签配置追加固定关联条件并校验数据范围。
-        if (!props.detailTabPageFormId || !props.detailTabQuery) return;
-        statisticInfo.value = await getFormDetailTabStatistic(props.detailTabPageFormId, props.detailTabResourceId, {
-          keyword: _keyword ?? keyword.value,
-          combineSearch: advanceFilter,
-          filters: filterItem.value,
-          ...props.detailTabQuery,
-        });
-        return;
-      }
-      if (props.customerId) {
-        statisticInfo.value = await getAccountContractStatistic(props.customerId);
-        return;
-      }
-      const res = await getContractStatistic({
-        keyword: _keyword ?? keyword.value,
-        viewId: activeTab.value,
-        combineSearch: advanceFilter,
-        filters: filterItem.value,
-      });
-      statisticInfo.value = res;
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error(error);
+  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('amount', async (aggregateFields) => {
+    const query = { ...listConditions.value, aggregateFields };
+    const resourceId = props.detailTabResourceId || props.customerId;
+    if (resourceId && props.detailTabQuery) {
+      const formKey = props.detailTabResourceId ? props.detailTabPageFormId : FormDesignKeyEnum.CUSTOMER;
+      if (!formKey) return undefined;
+      return getFormDetailTabStatistic(formKey, resourceId, { ...query, ...props.detailTabQuery });
     }
-  }
-
-  const totalAmountInfo = computed(() => {
-    if (checkedRowKeys.value.length > 0) {
-      const amount = propsRes.value.data
-        .filter((item: ContractItem) => checkedRowKeys.value.includes(item.id) && item.amount.toString() !== '-')
-        .reduce((total: number, item: ContractItem) => {
-          return Number(total) + Number(item.amount.toString().replace(/,/g, '') || 0);
-        }, 0);
+    if (props.detailTabResourceId) return undefined;
+    if (props.customerId) {
+      // 旧版客户标签缺少关联配置，原接口只支持未筛选的合同金额。
+      if (query.filters.length || query.combineSearch.conditions?.length || query.keyword) return undefined;
+      const { totalAmount } = await getAccountContractStatistic(props.customerId);
       return {
-        averageAmount: amount / checkedRowKeys.value.length,
-        amount,
+        aggregateValues: {
+          amount: {
+            SUM: totalAmount,
+            get AVG() {
+              const count = propsRes.value.crmPagination?.itemCount;
+              return count ? totalAmount / count : null;
+            },
+          },
+        },
       };
     }
-    return {
-      averageAmount: props.customerId
-        ? (statisticInfo.value?.totalAmount ?? 0) / (propsRes.value.crmPagination?.itemCount || 1)
-        : statisticInfo.value?.averageAmount ?? 0,
-      amount: props.customerId ? statisticInfo.value?.totalAmount ?? 0 : statisticInfo.value?.amount ?? 0,
-    };
+    return getContractStatistic(query);
   });
+
+  watch(() => props.detailTabQuery, getStatistic);
 
   function filterChange(val: any) {
     propsEvent.value.filterChange(val);
     getStatistic();
   }
-
-  const showStatisticInfo = computed(() => {
-    const hasAmountColumn = !!propsRes.value.columns.find((item) => item.key === 'amount');
-    if (props.detailTabResourceId || props.customerId) {
-      // 详情标签没有看板模式，只要展示金额列就显示统计。
-      return hasAmountColumn;
-    }
-    return !props.hideBoard && (hasAmountColumn || activeShowType.value === 'billboard');
-  });
 
   const exportColumns = computed<ExportTableColumnItem[]>(() =>
     getExportColumns(propsRes.value.columns, customFieldsFilterConfig.value as FilterFormItem[], fieldList.value, true)
@@ -919,10 +870,10 @@
     });
     if (activeShowType.value === 'billboard') {
       billboardRef.value?.refresh();
-      getStatistic(val);
+      getStatistic();
     } else {
       loadList(false, refreshId);
-      getStatistic(val);
+      getStatistic();
       if (!refreshId) {
         crmTableRef.value?.scrollTo({ top: 0 });
       }

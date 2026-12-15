@@ -32,6 +32,24 @@ export interface TableQueryParams {
   [key: string]: any;
 }
 
+export type AggregateMethod = 'SUM' | 'AVG' | 'MAX' | 'MIN';
+export type AggregateValues = Record<string, Partial<Record<AggregateMethod, number | string | null>>>;
+
+export interface AggregateField {
+  fieldId: string;
+  methods: AggregateMethod[];
+}
+
+export interface TableStatisticQuery extends TableQueryParams {
+  aggregateFields?: AggregateField[];
+}
+
+export interface TableStatisticResponse {
+  amount: number;
+  averageAmount: number;
+  aggregateValues?: AggregateValues;
+}
+
 export interface CommonList<T> {
   [x: string]: any;
   pageSize: number;
