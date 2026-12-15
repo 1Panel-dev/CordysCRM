@@ -34,6 +34,17 @@ class RichTextImageMapperTest {
     }
 
     @Test
+    void rendersMariaDbCompatibleSharedLocksForFieldAndReferenceChecks() {
+        var field = configuration.getMappedStatement(statement("lockRichTextField"));
+        var reference = configuration.getMappedStatement(statement("lockReferencedImageId"));
+
+        assertThat(field.getBoundSql(Map.of("fieldId", "field", "formId", "form", "type", "RICH_TEXT")).getSql())
+                .endsWith("lock in share mode");
+        assertThat(reference.getBoundSql(Map.of("imageId", "1")).getSql())
+                .contains("limit 1").endsWith("lock in share mode");
+    }
+
+    @Test
     void rendersScopedCleanupQueryWithRowLock() {
         var statement = configuration.getMappedStatement(statement("lockFieldValueIds"));
         var query = statement.getBoundSql(Map.of("resourceTable", "custom_form_data", "orgId", "org",
