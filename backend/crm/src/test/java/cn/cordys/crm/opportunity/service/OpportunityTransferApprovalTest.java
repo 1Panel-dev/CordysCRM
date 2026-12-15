@@ -45,6 +45,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -287,10 +288,10 @@ class OpportunityTransferApprovalTest {
 
         service.update(editRequest(NEW_OWNER), USER_ID, ORG_ID);
 
-        // 编辑里改负责人与转移同义: 关联联系人跟着走, 新负责人也要收到通知
+        // 修改负责人时同步关联联系人，并触发转移通知。
         verify(extCustomerContactMapper).updateContactById("contact-1", NEW_OWNER);
-       /* verify(noticeSendService).sendNotice(any(), eq(NotificationConstants.Event.BUSINESS_TRANSFER),
-                anyString(), eq(USER_ID), eq(ORG_ID), eq(List.of(NEW_OWNER)), eq(true));*/
+        verify(noticeSendService).sendNoticeByConfig(anyString(), eq(NotificationConstants.Event.BUSINESS_TRANSFER),
+                eq(USER_ID), eq(ORG_ID), eq(true), eq(true), same(row), isNull(), any(Opportunity.class), isNull());
     }
 
     @Test
@@ -302,8 +303,8 @@ class OpportunityTransferApprovalTest {
 
         // 只是改改金额之类的, 不该当成一次转移
         verify(extCustomerContactMapper, never()).updateContactById(anyString(), anyString());
-        verify(noticeSendService, never()).sendNotice(any(), any(), anyString(), anyString(), anyString(), any(),
-                anyBoolean());
+        verify(noticeSendService, never()).sendNoticeByConfig(any(), eq(NotificationConstants.Event.BUSINESS_TRANSFER),
+                any(), any(), anyBoolean(), anyBoolean(), any(), any(), any(), any());
     }
 
     private BatchAffectReasonResponse runTransfer() {

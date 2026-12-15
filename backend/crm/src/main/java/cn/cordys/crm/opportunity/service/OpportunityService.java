@@ -1158,9 +1158,7 @@ public class OpportunityService implements ApprovalResourceHandler {
                         CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
 
                         if (CollectionUtils.isNotEmpty(opportunities)) {
-                            opportunities.forEach(opportunity -> {
-                                batchMapper.updateOpportunity(opportunity);
-                            });
+                            opportunities.forEach(batchMapper::updateOpportunity);
                         }
 
                         if (CollectionUtils.isNotEmpty(opportunityFields)) {

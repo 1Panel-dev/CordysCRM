@@ -811,46 +811,6 @@ public class MessageNotificationService {
                                 buildFieldConfigValue(
                                         buildCondition("approvalStatus", List.of("APPROVED", "UNAPPROVED"), true, "IN",
                                                 "SELECT_MULTIPLE")), "CONTRACT");
-                // 回款计划到期
-                /*case NotificationConstants.Event.CONTRACT_PAYMENT_EXPIRED -> {
-                    List<MessageTaskConfig> configs = messageTaskConfigMapper.selectListByLambda(
-                            new LambdaQueryWrapper<MessageTaskConfig>()
-                                    .eq(MessageTaskConfig::getEvent,
-                                            NotificationConstants.Event.CONTRACT_PAYMENT_EXPIRED));
-                    MessageTaskConfig config = configs.getFirst();
-                    MessageTaskConfigWithNameDTO dto = JSON.parseObject(config.getValue(),
-                            MessageTaskConfigWithNameDTO.class);
-                    List<String> scopeId = new ArrayList<>();
-                    scopeId.addAll(dto.getUserIds());
-                    scopeId.addAll(dto.getRoleIds());
-                    if (dto.getOwnerLevel() != 0) {
-                        scopeId.add("SUPERVISOR");
-                    }
-                    updateTaskAndUpdateConfig(List.of(TemplateEnum.CONTRACT_PAYMENT_EXPIRED_TEXT.name()), config,
-                            eventNameMap, messageTask, scopeId, receiveMethod,
-                            TriggerTypeEnum.SCHEDULE.name(),
-                            buildScheduleConfigValue(buildScheduleValue("plan_end_time", "0", "08：00：00", "ONLY_ONE")));
-                }*/
-                // 回款计划即将到期
-                /*case NotificationConstants.Event.CONTRACT_PAYMENT_EXPIRING -> {
-                    List<MessageTaskConfig> configs = messageTaskConfigMapper.selectListByLambda(
-                            new LambdaQueryWrapper<MessageTaskConfig>()
-                                    .eq(MessageTaskConfig::getEvent,
-                                            NotificationConstants.Event.CONTRACT_PAYMENT_EXPIRING));
-                    MessageTaskConfig config = configs.getFirst();
-                    MessageTaskConfigWithNameDTO dto = JSON.parseObject(config.getValue(),
-                            MessageTaskConfigWithNameDTO.class);
-                    List<String> scopeId = new ArrayList<>();
-                    scopeId.addAll(dto.getUserIds());
-                    scopeId.addAll(dto.getRoleIds());
-                    if (dto.getOwnerLevel() != 0) {
-                        scopeId.add("SUPERVISOR");
-                    }
-                    updateTaskAndUpdateConfig(List.of(TemplateEnum.CONTRACT_PAYMENT_EXPIRING_TEXT.name()), config,
-                            eventNameMap, messageTask, scopeId, receiveMethod,
-                            TriggerTypeEnum.SCHEDULE.name(),
-                            buildScheduleConfigValue(buildScheduleValue("plan_end_time", "0", "08：00：00", "ONLY_ONE")));
-                }*/
                 // 审批发票
                 case NotificationConstants.Event.INVOICE_APPROVAL ->
                         updateTaskAndAddConfig(List.of(TemplateEnum.INVOICE_APPROVAL_TEXT.name()), eventNameMap,

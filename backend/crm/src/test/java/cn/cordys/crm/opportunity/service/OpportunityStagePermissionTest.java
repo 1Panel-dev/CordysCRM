@@ -15,6 +15,7 @@ import cn.cordys.crm.opportunity.dto.request.OpportunityStageRequest;
 import cn.cordys.crm.opportunity.dto.response.OpportunityStageResponse;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityMapper;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityStageConfigMapper;
+import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.StageAdvancedConfigService;
 import cn.cordys.mybatis.BaseMapper;
@@ -64,6 +65,7 @@ class OpportunityStagePermissionTest {
         ReflectionTestUtils.setField(service, "opportunityFieldService", opportunityFieldService);
         ReflectionTestUtils.setField(service, "baseService", baseService);
         ReflectionTestUtils.setField(service, "moduleFormCacheService", moduleFormCacheService);
+        ReflectionTestUtils.setField(service, "commonNoticeSendService", mock(CommonNoticeSendService.class));
         permissions = mockStatic(PermissionUtils.class);
         translator = mockStatic(Translator.class, invocation -> invocation.getArgument(0));
         permissions.when(() -> PermissionUtils.hasPermission(PermissionConstants.OPPORTUNITY_MANAGEMENT_UPDATE))
@@ -135,7 +137,7 @@ class OpportunityStagePermissionTest {
         verifyNoInteractions(extMapper);
     }
 
-  /*  @Test
+    @Test
     void ownerCanWinOpportunity() {
         service.updateStage(request, "sales-user", "test-org");
         ArgumentCaptor<Opportunity> saved = ArgumentCaptor.forClass(Opportunity.class);
@@ -143,7 +145,7 @@ class OpportunityStagePermissionTest {
         assertEquals("SUCCESS", saved.getValue().getStage());
         assertEquals("CREATE", saved.getValue().getLastStage());
         assertNotNull(saved.getValue().getActualEndTime());
-    }*/
+    }
 
     @Test
     void disallowedTransitionDoesNotWriteOpportunity() {
@@ -154,14 +156,14 @@ class OpportunityStagePermissionTest {
         verifyNoInteractions(extMapper);
     }
 
- /*   @Test
+    @Test
     void dataScopeCanAuthorizeAnotherOwner() {
         opportunity.setOwner("team-member");
         when(dataScope.hasDataPermission("sales-user", "test-org", "team-member",
                 PermissionConstants.OPPORTUNITY_MANAGEMENT_UPDATE)).thenReturn(true);
         service.updateStage(request, "sales-user", "test-org");
         verify(mapper).update(any(Opportunity.class));
-    }*/
+    }
 
     @Test
     void dragAcrossStagesGoesThroughTheApprovalEntryPoint() {

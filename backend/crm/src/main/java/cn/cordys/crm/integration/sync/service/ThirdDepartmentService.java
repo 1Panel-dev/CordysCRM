@@ -27,7 +27,6 @@ import cn.cordys.crm.integration.sync.dto.ThirdDepartment;
 import cn.cordys.crm.integration.sync.dto.ThirdOrgDataDTO;
 import cn.cordys.crm.integration.sync.dto.ThirdUser;
 import cn.cordys.crm.integration.wecom.service.WeComDepartmentService;
-import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.constants.OrganizationConfigConstants;
 import cn.cordys.crm.system.constants.ScheduleType;
 import cn.cordys.crm.system.constants.SyncCycleCron;
@@ -36,7 +35,6 @@ import cn.cordys.crm.system.dto.request.SyncUserRequest;
 import cn.cordys.crm.system.dto.request.schedule.SyncUserScheduleConfigRequest;
 import cn.cordys.crm.system.dto.response.SyncUserScheduleConfigResponse;
 import cn.cordys.crm.system.job.SyncUserScheduleJob;
-import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.service.IntegrationConfigService;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.utils.ScheduleUtils;
@@ -93,8 +91,6 @@ public class ThirdDepartmentService {
     @Resource
     private IntegrationConfigService integrationConfigService;
 
-    @Resource
-    private CommonNoticeSendService commonNoticeSendService;
     @Resource
     private ScheduleService scheduleService;
 
@@ -241,9 +237,8 @@ public class ThirdDepartmentService {
         syncDepartmentsAndUsers(orgId, departments, departmentUserMap, syncStatus, operatorId, type);
 
         Objects.requireNonNull(logService, "LogService 未注入");
-        log.info("同步组织架构完成，同步类型：{}", type);
+        log.info("同步组织架构完成，操作人：{}，同步类型：{}", operatorId, type);
         logSyncOperation(logService, orgId, operatorId);
-        sendSyncSuccessNotice(operatorId, orgId, type);
     }
 
     private ThirdConfigTypeConstants parseDepartmentType(String type) {
@@ -326,46 +321,6 @@ public class ThirdDepartmentService {
                 LogType.SYNC, LogModule.SYSTEM_ORGANIZATION, detail);
         logDTO.setDetail(detail);
         logService.add(logDTO);
-    }
-
-    /**
-     * 发送同步成功通知
-     */
-    private void sendSyncSuccessNotice(String operatorId, String orgId, String type) {
-        try {
-            // 设置通知参数
-            Map<String, Object> paramMap = new HashMap<>();
-            paramMap.put("name",
-                    Translator.get("message.sync_organization_structure", LocaleContextHolder.getLocale()));
-            paramMap.put("syncType", getSyncTypeName(type));
-            paramMap.put("organizationId", orgId);
-
-            // 发送通知给操作人
-            /*commonNoticeSendService.sendNotice(
-                    NotificationConstants.Module.SYSTEM, // 模块类型
-                    NotificationConstants.Event.SYNC_ORGANIZATION_STRUCTURE, // 事件类型
-                    paramMap,
-                    operatorId,
-                    orgId,
-                    List.of(operatorId), // 只发送给操作人
-                    false // 不排除自己
-            );*/
-            log.info("组织架构同步成功通知已发送，操作人：{}，同步类型：{}", operatorId, type);
-        } catch (Exception e) {
-            log.error("发送组织架构同步成功通知失败", e);
-        }
-    }
-
-    /**
-     * 获取同步类型名称
-     */
-    private String getSyncTypeName(String type) {
-        return switch (parseDepartmentType(type)) {
-        case WECOM -> "企业微信";
-        case DINGTALK -> "钉钉";
-        case LARK -> "飞书";
-        default -> type;
-        };
     }
 
     /**
