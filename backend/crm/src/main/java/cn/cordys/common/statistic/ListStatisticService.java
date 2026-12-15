@@ -14,6 +14,7 @@ import cn.cordys.crm.system.dto.field.StatisticField;
 import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
@@ -36,16 +37,28 @@ public class ListStatisticService {
      */
     public <T extends ListStatisticResponse> T aggregate(FormKey form, ListStatisticRequest request, String userId,
             String orgId, DeptDataPermissionDTO permission, ListStatisticMapper mapper, T response) {
-        List<BaseField> fields = moduleFormCacheService.getConfig(form.getKey(), orgId).getFields();
-        List<Column> columns = request.getAggregateFields().stream()
-                .map(field -> resolve(form, fields, field)).toList();
+        Result result = query(form, request, userId, orgId, permission, mapper);
+        response.setAmount(result.amount().doubleValue());
+        response.setAverageAmount(result.averageAmount().doubleValue());
+        response.setAggregateValues(result.aggregateValues());
+        return response;
+    }
+
+    /**
+     * 按已解析的列表条件和权限查询，保留客户详情金额所需的十进制精度。
+     */
+    public Result query(FormKey form, ListStatisticRequest request, String userId, String orgId,
+            DeptDataPermissionDTO permission, ListStatisticMapper mapper) {
+        List<Column> columns = List.of();
+        if (CollectionUtils.isNotEmpty(request.getAggregateFields())) {
+            List<BaseField> fields = moduleFormCacheService.getConfig(form.getKey(), orgId).getFields();
+            columns = request.getAggregateFields().stream().map(field -> resolve(form, fields, field)).toList();
+        }
         Map<String, BigDecimal> row = mapper.aggregateList(request, orgId, userId, permission, columns);
         // MyBatis 对所有列均为 NULL 的聚合行可能返回 null。
         if (row == null) {
             row = Map.of();
         }
-        response.setAmount(row.getOrDefault("amount", BigDecimal.ZERO).doubleValue());
-        response.setAverageAmount(row.getOrDefault("averageAmount", BigDecimal.ZERO).doubleValue());
         Map<String, Map<String, BigDecimal>> values = new LinkedHashMap<>();
         for (int i = 0; i < columns.size(); i++) {
             Column column = columns.get(i);
@@ -54,8 +67,12 @@ public class ListStatisticService {
                 results.put(method.name(), row.get("v" + i + "_" + method.name()));
             }
         }
-        response.setAggregateValues(values);
-        return response;
+        return new Result(row.getOrDefault("amount", BigDecimal.ZERO),
+                row.getOrDefault("averageAmount", BigDecimal.ZERO), values.isEmpty() ? null : values);
+    }
+
+    public record Result(BigDecimal amount, BigDecimal averageAmount,
+            Map<String, Map<String, BigDecimal>> aggregateValues) {
     }
 
     private Column resolve(FormKey form, List<BaseField> fields, AggregateField requested) {
