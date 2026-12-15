@@ -14,6 +14,9 @@ import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticRequest.AggregateField;
+import cn.cordys.common.statistic.ListStatisticRequest.Method;
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.Translator;
 import cn.cordys.context.OrganizationContext;
@@ -89,6 +92,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -111,6 +115,8 @@ class CustomerDetailTabPermissionTest {
     private static final String ORG = "tab-org";
     private static final String CUSTOMER = "tab-customer";
     private static final String LINK = "customer-link";
+    private static final List<AggregateField> AGGREGATES = List.of(
+            new AggregateField("custom-number", Set.of(Method.AVG, Method.MIN)));
     private static final String CUSTOM_FORM = "custom-form-example";
 
     @SuppressWarnings("unchecked")
@@ -420,8 +426,21 @@ class CustomerDetailTabPermissionTest {
         ArgumentCaptor<OpportunitySearchStatisticRequest> query =
                 ArgumentCaptor.forClass(OpportunitySearchStatisticRequest.class);
         verify(opportunities).searchStatistic(query.capture(), eq(USER), eq(ORG), same(customerTabScope));
-        assertEquals("ALL", query.getValue().getViewId());
-        assertFixedRelation(query.getValue());
+        assertStatistic(query.getValue());
+    }
+
+    @Test
+    void 内置关联字段先分页再汇总仍按原字段ID找到同一个标签() {
+        fields.selectByPrimaryKey(LINK).setInternalKey("opportunityCustomer");
+        tabController.customerPage(CUSTOMER, pageRequest("opportunity"));
+        tabController.customerStatistic(CUSTOMER, statisticRequest("opportunity"));
+
+        var query = ArgumentCaptor.forClass(OpportunitySearchStatisticRequest.class);
+        verify(opportunities).searchStatistic(query.capture(), eq(USER), eq(ORG), same(customerTabScope));
+        assertEquals(AGGREGATES, query.getValue().getAggregateFields());
+        FilterCondition relation = query.getValue().getFilters().getLast();
+        assertEquals("customerId", relation.getName());
+        assertEquals(CUSTOMER, relation.getValue());
     }
 
     @ParameterizedTest
@@ -449,8 +468,7 @@ class CustomerDetailTabPermissionTest {
         assertSame(statistic, tabController.customerStatistic(CUSTOMER, statisticRequest("contract")));
         ArgumentCaptor<BaseCondition> query = ArgumentCaptor.forClass(BaseCondition.class);
         verify(contracts).searchStatistic(query.capture(), eq(USER), eq(ORG), same(expectedScope));
-        assertEquals("ALL", query.getValue().getViewId());
-        assertFixedRelation(query.getValue());
+        assertStatistic(query.getValue());
     }
 
     @Test
@@ -472,8 +490,7 @@ class CustomerDetailTabPermissionTest {
         assertSame(statistic, tabController.customerStatistic(CUSTOMER, statisticRequest("order")));
         ArgumentCaptor<BaseCondition> query = ArgumentCaptor.forClass(BaseCondition.class);
         verify(orderService).searchStatistic(query.capture(), eq(USER), eq(ORG), same(customerTabScope));
-        assertEquals("ALL", query.getValue().getViewId());
-        assertFixedRelation(query.getValue());
+        assertStatistic(query.getValue());
     }
 
     @Test
@@ -488,8 +505,7 @@ class CustomerDetailTabPermissionTest {
         assertSame(statistic, tabController.customerStatistic(CUSTOMER, statisticRequest("order")));
         ArgumentCaptor<BaseCondition> query = ArgumentCaptor.forClass(BaseCondition.class);
         verify(orderService).searchStatistic(query.capture(), eq(USER), eq(ORG), same(customerTabScope));
-        assertEquals("ALL", query.getValue().getViewId());
-        assertFixedRelation(query.getValue());
+        assertStatistic(query.getValue());
     }
 
     @Test
@@ -506,9 +522,8 @@ class CustomerDetailTabPermissionTest {
         ArgumentCaptor<ContractPaymentRecordStatisticRequest> query =
                 ArgumentCaptor.forClass(ContractPaymentRecordStatisticRequest.class);
         verify(paymentRecords).searchStatistic(query.capture(), eq(USER), eq(ORG), same(customerTabScope));
-        assertEquals("ALL", query.getValue().getViewId());
         assertNull(query.getValue().getContractId());
-        assertFixedRelation(query.getValue());
+        assertStatistic(query.getValue());
     }
 
     @Test
@@ -634,7 +649,15 @@ class CustomerDetailTabPermissionTest {
     }
 
     private DetailTabStatisticRequest statisticRequest(String relatedForm) {
-        return buildRequest(new DetailTabStatisticRequest(), relatedForm);
+        DetailTabStatisticRequest request = buildRequest(new DetailTabStatisticRequest(), relatedForm);
+        request.setAggregateFields(AGGREGATES);
+        return request;
+    }
+
+    private void assertStatistic(BaseCondition query) {
+        assertEquals(AGGREGATES, assertInstanceOf(ListStatisticRequest.class, query).getAggregateFields());
+        assertEquals("ALL", query.getViewId());
+        assertFixedRelation(query);
     }
 
     private <T extends BaseCondition & DetailTabQueryRequest> T buildRequest(T request, String relatedForm) {

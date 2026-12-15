@@ -12,6 +12,7 @@ import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.common.statistic.ListStatisticRequest;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.Translator;
 import cn.cordys.common.utils.ConditionFilterUtils;
@@ -50,7 +51,6 @@ import cn.cordys.mybatis.BaseMapper;
 import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.Strings;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -167,7 +167,6 @@ public class StandardRelatedDetailTabDataHandler implements DetailTabDataHandler
     private <T extends BaseCondition, R> PagerWithOption<List<R>> relatedPage(
             DetailTabQueryContext context, FormKey relatedForm, String permission, T target,
             BiFunction<T, DeptDataPermissionDTO, PagerWithOption<List<R>>> query) {
-        replaceSearchBusinessKey(context);
         if (relatedForm != FormKey.FOLLOW_RECORD && relatedForm != FormKey.FOLLOW_PLAN) {
             checkPermission(context, permission);
         }
@@ -191,7 +190,6 @@ public class StandardRelatedDetailTabDataHandler implements DetailTabDataHandler
      * 商机金额统计，口径与商机主列表 /opportunity/statistic 一致。
      */
     private Object opportunityStatistic(DetailTabQueryContext context) {
-        replaceSearchBusinessKey(context);
         checkPermission(context, PermissionConstants.OPPORTUNITY_MANAGEMENT_READ);
         DeptDataPermissionDTO scope = dataPermission(context, PermissionConstants.OPPORTUNITY_MANAGEMENT_READ);
         OpportunitySearchStatisticRequest request = prepare(new OpportunitySearchStatisticRequest(), FormKey.OPPORTUNITY,
@@ -204,10 +202,9 @@ public class StandardRelatedDetailTabDataHandler implements DetailTabDataHandler
      * 合同金额统计，口径与合同主列表 /contract/statistic 一致。
      */
     private Object contractStatistic(DetailTabQueryContext context) {
-        replaceSearchBusinessKey(context);
         checkPermission(context, PermissionConstants.CONTRACT_READ);
         DeptDataPermissionDTO scope = dataPermission(context, PermissionConstants.CONTRACT_READ);
-        BaseCondition request = prepare(new BaseCondition(), FormKey.CONTRACT, context, scope);
+        ListStatisticRequest request = prepare(new ListStatisticRequest(), FormKey.CONTRACT, context, scope);
         return contractService.searchStatistic(request, context.userId(), context.organizationId(),
                 scope);
     }
@@ -216,10 +213,9 @@ public class StandardRelatedDetailTabDataHandler implements DetailTabDataHandler
      * 订单金额统计，口径与订单主列表 /order/statistic 一致。
      */
     private Object orderStatistic(DetailTabQueryContext context) {
-        replaceSearchBusinessKey(context);
         checkPermission(context, PermissionConstants.ORDER_READ);
         DeptDataPermissionDTO scope = dataPermission(context, PermissionConstants.ORDER_READ);
-        BaseCondition request = prepare(new BaseCondition(), FormKey.ORDER, context, scope);
+        ListStatisticRequest request = prepare(new ListStatisticRequest(), FormKey.ORDER, context, scope);
         return orderService.searchStatistic(request, context.userId(), context.organizationId(),
                 scope);
     }
@@ -228,7 +224,6 @@ public class StandardRelatedDetailTabDataHandler implements DetailTabDataHandler
      * 回款记录金额统计，口径与回款记录主列表 /contract/payment-record/statistic 一致。
      */
     private Object paymentRecordStatistic(DetailTabQueryContext context) {
-        replaceSearchBusinessKey(context);
         checkPermission(context, PermissionConstants.CONTRACT_PAYMENT_RECORD_READ);
         DeptDataPermissionDTO scope = dataPermission(context, PermissionConstants.CONTRACT_PAYMENT_RECORD_READ);
         ContractPaymentRecordStatisticRequest request = prepare(new ContractPaymentRecordStatisticRequest(),
@@ -237,41 +232,32 @@ public class StandardRelatedDetailTabDataHandler implements DetailTabDataHandler
                 scope);
     }
 
-    private void replaceSearchBusinessKey(DetailTabQueryContext context) {
+    /**
+     * 只在本次查询中转换业务键，分页和汇总仍需用原字段 ID 匹配缓存中的同一标签。
+     */
+    private String relationFieldName(DetailTabQueryContext context) {
         String fieldId = context.tab().getRelatedField().getIdAsString();
         ModuleField moduleField = moduleFieldBaseMapper.selectByPrimaryKey(fieldId);
         if (moduleField == null) {
             throw new GenericException(Translator.get("module.tab.not_exist"));
         }
-        if (StringUtils.isNotBlank(moduleField.getInternalKey())) {
-            BusinessModuleField[] values = BusinessModuleField.values();
-            for (BusinessModuleField value : values) {
-                if (Strings.CS.equals(value.getKey(), moduleField.getInternalKey())
-                        && StringUtils.isNotBlank(value.getBusinessKey())) {
-                    // 查询使用 businessKey
-                    context.tab().getRelatedField().setId(value.getBusinessKey());
-                    break;
-                }
-            }
-        }
+        BusinessModuleField business = BusinessModuleField.ofKey(moduleField.getInternalKey());
+        return business == null ? fieldId : StringUtils.defaultIfBlank(business.getBusinessKey(), fieldId);
     }
 
     private PagerWithOption<?> products(DetailTabQueryContext context) {
-        replaceSearchBusinessKey(context);
         checkPermission(context, PermissionConstants.PRODUCT_MANAGEMENT_READ);
         ProductPageRequest request = prepare(new ProductPageRequest(), FormKey.PRODUCT, context, null);
         return productService.list(request, context.organizationId());
     }
 
     private PagerWithOption<?> prices(DetailTabQueryContext context) {
-        replaceSearchBusinessKey(context);
         checkPermission(context, PermissionConstants.PRICE_READ);
         ProductPricePageRequest request = prepare(new ProductPricePageRequest(), FormKey.PRICE, context, null);
         return productPriceService.list(request, context.organizationId());
     }
 
     private PagerWithOption<?> quotations(DetailTabQueryContext context) {
-        replaceSearchBusinessKey(context);
         checkPermission(context, PermissionConstants.OPPORTUNITY_QUOTATION_READ);
         DeptDataPermissionDTO scope = dataPermission(context, PermissionConstants.OPPORTUNITY_QUOTATION_READ);
         OpportunityQuotationPageRequest request = prepare(new OpportunityQuotationPageRequest(), FormKey.QUOTATION,
@@ -287,7 +273,7 @@ public class StandardRelatedDetailTabDataHandler implements DetailTabDataHandler
         request.setFilters(new ArrayList<>(context.request().getFilters()));
 
         FilterCondition relation = new FilterCondition();
-        relation.setName(context.tab().getRelatedField().getIdAsString());
+        relation.setName(relationFieldName(context));
         relation.setOperator(FilterCondition.CombineConditionOperator.EQUALS.name());
         relation.setValue(context.resourceId());
         List<FilterCondition> filters = request.getFilters();
