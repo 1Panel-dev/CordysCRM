@@ -34,6 +34,7 @@ import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseChartService;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.uid.utils.EnumUtils;
 import cn.cordys.common.util.BeanUtils;
@@ -172,6 +173,8 @@ public class OpportunityService implements ApprovalResourceHandler {
     @Resource
     private ModuleFormCacheService moduleFormCacheService;
     @Resource
+    private ListStatisticService listStatisticService;
+    @Resource
     private ModuleFormService moduleFormService;
     @Resource
     private ExtProductMapper extProductMapper;
@@ -222,6 +225,10 @@ public class OpportunityService implements ApprovalResourceHandler {
     public OpportunitySearchStatisticResponse searchStatistic(OpportunitySearchStatisticRequest request, String userId,
             String orgId,
             DeptDataPermissionDTO deptDataPermission) {
+        if (CollectionUtils.isNotEmpty(request.getAggregateFields())) {
+            return listStatisticService.aggregate(FormKey.OPPORTUNITY, request, userId, orgId,
+                    deptDataPermission, extOpportunityMapper, new OpportunitySearchStatisticResponse());
+        }
         OpportunitySearchStatisticResponse response = extOpportunityMapper.searchStatistic(request, orgId, userId,
                 deptDataPermission);
         return Optional.ofNullable(response).orElse(new OpportunitySearchStatisticResponse());

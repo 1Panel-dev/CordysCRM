@@ -22,6 +22,28 @@
         so.create_time,
         so.update_user,
         so.update_time
+        <include refid="listScope">
+            <property name="list" value="true"/>
+        </include>
+        <if test="request.board">
+            order by so.pos desc
+        </if>
+        <if test="!request.board">
+            <include refid="sort">
+                <property name="sort" value="request.sort"/>
+            </include>
+        </if>
+    </select>
+
+    <select id="aggregateList" resultType="map">
+        <include refid="cn.cordys.common.mapper.CommonMapper.listAggregate">
+            <property name="mainTableAlias" value="so"/>
+            <property name="amountColumn" value="amount"/>
+            <property name="valueFieldTable" value="sales_order_field"/>
+        </include>
+    </select>
+
+    <sql id="listScope">
         FROM sales_order so
         LEFT JOIN contract c ON so.contract_id = c.id
         LEFT JOIN customer cc ON so.customer_id = cc.id
@@ -37,9 +59,11 @@
             <property name="conditions" value="request.viewCombineSearch.conditions"/>
             <property name="tablePrefix" value="viewCombine"/>
         </include>
-        <include refid="fieldSortJoin">
-            <property name="sort" value="request.sort"/>
-        </include>
+        <if test="${list}">
+            <include refid="fieldSortJoin">
+                <property name="sort" value="request.sort"/>
+            </include>
+        </if>
 
         <if test="dataPermission != null and dataPermission.deptIds.size() > 0">
             join sys_organization_user on so.owner = sys_organization_user.user_id
@@ -70,12 +94,12 @@
                     #{id}
                 </foreach>
             </when>
-            <when test="request.customerId != null and request.customerId != ''">
+            <when test="${list} and request.customerId != null and request.customerId != ''">
                 and so.customer_id = #{request.customerId}
             </when>
         </choose>
 
-        <if test="request.contractId != null and request.contractId != ''">
+        <if test="${list} and request.contractId != null and request.contractId != ''">
             and so.contract_id = #{request.contractId}
         </if>
 
@@ -106,16 +130,7 @@
         <include refid="viewCombine">
             <property name="combineSearch" value="request.viewCombineSearch"/>
         </include>
-
-        <if test="request.board">
-            order by so.pos desc
-        </if>
-        <if test="!request.board">
-            <include refid="sort">
-                <property name="sort" value="request.sort"/>
-            </include>
-        </if>
-    </select>
+    </sql>
 
     <select id="getListByIds" resultType="cn.cordys.crm.order.dto.response.OrderListResponse">
         SELECT

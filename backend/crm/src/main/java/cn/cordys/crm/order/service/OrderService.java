@@ -31,6 +31,8 @@ import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
+import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.uid.SerialNumGenerator;
 import cn.cordys.common.uid.utils.EnumUtils;
@@ -158,6 +160,8 @@ public class OrderService implements ApprovalResourceHandler {
     private ExtOrderMapper extOrderMapper;
     @Resource
     private ModuleFormCacheService moduleFormCacheService;
+    @Resource
+    private ListStatisticService listStatisticService;
     @Resource
     private PermissionCache permissionCache;
     @Resource
@@ -1206,6 +1210,11 @@ public class OrderService implements ApprovalResourceHandler {
      */
     public OrderStatisticResponse searchStatistic(BaseCondition request, String userId, String orgId,
             DeptDataPermissionDTO deptDataPermission) {
+        if (request instanceof ListStatisticRequest statistic
+                && CollectionUtils.isNotEmpty(statistic.getAggregateFields())) {
+            return listStatisticService.aggregate(FormKey.ORDER, statistic, userId, orgId,
+                    deptDataPermission, extOrderMapper, new OrderStatisticResponse());
+        }
         OrderStatisticResponse response = extOrderMapper.searchStatistic(request, orgId, userId, deptDataPermission);
         return Optional.ofNullable(response).orElse(new OrderStatisticResponse());
     }

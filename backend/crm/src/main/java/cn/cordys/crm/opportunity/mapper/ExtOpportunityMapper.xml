@@ -31,6 +31,28 @@
             o.approval_status,
             o.approved,
             osc.name AS stageName
+        <include refid="listScope">
+            <property name="list" value="true"/>
+        </include>
+        <if test="request.board">
+            order by o.pos desc
+        </if>
+        <if test="!request.board">
+            <include refid="sort">
+                <property name="sort" value="request.sort"/>
+            </include>
+        </if>
+    </select>
+
+    <select id="aggregateList" resultType="map">
+        <include refid="cn.cordys.common.mapper.CommonMapper.listAggregate">
+            <property name="mainTableAlias" value="o"/>
+            <property name="amountColumn" value="amount"/>
+            <property name="valueFieldTable" value="opportunity_field"/>
+        </include>
+    </select>
+
+    <sql id="listScope">
         FROM
             opportunity o
         LEFT JOIN customer c ON o.customer_id = c.id
@@ -47,9 +69,11 @@
             <property name="conditions" value="request.viewCombineSearch.conditions"/>
             <property name="tablePrefix" value="viewCombine"/>
         </include>
-        <include refid="fieldSortJoin">
-            <property name="sort" value="request.sort"/>
-        </include>
+        <if test="${list}">
+            <include refid="fieldSortJoin">
+                <property name="sort" value="request.sort"/>
+            </include>
+        </if>
         <if test="dataPermission != null and dataPermission.deptIds.size() > 0">
             join sys_organization_user on o.owner = sys_organization_user.user_id
             and (
@@ -125,16 +149,7 @@
         <include refid="viewCombine">
             <property name="combineSearch" value="request.viewCombineSearch"/>
         </include>
-
-        <if test="request.board">
-            order by o.pos desc
-        </if>
-        <if test="!request.board">
-            <include refid="sort">
-                <property name="sort" value="request.sort"/>
-            </include>
-        </if>
-    </select>
+    </sql>
 
     <select id="chart" resultType="cn.cordys.common.dto.chart.ChartResult">
         select
