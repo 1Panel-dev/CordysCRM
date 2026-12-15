@@ -188,12 +188,11 @@
   import useFormDetailTabs from '@/hooks/useFormDetailTabs';
   import useFormDetailTabTable from '@/hooks/useFormDetailTabTable';
   import useModal from '@/hooks/useModal';
-  import useOpenNewPage from '@/hooks/useOpenNewPage';
   import { useRelatedDetailRefresh } from '@/hooks/useRelatedDataRefresh';
   import useUpdateReviewChange from '@/hooks/useUpdateReviewChange';
   import { hasAnyPermission } from '@/utils/permission';
 
-  import { FullPageEnum } from '@/enums/routeEnum';
+  import useOrderDownload from './useOrderDownload';
 
   const props = defineProps<{
     sourceId: string;
@@ -221,7 +220,7 @@
   const detailInfo = ref();
   const formConfig = ref<FormConfig>();
   const detailTabConfig = ref<FormConfig>();
-  const { openNewPage } = useOpenNewPage();
+  const handleDownload = useOrderDownload();
 
   const stageConfig = ref<OpportunityStageConfig>();
   async function initStageConfig() {
@@ -421,10 +420,6 @@
   const formCreateDrawerVisible = ref(false);
   function handleEdit() {
     formCreateDrawerVisible.value = true;
-  }
-
-  function handleDownload(id: string) {
-    openNewPage(FullPageEnum.FULL_PAGE_EXPORT_ORDER, { id });
   }
 
   function handleRevoke() {

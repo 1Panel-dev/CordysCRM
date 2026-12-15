@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-[var(--text-n9)]">
+  <div v-if="canDownload" class="bg-[var(--text-n9)]">
     <div class="detail-container">
       <div id="detail">
         <CrmFormDescription
@@ -36,34 +36,36 @@
 
   import { downloadOrder } from '@/api/modules';
 
-  const { t } = useI18n();
+  import { checkOrderDownload } from './useOrderDownload';
 
-  const loading = ref(true);
+  const { t } = useI18n();
 
   const Message = useMessage();
   const route = useRoute();
-  const sourceId = ref(route.query.id as string);
+  const sourceId = typeof route.query.id === 'string' ? route.query.id : '';
+  const canDownload = ref(false);
   const refreshId = ref(0);
-  const title = ref('');
-  const detailInfo = ref<Record<string, any>>();
 
-  const formLoading = ref(true);
-  async function handleInit(type?: CollaborationType, name?: string, detail?: Record<string, any>) {
-    title.value = name || '';
-    detailInfo.value = detail;
-    formLoading.value = false;
+  // 直接打开或刷新下载页时，也必须先校验订单下载权限。
+  onBeforeMount(async () => {
+    if (sourceId) canDownload.value = await checkOrderDownload(sourceId);
+  });
+
+  async function handleInit(_type?: CollaborationType, _name?: string, detail?: Record<string, any>) {
+    if (detail?.id !== sourceId) return;
     await nextTick();
     await sleep(300);
-    exportPDF(detailInfo.value?.name ?? t('module.order'), 'detail', async () => {
-      loading.value = false;
-      try {
-        await downloadOrder(sourceId.value);
-        Message.success(t('opportunity.quotation.exportPdfSuccess'));
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.log(error);
-      }
-    });
+    try {
+      await exportPDF(
+        detail.name ?? t('module.order'),
+        'detail',
+        () => Message.success(t('opportunity.quotation.exportPdfSuccess')),
+        () => downloadOrder(sourceId)
+      );
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.log(error);
+    }
   }
 </script>
 

@@ -125,8 +125,8 @@ export default function useOrderApi(CDR: CordysAxios) {
     });
   }
 
-  function downloadOrder(id: string) {
-    return CDR.get({ url: `${DownloadOrderUrl}/${id}` });
+  function downloadOrder(id: string, params?: { checkOnly: boolean }) {
+    return CDR.get<void>({ url: `${DownloadOrderUrl}/${id}`, params });
   }
 
   function exportOrderAll(data: TableExportParams) {

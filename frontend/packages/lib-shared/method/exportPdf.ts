@@ -132,10 +132,17 @@ function handlePageBreak(containerId: string, pageHeight: number) {
  * 导出PDF
  * @param name 文件名
  * @param contentId 内容DOM id
+ * @param doneCallback 保存后的回调
+ * @param beforeSave 文件生成后、保存前执行，校验失败时终止下载
  * @description 通过html2canvas生成图片，再通过jsPDF生成pdf
  * （使用html2canvas截图时，因为插件有截图极限，超出极限部分会出现截图失败，所以这里设置了MAX_CANVAS_HEIGHT截图高度，然后根据这个截图高度分页截图，然后根据每个截图裁剪每页 pdf 的图片并添加到 pdf 内）
  */
-export default async function exportPDF(name: string, contentId: string, doneCallback?: () => void) {
+export default async function exportPDF(
+  name: string,
+  contentId: string,
+  doneCallback?: () => void,
+  beforeSave?: () => Promise<void>
+) {
   const element = document.getElementById(contentId);
   if (element) {
     await replaceSvgWithBase64(element);
@@ -210,6 +217,7 @@ export default async function exportPDF(name: string, contentId: string, doneCal
       }
       _canvas.remove();
     });
+    if (beforeSave) await beforeSave();
     pdf.save(`${name}.pdf`);
     nextTick(() => {
       doneCallback?.();
