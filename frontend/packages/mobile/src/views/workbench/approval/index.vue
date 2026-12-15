@@ -48,6 +48,7 @@
           :form-key="approvalFormKey"
           :title="tab.title"
           :approval-task-id="route.query.taskId?.toString()"
+          :approval-instance-id="route.query.approvalInstanceId?.toString()"
           :comment-mention-id="route.query.commentMentionId?.toString()"
         />
       </van-tab>
@@ -113,7 +114,7 @@
     }
   });
 
-  const { sourceName, descriptions, detail, initFormConfig, initFormDescription } = useFormCreateApi({
+  const { sourceName, descriptions, detail, formConfig, initFormConfig, initFormDescription } = useFormCreateApi({
     formKey: routeFormKey.value,
     sourceId,
     needInitDetail: true,
@@ -125,9 +126,16 @@
   });
 
   const detailTabFormConfig = ref<FormConfig>();
-  const changeRecordTab = computed(() =>
-    detailTabFormConfig.value?.detailTabs?.find((tab) => tab.internalKey === 'CHANGE_LOG' && tab.enable)
-  );
+  const changeRecordTab = computed(() => {
+    // 自定义表单使用动态表单 ID，详情读取成功后复用已加载的标签配置。
+    const config =
+      routeFormKey.value === FormDesignKeyEnum.CUSTOM_FORM &&
+      route.query.approvalInstanceId &&
+      detail.value.id === sourceId.value
+        ? formConfig.value
+        : detailTabFormConfig.value;
+    return config?.detailTabs?.find((tab) => tab.internalKey === 'CHANGE_LOG' && tab.enable);
+  });
   const tabList = computed(() => [
     {
       name: 'detail',

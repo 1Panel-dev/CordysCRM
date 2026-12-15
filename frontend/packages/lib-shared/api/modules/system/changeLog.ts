@@ -8,6 +8,7 @@ export default function useChangeLogApi(CDR: CordysAxios) {
     const { sourceId } = data;
     const query = new URLSearchParams();
     if (data.approvalTaskId) query.set('approvalTaskId', data.approvalTaskId);
+    if (data.approvalInstanceId) query.set('approvalInstanceId', data.approvalInstanceId);
     if (data.commentMentionId) query.set('commentMentionId', data.commentMentionId);
     return CDR.post<OperationLogDetail[]>({
       url: `${ChangeLogListUrl}/${formKey}/${sourceId}/list${query.size ? `?${query.toString()}` : ''}`,
