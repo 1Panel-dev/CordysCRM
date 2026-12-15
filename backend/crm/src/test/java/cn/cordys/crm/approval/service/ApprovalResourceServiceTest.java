@@ -27,6 +27,8 @@ import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.service.CustomerResourceAccessContextProvider;
 import cn.cordys.crm.form.domain.CustomFormData;
 import cn.cordys.crm.form.service.CustomFormDataService;
+import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
+import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
@@ -68,6 +70,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -134,6 +137,36 @@ class ApprovalResourceServiceTest {
         ReflectionTestUtils.setField(service, "customFormDataService", customFormDataService);
         ReflectionTestUtils.setField(service, "customFormDataMapper", customFormDataMapper);
         ReflectionTestUtils.setField(service, "approvalResourceQueryService", resourceQueryService);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "true, 1", "false, 0", ", 0" })
+    void batchEditMarksUnapprovedResourcePendingOnlyWhenEnabled(Boolean updateExecute, int expectedUpdates) {
+        ApprovalFlow flow = new ApprovalFlow();
+        flow.setUpdateExecute(updateExecute);
+        when(flowService.getEnabledFlow("form", "org")).thenReturn(flow);
+        ModuleFormCacheService forms = mock(ModuleFormCacheService.class);
+        ReflectionTestUtils.setField(service, "moduleFormCacheService", forms);
+        ModuleFormConfigDTO config = new ModuleFormConfigDTO();
+        config.setFields(List.of());
+        when(forms.getConfig("form", "org")).thenReturn(config);
+
+        service.batchEditTriggerApprovalForCustomForm(List.of("record"), "field", "form", "org", "user",
+                "名称", "新名称");
+
+        verify(extInstanceMapper, times(expectedUpdates))
+                .updateApprovalStatus("custom_form_data", "record", ApprovalStatus.PENDING.name());
+    }
+
+    @Test
+    void batchEditSkipsApprovalWhenFlowLookupFails() {
+        when(flowService.getEnabledFlow("form", "org")).thenThrow(new IllegalStateException("查询审批流失败"));
+
+        service.batchEditTriggerApprovalForCustomForm(List.of("record"), "field", "form", "org", "user",
+                "名称", "新名称");
+
+        verify(flowService).getEnabledFlow("form", "org");
+        verifyNoInteractions(extInstanceMapper);
     }
 
     @Test

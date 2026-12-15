@@ -21,6 +21,8 @@ import cn.cordys.security.SessionUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -67,14 +69,15 @@ class RichTextImageServiceTest {
         TransactionSynchronizationManager.clear();
     }
 
-    @Test
-    void uploadUsesOrganizationFormIdAndAppliesRecordUpdatePermission() throws IOException {
+    @ParameterizedTest
+    @ValueSource(ints = { 1, 0 })
+    void uploadChecksRecordPermissionAndRequiresActiveLease(int updatedRows) throws IOException {
         ModuleForm form = prepareUploadForm("contract", "org");
         ResourcePermissionService permissions = mock(ResourcePermissionService.class);
         ReflectionTestUtils.setField(service, "resourcePermissionService", permissions);
         ReflectionTestUtils.setField(service, "files", mock(FileCommonService.class));
         when(extRichTextImageMapper.finishUpload(eq("1"), anyLong(), anyLong(), eq(RichTextImageStatus.TEMP),
-                eq(RichTextImageStatus.UPLOADING))).thenReturn(1);
+                eq(RichTextImageStatus.UPLOADING))).thenReturn(updatedRows);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", bytes);
         MockMultipartFile file = new MockMultipartFile("file", "test.png", "image/png", bytes.toByteArray());
@@ -85,7 +88,12 @@ class RichTextImageServiceTest {
             session.when(SessionUtils::getUserId).thenReturn("user");
             ids.when(IDGenerator::nextStr).thenReturn("1");
 
-            assertThat(service.upload(file, "CONTRACT", "field", "record").imageId()).isEqualTo("1");
+            if (updatedRows == 1) {
+                assertThat(service.upload(file, "CONTRACT", "field", "record").imageId()).isEqualTo("1");
+            } else {
+                assertThatThrownBy(() -> service.upload(file, "CONTRACT", "field", "record"))
+                        .isInstanceOf(GenericException.class).hasMessage("Rich text image upload expired");
+            }
         }
 
         verify(permissions).checkResourcePermission("CONTRACT:UPDATE", "record", "contract", "user", "org");

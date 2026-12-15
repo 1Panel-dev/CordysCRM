@@ -12,6 +12,8 @@ import cn.cordys.crm.system.dto.field.base.SubField;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.mybatis.BaseMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -23,14 +25,16 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class FormulaDecimalRecalculateServiceTest {
 
     @SuppressWarnings("unchecked")
-    @Test
-    void zeroContractAmountIsRestoredFromLegacyProductAmount() {
+    @ParameterizedTest
+    @CsvSource({ "0, true", "30000.130, false" })
+    void legacyProductAmountUpdatesContractOnlyWhenValueDiffers(BigDecimal currentAmount, boolean shouldUpdate) {
         FormulaDecimalRecalculateService service = new FormulaDecimalRecalculateService();
         ModuleFormCacheService moduleFormCacheService = mock(ModuleFormCacheService.class);
         ModuleFormService moduleFormService = mock(ModuleFormService.class);
@@ -46,7 +50,7 @@ class FormulaDecimalRecalculateServiceTest {
 
         Contract contract = new Contract();
         contract.setId("contract-1");
-        contract.setAmount(BigDecimal.ZERO);
+        contract.setAmount(currentAmount);
         contract.setOrganizationId("org-1");
 
         ContractField legacyProductAmount = new ContractField();
@@ -84,10 +88,14 @@ class FormulaDecimalRecalculateServiceTest {
         FormulaDecimalRecalculateService.RecalculateResult result = service.recalculateContract("org-1");
 
         assertEquals(1, result.getOriginalFields());
-        assertEquals(1, result.getBusinessAmounts());
-        ArgumentCaptor<Contract> updateCaptor = ArgumentCaptor.forClass(Contract.class);
-        verify(contractMapper).update(updateCaptor.capture());
-        assertEquals(0, new BigDecimal("30000.13").compareTo(updateCaptor.getValue().getAmount()));
+        assertEquals(shouldUpdate ? 1 : 0, result.getBusinessAmounts());
+        if (shouldUpdate) {
+            ArgumentCaptor<Contract> updateCaptor = ArgumentCaptor.forClass(Contract.class);
+            verify(contractMapper).update(updateCaptor.capture());
+            assertEquals(0, new BigDecimal("30000.13").compareTo(updateCaptor.getValue().getAmount()));
+        } else {
+            verify(contractMapper, never()).update(any(Contract.class));
+        }
 
         verify(contractSnapshotMapper).update(snapshot);
         ContractGetResponse updatedSnapshot = JSON.parseObject(snapshot.getContractValue(), ContractGetResponse.class);

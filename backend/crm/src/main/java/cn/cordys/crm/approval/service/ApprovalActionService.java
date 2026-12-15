@@ -218,7 +218,7 @@ public class ApprovalActionService {
         if (!ApprovalStatus.APPROVING.name().equals(instance.getApprovalStatus())
                 || !ApprovalStatus.APPROVED.name().equals(currentTask.getStatus())
                 || ApprovalTaskType.CC.name().equals(currentTask.getType())
-                || !isLatestTaskRound(currentTask)) {
+                || isTaskRoundInvalid(currentTask)) {
             throw new GenericException(Translator.get("no.revoke.approval"));
         }
         // 审批流是否允许撤回
@@ -618,16 +618,16 @@ public class ApprovalActionService {
         ApprovalTask task = getTaskById(taskId);
         if (!ApprovalStatus.APPROVING.name().equals(instance.getApprovalStatus())
                 || !Strings.CS.equals(task.getNodeId(), instance.getCurrentNodeId())
-                || !isLatestTaskRound(task)) {
+                || isTaskRoundInvalid(task)) {
             throw new GenericException(Translator.get("approval.task.already.processed"));
         }
         return instance;
     }
 
-    private boolean isLatestTaskRound(ApprovalTask task) {
-        return task.getNodeRound() != null && task.getNodeRound() >= 0
-                && Objects.equals(task.getNodeRound(),
-                        extApprovalInstanceMapper.getNodeRound(task.getInstanceId(), task.getNodeId()));
+    private boolean isTaskRoundInvalid(ApprovalTask task) {
+        Integer round = task.getNodeRound();
+        return round == null || round < 0
+                || !round.equals(extApprovalInstanceMapper.getNodeRound(task.getInstanceId(), task.getNodeId()));
     }
 
     private void checkActionTask(ApprovalActionRequest request, ApprovalTask task, String userId) {

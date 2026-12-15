@@ -39,7 +39,7 @@ public class CustomerAssociationPermissionService {
         if (StringUtils.isBlank(orgId) || customer == null || !orgId.equals(customer.getOrganizationId())) {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
-        if (!canUpdate(customer, orgId)) {
+        if (lacksUpdatePermission(customer, orgId)) {
             throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
         }
     }
@@ -68,13 +68,13 @@ public class CustomerAssociationPermissionService {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
         // 关系可从任一端客户维护，但两端必须属于当前组织。
-        if (!canUpdate(source, orgId) && !canUpdate(target, orgId)) {
+        if (lacksUpdatePermission(source, orgId) && lacksUpdatePermission(target, orgId)) {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
     }
 
-    private boolean canUpdate(Customer customer, String orgId) {
-        return StringUtils.isNotBlank(customer.getOwner()) && dataScopeService.hasDataPermission(
+    private boolean lacksUpdatePermission(Customer customer, String orgId) {
+        return StringUtils.isBlank(customer.getOwner()) || !dataScopeService.hasDataPermission(
                 SessionUtils.getUserId(), orgId, customer.getOwner(), PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE);
     }
 }

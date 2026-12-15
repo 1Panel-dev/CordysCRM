@@ -943,8 +943,7 @@ public class ApprovalResourceService {
             return;
         }
 
-        // 检查是否命中审批流
-        if (!checkHitApprovalFlowEditTrigger(formKey.getKey(), organizationId)) {
+        if (shouldSkipEditApproval(formKey.getKey(), organizationId)) {
             return;
         }
 
@@ -977,8 +976,7 @@ public class ApprovalResourceService {
             return;
         }
 
-        // 检查是否命中审批流
-        if (!checkHitApprovalFlowEditTrigger(formKey.getKey(), organizationId)) {
+        if (shouldSkipEditApproval(formKey.getKey(), organizationId)) {
             return;
         }
 
@@ -1126,23 +1124,19 @@ public class ApprovalResourceService {
     }
 
     /**
-     * 检查是否命中审批流触发时机
+     * 仅在审批流明确开启编辑触发时发起审批。查询失败时记录错误并跳过审批。
      *
      * @param formType       表单类型（标准枚举 key 或自定义表单 customFormId）
      * @param organizationId 组织ID
-     * @return 是否命中审批流
+     * @return 是否跳过编辑审批
      */
-    private boolean checkHitApprovalFlowEditTrigger(String formType, String organizationId) {
+    private boolean shouldSkipEditApproval(String formType, String organizationId) {
         try {
-            // 查询当前组织表单审批流配置
             ApprovalFlow flow = approvalFlowService.getEnabledFlow(formType, organizationId);
-            if (flow == null) {
-                return false;
-            }
-            return flow.getUpdateExecute();
+            return flow == null || !Boolean.TRUE.equals(flow.getUpdateExecute());
         } catch (Exception e) {
             log.error("检查是否命中审批流失败, formType:{}, error:{}", formType, e.getMessage(), e);
-            return false;
+            return true;
         }
     }
 
@@ -1166,8 +1160,7 @@ public class ApprovalResourceService {
             return;
         }
 
-        // 检查是否命中审批流
-        if (!checkHitApprovalFlowEditTrigger(formType, organizationId)) {
+        if (shouldSkipEditApproval(formType, organizationId)) {
             return;
         }
 
