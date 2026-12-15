@@ -1374,7 +1374,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
                 JsonNode node = mapper.readTree(text);
                 if (node.isArray()) {
                     for (JsonNode item : node) {
-                        result.add(item.asText());
+                        result.add(item.asString());
                     }
                     return result;
                 }

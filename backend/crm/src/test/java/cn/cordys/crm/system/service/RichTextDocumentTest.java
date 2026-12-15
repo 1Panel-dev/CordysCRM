@@ -55,8 +55,8 @@ class RichTextDocumentTest {
     void blankValueProducesAnEmptyDocumentForInPlaceUpdates() {
         var document = RichTextDocument.parse(" ").document();
 
-        assertThat(document.path("type").asText()).isEqualTo("doc");
-        assertThat(document.path("content").get(0).path("type").asText()).isEqualTo("paragraph");
+        assertThat(document.path("type").asString()).isEqualTo("doc");
+        assertThat(document.path("content").get(0).path("type").asString()).isEqualTo("paragraph");
         assertThat(RichTextDocument.parse(null).json()).isNull();
     }
 

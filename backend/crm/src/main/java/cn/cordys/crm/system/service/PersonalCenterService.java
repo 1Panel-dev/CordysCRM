@@ -41,12 +41,12 @@ import org.apache.commons.lang3.Strings;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import java.util.concurrent.TimeUnit;
 
 import static cn.cordys.security.SessionUtils.kickOutUser;
 
@@ -115,7 +115,7 @@ public class PersonalCenterService {
      * 存储验证码到 Redis，设置有效期 10 分钟
      */
     private void saveCode(String email, String code) {
-        stringRedisTemplate.opsForValue().set(PREFIX + email, code, 10, TimeUnit.MINUTES);
+        stringRedisTemplate.opsForValue().set(PREFIX + email, code, Duration.ofMinutes(10));
     }
 
     /**
