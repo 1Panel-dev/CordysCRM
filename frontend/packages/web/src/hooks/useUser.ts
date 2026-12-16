@@ -14,19 +14,14 @@ export default function useUser() {
     try {
       const userStore = useUserStore();
       const currentRoute = router.currentRoute.value;
-      await userStore.logout();
-      const { message } = useDiscreteApi();
+      const destination = {
+        name: logoutTo || 'login',
+        query: noRedirect ? {} : { ...currentRoute.query, redirect: currentRoute.name as string },
+      };
+      await userStore.logout(false, silence ? undefined : destination);
       if (!silence) {
+        const { message } = useDiscreteApi();
         message.success(t('message.logoutSuccess'));
-        await router.push({
-          name: logoutTo && typeof logoutTo === 'string' ? logoutTo : 'login',
-          query: noRedirect
-            ? {}
-            : {
-                ...currentRoute.query,
-                redirect: currentRoute.name as string,
-              },
-        });
       }
     } catch (error) {
       // eslint-disable-next-line no-console
