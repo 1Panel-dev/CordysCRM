@@ -150,6 +150,10 @@ public class WeComNoticeSender extends AbstractNoticeSender {
             return null;
         }
         String formType = StringUtils.defaultIfBlank(messageDetailDTO.getFormType(), messageDetailDTO.getTaskType());
+        if (Strings.CI.equals(formType, "APPROVAL")) {
+            Object resourceTypeObj = paramMap.get("resourceType");
+            formType = resourceTypeObj == null ? null : resourceTypeObj.toString();
+        }
         DetailRoute route = StringUtils.isBlank(formType) ? null : DETAIL_ROUTES.get(formType.toUpperCase());
         if (route == null) {
             return null;
