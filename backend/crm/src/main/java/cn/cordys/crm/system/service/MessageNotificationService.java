@@ -6,17 +6,14 @@ import cn.cordys.aspectj.constants.LogType;
 import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.aspectj.dto.LogDTO;
-import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.InternalUser;
 import cn.cordys.common.dto.condition.FilterCondition;
-import cn.cordys.common.dto.stage.StageSortRequest;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
-import cn.cordys.crm.contract.domain.Contract;
 import cn.cordys.crm.form.domain.CustomForm;
 import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.constants.ScopeKey;
@@ -29,15 +26,7 @@ import cn.cordys.crm.system.domain.MessageTaskConfig;
 import cn.cordys.crm.system.domain.ModuleField;
 import cn.cordys.crm.system.dto.MessageTaskConfigWithNameDTO;
 import cn.cordys.crm.system.dto.ScopeNameDTO;
-import cn.cordys.crm.system.dto.message.MessageAddRequest;
-import cn.cordys.crm.system.dto.message.MessageBatchRequest;
-import cn.cordys.crm.system.dto.message.MessageRequest;
-import cn.cordys.crm.system.dto.message.MessageSortRequest;
-import cn.cordys.crm.system.dto.message.MessageTaskCountDTO;
-import cn.cordys.crm.system.dto.message.MessageTaskResponse;
-import cn.cordys.crm.system.dto.message.MessageUpdateRequest;
-import cn.cordys.crm.system.dto.message.ScheduleTypeConfig;
-import cn.cordys.crm.system.dto.message.TriggerTypeConfigDTO;
+import cn.cordys.crm.system.dto.message.*;
 import cn.cordys.crm.system.mapper.ExtMessageTaskMapper;
 import cn.cordys.crm.system.utils.MessageReceiverUtils;
 import cn.cordys.crm.system.utils.MessageTemplateUtils;
@@ -51,14 +40,7 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -229,6 +211,7 @@ public class MessageNotificationService {
         String taskId = IDGenerator.nextStr();
         String event = StringUtils.defaultIfBlank(
                 resolveActionEvent(request.getTriggerType(), request.getConfig()), "CUSTOM_EVENT_" + taskId);
+        Long nextPos = getNextPos(orgId, request.getFormType());
         MessageTask task = new MessageTask();
         task.setId(taskId);
         task.setEvent(event);
@@ -247,6 +230,7 @@ public class MessageNotificationService {
         task.setUpdateTime(System.currentTimeMillis());
         task.setType(request.getType());
         task.setEnable(true);
+        task.setPos(nextPos);
         task.setScopeId(JSON.toJSONString(request.getScopeId()));
         task.setReceiveMethod(request.getReceiveMethod());
         task.setFormType(request.getFormType());
@@ -268,6 +252,11 @@ public class MessageNotificationService {
                 .resourceId(task.getId())
                 .build());
 
+    }
+
+    private Long getNextPos(String orgId, String formType) {
+        Long pos = extMessageTaskMapper.selectNextPos(orgId, formType);
+        return pos == null ? 1 : pos + 1;
     }
 
     /**
@@ -1115,43 +1104,43 @@ public class MessageNotificationService {
             if (eventMaps.containsKey(customForm.getId())) {
                 continue;
             }
-            initCustomFormMessage(customForm, InternalUser.ADMIN.getValue(), "100001");
+            initCustomFormMessage(customForm, InternalUser.ADMIN.getValue(), "100001", true);
         }
     }
 
     /**
      * 自定义表单默认消息通知初始化：新建/编辑/删除/审批
      */
-    public void initCustomFormMessage(CustomForm customForm, String userId, String orgId) {
+    public void initCustomFormMessage(CustomForm customForm, String userId, String orgId, Boolean isInit) {
         String receiveMethod = JSON.toJSONString(List.of(ReceiveMethodEnum.SYSTEM.name(),
                 ReceiveMethodEnum.WECOM.name(), ReceiveMethodEnum.DINGTALK.name(), ReceiveMethodEnum.LARK.name()));
         // 动作配置值与运行时发送的 action 保持一致(均为 event: create_<formId> 等), 否则 matchTrigger 精确比较无法命中
         //新建
         buildCustomFormMessage(List.of(TemplateEnum.CUSTOM_ADD_TEXT.name()), customForm,
                 "create", List.of("OWNER"), receiveMethod, orgId, userId,
-                TriggerTypeEnum.ACTION.name(), buildActionConfigValue("create_" + customForm.getId()));
+                TriggerTypeEnum.ACTION.name(), buildActionConfigValue("create_" + customForm.getId()), isInit ? "" : "1");
         //编辑
         buildCustomFormMessage(List.of(TemplateEnum.CUSTOM_UPDATE_TEXT.name()), customForm,
                 "update", List.of("OWNER"), receiveMethod, orgId, userId,
-                TriggerTypeEnum.ACTION.name(), buildActionConfigValue("update_" + customForm.getId()));
+                TriggerTypeEnum.ACTION.name(), buildActionConfigValue("update_" + customForm.getId()), isInit ? "" : "2");
         //删除
         buildCustomFormMessage(List.of(TemplateEnum.CUSTOM_DELETED_TEXT.name()), customForm,
                 "delete", List.of("OLD_OWNER"), receiveMethod, orgId, userId,
-                TriggerTypeEnum.ACTION.name(), buildActionConfigValue("delete_" + customForm.getId()));
+                TriggerTypeEnum.ACTION.name(), buildActionConfigValue("delete_" + customForm.getId()), isInit ? "" : "3");
         //审批
         buildCustomFormMessage(List.of(TemplateEnum.CUSTOM_APPROVAL_TEXT.name()), customForm,
                 "approve", List.of("SUBMITTER", "OWNER"), receiveMethod, orgId, userId,
                 TriggerTypeEnum.FIELD.name(),
                 buildFieldConfigValue(buildCondition("approvalStatus", List.of("APPROVED", "UNAPPROVED"), true, "IN",
-                        "SELECT_MULTIPLE")));
+                        "SELECT_MULTIPLE")), isInit ? "" : "4");
     }
 
     /**
      * 自定义表单 初始化 消息
      */
     public void buildCustomFormMessage(List<String> templates, CustomForm customForm, String event,
-            List<String> owners,
-            String receiveMethod, String organizationId, String userId, String triggerType, String value) {
+                                       List<String> owners,
+                                       String receiveMethod, String organizationId, String userId, String triggerType, String value, String pos) {
         String taskId = IDGenerator.nextStr();
         MessageTask messageTask = new MessageTask();
         messageTask.setId(taskId);
@@ -1170,6 +1159,9 @@ public class MessageNotificationService {
         messageTask.setUpdateTime(System.currentTimeMillis());
         messageTask.setTemplate(JSON.toJSONString(templates));
         messageTask.setFormType(customForm.getId());
+        if (StringUtils.isNotBlank(pos)) {
+            messageTask.setPos(Long.valueOf(pos));
+        }
         messageTaskMapper.insert(messageTask);
 
         MessageTaskConfig messageTaskConfig = new MessageTaskConfig();
@@ -1195,8 +1187,8 @@ public class MessageNotificationService {
      * @param value         通知配置值
      */
     private void addTaskAndConfig(List<String> templates, Map<String, String> eventNameMap, String event,
-            List<String> owners, String taskType,
-            String receiveMethod, String triggerType, String value, String formType) {
+                                  List<String> owners, String taskType,
+                                  String receiveMethod, String triggerType, String value, String formType) {
         String taskId = IDGenerator.nextStr();
         MessageTask messageTask = new MessageTask();
         messageTask.setId(taskId);
@@ -1239,8 +1231,8 @@ public class MessageNotificationService {
      * @param value         通知配置值
      */
     private void updateTaskAndAddConfig(List<String> templates, Map<String, String> eventNameMap,
-            MessageTask messageTask, List<String> owners,
-            String receiveMethod, String triggerType, String value, String formType) {
+                                        MessageTask messageTask, List<String> owners,
+                                        String receiveMethod, String triggerType, String value, String formType) {
         messageTask.setName(eventNameMap.get(messageTask.getEvent()));
         messageTask.setEnable(true);
         messageTask.setType("SYSTEM");
@@ -1273,9 +1265,9 @@ public class MessageNotificationService {
      * @param value         通知配置值
      */
     private void updateTaskAndUpdateConfig(List<String> templates, MessageTaskConfig config,
-            Map<String, String> eventNameMap,
-            MessageTask messageTask, List<String> owners, String receiveMethod, String triggerType, String value,
-            String formType) {
+                                           Map<String, String> eventNameMap,
+                                           MessageTask messageTask, List<String> owners, String receiveMethod, String triggerType, String value,
+                                           String formType) {
         messageTask.setName(eventNameMap.get(messageTask.getEvent()));
         messageTask.setEnable(true);
         messageTask.setType("SYSTEM");
@@ -1324,7 +1316,7 @@ public class MessageNotificationService {
      * 构建字段条件
      */
     private List<FilterCondition> buildCondition(String name, Object value, boolean multipleValue, String operator,
-            String type) {
+                                                 String type) {
         List<FilterCondition> filterConditions = new ArrayList<>();
         FilterCondition filterCondition = new FilterCondition();
         filterCondition.setName(name);

@@ -329,7 +329,7 @@ public class CustomFormService {
 
         // 初始化消息通知: 新建/编辑/删除/审批(直接 new Service 的历史单测不会注入该依赖, 保留空值分支)
         if (messageNotificationService != null) {
-            messageNotificationService.initCustomFormMessage(form, userId, orgId);
+            messageNotificationService.initCustomFormMessage(form, userId, orgId, false);
         }
 
         return form;
