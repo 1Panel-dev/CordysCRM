@@ -21,7 +21,9 @@
         ref="richText"
         :value="editorValue"
         :upload-params="uploadParams"
-        :readonly="readonly || fieldConfig.editable === false || !!fieldConfig.resourceFieldId"
+        :disabled="
+          readonly || fieldConfig.editable === false || fieldConfig.readable === false || !!fieldConfig.resourceFieldId
+        "
         :label="fieldConfig.name"
         :placeholder="fieldConfig.placeholder"
         @change="onChange"

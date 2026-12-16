@@ -31,11 +31,11 @@
     needInitDetail?: boolean; // 判断是否编辑情况
   }>();
   const emit = defineEmits<{
-    (e: 'change', value: number): void;
+    (e: 'change', value: (string | number)[]): void;
   }>();
 
-  const value = defineModel<any>('value', {
-    default: null,
+  const value = defineModel<(string | number)[]>('value', {
+    default: () => [],
   });
 
   watch(

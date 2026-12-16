@@ -470,7 +470,10 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
     }
   }
 
-  function initFieldValue(field: FormCreateField, value: string | number | (string | number)[]) {
+  function initFieldValue(field: FormCreateField, value: string | number | (string | number)[] | null | undefined) {
+    if (field.type === FieldTypeEnum.CHECKBOX) {
+      return Array.isArray(value) ? value : [];
+    }
     if (
       [FieldTypeEnum.DATA_SOURCE, FieldTypeEnum.DATA_SOURCE_MULTIPLE].includes(field.type) &&
       typeof value === 'string'
