@@ -19,6 +19,7 @@ import useLicenseStore from '@/store/modules/setting/license';
 import { getFirstRouteNameByPermission, hasAnyPermission } from '@/utils/permission';
 
 import type { NotificationOptions, NotificationReactive } from 'naive-ui';
+import type { RouteLocationRaw } from 'vue-router';
 
 const { notification } = useDiscreteApi();
 
@@ -103,7 +104,7 @@ const useUserStore = defineStore('user', {
       }
     },
     // 登出回调
-    logoutCallBack() {
+    logoutCallBack(destination: RouteLocationRaw = { name: 'login' }) {
       const appStore = useAppStore();
       const licenseStore = useLicenseStore();
       if (!licenseStore.hasLicense()) {
@@ -119,10 +120,10 @@ const useUserStore = defineStore('user', {
 
       removeRouteListener();
       appStore.hideLoading();
-      return router.push({ name: 'login' });
+      return router.push(destination);
     },
     // 登出
-    async logout(silence = false) {
+    async logout(silence = false, destination?: RouteLocationRaw) {
       try {
         const { t } = useI18n();
         if (!silence) {
@@ -132,7 +133,7 @@ const useUserStore = defineStore('user', {
         await signout();
       } finally {
         // 离开业务页后才完成登出，避免后续整页刷新重新加载旧路由。
-        await this.logoutCallBack();
+        await this.logoutCallBack(destination);
       }
     },
     // 获取登录认证方式

@@ -1,12 +1,8 @@
 <template>
-  <div
-    v-if="preheat && !props.isPreview"
-    class="login-form"
-    :style="props.isPreview ? 'height: inherit' : 'height: 100vh'"
-  >
+  <div v-if="preheat && !props.isPreview" class="login-form min-h-screen">
     <n-spin :loading="preheat" :description="t('login.form.loading')"> </n-spin>
   </div>
-  <div v-else class="login-form" :style="props.isPreview ? 'height: inherit' : 'height: 100vh'">
+  <div v-else class="login-form" :class="props.isPreview ? 'h-[inherit]' : 'min-h-screen py-6'">
     <div class="title">
       <div class="flex justify-center">
         <img :src="innerLogo" class="h-[52px] w-[240px]" />
@@ -352,8 +348,6 @@
   /* stylelint-disable color-function-notation */
   .login-form {
     @apply flex flex-1 flex-col items-center justify-center;
-
-    transform: translateY(-10%);
     .title-welcome {
       @apply flex items-center justify-center;
 
