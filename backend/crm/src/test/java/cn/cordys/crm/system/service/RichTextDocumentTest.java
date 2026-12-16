@@ -101,4 +101,39 @@ class RichTextDocumentTest {
         assertThat(content.json()).contains("CRM", "bold", "https://example.com")
                 .doesNotContain("onclick", "javascript:");
     }
+
+    @Test
+    void extractsPlainTextFromVersionedDocumentAndKeepsLinkText() {
+        Object document = JSON.parseObject("""
+                {"version":1,"doc":{"type":"doc","content":[
+                  {"type":"heading","attrs":{"level":1},"content":[{"type":"text","text":"标题"}]},
+                  {"type":"paragraph","content":[
+                    {"type":"text","text":"第一段"},
+                    {"type":"hardBreak"},
+                    {"type":"text","text":"链接文字","marks":[{"type":"link","attrs":{"href":"https://example.com"}}]},
+                    {"type":"image","attrs":{"src":"/rich-text/image/preview/1","alt":"截图"}}
+                  ]},
+                  {"type":"paragraph","content":[
+                    {"type":"image","attrs":{"src":"/rich-text/image/preview/2"}},
+                    {"type":"image","attrs":{"src":"/rich-text/image/preview/3","title":"附件"}}
+                  ]},
+                  {"type":"paragraph","content":[{"type":"text","text":"第二段"}]}
+                ]}}
+                """);
+
+        assertThat(RichTextDocument.toPlainText(document))
+                .isEqualTo("标题\n第一段\n链接文字截图\n/rich-text/image/preview/2附件\n第二段");
+        assertThat(RichTextDocument.toPlainText(JSON.toJSONString(document)))
+                .isEqualTo("标题\n第一段\n链接文字截图\n/rich-text/image/preview/2附件\n第二段");
+    }
+
+    @Test
+    void extractsPlainTextFromLegacyAndImageOnlyValues() {
+        assertThat(RichTextDocument.toPlainText("""
+                {"type":"doc","content":[{"type":"image","attrs":{"src":"/rich-text/image/preview/1"}}]}
+                """)).isEqualTo("/rich-text/image/preview/1");
+        assertThat(RichTextDocument.toPlainText("历史纯文本")).isEqualTo("历史纯文本");
+        assertThat(RichTextDocument.toPlainText(" ")).isEmpty();
+        assertThat(RichTextDocument.toPlainText(null)).isNull();
+    }
 }

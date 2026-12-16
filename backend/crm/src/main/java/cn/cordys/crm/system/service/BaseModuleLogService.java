@@ -177,30 +177,19 @@ public abstract class BaseModuleLogService {
         List<BaseModuleFieldValue> optionSubFieldValues = new ArrayList<>();
         List<JsonDifferenceDTO> returnDifferences = new ArrayList<>();
         differences.forEach(differ -> {
-            boolean addDiffer = differ.getOldValue() != null && (differ.getOldValue() instanceof String oldText
-                    ? !StringUtils.isBlank(oldText) && !Strings.CI.equals(oldText, "null")
-                    : !((List<?>) differ.getOldValue()).isEmpty());
-            if (differ.getNewValue() != null && (differ.getNewValue() instanceof String newText
-                    ? !StringUtils.isBlank(newText) && !Strings.CI.equals(newText, "null")
-                    : !((List<?>) differ.getNewValue()).isEmpty())) {
-                addDiffer = true;
-            }
+            boolean addDiffer = hasLogValue(differ.getOldValue()) || hasLogValue(differ.getNewValue());
             if (addDiffer) {
                 returnDifferences.add(differ);
             }
             BaseField moduleField = moduleFieldMap.get(differ.getColumn());
             if (moduleField != null && moduleField.hasSingleOptions()) {
-                if (differ.getOldValue() != null && (differ.getOldValue() instanceof String oldText
-                        ? !StringUtils.isBlank(oldText) && !Strings.CI.equals(oldText, "null")
-                        : !((List<?>) differ.getOldValue()).isEmpty())) {
+                if (hasLogValue(differ.getOldValue())) {
                     BaseModuleFieldValue fieldValue = new BaseModuleFieldValue();
                     fieldValue.setFieldId(differ.getColumn());
                     fieldValue.setFieldValue(differ.getOldValue());
                     optionFieldValues.add(fieldValue);
                 }
-                if (differ.getNewValue() != null && (differ.getNewValue() instanceof String newText
-                        ? !StringUtils.isBlank(newText) && !Strings.CI.equals(newText, "null")
-                        : !((List<?>) differ.getNewValue()).isEmpty())) {
+                if (hasLogValue(differ.getNewValue())) {
                     BaseModuleFieldValue fieldValue = new BaseModuleFieldValue();
                     fieldValue.setFieldId(differ.getColumn());
                     fieldValue.setFieldValue(differ.getNewValue());
@@ -219,18 +208,14 @@ public abstract class BaseModuleLogService {
                     }
                     if (Strings.CS.equals(subBusinessKey, differColumn)
                             || Strings.CS.equals(subFieldIdKey, differColumn)) {
-                        //判断differ.getOldValue() 是否为空，如果是String 类型 不能为空字符串,不能为"null"，如果是List 类型 不能为空
-                        if (differ.getOldValue() != null && (differ.getOldValue() instanceof String oldText
-                                ? !StringUtils.isBlank(oldText) && !Strings.CI.equals(oldText, "null")
-                                : !((List<?>) differ.getOldValue()).isEmpty())) {
+                        //判断differ.getOldValue() 是否为空，如果是String 类型 不能为空字符串,不能为"null"，如果是集合类型 不能为空
+                        if (hasLogValue(differ.getOldValue())) {
                             BaseModuleFieldValue fieldValue = new BaseModuleFieldValue();
                             fieldValue.setFieldId(differColumn);
                             fieldValue.setFieldValue(differ.getOldValue());
                             optionSubFieldValues.add(fieldValue);
                         }
-                        if (differ.getNewValue() != null && (differ.getNewValue() instanceof String newText
-                                ? !StringUtils.isBlank(newText) && !Strings.CI.equals(newText, "null")
-                                : !((List<?>) differ.getNewValue()).isEmpty())) {
+                        if (hasLogValue(differ.getNewValue())) {
                             BaseModuleFieldValue fieldValue = new BaseModuleFieldValue();
                             fieldValue.setFieldId(differColumn);
                             fieldValue.setFieldValue(differ.getNewValue());
@@ -288,7 +273,11 @@ public abstract class BaseModuleLogService {
                                             ? subField.getBusinessKey()
                                             : subField.getId();
                                     if (Strings.CS.equals(subKey, finalDifferColumn)) {
-                                        setColumnValueName(subOptionMap.get(finalDifferColumn), differ, subField);
+                                        if (subOptionMap.containsKey(finalDifferColumn)) {
+                                            setColumnValueName(subOptionMap.get(finalDifferColumn), differ, subField);
+                                        } else {
+                                            setColumnValueName(null, differ, subField);
+                                        }
                                     }
                                 }
                             }
@@ -365,6 +354,12 @@ public abstract class BaseModuleLogService {
 
     private void parseValue(BaseField moduleField, JsonDifferenceDTO differ) {
         if (moduleField != null) {
+            if (FieldType.RICH_TEXT.name().equals(moduleField.getType())) {
+                // 操作日志不展示富文本图片，仅输出正文文本
+                differ.setOldValueName(RichTextDocument.toPlainText(differ.getOldValue()));
+                differ.setNewValueName(RichTextDocument.toPlainText(differ.getNewValue()));
+                return;
+            }
             if (differ.getOldValue() != null) {
                 Object ov = transformFieldValue(moduleField, differ.getOldValue());
                 if (ov == null || StringUtils.isBlank(ov.toString())) {
@@ -403,10 +398,35 @@ public abstract class BaseModuleLogService {
     }
 
     public Object transformFieldValue(BaseField field, Object value) {
+        if (FieldType.RICH_TEXT.name().equals(field.getType())) {
+            return RichTextDocument.toPlainText(value);
+        }
         var customFieldResolver = ModuleFieldResolverFactory.getFieldResolver(field);
         // 将数据库中的字符串值,转换为对应的对象值
         return customFieldResolver.transformToValue(field,
                 value instanceof List<?> ? JSON.toJSONString(value) : value.toString());
+    }
+
+    /**
+     * 判断日志差异值是否需要展示。
+     * <p>
+     * 富文本等 JSON 对象字段在解析后为 {@code Map}，不能按列表处理，否则会读取日志时抛出类型转换异常。
+     * </p>
+     */
+    private static boolean hasLogValue(Object value) {
+        if (value == null) {
+            return false;
+        }
+        if (value instanceof String text) {
+            return !StringUtils.isBlank(text) && !Strings.CI.equals(text, "null");
+        }
+        if (value instanceof Collection<?> collection) {
+            return !collection.isEmpty();
+        }
+        if (value instanceof Map<?, ?> map) {
+            return !map.isEmpty();
+        }
+        return true;
     }
 
     private String formatDataTime(String value, SimpleDateFormat simpleDateFormat) {
