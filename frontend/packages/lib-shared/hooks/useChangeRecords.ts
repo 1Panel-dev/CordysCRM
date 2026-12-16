@@ -66,19 +66,20 @@ export function useChangeRecords(
   });
   const filtered = computed(() => {
     const regex = pattern.value;
-    return allRecords.value.filter((record) => {
-      if (operator.value && operator.value !== record.operator) return false;
-      if (!regex) return true;
+    return allRecords.value.flatMap((record) => {
+      if (operator.value && operator.value !== record.operator) return [];
+      if (!regex) return [record];
       if (showsFieldChanges(record.type)) {
-        return record.diffs?.some((field) =>
+        const diffs = record.diffs?.filter((field) =>
           [
             field.columnName,
             getDiffValue(field.oldValueName, field.oldValue),
             getDiffValue(field.newValueName, field.newValue),
           ].some((text) => regex.test(text ?? ''))
         );
+        return diffs?.length ? [{ ...record, diffs }] : [];
       }
-      return regex.test(getTypeLabel(record.type)) || regex.test(record.detail ?? '');
+      return regex.test(getTypeLabel(record.type)) || regex.test(record.detail ?? '') ? [record] : [];
     });
   });
   const records = computed(() => filtered.value.slice(0, visibleCount.value));
