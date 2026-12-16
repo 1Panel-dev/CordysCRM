@@ -251,7 +251,11 @@
     atom: true,
     addAttributes() {
       return {
-        src: { default: null },
+        src: {
+          default: null,
+          parseHTML: (element) => element.getAttribute('data-rich-text-image-src') ?? element.getAttribute('src'),
+          renderHTML: ({ src }) => (src ? { 'data-rich-text-image-src': src } : {}),
+        },
         uploadId: { default: null, rendered: false, parseHTML: () => null },
         width: {
           default: null,
@@ -270,11 +274,11 @@
       };
     },
     parseHTML() {
-      return [{ tag: 'img[data-rich-text-image][src]' }];
+      return [{ tag: 'span[data-rich-text-image-src]' }, { tag: 'img[data-rich-text-image][src]' }];
     },
     renderHTML({ HTMLAttributes }) {
-      // 剪贴板使用正文中的图片地址，上传中的占位节点没有可复制的图片。
-      return HTMLAttributes.src ? ['img', { ...HTMLAttributes, 'data-rich-text-image': '' }] : ['span'];
+      // 剪贴板只携带图片地址和宽度，实际预览由节点视图带认证请求。
+      return HTMLAttributes['data-rich-text-image-src'] ? ['span', HTMLAttributes] : ['span'];
     },
     addProseMirrorPlugins() {
       return [
