@@ -245,14 +245,27 @@ public class RichTextImageService {
         // 按图片 ID 顺序锁定新增和旧引用对应的图片，减少并发保存时的锁顺序冲突。
         Set<String> ids = new TreeSet<>(content.images());
         old.forEach(ref -> ids.add(ref.imageId()));
+        Map<String, String> replacements = new HashMap<>();
         for (String id : ids) {
             Image image = extRichTextImageMapper.find(id, true);
             if (content.images().contains(id)) {
-                validateBinding(image, orgId, form.getId(), resourceId, userId, fieldId);
-                if (image.status() == RichTextImageStatus.TEMP) {
-                    extRichTextImageMapper.bind(id, resourceId, RichTextImageStatus.BOUND);
+                String targetId = id;
+                if (image != null && image.status() == RichTextImageStatus.BOUND
+                        && !Strings.CS.equals(resourceId, image.resourceId())) {
+                    if (StringUtils.isAnyBlank(userId, resourceId) || !orgId.equals(image.organizationId())
+                            || !hasReadableCurrentReference(image, userId)) {
+                        throw forbidden();
+                    }
+                    targetId = copyImage(image, orgId, form.getId(), fieldId, userId);
+                    replacements.put(id, targetId);
+                    extRichTextImageMapper.bind(targetId, resourceId, RichTextImageStatus.BOUND);
+                } else {
+                    validateBinding(image, orgId, form.getId(), resourceId, userId, fieldId);
+                    if (image.status() == RichTextImageStatus.TEMP) {
+                        extRichTextImageMapper.bind(targetId, resourceId, RichTextImageStatus.BOUND);
+                    }
                 }
-                extRichTextImageMapper.addReference(new Reference(id, orgId, form.getId(), resourceId,
+                extRichTextImageMapper.addReference(new Reference(targetId, orgId, form.getId(), resourceId,
                         RichTextImageSource.CURRENT, resourceId, fieldId));
             } else {
                 List<Reference> removed = old.stream().filter(ref -> ref.imageId().equals(id)).toList();
@@ -260,7 +273,7 @@ public class RichTextImageService {
                 beforeCommit(() -> remove(removed));
             }
         }
-        return content.json();
+        return replacements.isEmpty() ? content.json() : content.rewriteImages(replacements);
     }
 
     /**
@@ -522,39 +535,47 @@ public class RichTextImageService {
         requireTransaction();
         ModuleForm form = findForm(targetFormKey, orgId);
         requireField(form.getId(), fieldId);
-        // 文件复制无法随业务事务回滚，独立提交临时记录供失败后回收。
-        TransactionTemplate reservation = new TransactionTemplate(transactionTemplate.getTransactionManager());
-        reservation.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         Map<String, String> replacements = new HashMap<>();
         for (String id : content.images()) {
             Image source = extRichTextImageMapper.find(id, true);
             if (source == null || !orgId.equals(source.organizationId()) || !sourceId.equals(source.resourceId())
                     || source.status() != RichTextImageStatus.BOUND
-                    || extRichTextImageMapper.referenceImage(id).stream()
-                            .filter(ref -> matchesImage(ref, source))
-                            .noneMatch(ref -> ref.sourceType() == RichTextImageSource.CURRENT && canRead(ref, userId))) {
+                    || !hasReadableCurrentReference(source, userId)) {
                 throw forbidden();
             }
-            String targetId = IDGenerator.nextStr();
-            reservation.executeWithoutResult(status -> {
-                long deadline = System.currentTimeMillis() + UPLOAD_LEASE;
-                extRichTextImageMapper.insertImage(new Image(targetId, orgId, form.getId(), fieldId, userId, null,
-                        source.mime(), source.size(), RichTextImageStatus.UPLOADING, deadline));
-            });
-            try (InputStream stream = files.getFileInputStream(fileRequest(id))) {
-                if (stream == null) {
-                    throw new GenericException("Source rich text image is missing");
-                }
-                FileCenter.getRepository(StorageType.LOCAL.name()).saveFile(stream, fileRequest(targetId));
-            } catch (Exception e) {
-                throw new GenericException("Failed to copy rich text image", e);
-            }
-            long now = System.currentTimeMillis();
-            reservation.executeWithoutResult(status -> finishUpload(targetId,
-                    now + Duration.ofHours(tempHours).toMillis(), now, "Copied rich text image expired"));
-            replacements.put(id, targetId);
+            replacements.put(id, copyImage(source, orgId, form.getId(), fieldId, userId));
         }
         return content.rewriteImages(replacements);
+    }
+
+    private boolean hasReadableCurrentReference(Image image, String userId) {
+        return extRichTextImageMapper.referenceImage(image.id()).stream()
+                .anyMatch(ref -> ref.sourceType() == RichTextImageSource.CURRENT
+                        && matchesImage(ref, image) && canRead(ref, userId));
+    }
+
+    private String copyImage(Image source, String orgId, String formId, String fieldId, String userId) {
+        // 文件复制无法随业务事务回滚，独立提交临时记录供失败后回收。
+        TransactionTemplate reservation = new TransactionTemplate(transactionTemplate.getTransactionManager());
+        reservation.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        String targetId = IDGenerator.nextStr();
+        reservation.executeWithoutResult(status -> {
+            long deadline = System.currentTimeMillis() + UPLOAD_LEASE;
+            extRichTextImageMapper.insertImage(new Image(targetId, orgId, formId, fieldId, userId, null,
+                    source.mime(), source.size(), RichTextImageStatus.UPLOADING, deadline));
+        });
+        try (InputStream stream = files.getFileInputStream(fileRequest(source.id()))) {
+            if (stream == null) {
+                throw new GenericException("Source rich text image is missing");
+            }
+            FileCenter.getRepository(StorageType.LOCAL.name()).saveFile(stream, fileRequest(targetId));
+        } catch (Exception e) {
+            throw new GenericException("Failed to copy rich text image", e);
+        }
+        long now = System.currentTimeMillis();
+        reservation.executeWithoutResult(status -> finishUpload(targetId,
+                now + Duration.ofHours(tempHours).toMillis(), now, "Copied rich text image expired"));
+        return targetId;
     }
 
     private ModuleForm findForm(String formKey, String orgId) {

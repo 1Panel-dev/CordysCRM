@@ -32,6 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.Duration;
@@ -143,6 +144,7 @@ class RichTextImageServiceTest {
         form.setOrganizationId(orgId);
         when(mapper.selectOne(argThat(probe -> formKey.equals(probe.getFormKey())
                 && orgId.equals(probe.getOrganizationId())))).thenReturn(form);
+        when(mapper.selectByPrimaryKey(form.getId())).thenReturn(form);
         ReflectionTestUtils.setField(service, "moduleFormMapper", mapper);
 
         ModuleFormService forms = mock(ModuleFormService.class);
@@ -153,6 +155,47 @@ class RichTextImageServiceTest {
         when(forms.getAllFields(form.getId())).thenReturn(List.of(field));
         ReflectionTestUtils.setField(service, "moduleFormService", forms);
         return form;
+    }
+
+    @Test
+    void savingPastedImageCopiesItOnlyWhenSourceRecordIsReadable() throws Exception {
+        prepareUploadForm("customer", "org");
+        ModuleFormService forms = (ModuleFormService) ReflectionTestUtils.getField(service, "moduleFormService");
+        forms.getAllFields("form").getFirst().setReadable(true);
+        AttachmentPermissionService permissions = mock(AttachmentPermissionService.class);
+        ReflectionTestUtils.setField(service, "attachmentPermissionService", permissions);
+        doThrow(new GenericException("denied")).when(permissions).checkBusinessPermission("record", "denied", "org");
+        when(extRichTextImageMapper.lockRichTextField("form", "field",
+                cn.cordys.crm.system.constants.FieldType.RICH_TEXT)).thenReturn("field");
+        when(extRichTextImageMapper.find("1", true)).thenReturn(new Image("1", "org", "form", "field", "user",
+                "record", "image/png", 1, RichTextImageStatus.BOUND, 0));
+        when(extRichTextImageMapper.referenceImage("1")).thenReturn(List.of(current));
+        String document = """
+                {"type":"doc","content":[{"type":"image","attrs":{"src":"/rich-text/image/preview/1"}}]}
+                """;
+        assertThatThrownBy(() -> service.saveField("customer", "org", "new-record", "denied", "field", document))
+                .isInstanceOf(GenericException.class);
+        verify(extRichTextImageMapper, never()).insertImage(any());
+
+        PlatformTransactionManager manager = mock(PlatformTransactionManager.class);
+        when(manager.getTransaction(any())).thenAnswer(call -> new SimpleTransactionStatus());
+        ReflectionTestUtils.setField(service, "transactionTemplate", new TransactionTemplate(manager));
+        FileCommonService files = mock(FileCommonService.class);
+        ReflectionTestUtils.setField(service, "files", files);
+        when(files.getFileInputStream(any())).thenReturn(new ByteArrayInputStream(new byte[] {1}));
+        when(extRichTextImageMapper.finishUpload(eq("2"), anyLong(), anyLong(), eq(RichTextImageStatus.TEMP),
+                eq(RichTextImageStatus.UPLOADING))).thenReturn(1);
+        try (var ids = mockStatic(IDGenerator.class); var fileCenter = mockStatic(FileCenter.class)) {
+            ids.when(IDGenerator::nextStr).thenReturn("2");
+            fileCenter.when(() -> FileCenter.getRepository("LOCAL")).thenReturn(mock(FileRepository.class));
+
+            String saved = service.saveField("customer", "org", "new-record", "user", "field", document);
+            assertThat(RichTextDocument.parse(saved).images()).containsExactly("2");
+        }
+        verify(extRichTextImageMapper).bind("2", "new-record", RichTextImageStatus.BOUND);
+        verify(extRichTextImageMapper).addReference(new Reference("2", "org", "form", "new-record",
+                RichTextImageSource.CURRENT, "new-record", "field"));
+        verify(extRichTextImageMapper, never()).bind(eq("1"), any(), any());
     }
 
     @Test
