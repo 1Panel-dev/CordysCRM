@@ -47,6 +47,7 @@ export interface SaveContractParams {
 
 // 更新合同参数
 export interface UpdateContractParams extends SaveContractParams {
+  clearFields?: ('startTime' | 'endTime')[];
   id: string;
 }
 
@@ -142,6 +143,7 @@ export interface SavePaymentRecordParams {
 
 // 更新回款记录参数
 export interface UpdatePaymentRecordParams extends SavePaymentRecordParams {
+  clearFields?: 'recordEndTime'[];
   id: string;
 }
 

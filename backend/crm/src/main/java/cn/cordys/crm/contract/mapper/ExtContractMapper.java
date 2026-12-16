@@ -18,6 +18,10 @@ import java.util.List;
 
 public interface ExtContractMapper extends StatisticSqlMapper, ListStatisticMapper {
 
+    void clearStartTime(@Param("id") String id);
+
+    void clearEndTime(@Param("id") String id);
+
     default List<ContractListResponse> list(ContractPageRequest request, String orgId, String userId,
             DeptDataPermissionDTO deptDataPermission, boolean source) {
         return list(request, orgId, userId, deptDataPermission, source, null);

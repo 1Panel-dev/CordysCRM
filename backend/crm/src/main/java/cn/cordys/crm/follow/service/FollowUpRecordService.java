@@ -306,11 +306,30 @@ public class FollowUpRecordService extends BaseFollowUpService {
             updateModuleField(updateFollowUpRecord, request.getModuleFields(), orgId, userId);
             updateFollowUpRecord.setUpdateTime(System.currentTimeMillis());
             followUpRecordMapper.update(updateFollowUpRecord);
+            if (request.shouldClearFollowTime()) {
+                extFollowUpRecordMapper.clearFollowTime(request.getId());
+            } else if (request.getFollowTime() == null) {
+                updateFollowUpRecord.setFollowTime(followUpRecord.getFollowTime());
+            }
             // 统计字段: 改前改后关联到的宿主记录都要重算(关联没动时这两批是同一批, 去重后只算一次)
             statisticFieldService.refreshAfterRelatedChange(statisticScope, List.of(request.getId()));
-            handleFollowTimeAndFollower(updateFollowUpRecord.getCustomerId(), updateFollowUpRecord.getOpportunityId(),
-                    updateFollowUpRecord.getClueId(), updateFollowUpRecord.getFollowTime(),
-                    updateFollowUpRecord.getOwner());
+            if (request.shouldClearFollowTime()) {
+                getFollowTimeAndFollower(followUpRecord);
+                if (followUpRecord.getFollowTime() != null) {
+                    if (StringUtils.isNotBlank(followUpRecord.getCustomerId())) {
+                        extFollowUpRecordMapper.clearCustomerTimeIfLast(followUpRecord);
+                    }
+                    if (StringUtils.isNotBlank(followUpRecord.getOpportunityId())) {
+                        extFollowUpRecordMapper.clearOpportunityTimeIfLast(followUpRecord);
+                    }
+                    if (StringUtils.isNotBlank(followUpRecord.getClueId())) {
+                        extFollowUpRecordMapper.clearClueTimeIfLast(followUpRecord);
+                    }
+                }
+            } else {
+                handleFollowTimeAndFollower(updateFollowUpRecord.getCustomerId(), updateFollowUpRecord.getOpportunityId(),
+                        updateFollowUpRecord.getClueId(), request.getFollowTime(), updateFollowUpRecord.getOwner());
+            }
             baseService.handleUpdateLog(followUpRecord, updateFollowUpRecord, originCustomerFields,
                     request.getModuleFields(), followUpRecord.getId(), Translator.get("update_follow_up_record"));
 

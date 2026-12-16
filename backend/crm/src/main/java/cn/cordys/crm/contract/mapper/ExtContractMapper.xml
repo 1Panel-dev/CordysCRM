@@ -2,6 +2,14 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
 <mapper namespace="cn.cordys.crm.contract.mapper.ExtContractMapper">
+    <update id="clearStartTime">
+        UPDATE contract SET start_time = NULL WHERE id = #{id}
+    </update>
+
+    <update id="clearEndTime">
+        UPDATE contract SET end_time = NULL WHERE id = #{id}
+    </update>
+
     <select id="list" resultType="cn.cordys.crm.contract.dto.response.ContractListResponse">
         SELECT
         ct.id,

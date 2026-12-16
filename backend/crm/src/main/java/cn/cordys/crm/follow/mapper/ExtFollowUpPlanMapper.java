@@ -14,6 +14,8 @@ import java.util.List;
 
 public interface ExtFollowUpPlanMapper extends StatisticSqlMapper {
 
+    void clearEstimatedTime(@Param("id") String id);
+
     int updateCommentCount(@Param("id") String id, @Param("orgId") String orgId,
             @Param("commentCount") long commentCount);
 

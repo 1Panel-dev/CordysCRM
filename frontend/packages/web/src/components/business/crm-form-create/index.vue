@@ -703,6 +703,37 @@
     });
   }
 
+  // 只记录日期控件的清空事件，避免表单初始化、显隐联动产生的空值清除已有日期。
+  const clearedDateIds = new Set<string>();
+  watch(originFormDetail, () => clearedDateIds.clear());
+
+  function getDateClearParams() {
+    if (!props.sourceId || !props.needInitDetail || !clearedDateIds.size) return {};
+    const dateKeys: Partial<Record<FormDesignKeyEnum, string[]>> = {
+      [FormDesignKeyEnum.CONTRACT]: ['startTime', 'endTime'],
+      [FormDesignKeyEnum.CONTRACT_SNAPSHOT]: ['startTime', 'endTime'],
+      [FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD]: ['recordEndTime'],
+      [FormDesignKeyEnum.FOLLOW_PLAN]: ['estimatedTime'],
+      [FormDesignKeyEnum.FOLLOW_RECORD]: ['followTime'],
+    };
+    const clearFields: string[] = [];
+    fieldList.value.forEach((item) => {
+      if (
+        item.businessKey &&
+        dateKeys[props.formKey]?.includes(item.businessKey) &&
+        clearedDateIds.has(item.id) &&
+        item.show !== false &&
+        item.readable &&
+        item.editable &&
+        !item.resourceFieldId &&
+        formDetail.value[item.id] === null
+      ) {
+        clearFields.push(item.businessKey);
+      }
+    });
+    return clearFields.length ? { clearFields } : {};
+  }
+
   function handleFieldChange(
     value: any,
     source: Record<string, any>[],
@@ -710,6 +741,13 @@
     dataSourceFormFields?: FormCreateField[],
     runtimeFormulaDataSource?: FormulaDataSourceMap
   ) {
+    if (item.type === FieldTypeEnum.DATE_TIME && item.businessKey) {
+      if (value === null && originFormDetail.value[item.id] != null) {
+        clearedDateIds.add(item.id);
+      } else {
+        clearedDateIds.delete(item.id);
+      }
+    }
     if ([FieldTypeEnum.SUB_PRICE, FieldTypeEnum.SUB_PRODUCT].includes(item.type) && runtimeFormulaDataSource) {
       Object.assign(formulaDataSource.value, runtimeFormulaDataSource);
       unsaved.value = true;
@@ -969,7 +1007,7 @@
         },
         false,
         false,
-        extraParams
+        { ...extraParams, ...getDateClearParams() }
       );
     } catch (errors) {
       if (Array.isArray(errors)) scrollToFirstError(errors);
@@ -996,7 +1034,8 @@
           emit('review', res);
         },
         false,
-        true
+        true,
+        getDateClearParams()
       );
     } catch (errors) {
       if (Array.isArray(errors)) scrollToFirstError(errors);

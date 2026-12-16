@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.util.Set;
+
 @Data
 public class FollowUpPlanUpdateRequest extends FollowUpPlanAddRequest {
 
@@ -15,4 +17,11 @@ public class FollowUpPlanUpdateRequest extends FollowUpPlanAddRequest {
 
     @Schema(description = "是否转为跟进记录")
     private Boolean converted;
+
+    @Schema(description = "显式清空的时间字段，仅支持 estimatedTime，非空新值优先")
+    private Set<String> clearFields;
+
+    public boolean shouldClearEstimatedTime() {
+        return getEstimatedTime() == null && clearFields != null && clearFields.contains("estimatedTime");
+    }
 }

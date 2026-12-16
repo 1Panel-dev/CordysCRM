@@ -92,6 +92,7 @@ export interface SaveCustomerFollowRecordParams {
 }
 
 export interface UpdateCustomerFollowRecordParams extends SaveCustomerFollowRecordParams {
+  clearFields?: ('estimatedTime' | 'followTime')[];
   id: string;
 }
 
