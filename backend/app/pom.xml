@@ -23,6 +23,11 @@
             <artifactId>crm</artifactId>
             <version>${revision}</version>
         </dependency>
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+            <scope>runtime</scope>
+        </dependency>
     </dependencies>
 
     <build>

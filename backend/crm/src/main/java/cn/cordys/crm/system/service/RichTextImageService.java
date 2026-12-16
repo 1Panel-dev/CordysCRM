@@ -10,6 +10,7 @@ import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.JSON;
+import cn.cordys.common.util.Translator;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.approval.aspect.HitApprovalAspect;
 import cn.cordys.crm.form.service.CustomFormDataService;
@@ -158,6 +159,9 @@ public class RichTextImageService {
         return new UploadResponse(id, RichTextDocument.PREVIEW_PATH + id, expiresAt);
     }
 
+    /**
+     * 根据上传内容识别允许的格式并检查图片尺寸。
+     */
     private String imageMime(MultipartFile file) {
         if (file.isEmpty()) {
             throw new GenericException("Empty rich text image");
@@ -170,10 +174,11 @@ public class RichTextImageService {
                     try {
                         reader.setInput(imageStream);
                         String mime = switch (reader.getFormatName().toLowerCase(java.util.Locale.ROOT)) {
-                        case "jpeg", "jpg" -> "image/jpeg";
-                        case "png" -> "image/png";
-                        case "webp" -> "image/webp";
-                        default -> throw new GenericException("Unsupported rich text image format");
+                            case "jpeg", "jpg" -> "image/jpeg";
+                            case "png" -> "image/png";
+                            case "webp" -> "image/webp";
+                            case "bmp" -> "image/bmp";
+                            default -> throw new GenericException("Unsupported rich text image format");
                         };
                         // 上传阶段仅读取图片头和尺寸，避免完整解码分配整张图片的像素内存。
                         if (reader.getWidth(0) > 0 && reader.getHeight(0) > 0) {
@@ -185,9 +190,9 @@ public class RichTextImageService {
                 }
             }
         } catch (IOException e) {
-            throw new GenericException("Invalid rich text image", e);
+            throw new GenericException(Translator.get("rich_text.image.invalid"), e);
         }
-        throw new GenericException("Invalid rich text image");
+        throw new GenericException(Translator.get("rich_text.image.invalid"));
     }
 
     public ResponseEntity<org.springframework.core.io.Resource> preview(String id) {
