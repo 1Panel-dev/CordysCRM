@@ -63,7 +63,7 @@
             :column="3"
             label-width="auto"
             value-align="start"
-            readonly
+            :readonly="!canUpdate"
             @init="handleDescriptionInit"
           />
         </div>
