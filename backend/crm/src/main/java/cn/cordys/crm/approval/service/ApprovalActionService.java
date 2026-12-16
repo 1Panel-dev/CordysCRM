@@ -1889,7 +1889,7 @@ public class ApprovalActionService {
         if (resourceService == null) {
             return;
         }
-        String formName = Translator.get(instance.getType(), Locale.SIMPLIFIED_CHINESE, instance.getType());
+        String formName = Translator.get(instance.getType(), instance.getType());
         if (Strings.CS.equals(formName, instance.getType())) {
             // 自定义表单
             CustomForm customForm = customFormMapper.selectByPrimaryKey(instance.getType());

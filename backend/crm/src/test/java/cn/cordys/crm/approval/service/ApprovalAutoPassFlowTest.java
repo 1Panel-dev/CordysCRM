@@ -141,6 +141,7 @@ class ApprovalAutoPassFlowTest {
         ReflectionTestUtils.setField(actionService, "extApprovalInstanceMapper", extInstanceMapper);
         ReflectionTestUtils.setField(actionService, "approvalFlowService", flowService);
         ReflectionTestUtils.setField(actionService, "commonNoticeSendService", notices);
+        ReflectionTestUtils.setField(actionService, "customFormMapper", mock(BaseMapper.class));
         ReflectionTestUtils.setField(flowService, "approvalTaskMapper", taskMapper);
         ReflectionTestUtils.setField(flowService, "approvalRecordMapper", mock(BaseMapper.class));
         ReflectionTestUtils.setField(flowService, "extApprovalInstanceMapper", extInstanceMapper);
