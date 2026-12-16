@@ -6,6 +6,7 @@ import { FieldTypeEnum, FormDesignKeyEnum } from '@lib/shared/enums/formDesignEn
 import { SpecialColumnEnum, TableKeyEnum } from '@lib/shared/enums/tableEnum';
 import { useI18n } from '@lib/shared/hooks/useI18n';
 import { formatNumberValueToString, transformData } from '@lib/shared/method/formCreate';
+import type { ModuleField } from '@lib/shared/models/common';
 import type { CustomFormDetail } from '@lib/shared/models/customForm';
 import type { StageConfigItem } from '@lib/shared/models/opportunity';
 import type { FormDesignConfigDetailParams, FormDetailTabPageQuery } from '@lib/shared/models/system/module';
@@ -134,9 +135,14 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
   const noPaginationKey = [FormDesignKeyEnum.CUSTOMER_CONTACT];
   const defaultAggregateFields: AggregateFieldConfig[] = [];
   if (
-    [FormDesignKeyEnum.BUSINESS, FormDesignKeyEnum.CONTRACT, FormDesignKeyEnum.ORDER].includes(
-      props.formKey as FormDesignKeyEnum
-    )
+    [
+      FormDesignKeyEnum.BUSINESS,
+      FormDesignKeyEnum.CUSTOMER_OPPORTUNITY,
+      FormDesignKeyEnum.CONTRACT,
+      FormDesignKeyEnum.ORDER,
+      FormDesignKeyEnum.CUSTOMER_ORDER,
+      FormDesignKeyEnum.CONTRACT_ORDER,
+    ].includes(props.formKey as FormDesignKeyEnum)
   ) {
     defaultAggregateFields.push({ fieldId: 'amount', methods: ['SUM', 'AVG'] });
   } else if (props.formKey === FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD) {
@@ -636,12 +642,31 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
       contextQueryParams: props.detailTabQuery,
     },
     (item, originalData) => {
-      return transformData({
-        item,
-        originalData,
-        fields: fieldList.value,
-        excludeFieldIds: props.excludeFieldIds,
-      });
+      const moduleFields: ModuleField[] = item.moduleFields ?? [];
+      const moduleValues = new Map(moduleFields.map(({ fieldId, fieldValue }) => [fieldId, fieldValue]));
+      // 保留格式化前的数值，避免按已选行汇总时使用展示精度。
+      const aggregateSourceValues = Object.fromEntries(
+        fieldList.value
+          .filter(
+            (field) =>
+              field.readable &&
+              [FieldTypeEnum.INPUT_NUMBER, FieldTypeEnum.STATISTIC, FieldTypeEnum.FORMULA].includes(field.type)
+          )
+          .map((field) => {
+            const key = field.resourceFieldId ? field.id : field.businessKey || field.id;
+            const value = field.businessKey && !field.resourceFieldId ? item[key] : moduleValues.get(key) ?? item[key];
+            return [key, value];
+          })
+      );
+      return {
+        ...transformData({
+          item,
+          originalData,
+          fields: fieldList.value,
+          excludeFieldIds: props.excludeFieldIds,
+        }),
+        aggregateSourceValues,
+      };
     }
   );
 
