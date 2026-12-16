@@ -94,7 +94,7 @@ export default {
   'system.message.settings.batchChannelsTitle': 'Set delivery methods',
   'system.message.settings.batchChannelsSelectedCount': '({count} selected)',
   'system.message.settings.batchChannelsSuccess': 'Delivery methods updated',
-  'system.message.settings.builtin': 'Built-in',
+  'system.message.settings.builtin': 'System',
   'system.message.settings.custom': 'Custom',
   'system.message.settings.configure': 'Configure',
   'system.message.settings.copy': 'Copy',
