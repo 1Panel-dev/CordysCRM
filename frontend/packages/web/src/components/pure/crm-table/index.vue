@@ -134,7 +134,7 @@
       class="flex shrink-0 flex-col"
       :class="{ 'crm-table-footer': showAggregateSummary || !showPagePagination }"
     >
-      <AggregateSummary v-if="showAggregateSummary" :groups="summaryGroups" :values="props.aggregateValues" />
+      <AggregateSummary v-if="showAggregateSummary" :groups="summaryGroups" :values="displayAggregateValues" />
       <CrmPagination
         v-if="showPagePagination"
         :class="{ 'pt-[4px]': showAggregateSummary }"
@@ -647,6 +647,34 @@
   function getRowKey(rowData: Record<string, any>) {
     return props.tableRowKey ? rowData[props.tableRowKey] : rowData.id;
   }
+
+  const displayAggregateValues = computed<AggregateValues | undefined>(() => {
+    if (props.notShowTable || !checkedRowKeys.value.length || !summaryGroups.value.length) {
+      return props.aggregateValues;
+    }
+    const checkedKeys = new Set(checkedRowKeys.value);
+    const rows = (attrs.data ?? []) as InternalRowData[];
+    const checkedRows = rows.filter((row) => checkedKeys.has(getRowKey(row)));
+
+    return Object.fromEntries(
+      summaryGroups.value.map(({ fieldId }) => {
+        let sum = 0;
+        let min: number | null = null;
+        let max: number | null = null;
+        checkedRows.forEach((row) => {
+          const raw = (row.aggregateSourceValues as Record<string, unknown> | undefined)?.[fieldId];
+          if (typeof raw !== 'number' && (typeof raw !== 'string' || !raw.trim())) return;
+          const value = Number(raw);
+          if (!Number.isFinite(value)) return;
+          sum += value;
+          min = min === null ? value : Math.min(min, value);
+          max = max === null ? value : Math.max(max, value);
+        });
+        // 沿用旧版选中行口径，缺少金额的已加载行也计入平均值分母。
+        return [fieldId, { SUM: sum, AVG: checkedRows.length ? sum / checkedRows.length : 0, MIN: min, MAX: max }];
+      })
+    );
+  });
 
   const crmTableLayoutClass = ref('');
   const layOut = ref<string>('');
