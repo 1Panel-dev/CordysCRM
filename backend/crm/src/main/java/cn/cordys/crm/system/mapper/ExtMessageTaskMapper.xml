@@ -214,4 +214,9 @@
     <update id="moveDownTask">
         update sys_message_task set pos = pos + #{pos} where pos &gt;= #{end} and form_type = #{formType}
     </update>
+
+    <select id="selectNextPos" resultType="java.lang.Long">
+        select pos from sys_message_task where form_type = #{formType} and organization_id = #{orgId}
+        order by pos desc limit 1
+    </select>
 </mapper> 

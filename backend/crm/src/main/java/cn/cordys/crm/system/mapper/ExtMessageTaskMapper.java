@@ -32,4 +32,6 @@ public interface ExtMessageTaskMapper {
     void moveUpTask(@Param("end") Long end, @Param("formType") String formType, @Param("pos") Long pos);
 
     void moveDownTask(@Param("end") Long end, @Param("formType") String formType, @Param("pos") Long pos);
+
+    Long selectNextPos(@Param("orgId") String orgId, @Param("formType") String formType);
 }
