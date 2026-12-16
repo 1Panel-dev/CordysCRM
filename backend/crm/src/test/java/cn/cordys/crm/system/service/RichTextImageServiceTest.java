@@ -22,7 +22,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -70,8 +70,8 @@ class RichTextImageServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = { 1, 0 })
-    void uploadChecksRecordPermissionAndRequiresActiveLease(int updatedRows) throws IOException {
+    @CsvSource({ "png, 1", "png, 0", "bmp, 1" })
+    void uploadChecksRecordPermissionAndRequiresActiveLease(String format, int updatedRows) throws IOException {
         ModuleForm form = prepareUploadForm("contract", "org");
         ResourcePermissionService permissions = mock(ResourcePermissionService.class);
         ReflectionTestUtils.setField(service, "resourcePermissionService", permissions);
@@ -79,8 +79,9 @@ class RichTextImageServiceTest {
         when(extRichTextImageMapper.finishUpload(eq("1"), anyLong(), anyLong(), eq(RichTextImageStatus.TEMP),
                 eq(RichTextImageStatus.UPLOADING))).thenReturn(updatedRows);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", bytes);
-        MockMultipartFile file = new MockMultipartFile("file", "test.png", "image/png", bytes.toByteArray());
+        ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), format, bytes);
+        MockMultipartFile file =
+                new MockMultipartFile("file", "test." + format, "application/octet-stream", bytes.toByteArray());
 
         try (var organization = mockStatic(OrganizationContext.class); var session = mockStatic(SessionUtils.class);
                 var ids = mockStatic(IDGenerator.class)) {
@@ -98,7 +99,8 @@ class RichTextImageServiceTest {
 
         verify(permissions).checkResourcePermission("CONTRACT:UPDATE", "record", "contract", "user", "org");
         verify(extRichTextImageMapper).insertImage(argThat(image -> form.getId().equals(image.formId())
-                && "org".equals(image.organizationId()) && "record".equals(image.resourceId())));
+                && "org".equals(image.organizationId()) && "record".equals(image.resourceId())
+                && ("image/" + format).equals(image.mime())));
     }
 
     @Test
