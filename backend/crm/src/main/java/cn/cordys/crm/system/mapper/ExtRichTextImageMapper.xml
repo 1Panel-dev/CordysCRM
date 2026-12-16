@@ -90,11 +90,11 @@
 
     <!-- 自定义表单共用数据表，清理批次同时限定组织和表单。表名取自内置映射。 -->
     <select id="lockFieldValueIds" useCache="false" flushCache="true" resultType="java.lang.String">
-        select blob.id from `${resourceTable}_field_blob` blob
-        join `${resourceTable}` resource on resource.id = blob.resource_id
-        where blob.field_id = #{fieldId} and resource.organization_id = #{orgId}
+        select fieldValue.id from `${resourceTable}_field_blob` fieldValue
+        join `${resourceTable}` resource on resource.id = fieldValue.resource_id
+        where fieldValue.field_id = #{fieldId} and resource.organization_id = #{orgId}
         <if test="customFormId != null">and resource.custom_form_id = #{customFormId}</if>
-        order by blob.id limit 500 for update
+        order by fieldValue.id limit 500 for update
     </select>
 
     <delete id="deleteFieldValues">
