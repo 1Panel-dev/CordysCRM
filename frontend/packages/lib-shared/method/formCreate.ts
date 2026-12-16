@@ -2,6 +2,7 @@ import { FieldDataSourceTypeEnum, FieldTypeEnum, FormDesignKeyEnum } from '../en
 import { useI18n } from '../hooks/useI18n';
 import type { LeadTransitionCustomerRecordRes } from '../models/clue';
 import type { CommonList, ModuleField } from '../models/common';
+import type { RichTextFieldValue } from '../models/richText';
 import { formatTimeValue, getCityPath, getIndustryPath } from './index';
 import { readRichText } from './richText';
 import type { FormCreateField, FormDetail } from '@cordys/web/src/components/business/crm-form-create/types';
@@ -147,7 +148,15 @@ export function formatNumberValueToString(value: number, item: FormCreateField) 
   return '-';
 }
 
-export function initFieldValue(field: FormCreateField, value?: string | number | (string | number)[]) {
+export function initFieldValue(
+  field: FormCreateField,
+  value?: string | number | (string | number)[] | RichTextFieldValue | null
+) {
+  if (field.type === FieldTypeEnum.RICH_TEXT && typeof value !== 'string') {
+    // 详情返回文档对象，回填时与编辑器的字符串模型保持一致，直接提交也能通过必填校验。
+    const doc = readRichText(value);
+    return doc ? JSON.stringify({ version: 1, doc }) : '';
+  }
   if (
     [FieldTypeEnum.DATA_SOURCE, FieldTypeEnum.DATA_SOURCE_MULTIPLE].includes(field.type) &&
     (typeof value === 'string' || value === undefined || value === null)

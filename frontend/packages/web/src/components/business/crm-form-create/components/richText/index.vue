@@ -10,26 +10,44 @@
   <Teleport :to="fullscreenHost || 'body'" :disabled="!expanded || !fullscreenHost">
     <div
       class="w-full min-w-0"
-      :class="expanded || readonly ? '' : 'rounded-[var(--border-radius-small)] border border-[var(--text-n7)]'"
+      :class="{
+        'rounded-[var(--border-radius-small)] border border-[var(--text-n7)]': !expanded && !readonly,
+        'crm-rich-text-disabled': disabled,
+      }"
     >
-      <RichTextToolbar
-        v-if="editor && !readonly"
-        :editor="editor"
-        :expanded="expanded"
-        @toggle-expand="expanded = !expanded"
-        @select-image="fileInput?.click()"
+      <div v-if="editor && !readonly" :inert="disabled">
+        <RichTextToolbar
+          :key="String(disabled)"
+          :editor="editor"
+          :expanded="expanded"
+          @toggle-expand="expanded = !expanded"
+          @select-image="fileInput?.click()"
+        />
+      </div>
+      <input
+        ref="fileInput"
+        type="file"
+        :accept="imageTypes.join(',')"
+        :disabled="!editable"
+        multiple
+        hidden
+        @change="onFileSelect"
       />
-      <input ref="fileInput" type="file" :accept="imageTypes.join(',')" multiple hidden @change="onFileSelect" />
       <div class="relative" :class="readonly ? '' : 'px-[12px] py-[8px]'">
         <div
           v-if="!readonly && showPlaceholder"
-          class="pointer-events-none absolute text-[var(--text-n4)]"
+          class="pointer-events-none absolute"
+          :style="{ color: disabled ? themeVars.placeholderColorDisabled : themeVars.placeholderColor }"
           aria-hidden="true"
         >
           {{ placeholder || t('crmFormCreate.richText.placeholder') }}
         </div>
         <n-image-group :render-toolbar="renderImageToolbar">
-          <EditorContent v-if="editor && (!readonly || hasContent)" :editor="editor" />
+          <EditorContent
+            v-if="editor && (!readonly || hasContent)"
+            :editor="editor"
+            :class="{ 'crm-rich-text-input': !readonly }"
+          />
           <span v-else-if="readonly">-</span>
         </n-image-group>
       </div>
@@ -38,7 +56,14 @@
 </template>
 
 <script setup lang="ts">
-  import { type ImageGroupRenderToolbar, NImageGroup, NModal, uploadDownload, useMessage } from 'naive-ui';
+  import {
+    type ImageGroupRenderToolbar,
+    NImageGroup,
+    NModal,
+    uploadDownload,
+    useMessage,
+    useThemeVars,
+  } from 'naive-ui';
 
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { getGenerateId } from '@lib/shared/method';
@@ -67,6 +92,7 @@
     uploadParams?: RichTextImageUploadParams;
     approvalTaskId?: string;
     readonly?: boolean;
+    disabled?: boolean;
     label: string;
     placeholder?: string;
   }>();
@@ -74,6 +100,8 @@
 
   const { t } = useI18n();
   const message = useMessage();
+  const themeVars = useThemeVars();
+  const editable = computed(() => !props.readonly && !props.disabled);
 
   const expanded = ref(false); // 是否是全屏
   const fullscreenHost = ref<HTMLElement>();
@@ -272,7 +300,7 @@
 
   const editor = useEditor({
     content: readRichText(props.value),
-    editable: !props.readonly,
+    editable: editable.value,
     extensions: [
       StarterKit.configure({
         trailingNode: false,
@@ -322,12 +350,12 @@
         'class': 'crm-rich-text-content outline-none',
         'aria-label': props.label,
         'aria-multiline': 'true',
-        'aria-readonly': String(!!props.readonly),
+        'aria-readonly': String(!editable.value),
         'role': 'textbox',
       }),
       handlePaste(_view, event, slice) {
         const images = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith('image/'));
-        if (props.readonly || !images.length) return false;
+        if (!editable.value || !images.length) return false;
         // 剪贴板同时带有图片文件和编辑器图文时，保留解析后的图文顺序。
         let hasCopiedImage = false;
         slice.content.descendants((node) => {
@@ -364,10 +392,10 @@
       syncCounts(instance);
     }
   );
-  watch(
-    () => props.readonly,
-    (readonly) => editor.value?.setEditable(!readonly, false)
-  );
+  watch(editable, (canEdit) => {
+    editor.value?.setEditable(canEdit, false);
+    if (!canEdit) expanded.value = false;
+  });
   onBeforeUnmount(() => uploads.clear());
 
   function onFileSelect(event: Event) {
@@ -381,6 +409,21 @@
 </script>
 
 <style lang="less" scoped>
+  .crm-rich-text-disabled {
+    color: v-bind('themeVars.textColorDisabled');
+    background-color: v-bind('themeVars.inputColorDisabled');
+    :deep(.n-button) {
+      color: inherit;
+      background-color: transparent;
+      opacity: 1;
+    }
+    :deep([inert] .n-button:disabled) {
+      background-color: transparent !important;
+    }
+    :deep(.crm-rich-text-content) {
+      -webkit-text-fill-color: v-bind('themeVars.textColorDisabled');
+    }
+  }
   .crm-rich-text-expanded {
     overflow: auto;
     margin: 0;
@@ -388,11 +431,11 @@
     height: 100dvh;
     background: var(--text-n10);
   }
+  .crm-rich-text-input :deep(.crm-rich-text-content) {
+    min-height: 96px;
+  }
   :deep(.crm-rich-text-content) {
     overflow-wrap: anywhere;
-    &[contenteditable='true'] {
-      min-height: 96px;
-    }
     &[contenteditable='true']:focus:has(.crm-image-caret-after) {
       caret-color: transparent;
       .crm-image-caret-after {
