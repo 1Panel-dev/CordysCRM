@@ -4,7 +4,6 @@ import cn.cordys.crm.system.constants.RichTextImageSource;
 import cn.cordys.crm.system.constants.RichTextImageStatus;
 import cn.cordys.crm.system.mapper.ExtRichTextImageMapper.CleanupCandidate;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
-import org.apache.ibatis.mapping.ParameterMapping;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.Test;
 
@@ -51,8 +50,10 @@ class RichTextImageMapperTest {
                 "customFormId", "form", "fieldId", "field"));
 
         assertThat(query.getSql()).contains("from `custom_form_data_field_blob`", "resource.custom_form_id = ?",
-                "limit 500 for update");
-        assertThat(query.getParameterMappings()).extracting(ParameterMapping::getProperty)
+                "limit 500 for update")
+                .doesNotContain("` blob", " blob\n", " blob ")
+                .contains("fieldValue.id");
+        assertThat(query.getParameterMappings()).extracting(mapping -> mapping.getProperty())
                 .containsExactly("fieldId", "orgId", "customFormId");
     }
 
@@ -64,7 +65,7 @@ class RichTextImageMapperTest {
 
         assertThat(query.getSql()).contains("status = ?", "expires_at <= ?", "expires_at > ?",
                 "expires_at = ? and id > ?", "order by expires_at, id limit 100");
-        assertThat(query.getParameterMappings()).extracting(ParameterMapping::getProperty)
+        assertThat(query.getParameterMappings()).extracting(mapping -> mapping.getProperty())
                 .containsExactly("status", "now", "after.scheduledAt", "after.scheduledAt", "after.imageId");
     }
 
