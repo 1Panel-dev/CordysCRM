@@ -227,6 +227,11 @@ public class ContractPaymentRecordService {
         contractPaymentRecord.setUpdateTime(System.currentTimeMillis());
         contractPaymentRecord.setUpdateUser(currentUser);
         contractPaymentRecordMapper.update(contractPaymentRecord);
+        if (request.shouldClearRecordEndTime()) {
+            extContractPaymentRecordMapper.clearRecordEndTime(request.getId());
+        } else if (request.getRecordEndTime() == null) {
+            contractPaymentRecord.setRecordEndTime(oldRecord.getRecordEndTime());
+        }
         List<BaseModuleFieldValue> oldFvs = contractPaymentRecordFieldService
                 .getModuleFieldValuesByResourceId(request.getId());
         updateModuleField(contractPaymentRecord, request.getModuleFields(), currentOrg, currentUser);

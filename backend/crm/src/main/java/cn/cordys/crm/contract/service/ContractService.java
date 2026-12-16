@@ -496,6 +496,16 @@ public class ContractService implements ApprovalResourceHandler {
                     FormKey.CONTRACT.getKey(), List.of(request.getId()), orgId);
             updateFields(moduleFields, contract, orgId, userId, originFields);
             contractMapper.update(contract);
+            if (request.shouldClearStartTime()) {
+                extContractMapper.clearStartTime(request.getId());
+            } else if (request.getStartTime() == null) {
+                contract.setStartTime(oldContract.getStartTime());
+            }
+            if (request.shouldClearEndTime()) {
+                extContractMapper.clearEndTime(request.getId());
+            } else if (request.getEndTime() == null) {
+                contract.setEndTime(oldContract.getEndTime());
+            }
             // 统计字段: 改前改后关联到的宿主记录都要重算(关联没动时这两批是同一批, 去重后只算一次)
             statisticFieldService.refreshAfterRelatedChange(statisticScope, List.of(request.getId()));
             //删除快照

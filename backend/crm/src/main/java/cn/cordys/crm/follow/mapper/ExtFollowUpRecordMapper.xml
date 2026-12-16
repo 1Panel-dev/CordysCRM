@@ -2,6 +2,33 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
 <mapper namespace="cn.cordys.crm.follow.mapper.ExtFollowUpRecordMapper">
+    <update id="clearFollowTime">
+        UPDATE follow_up_record SET follow_time = NULL WHERE id = #{id}
+    </update>
+
+    <!-- 仅当原时间仍是关联对象的最近跟进时间，且没有其他有效日期时清空。 -->
+    <update id="clearCustomerTimeIfLast">
+        UPDATE customer SET follow_time = NULL
+        WHERE id = #{old.customerId} AND organization_id = #{old.organizationId} AND follow_time = #{old.followTime}
+          AND NOT EXISTS (SELECT 1 FROM follow_up_record WHERE customer_id = #{old.customerId}
+                          AND organization_id = #{old.organizationId} AND type = #{old.type} AND follow_time IS NOT NULL)
+    </update>
+
+    <update id="clearOpportunityTimeIfLast">
+        UPDATE opportunity SET follow_time = NULL
+        WHERE id = #{old.opportunityId} AND organization_id = #{old.organizationId} AND follow_time = #{old.followTime}
+          AND NOT EXISTS (SELECT 1 FROM follow_up_record WHERE opportunity_id = #{old.opportunityId}
+                          AND organization_id = #{old.organizationId} AND type = #{old.type} AND follow_time IS NOT NULL)
+    </update>
+
+    <update id="clearClueTimeIfLast">
+        UPDATE clue SET follow_time = NULL
+        WHERE id = #{old.clueId} AND organization_id = #{old.organizationId} AND follow_time = #{old.followTime}
+          AND NOT EXISTS (SELECT 1 FROM follow_up_record WHERE clue_id = #{old.clueId}
+                          AND organization_id = #{old.organizationId} AND type = #{old.type} AND follow_time IS NOT NULL)
+    </update>
+
+
 
     <update id="updateCommentCount">
         UPDATE follow_up_record

@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.util.Set;
+
 @Data
 public class FollowUpRecordUpdateRequest extends FollowUpRecordAddRequest {
 
@@ -13,4 +15,10 @@ public class FollowUpRecordUpdateRequest extends FollowUpRecordAddRequest {
     @Size(max = 32)
     private String id;
 
+    @Schema(description = "显式清空的时间字段，仅支持 followTime，非空新值优先")
+    private Set<String> clearFields;
+
+    public boolean shouldClearFollowTime() {
+        return getFollowTime() == null && clearFields != null && clearFields.contains("followTime");
+    }
 }

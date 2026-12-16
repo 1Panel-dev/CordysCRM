@@ -2,6 +2,10 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
 <mapper namespace="cn.cordys.crm.contract.mapper.ExtContractPaymentRecordMapper">
+    <update id="clearRecordEndTime">
+        UPDATE contract_payment_record SET record_end_time = NULL WHERE id = #{id}
+    </update>
+
     <select id="list" resultType="cn.cordys.crm.contract.dto.response.ContractPaymentRecordResponse">
         select cpr.id, cpr.owner, cpr.no, cpr.name, cpr.contract_id, cpr.payment_plan_id,
                cpr.record_amount, cpr.record_end_time, cpr.create_time, cpr.update_time,

@@ -8,6 +8,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Set;
 
 /**
  * @author song-cc-rock
@@ -49,4 +50,11 @@ public class ContractPaymentRecordUpdateRequest {
 
     @Schema(description = "自定义字段值")
     private List<BaseModuleFieldValue> moduleFields;
+
+    @Schema(description = "显式清空的时间字段，仅支持 recordEndTime，非空新值优先")
+    private Set<String> clearFields;
+
+    public boolean shouldClearRecordEndTime() {
+        return getRecordEndTime() == null && clearFields != null && clearFields.contains("recordEndTime");
+    }
 }

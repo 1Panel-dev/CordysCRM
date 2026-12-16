@@ -195,6 +195,11 @@ public class FollowUpPlanService extends BaseFollowUpService {
             // 普通编辑不写回状态快照，避免覆盖并发的状态变更。
             updateFollowUpPlan.setStatus(null);
             followUpPlanMapper.update(updateFollowUpPlan);
+            if (request.shouldClearEstimatedTime()) {
+                extFollowUpPlanMapper.clearEstimatedTime(request.getId());
+            } else if (request.getEstimatedTime() == null) {
+                updateFollowUpPlan.setEstimatedTime(followUpPlan.getEstimatedTime());
+            }
             updateFollowUpPlan.setStatus(followUpPlan.getStatus());
             if (updateFollowUpPlan.getConverted() == null) {
                 updateFollowUpPlan.setConverted(followUpPlan.getConverted());

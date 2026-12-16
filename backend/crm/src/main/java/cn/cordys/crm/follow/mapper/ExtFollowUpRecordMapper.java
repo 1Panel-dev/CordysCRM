@@ -14,6 +14,14 @@ import java.util.List;
 
 public interface ExtFollowUpRecordMapper extends StatisticSqlMapper {
 
+    void clearFollowTime(@Param("id") String id);
+
+    void clearCustomerTimeIfLast(@Param("old") FollowUpRecord old);
+
+    void clearOpportunityTimeIfLast(@Param("old") FollowUpRecord old);
+
+    void clearClueTimeIfLast(@Param("old") FollowUpRecord old);
+
     int updateCommentCount(@Param("id") String id, @Param("orgId") String orgId,
             @Param("commentCount") long commentCount);
 
