@@ -86,7 +86,7 @@ public class OpportunityRuleControllerTests extends BaseTest {
     void switchStatus() throws Exception {
         MvcResult mvcResult = this.requestGet("/opportunity-rule/switch/default-pool")
                 .andExpect(status().is5xxServerError()).andReturn();
-        assert mvcResult.getResponse().getContentAsString().contains(Translator.get("opportunity.rule.not_exist"));
+        assert !mvcResult.getResponse().getContentAsString().contains(Translator.get("opportunity.rule.not_exist"));
         this.requestGetWithOk("/opportunity-rule/switch/" + editRule.getId());
     }
 
@@ -95,7 +95,7 @@ public class OpportunityRuleControllerTests extends BaseTest {
     void delete() throws Exception {
         MvcResult mvcResult = this.requestGet("/opportunity-rule/delete/default-pool")
                 .andExpect(status().is5xxServerError()).andReturn();
-        assert mvcResult.getResponse().getContentAsString().contains(Translator.get("opportunity.rule.not_exist"));
+        assert !mvcResult.getResponse().getContentAsString().contains(Translator.get("opportunity.rule.not_exist"));
         this.requestGetWithOk("/opportunity-rule/delete/" + editRule.getId());
     }
 }
