@@ -24,8 +24,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -54,16 +52,11 @@ public class RestControllerExceptionHandler {
     }
 
     /**
-     * 格式化异常栈信息。
-     *
-     * @param e Exception 异常
-     * @return String 异常栈的字符串表示
+     * 仅在服务端记录异常，避免向客户端暴露 SQL 和调用栈。
      */
-    public static String getStackTraceAsString(Exception e) {
-        StringWriter sw = new StringWriter();
-        e.printStackTrace(new PrintWriter(sw, true));
-        log.error(sw.toString());
-        return sw.toString();
+    private ResultHolder serverError(Exception e) {
+        log.error("请求处理失败", e);
+        return ResultHolder.error(CrmHttpResultCode.FAILED.getCode(), CrmHttpResultCode.FAILED.getMessage());
     }
 
     /**
@@ -139,16 +132,14 @@ public class RestControllerExceptionHandler {
     }
 
     /**
-     * 处理所有类型的异常，返回 HTTP 状态码 500 并格式化异常栈信息。
+     * 处理未被其他处理器捕获的异常，返回 HTTP 状态码 500。
      *
      * @param e Exception 异常
      * @return ResponseEntity 返回响应实体，包含错误信息
      */
     @ExceptionHandler({ Exception.class })
     public ResponseEntity<ResultHolder> handleException(Exception e) {
-        return ResponseEntity.internalServerError()
-                .body(ResultHolder.error(CrmHttpResultCode.FAILED.getCode(),
-                        e.getMessage(), getStackTraceAsString(e)));
+        return ResponseEntity.internalServerError().body(serverError(e));
     }
 
     @ExceptionHandler({ NoResourceFoundException.class, UnavailableSecurityManagerException.class })
@@ -173,9 +164,7 @@ public class RestControllerExceptionHandler {
                 || requestURI.startsWith("/templates"))) {
             return ResponseEntity.internalServerError().body(null);
         }
-        return ResponseEntity.internalServerError()
-                .body(ResultHolder.error(CrmHttpResultCode.FAILED.getCode(),
-                        e.getMessage(), getStackTraceAsString(e)));
+        return ResponseEntity.internalServerError().body(serverError(e));
     }
 
     /**

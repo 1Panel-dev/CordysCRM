@@ -9,6 +9,7 @@ import cn.cordys.common.dto.ExportDTO;
 import cn.cordys.common.dto.ExportSelectRequest;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.request.PosRequest;
+import cn.cordys.common.groups.Created;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsBatchPermission;
 import cn.cordys.common.permission.CsPermission;
@@ -35,6 +36,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.groups.Default;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.validation.annotation.Validated;
@@ -92,7 +94,7 @@ public class ProductController {
     @PostMapping("/add")
     @RequiresPermissions(PermissionConstants.PRODUCT_MANAGEMENT_ADD)
     @Operation(summary = "添加产品")
-    public Product add(@Validated @RequestBody ProductEditRequest request) {
+    public Product add(@Validated({Default.class, Created.class}) @RequestBody ProductEditRequest request) {
         return productService.add(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 

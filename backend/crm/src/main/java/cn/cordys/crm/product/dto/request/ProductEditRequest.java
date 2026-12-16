@@ -1,9 +1,11 @@
 package cn.cordys.crm.product.dto.request;
 
 import cn.cordys.common.domain.BaseModuleFieldValue;
+import cn.cordys.common.groups.Created;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -21,6 +23,7 @@ public class ProductEditRequest {
     private String id;
 
     @Schema(description = "产品名称")
+    @NotBlank(groups = Created.class)
     private String name;
 
     @Schema(description = "价格")
