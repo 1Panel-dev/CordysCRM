@@ -38,7 +38,9 @@
         <CrmFileList
           v-if="props.comment.attachments?.length"
           :file-list="props.comment.attachments"
+          :readonly="!props.canEdit"
           class="mt-[8px] !px-0 !pb-0"
+          @delete-file="emit('deleteAttachment', props.comment, $event)"
         />
       </div>
 
@@ -81,7 +83,6 @@
 </template>
 
 <script setup lang="ts">
-  import type { PopoverAction } from 'vant';
   import dayjs from 'dayjs';
 
   import { useI18n } from '@lib/shared/hooks/useI18n';
@@ -91,6 +92,8 @@
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import CrmAvatar from '@/components/business/crm-avatar/index.vue';
   import CrmFileList from '@/components/business/crm-file-list-pop/fileList.vue';
+
+  import type { PopoverAction } from 'vant';
 
   const props = withDefaults(
     defineProps<{
@@ -116,6 +119,7 @@
     (e: 'reply', comment: FollowCommentItem): void;
     (e: 'edit', comment: FollowCommentItem): void;
     (e: 'delete', comment: FollowCommentItem): void;
+    (e: 'deleteAttachment', comment: FollowCommentItem, fileId: string): void;
   }>();
 
   const { t } = useI18n();
@@ -229,7 +233,6 @@
     border-radius: 2px;
     color: var(--text-n1);
     background: var(--text-n8);
-    box-decoration-break: clone;
     box-decoration-break: clone;
     word-break: break-all;
   }

@@ -64,8 +64,9 @@
       <CrmFileList
         v-if="!isEditing && props.comment.attachments?.length"
         :files="props.comment.attachments"
+        :readonly="!props.enableAttachment || !props.canEdit || props.submitLoading"
         class="mt-[8px]"
-        readonly
+        @delete-file="handleDeleteAttachment"
       />
 
       <div v-if="!isEditing && !props.actionsInMore" class="mt-[8px] flex justify-end gap-[8px]">
@@ -204,6 +205,17 @@
     });
   }
 
+  function handleDeleteAttachment(fileId: string) {
+    const { attachments, content, mentionUsers } = props.comment;
+    if (props.submitLoading || !attachments?.some((file) => file.id === fileId)) return;
+
+    handleEditSubmit({
+      content,
+      mentionUserIds: mentionUsers?.map((user) => user.id),
+      attachmentIds: attachments.filter((file) => file.id !== fileId).map((file) => file.id),
+    });
+  }
+
   watch(
     () => isEditing.value,
     (editing) => {
@@ -238,7 +250,6 @@
     border-radius: 2px;
     color: var(--text-n1);
     background: var(--text-n8);
-    box-decoration-break: clone;
     box-decoration-break: clone;
     word-break: break-all;
   }

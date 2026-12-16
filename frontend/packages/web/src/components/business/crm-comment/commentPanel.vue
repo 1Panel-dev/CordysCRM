@@ -253,7 +253,9 @@
   function handleEditSubmit(value: FollowCommentActionValue) {
     if (props.readonly) return;
     emit('editSubmit', value);
-    closeEditor();
+    if (activeEditor.value?.action === 'edit' && activeEditor.value.commentId === value.comment.id) {
+      closeEditor();
+    }
   }
 
   function disconnectReachBottomObserver() {
