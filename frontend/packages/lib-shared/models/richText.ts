@@ -43,6 +43,8 @@ export interface RichTextFieldValue {
 }
 
 export const richTextFieldLimits = {
+  /** 单个富文本字段序列化后的 UTF-8 字节上限，对应 MySQL TEXT 容量。 */
+  contentSizeBytes: 65_535,
   /** 单张图片的大小上限，按 1 MB = 1024 × 1024 字节校验。 */
   imageSizeMb: 20,
 } as const;

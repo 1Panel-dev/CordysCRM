@@ -1,6 +1,7 @@
 package cn.cordys.crm.approval.service;
 
 import cn.cordys.common.constants.PermissionConstants;
+import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
@@ -9,6 +10,7 @@ import cn.cordys.common.permission.ResourceAccessContextProvider;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.util.CommonBeanFactory;
+import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.approval.constants.ApprovalStatus;
 import cn.cordys.crm.approval.constants.ApprovalTaskType;
@@ -20,6 +22,7 @@ import cn.cordys.crm.approval.domain.ApprovalTask;
 import cn.cordys.crm.approval.dto.ApprovalPushParam;
 import cn.cordys.crm.approval.dto.ApprovalResourceBaseParam;
 import cn.cordys.crm.approval.dto.ApprovalResourceState;
+import cn.cordys.crm.approval.dto.WebHookConfig;
 import cn.cordys.crm.approval.mapper.ExtApprovalInstanceMapper;
 import cn.cordys.crm.approval.mapper.ExtApprovalTaskMapper;
 import cn.cordys.crm.customer.domain.Customer;
@@ -27,10 +30,14 @@ import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.service.CustomerResourceAccessContextProvider;
 import cn.cordys.crm.form.domain.CustomFormData;
 import cn.cordys.crm.form.service.CustomFormDataService;
+import cn.cordys.crm.system.dto.field.InputNumberField;
+import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
+import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.mapping.BoundSql;
+import org.apache.ibatis.mapping.ParameterMapping;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -67,6 +74,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -136,6 +144,53 @@ class ApprovalResourceServiceTest {
     }
 
     @Test
+    void postBodyUsesFirstPlaceholderValueAndPreservesLiteralText() {
+        WebHookConfig config = new WebHookConfig();
+        config.setWebHookBody("""
+                {"count":"${form.count}${form.id}","note":"原文"}
+                """);
+        InputNumberField field = new InputNumberField();
+        field.setId("count-id");
+        field.setName("count");
+
+        String body = ReflectionTestUtils.invokeMethod(service, "postDataParse", config, List.of(field),
+                List.of(new BaseModuleFieldValue("count-id", 7)), "record-id");
+
+        assertNotNull(body);
+        assertEquals(Map.of("count", 7, "note", "原文"), JSON.parseToMap(body));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "true, 1", "false, 0", ", 0" })
+    void batchEditMarksUnapprovedResourcePendingOnlyWhenEnabled(Boolean updateExecute, int expectedUpdates) {
+        ApprovalFlow flow = new ApprovalFlow();
+        flow.setUpdateExecute(updateExecute);
+        when(flowService.getEnabledFlow("form", "org")).thenReturn(flow);
+        ModuleFormCacheService forms = mock(ModuleFormCacheService.class);
+        ReflectionTestUtils.setField(service, "moduleFormCacheService", forms);
+        ModuleFormConfigDTO config = new ModuleFormConfigDTO();
+        config.setFields(List.of());
+        when(forms.getConfig("form", "org")).thenReturn(config);
+
+        service.batchEditTriggerApprovalForCustomForm(List.of("record"), "field", "form", "org", "user",
+                "名称", "新名称");
+
+        verify(extInstanceMapper, times(expectedUpdates))
+                .updateApprovalStatus("custom_form_data", "record", ApprovalStatus.PENDING.name());
+    }
+
+    @Test
+    void batchEditSkipsApprovalWhenFlowLookupFails() {
+        when(flowService.getEnabledFlow("form", "org")).thenThrow(new IllegalStateException("查询审批流失败"));
+
+        service.batchEditTriggerApprovalForCustomForm(List.of("record"), "field", "form", "org", "user",
+                "名称", "新名称");
+
+        verify(flowService).getEnabledFlow("form", "org");
+        verifyNoInteractions(extInstanceMapper);
+    }
+
+    @Test
     void revokeLocksLatestInstanceWithinResourceFormAndOrganization() throws Exception {
         Configuration configuration = new Configuration();
         String resource = ExtApprovalInstanceMapper.class.getName().replace('.', '/') + ".xml";
@@ -154,7 +209,7 @@ class ApprovalResourceServiceTest {
                 ORDER BY ai.submit_time DESC, ai.id DESC LIMIT 1 FOR UPDATE
                 """.replaceAll("\\s+", " ").trim(), sql.getSql().replaceAll("\\s+", " ").trim());
         assertEquals(List.of("resourceId", "formKey", "organizationId"),
-                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
         Transactional transaction = ApprovalResourceService.class
                 .getMethod("revoke", ApprovalResourceBaseParam.class, String.class, String.class)
                 .getAnnotation(Transactional.class);
@@ -416,7 +471,7 @@ class ApprovalResourceServiceTest {
                 sql.getSql().replaceAll("\\s+", " ").trim());
         assertEquals("custom_form_data".equals(table) ? List.of("id", "organizationId", "formKey")
                         : List.of("id", "organizationId"),
-                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
         assertTrue(statement.isFlushCacheRequired());
         assertFalse(statement.isUseCache());
         var statusStatement = configuration
@@ -729,7 +784,7 @@ class ApprovalResourceServiceTest {
                 )
                 """.replaceAll("\\s+", " ").trim(), sql.getSql().replaceAll("\\s+", " ").trim());
         assertEquals(List.of("resourceId", "organizationId", "userId", "userId"),
-                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
         assertEquals("org-a", parameters.get(sql.getParameterMappings().get(1).getProperty()));
     }
 
@@ -766,7 +821,7 @@ class ApprovalResourceServiceTest {
                 )
                 """.replaceAll("\\s+", " ").trim(), sql.getSql().replaceAll("\\s+", " ").trim());
         assertEquals(List.of("attachmentId", "resourceId", "organizationId", "userId", "userId"),
-                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
         assertEquals(List.of("attachment-a", "resource-a", "org-a", "user-a", "user-a"),
                 sql.getParameterMappings().stream().map(mapping -> parameters.get(mapping.getProperty())).toList());
     }

@@ -727,10 +727,8 @@ public class OrganizationUserService {
         List<User> userList = new ArrayList<>();
         List<OrganizationUser> organizationUsers = new ArrayList<>();
         List<UserImportDTO> finalSupervisorList = supervisorList;
-        list.forEach(userData -> {
-            buildUser(userData, operatorId, userList, departmentPathMap, orgId, organizationUsers, finalSupervisorList,
-                    logs);
-        });
+        list.forEach(userData -> buildUser(userData, operatorId, userList, departmentPathMap, orgId,
+                organizationUsers, finalSupervisorList, logs));
 
         userMapper.batchInsert(userList);
         organizationUserMapper.batchInsert(organizationUsers);

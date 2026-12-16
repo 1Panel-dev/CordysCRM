@@ -47,6 +47,7 @@ export default {
   'crmFormCreate.richText.imageLoading': 'Loading image…',
   'crmFormCreate.richText.imagePreviewFailed': 'Could not load image',
   'crmFormCreate.richText.retry': 'Retry',
+  'crmFormCreate.richText.contentTooLarge': 'The content of “{name}” is too large. Shorten it before saving.',
   'crmFormCreate.advanced.uploadTip': 'Drag or click to paste the image, single image within {size} MB',
   'crmFormCreate.advanced.waitForUpload': 'Please wait for files to finish uploading before submitting',
   'crmFormCreate.advanced.uploadFailed': 'File upload failed. Please retry or remove the file before submitting',

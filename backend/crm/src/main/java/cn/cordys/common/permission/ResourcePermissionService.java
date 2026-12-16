@@ -12,12 +12,14 @@ import cn.cordys.crm.approval.domain.ApprovalTask;
 import cn.cordys.crm.approval.mapper.ExtApprovalCommentMapper;
 import cn.cordys.crm.approval.mapper.ExtApprovalInstanceMapper;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
+import cn.cordys.crm.form.service.CustomFormService;
 import cn.cordys.mybatis.BaseMapper;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -48,6 +50,9 @@ public class ResourcePermissionService {
     private ExtApprovalInstanceMapper extApprovalInstanceMapper;
     @Resource(name = "extApprovalCommentMapper")
     private ExtApprovalCommentMapper extApprovalCommentMapper;
+    @Lazy
+    @Resource
+    private CustomFormService customFormService;
 
     @Resource
     private List<ResourceAccessContextProvider> contextProviders;
@@ -117,6 +122,19 @@ public class ResourcePermissionService {
             }
         }
 
+        // “我发起的”没有审批任务，只有仍可通过协作读取客户详情时才补充变更记录权限。
+        if (allowChangeLogMention && PermissionConstants.CUSTOMER_MANAGEMENT_READ.equals(permission)
+                && FormKey.CUSTOMER.getKey().equals(formType)
+                && isChangeLogSubmitter(formType, resourceId, userId, orgId)) {
+            ResourceAccessContextProvider provider = getProvider(formType);
+            ResourceAccessContext context = provider.getAccessContext(resourceId, orgId);
+            if (context != null && StringUtils.isNotBlank(context.getOwnerId())
+                    && provider.hasAdditionalDataPermission(permission, resourceId, userId)
+                    && checkStatusPermission(permission, formType, context.getApprovalStatus(), orgId)) {
+                checkApprovalGrantIsolation(permission, resourceId, formType, userId, orgId);
+                return;
+            }
+        }
         checkResourcePermissionWithoutApprovalTask(permission, resourceId, formType, userId, orgId);
     }
 
@@ -200,9 +218,26 @@ public class ResourcePermissionService {
         }
         boolean granted = hasApprovalCommentMentionPermission(resourceId, userId, orgId, formId, true)
                 || hasCustomFormChangeLogTask(formId, resourceId, userId, orgId);
+        if (!granted && isChangeLogSubmitter(formId, resourceId, userId, orgId)
+                && relatedResourcePermissionService.hasRelatedReadPermission(formId, resourceId, userId, orgId)) {
+            customFormService.checkRelatedReadForm(formId, orgId);
+            return;
+        }
         if (!granted || relatedResourcePermissionService.isIsolatedData(formId, resourceId, userId, orgId)) {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
+    }
+
+    private boolean isChangeLogSubmitter(String formType, String resourceId, String userId, String orgId) {
+        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)) {
+            return false;
+        }
+        HttpServletRequest request = attributes.getRequest();
+        String instanceId = request.getParameter("approvalInstanceId");
+        return "POST".equalsIgnoreCase(request.getMethod()) && StringUtils.isNoneBlank(instanceId, userId, orgId)
+                && extApprovalInstanceMapper.selectInstancesByResourceId(resourceId, orgId).stream()
+                        .anyMatch(instance -> instanceId.equals(instance.getId()) && formType.equals(instance.getType())
+                                && userId.equals(instance.getSubmitterId()));
     }
 
     private boolean hasCustomFormChangeLogTask(String formId, String resourceId, String userId, String orgId) {
@@ -222,10 +257,7 @@ public class ResourcePermissionService {
     public boolean hasApprovalTaskPermission(String resourceId, String userId) {
         // 从HTTP请求中获取待办任务ID
         String approvalTaskId = resolveApprovalTaskId();
-        if (StringUtils.isNotBlank(approvalTaskId) && isTaskOwner(approvalTaskId, resourceId, userId)) {
-            return true;
-        }
-        return false;
+        return StringUtils.isNotBlank(approvalTaskId) && isTaskOwner(approvalTaskId, resourceId, userId);
     }
 
     public boolean hasApprovalViewPermission(String resourceId, String userId, String orgId) {
@@ -298,11 +330,7 @@ public class ResourcePermissionService {
 
         // 校验任务关联的审批实例资源是否与当前请求的资源一致
         ApprovalInstance instance = approvalInstanceMapper.selectByPrimaryKey(task.getInstanceId());
-        if (instance == null || !resourceId.equals(instance.getResourceId())) {
-            return false;
-        }
-
-        return true;
+        return instance != null && resourceId.equals(instance.getResourceId());
     }
 
     public boolean canEditDuringApproval(String taskId, String resourceId, String formType, String userId,
@@ -415,13 +443,8 @@ public class ResourcePermissionService {
             return false;
         }
 
-        // Check 3: 审批流的状态权限
-        if (checkApprovalStatus && StringUtils.isNotBlank(formType)
-                && !checkStatusPermission(permission, formType, approvalStatus, orgId)) {
-            return false;
-        }
-
-        return true;
+        return !checkApprovalStatus || StringUtils.isBlank(formType)
+                || checkStatusPermission(permission, formType, approvalStatus, orgId);
     }
 
     private boolean hasOwnerDataPermission(String permission, String userId, String orgId, String ownerId,

@@ -3,15 +3,18 @@ package cn.cordys.crm.follow.service;
 import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.response.result.CrmHttpResultCode;
+import cn.cordys.common.service.DataScopeService;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.follow.domain.FollowUpRecord;
 import cn.cordys.mybatis.BaseMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -20,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -36,6 +40,23 @@ class BaseFollowUpServiceTest {
         ReflectionTestUtils.setField(service, "resourcePermissionService", permissions);
         ReflectionTestUtils.setField(service, "relatedResourcePermissionService", relatedPermissions);
         ReflectionTestUtils.setField(service, "customerMapper", customers);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "false, true, false", "true, false, false", "true, true, true" })
+    void 跟进读取需要同时具备角色和数据权限(boolean roleAllowed, boolean dataAllowed, boolean expected) {
+        String permission = PermissionConstants.FOLLOW_RECORD_READ;
+        DataScopeService dataScope = mock(DataScopeService.class);
+        ReflectionTestUtils.setField(service, "dataScopeService", dataScope);
+        when(dataScope.hasDataPermission("user", "org", "owner", permission)).thenReturn(dataAllowed);
+        try (var roles = mockStatic(PermissionUtils.class)) {
+            roles.when(() -> PermissionUtils.hasPermission(permission)).thenReturn(roleAllowed);
+
+            assertEquals(expected, service.hasPermission("org", "user", permission, "owner"));
+        }
+        if (!roleAllowed) {
+            verifyNoInteractions(dataScope);
+        }
     }
 
     @ParameterizedTest

@@ -86,6 +86,7 @@
           v-model:operator="changeOperator"
           :source-id="props.sourceId"
           :approval-task-id="props.approvalTaskId"
+          :approval-instance-id="props.approvalInstanceId"
           :comment-mention-id="props.commentMentionId"
           :fetcher="(params) => getChangeLogList(props.customFormId, params)"
         />
@@ -137,6 +138,7 @@
     refreshId?: number;
     customFormId: string;
     approvalTaskId?: string;
+    approvalInstanceId?: string;
     commentMentionId?: string;
   }>();
   const emit = defineEmits<{

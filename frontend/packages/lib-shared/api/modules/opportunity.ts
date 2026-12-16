@@ -86,6 +86,8 @@ import type {
   TableExportParams,
   TableExportSelectedParams,
   TableQueryParams,
+  TableStatisticQuery,
+  TableStatisticResponse,
 } from '@lib/shared/models/common';
 import type {
   BatchUpdatePoolAccountParams,
@@ -264,8 +266,8 @@ export default function useProductApi(CDR: CordysAxios) {
   }
 
   // 商机列表的金额数据
-  function getOptStatistic(data: TableQueryParams) {
-    return CDR.post({ url: GetOptStatisticUrl, data }, { ignoreCancelToken: true });
+  function getOptStatistic(data: TableStatisticQuery) {
+    return CDR.post<TableStatisticResponse>({ url: GetOptStatisticUrl, data }, { ignoreCancelToken: true });
   }
 
   // 更新商机阶段配置

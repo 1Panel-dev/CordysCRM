@@ -674,9 +674,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         ContractInvoiceSnapshot snapshot = snapshotBaseMapper.selectListByLambda(wrapper).stream().findFirst()
                 .orElse(null);
         if (snapshot != null) {
-            ContractInvoiceGetResponse getResponse = JSON.parseObject(snapshot.getInvoiceValue(),
-                    ContractInvoiceGetResponse.class);
-            return getResponse;
+            return JSON.parseObject(snapshot.getInvoiceValue(), ContractInvoiceGetResponse.class);
         }
         return null;
     }
@@ -1120,9 +1118,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
                     CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
 
                     if (CollectionUtils.isNotEmpty(invoices)) {
-                        invoices.forEach(invoice -> {
-                            batchMapper.updateInvoice(invoice);
-                        });
+                        invoices.forEach(batchMapper::updateInvoice);
                     }
 
                     if (CollectionUtils.isNotEmpty(invoiceFields)) {

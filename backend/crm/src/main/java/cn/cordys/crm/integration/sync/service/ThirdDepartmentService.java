@@ -400,7 +400,7 @@ public class ThirdDepartmentService {
         if (schedule != null) {
             originalVal.put("syncEnable", Translator.get("log.enable." + schedule.getEnable()));
             originalVal.put("syncCycle", Translator.get(SyncCycleCron.getByCron(schedule.getValue()).name()));
-            List<OptionDTO> syncScope = JSON.parseObject(schedule.getConfig(), new TypeReference<List<OptionDTO>>() {
+            List<OptionDTO> syncScope = JSON.parseObject(schedule.getConfig(), new TypeReference<>() {
             });
             if (CollectionUtils.isNotEmpty(syncScope)) {
                 originalVal.put("syncScope",
@@ -478,7 +478,7 @@ public class ThirdDepartmentService {
         response.setEnable(schedule.getEnable());
         response.setResourceType(schedule.getResourceType());
         response.setSyncCycle(SyncCycleCron.getByCron(schedule.getValue()).name());
-        response.setSyncScope(JSON.parseObject(schedule.getConfig(), new TypeReference<List<OptionDTO>>() {
+        response.setSyncScope(JSON.parseObject(schedule.getConfig(), new TypeReference<>() {
         }));
         response.setNextTriggerTime(ScheduleUtils.getNextTriggerTime(schedule.getValue()));
         return response;

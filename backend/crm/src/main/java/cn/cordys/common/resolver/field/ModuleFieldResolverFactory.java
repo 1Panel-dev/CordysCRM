@@ -1,6 +1,7 @@
 package cn.cordys.common.resolver.field;
 
 import cn.cordys.crm.system.constants.FieldType;
+import cn.cordys.crm.system.dto.field.base.BaseField;
 
 import java.util.HashMap;
 
@@ -52,5 +53,17 @@ public class ModuleFieldResolverFactory {
     public static AbstractModuleFieldResolver<?> getResolver(String type) {
         var moduleFieldResolver = resolverMap.get(type);
         return moduleFieldResolver == null ? defaultModuleFieldResolver : moduleFieldResolver;
+    }
+
+    /**
+     * 按字段类型选择解析器。注册表中的解析器必须接受对应字段子类或其父类，默认解析器接受所有字段。
+     *
+     * @param field 字段定义，其类型标识与实际子类须匹配
+     * @param <T> 字段类型
+     * @return 对应的字段解析器
+     */
+    @SuppressWarnings("unchecked")
+    public static <T extends BaseField> AbstractModuleFieldResolver<? super T> getFieldResolver(T field) {
+        return (AbstractModuleFieldResolver<? super T>) getResolver(field.getType());
     }
 }

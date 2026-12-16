@@ -13,6 +13,7 @@ import cn.cordys.crm.system.mapper.ExtNotificationMapper;
 import cn.cordys.crm.system.service.SendModuleService;
 import cn.cordys.security.SessionUtils;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -38,7 +39,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
@@ -149,7 +149,7 @@ class SseSecurityTest {
         AtomicBoolean completed = new AtomicBoolean();
         Flux<String> original = service.addClient(null, "one");
         subscriptions.add(original.subscribe(message -> {
-        }, error -> fail(error), () -> completed.set(true)));
+        }, Assertions::fail, () -> completed.set(true)));
         listen(service.addClient(null, "two"));
         mvc.perform(get("/sse/close").param("clientId", "one")).andExpect(status().isOk());
         assertTrue(completed.get());

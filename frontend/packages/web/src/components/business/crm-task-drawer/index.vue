@@ -152,6 +152,7 @@
   <CustomerOverviewDrawer
     v-model:show="customerDetailVisible"
     :source-id="activeResourceId"
+    :approval-instance-id="initiatedInstanceId"
     :approvalTaskId="approvalTaskId"
     :comment-mention-id="commentMentionId"
     @saved="handleDetailRefresh"
@@ -206,6 +207,7 @@
     v-model:visible="customFormDetailVisible"
     :source-id="activeResourceId"
     :customFormId="resourceType"
+    :approval-instance-id="initiatedInstanceId"
     :approvalTaskId="approvalTaskId"
     :comment-mention-id="commentMentionId"
     @edit="handleCustomFormEdit"
@@ -573,6 +575,7 @@
   const customFormDetailVisible = ref(false);
   const customFormEditVisible = ref(false);
   const approvalTaskId = ref('');
+  const initiatedInstanceId = ref<string>();
   const commentMentionId = ref<string>();
   const resourceType = ref('');
   const activeResourceName = ref('');
@@ -634,6 +637,7 @@
   ) {
     activeResourceId.value = resourceId;
     approvalTaskId.value = _approvalTaskId;
+    initiatedInstanceId.value = activeTaskType.value.startsWith('initiated-') ? item.approvalInstanceId : undefined;
     commentMentionId.value = item.commentMentionId;
     resourceType.value = _resourceType;
     activeResourceName.value = item.resourceName;

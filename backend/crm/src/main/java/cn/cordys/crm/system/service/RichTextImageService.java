@@ -154,9 +154,7 @@ public class RichTextImageService {
         files.upload(file, fileRequest(id));
         long now = System.currentTimeMillis();
         long expiresAt = now + Duration.ofHours(tempHours).toMillis();
-        if (!finishUpload(id, expiresAt, now)) {
-            throw new GenericException("Rich text image upload expired");
-        }
+        finishUpload(id, expiresAt, now, "Rich text image upload expired");
         return new UploadResponse(id, RichTextDocument.PREVIEW_PATH + id, expiresAt);
     }
 
@@ -547,11 +545,8 @@ public class RichTextImageService {
                 throw new GenericException("Failed to copy rich text image", e);
             }
             long now = System.currentTimeMillis();
-            reservation.executeWithoutResult(status -> {
-                if (!finishUpload(targetId, now + Duration.ofHours(tempHours).toMillis(), now)) {
-                    throw new GenericException("Copied rich text image expired");
-                }
-            });
+            reservation.executeWithoutResult(status -> finishUpload(targetId,
+                    now + Duration.ofHours(tempHours).toMillis(), now, "Copied rich text image expired"));
             replacements.put(id, targetId);
         }
         return content.rewriteImages(replacements);
@@ -696,9 +691,14 @@ public class RichTextImageService {
         extRichTextImageMapper.deletePendingImage(id, RichTextImageStatus.PENDING_DELETE);
     }
 
-    private boolean finishUpload(String id, long expiresAt, long now) {
-        return extRichTextImageMapper.finishUpload(id, expiresAt, now,
-                RichTextImageStatus.TEMP, RichTextImageStatus.UPLOADING) == 1;
+    /**
+     * 文件写入后将上传记录转为临时图片。租约失效时终止操作，避免返回不可用的图片 ID。
+     */
+    private void finishUpload(String id, long expiresAt, long now, String expiredMessage) {
+        if (extRichTextImageMapper.finishUpload(id, expiresAt, now,
+                RichTextImageStatus.TEMP, RichTextImageStatus.UPLOADING) != 1) {
+            throw new GenericException(expiredMessage);
+        }
     }
 
     private void enqueue(String id, long now) {

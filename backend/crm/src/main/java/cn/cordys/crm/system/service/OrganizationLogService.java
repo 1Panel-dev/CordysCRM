@@ -80,10 +80,10 @@ public class OrganizationLogService extends BaseModuleLogService {
             }
 
             if (Strings.CS.equals(differ.getColumn(), "gender")) {
-                differ.setOldValueName(Boolean.valueOf(differ.getOldValueName().toString()) ? Translator.get("woman")
-                        : Translator.get("man"));
-                differ.setNewValueName(Boolean.valueOf(differ.getNewValueName().toString()) ? Translator.get("woman")
-                        : Translator.get("man"));
+                differ.setOldValueName(Boolean.parseBoolean(differ.getOldValueName().toString())
+                        ? Translator.get("woman") : Translator.get("man"));
+                differ.setNewValueName(Boolean.parseBoolean(differ.getNewValueName().toString())
+                        ? Translator.get("woman") : Translator.get("man"));
             }
 
             if (Strings.CS.equals(differ.getColumn(), "employeeType")) {

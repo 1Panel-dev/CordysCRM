@@ -92,7 +92,7 @@ public class ContractStageService {
                     target.setTargetId(item.getTargetId());
                     target.setEnable(item.getEnable());
                     List<CirculationFieldValue> circulationFieldValues = JSON.parseObject(item.getFieldConfig(),
-                            new TypeReference<List<CirculationFieldValue>>() {
+                            new TypeReference<>() {
                             });
                     target.setCirculationFieldValues(circulationFieldValues);
                     targetList.add(target);

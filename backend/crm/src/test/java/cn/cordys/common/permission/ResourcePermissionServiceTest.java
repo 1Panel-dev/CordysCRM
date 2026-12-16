@@ -39,6 +39,8 @@ import cn.cordys.crm.follow.dto.request.FollowUpPlanUpdateRequest;
 import cn.cordys.crm.follow.dto.request.FollowUpRecordUpdateRequest;
 import cn.cordys.crm.follow.service.FollowUpPlanResourceAccessContextProvider;
 import cn.cordys.crm.follow.service.FollowUpRecordResourceAccessContextProvider;
+import cn.cordys.crm.form.domain.CustomForm;
+import cn.cordys.crm.form.service.CustomFormService;
 import cn.cordys.crm.opportunity.domain.Opportunity;
 import cn.cordys.crm.opportunity.domain.OpportunityQuotation;
 import cn.cordys.crm.opportunity.service.OpportunityQuotationResourceAccessContextProvider;
@@ -1092,6 +1094,90 @@ class ResourcePermissionServiceTest {
             assertThrows(GenericException.class, () -> service.checkResourcePermission(PermissionConstants.CLUE_MANAGEMENT_READ,
                     clue.getId(), FormKeyConstants.CLUE, "sales", "org"));
         }
+    }
+
+    @Test
+    void initiatedCustomerLogRequiresCurrentCollaboration() {
+        ResourceAccessContextProvider provider = mock(ResourceAccessContextProvider.class);
+        ResourceAccessContext context = new ResourceAccessContext();
+        context.setOwnerId("other-sales");
+        when(provider.getFormType()).thenReturn(FormKeyConstants.CUSTOMER);
+        when(provider.getAccessContext("record", "org")).thenReturn(context);
+        register(List.of(provider));
+        String read = PermissionConstants.CUSTOMER_MANAGEMENT_READ;
+        Runnable check = () -> service.checkResourcePermission(read, "record", FormKeyConstants.CUSTOMER,
+                "sales", "org", true);
+        try (var ignored = mockPermissions()) {
+            ApprovalInstance instance = bindInitiatedChangeLog(FormKeyConstants.CUSTOMER);
+            assertThrows(GenericException.class, check::run);
+            when(provider.hasAdditionalDataPermission(read, "record", "sales")).thenReturn(true);
+            assertDoesNotThrow(check::run);
+            assertThrows(GenericException.class, () -> service.checkResourcePermission(read, "record",
+                    FormKeyConstants.CUSTOMER, "sales", "org"));
+            context.setApprovalStatus(ApprovalStatus.APPROVING.name());
+            StatusPermissionDTO status = new StatusPermissionDTO();
+            status.setApprovalStatus(context.getApprovalStatus());
+            status.setPermission(read);
+            status.setEnabled(false);
+            StatusPermissionSettingResponse setting = new StatusPermissionSettingResponse();
+            setting.setStatusPermissions(List.of(status));
+            ApprovalFlowService approvals = mock(ApprovalFlowService.class);
+            when(approvals.getStatusPermissionsByFormType(FormKeyConstants.CUSTOMER, "org")).thenReturn(setting);
+            ReflectionTestUtils.setField(service, "approvalFlowService", approvals);
+            assertThrows(GenericException.class, check::run);
+            context.setApprovalStatus(null);
+            instance.setSubmitterId("other-sales");
+            assertThrows(GenericException.class, check::run);
+            instance.setSubmitterId("sales");
+            when(relatedPermissions.isIsolatedData(FormKeyConstants.CUSTOMER, "record", "sales", "org"))
+                    .thenReturn(true);
+            assertThrows(GenericException.class, check::run);
+        }
+    }
+
+    @Test
+    void initiatedCustomFormLogRequiresCurrentRelatedRead() {
+        CustomFormService forms = new CustomFormService();
+        @SuppressWarnings("unchecked")
+        BaseMapper<CustomForm> formMapper = mock(BaseMapper.class);
+        ReflectionTestUtils.setField(forms, "customFormMapper", formMapper);
+        ReflectionTestUtils.setField(service, "customFormService", forms);
+        CustomForm form = new CustomForm();
+        form.setOrganizationId("org");
+        form.setEnable(true);
+        when(formMapper.selectByPrimaryKey("form-a")).thenReturn(form);
+        Runnable check = () -> service.checkCustomFormChangeLogPermission("form-a", "record", "sales", "org");
+        try (var ignored = mockPermissions()) {
+            ApprovalInstance instance = bindInitiatedChangeLog("form-a");
+            assertThrows(GenericException.class, check::run);
+            when(relatedPermissions.hasRelatedReadPermission("form-a", "record", "sales", "org")).thenReturn(true);
+            assertDoesNotThrow(check::run);
+            form.setEnable(false);
+            assertThrows(GenericException.class, check::run);
+            form.setEnable(true);
+            instance.setType("form-b");
+            assertThrows(GenericException.class, check::run);
+            instance.setType("form-a");
+            instance.setId("another-instance");
+            assertThrows(GenericException.class, check::run);
+            instance.setId("instance-id");
+            RequestContextHolder.resetRequestAttributes();
+            assertThrows(GenericException.class, check::run);
+        }
+    }
+
+    private ApprovalInstance bindInitiatedChangeLog(String formType) {
+        ApprovalInstance instance = pendingInstance(pendingTask("task-id"));
+        instance.setResourceId("record");
+        instance.setType(formType);
+        instance.setSubmitterId("sales");
+        ExtApprovalInstanceMapper instances = mock(ExtApprovalInstanceMapper.class);
+        when(instances.selectInstancesByResourceId("record", "org")).thenReturn(List.of(instance));
+        ReflectionTestUtils.setField(service, "extApprovalInstanceMapper", instances);
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/change/log/" + formType + "/record/list");
+        request.addParameter("approvalInstanceId", instance.getId());
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        return instance;
     }
 
     @Test

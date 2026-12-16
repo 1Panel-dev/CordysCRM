@@ -1,6 +1,7 @@
 package cn.cordys.crm.form.service;
 
 import cn.cordys.common.constants.InternalUser;
+import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.uid.impl.DefaultUidGenerator;
@@ -157,7 +158,7 @@ class CustomFormAuthorizationServiceTest {
             assertEquals(List.of("enabled", "disabled"), result.stream().map(CustomFormListResponse::getId).toList());
             assertTrue(result.stream().allMatch(form -> Boolean.TRUE.equals(form.getHasCreateDataPermission())));
             assertEquals(List.of("enabled"),
-                    service.getOptions(userId, "org-1").stream().map(option -> option.getId()).toList());
+                    service.getOptions(userId, "org-1").stream().map(OptionDTO::getId).toList());
             verify(formMapper, never()).selectAll(any());
             verify(formMapper, never()).selectByIds(anyList());
         }

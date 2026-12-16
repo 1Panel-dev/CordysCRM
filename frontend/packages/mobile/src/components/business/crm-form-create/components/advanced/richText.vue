@@ -8,7 +8,7 @@
       required ? [{ required: true, message: t('formCreate.richText.required', { name: fieldConfig.name }) }] : []
     "
   >
-    <template #input><CrmRichText :value="value" /></template>
+    <template #input><CrmRichText :value="value" :approval-task-id="approvalTaskId" /></template>
   </van-field>
 </template>
 
@@ -20,7 +20,7 @@
 
   import type { FormCreateField } from '@cordys/web/src/components/business/crm-form-create/types';
 
-  const props = defineProps<{ fieldConfig: FormCreateField; value?: string }>();
+  const props = defineProps<{ fieldConfig: FormCreateField; value?: string; approvalTaskId?: string }>();
   const { t } = useI18n();
   const required = computed(() => props.fieldConfig.rules.some((rule) => rule.key === FieldRuleEnum.REQUIRED));
 </script>

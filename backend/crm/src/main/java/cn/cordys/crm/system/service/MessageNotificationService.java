@@ -1202,11 +1202,7 @@ public class MessageNotificationService {
         messageTask.setId(taskId);
         messageTask.setName(eventNameMap.get(event));
         messageTask.setEnable(true);
-        if (Strings.CI.equals(event, NotificationConstants.Event.FOLLOW_UP_PLAN_DUE)) {
-            messageTask.setSysEnable(false);
-        } else {
-            messageTask.setSysEnable(true);
-        }
+        messageTask.setSysEnable(!Strings.CI.equals(event, NotificationConstants.Event.FOLLOW_UP_PLAN_DUE));
         messageTask.setScopeId(JSON.toJSONString(owners));
         messageTask.setOrganizationId("100001");
         messageTask.setReceiveMethod(receiveMethod);

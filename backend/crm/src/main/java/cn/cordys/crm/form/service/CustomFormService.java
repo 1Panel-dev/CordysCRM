@@ -227,7 +227,7 @@ public class CustomFormService {
         return resp;
     }
 
-    void checkRelatedReadForm(String formId, String orgId) {
+    public void checkRelatedReadForm(String formId, String orgId) {
         CustomForm form = customFormMapper.selectByPrimaryKey(formId);
         if (form == null || !Strings.CS.equals(form.getOrganizationId(), orgId)) {
             throw new GenericException(CrmHttpResultCode.NOT_FOUND);
@@ -580,8 +580,7 @@ public class CustomFormService {
             List<String> roleIds = roleUsers.stream().map(CustomFormRoleUser::getRoleId).distinct().toList();
             LambdaQueryWrapper<CustomFormRole> roleWrapper = new LambdaQueryWrapper<>();
             roleWrapper.in(CustomFormRole::getId, roleIds);
-            List<CustomFormRole> roles = customFormRoleMapper.selectListByLambda(roleWrapper);
-            return roles;
+            return customFormRoleMapper.selectListByLambda(roleWrapper);
         }
         return List.of();
     }

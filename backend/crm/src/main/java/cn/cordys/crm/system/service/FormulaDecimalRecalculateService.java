@@ -38,6 +38,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorCompletionService;
@@ -383,7 +384,7 @@ public class FormulaDecimalRecalculateService {
     }
 
     private boolean recalculateContractAmount(String contractId, AmountFieldConfig amountFieldConfig) {
-        if (!amountFieldConfig.valid()) {
+        if (amountFieldConfig.isIncomplete()) {
             return false;
         }
         Contract contract = contractMapper.selectByPrimaryKey(contractId);
@@ -394,7 +395,7 @@ public class FormulaDecimalRecalculateService {
         if (amount == null) {
             amount = formatBusinessAmount(amountFieldConfig, contract.getAmount());
         }
-        if (!amountChanged(contract.getAmount(), amount)) {
+        if (sameAmount(contract.getAmount(), amount)) {
             return false;
         }
         Contract update = new Contract();
@@ -405,7 +406,7 @@ public class FormulaDecimalRecalculateService {
     }
 
     private boolean recalculateOrderAmount(String orderId, AmountFieldConfig amountFieldConfig) {
-        if (!amountFieldConfig.valid()) {
+        if (amountFieldConfig.isIncomplete()) {
             return false;
         }
         Order order = orderMapper.selectByPrimaryKey(orderId);
@@ -416,7 +417,7 @@ public class FormulaDecimalRecalculateService {
         if (amount == null) {
             amount = formatBusinessAmount(amountFieldConfig, order.getAmount());
         }
-        if (!amountChanged(order.getAmount(), amount)) {
+        if (sameAmount(order.getAmount(), amount)) {
             return false;
         }
         Order update = new Order();
@@ -594,7 +595,7 @@ public class FormulaDecimalRecalculateService {
 
     private boolean recalculateSnapshotAmount(Object response, List<BaseModuleFieldValue> moduleFields,
             AmountFieldConfig amountFieldConfig) {
-        if (!amountFieldConfig.valid()) {
+        if (amountFieldConfig.isIncomplete()) {
             return false;
         }
         BigDecimal amount = calculateSnapshotAmount(response, moduleFields, amountFieldConfig);
@@ -662,7 +663,7 @@ public class FormulaDecimalRecalculateService {
         BigDecimal newAmount = calculatedAmount == null
                 ? formatBusinessAmount(amountFieldConfig, currentAmount)
                 : calculatedAmount;
-        if (!amountChanged(currentAmount, newAmount)) {
+        if (sameAmount(currentAmount, newAmount)) {
             return false;
         }
         setter.accept(newAmount);
@@ -712,7 +713,7 @@ public class FormulaDecimalRecalculateService {
             snapshotField.setFormulaResultFormat(currentField.getFormulaResultFormat());
             changed = true;
         }
-        if (!equals(snapshotField.getDecimalPlaces(), currentField.getDecimalPlaces())) {
+        if (!Objects.equals(snapshotField.getDecimalPlaces(), currentField.getDecimalPlaces())) {
             snapshotField.setDecimalPlaces(currentField.getDecimalPlaces());
             changed = true;
         }
@@ -720,7 +721,7 @@ public class FormulaDecimalRecalculateService {
             snapshotField.setPrecision(currentField.getPrecision());
             changed = true;
         }
-        if (!equals(snapshotField.getShowThousandsSeparator(), currentField.getShowThousandsSeparator())) {
+        if (!Objects.equals(snapshotField.getShowThousandsSeparator(), currentField.getShowThousandsSeparator())) {
             snapshotField.setShowThousandsSeparator(currentField.getShowThousandsSeparator());
             changed = true;
         }
@@ -859,14 +860,10 @@ public class FormulaDecimalRecalculateService {
         }
     }
 
-    private boolean amountChanged(BigDecimal currentAmount, BigDecimal newAmount) {
-        if (currentAmount == null) {
-            return newAmount != null && newAmount.compareTo(BigDecimal.ZERO) != 0;
-        }
-        if (newAmount == null) {
-            return currentAmount.compareTo(BigDecimal.ZERO) != 0;
-        }
-        return currentAmount.compareTo(newAmount) != 0;
+    private boolean sameAmount(BigDecimal currentAmount, BigDecimal newAmount) {
+        // 空金额按零比较，仅小数位数不同无需回写。
+        return Objects.requireNonNullElse(currentAmount, BigDecimal.ZERO)
+                .compareTo(Objects.requireNonNullElse(newAmount, BigDecimal.ZERO)) == 0;
     }
 
     private <T> Set<String> getOrganizationIds(List<T> resources, Function<T, String> organizationGetter) {
@@ -882,10 +879,6 @@ public class FormulaDecimalRecalculateService {
     private boolean valueChanged(Object oldValue, Object newValue) {
         return !Strings.CS.equals(oldValue == null ? null : oldValue.toString(),
                 newValue == null ? null : newValue.toString());
-    }
-
-    private boolean equals(Object left, Object right) {
-        return left == null ? right == null : left.equals(right);
     }
 
     @FunctionalInterface
@@ -911,9 +904,8 @@ public class FormulaDecimalRecalculateService {
         private FormulaField totalAmountField;
         private Map<String, List<String>> subTableAmountFieldIds = new LinkedHashMap<>();
 
-        public boolean valid() {
-            return totalAmountField != null
-                    && !subTableAmountFieldIds.isEmpty();
+        public boolean isIncomplete() {
+            return totalAmountField == null || subTableAmountFieldIds.isEmpty();
         }
     }
 

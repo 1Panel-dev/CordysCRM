@@ -28,23 +28,19 @@ public class FormulaResultNormalizer {
     }
 
     public String javaScriptString(Object value) {
-        if (value == null) {
-            return "null";
-        }
-        if (value instanceof Boolean bool) {
-            return Boolean.toString(bool);
-        }
-        if (value instanceof Number number) {
+        return switch (value) {
+        case null -> "null";
+        case Boolean bool -> Boolean.toString(bool);
+        case Number number -> {
             double doubleValue = number.doubleValue();
             if (Double.isNaN(doubleValue)) {
-                return "NaN";
+                yield "NaN";
             }
-            if (doubleValue == Math.rint(doubleValue)) {
-                return Long.toString((long) doubleValue);
-            }
-            return Double.toString(doubleValue);
+            yield doubleValue == Math.rint(doubleValue)
+                    ? Long.toString((long) doubleValue) : Double.toString(doubleValue);
         }
-        return String.valueOf(value);
+        default -> String.valueOf(value);
+        };
     }
 
     private double keepDecimal(double value, int digits) {

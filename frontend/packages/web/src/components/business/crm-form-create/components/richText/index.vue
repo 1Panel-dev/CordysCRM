@@ -201,9 +201,15 @@
     atom: true,
     addAttributes() {
       return {
-        src: { default: null, rendered: false },
-        uploadId: { default: null, rendered: false },
-        width: { default: null, rendered: false },
+        src: { default: null },
+        uploadId: { default: null, rendered: false, parseHTML: () => null },
+        width: {
+          default: null,
+          parseHTML: (element) => {
+            const width = Number(element.getAttribute('width'));
+            return Number.isSafeInteger(width) && width > 0 ? width : null;
+          },
+        },
       };
     },
     addOptions() {
@@ -213,8 +219,12 @@
         approvalTaskId: () => props.approvalTaskId ?? props.uploadParams?.approvalTaskId,
       };
     },
-    renderHTML() {
-      return ['span'];
+    parseHTML() {
+      return [{ tag: 'img[data-rich-text-image][src]' }];
+    },
+    renderHTML({ HTMLAttributes }) {
+      // 剪贴板使用正文中的图片地址，上传中的占位节点没有可复制的图片。
+      return HTMLAttributes.src ? ['img', { ...HTMLAttributes, 'data-rich-text-image': '' }] : ['span'];
     },
     addProseMirrorPlugins() {
       return [
@@ -293,10 +303,15 @@
         'aria-readonly': String(!!props.readonly),
         'role': 'textbox',
       }),
-      handlePaste(_view, event) {
+      handlePaste(_view, event, slice) {
         const images = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith('image/'));
-        // 图片文件走上传流程，其余剪贴板内容交给 Tiptap 的默认处理。
         if (props.readonly || !images.length) return false;
+        // 剪贴板同时带有图片文件和编辑器图文时，保留解析后的图文顺序。
+        let hasCopiedImage = false;
+        slice.content.descendants((node) => {
+          if (node.type.name === 'image') hasCopiedImage = true;
+        });
+        if (hasCopiedImage) return false;
         const instance = editor.value;
         if (!instance) return false;
         insertImages(instance, images);

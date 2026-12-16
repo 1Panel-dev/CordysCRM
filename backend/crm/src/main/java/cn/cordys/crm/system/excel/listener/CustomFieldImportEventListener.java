@@ -2,7 +2,6 @@ package cn.cordys.crm.system.excel.listener;
 
 import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.exception.GenericException;
-import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.uid.SerialNumGenerator;
@@ -394,8 +393,7 @@ public class CustomFieldImportEventListener<T> extends CustomFieldCheckEventList
                                 continue;
                             }
                             if (baseField.isBlob()) {
-                                AbstractModuleFieldResolver customFieldResolver = ModuleFieldResolverFactory
-                                        .getResolver(field.getType());
+                                var customFieldResolver = ModuleFieldResolverFactory.getFieldResolver(field);
                                 bizIds = productPriceService.getPriceBlobData(resourceId, baseField.getBusinessKey(),
                                         customFieldResolver.convertToString(baseField, val));
                             } else {
@@ -450,13 +448,12 @@ public class CustomFieldImportEventListener<T> extends CustomFieldCheckEventList
      * @param field 字段
      * @return 值
      */
-    @SuppressWarnings({ "rawtypes", "unchecked" })
     private Object convertValue(String text, BaseField field) {
         if (StringUtils.isEmpty(text)) {
             return null;
         }
         try {
-            AbstractModuleFieldResolver customFieldResolver = ModuleFieldResolverFactory.getResolver(field.getType());
+            var customFieldResolver = ModuleFieldResolverFactory.getFieldResolver(field);
             return customFieldResolver.textToValue(field, text);
         } catch (Exception e) {
             log.error("解析字段[{}]错误, [{}]不能被转换; 原因: {}", field.getName(), text, e.getMessage(), e);

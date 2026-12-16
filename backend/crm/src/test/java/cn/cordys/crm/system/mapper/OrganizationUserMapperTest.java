@@ -4,6 +4,7 @@ import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.crm.system.dto.request.UserPageRequest;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.mapping.BoundSql;
+import org.apache.ibatis.mapping.ParameterMapping;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -58,7 +59,7 @@ class OrganizationUserMapperTest {
         assertTrue(filtered.getSql().contains("su.name like concat('%', ?, '%')"));
         assertFalse(filtered.getSql().contains("su.phone like"));
         assertEquals(List.of("orgId", "keyword"),
-                filtered.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                filtered.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
 
         BoundSql phoneFiltered = statement.getBoundSql(Map.of("orgId", "org-a", "defaultOrder", "",
                 "includeDisabled", false, "keyword", "223456", "canSearchPhone", true));
@@ -66,7 +67,7 @@ class OrganizationUserMapperTest {
                 "WHERE sou.organization_id = ? and sou.enable = true and ( su.name like concat('%', ?, '%')"
                         + " or su.phone like concat('%', ?, '%') )"));
         assertEquals(List.of("orgId", "keyword", "keyword"),
-                phoneFiltered.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                phoneFiltered.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
     }
 
     private String listSql(Map<String, Object> parameters) {

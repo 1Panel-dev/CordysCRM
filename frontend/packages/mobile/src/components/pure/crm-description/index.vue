@@ -17,6 +17,7 @@
               :sub-fields="item.fieldInfo?.subFields || []"
               :option-map="item.optionMap"
               :sum-columns="item.fieldInfo?.sumColumns"
+              :approval-task-id="approvalTaskId"
             />
             <div v-else>-</div>
           </div>
@@ -41,7 +42,11 @@
             <div class="crm-description-label">{{ item.label }}</div>
             <div class="crm-description-value">
               <slot :name="item.valueSlotName" :item="item">
-                <CrmRichText v-if="item.fieldInfo?.type === FieldTypeEnum.RICH_TEXT" :value="item.value" />
+                <CrmRichText
+                  v-if="item.fieldInfo?.type === FieldTypeEnum.RICH_TEXT"
+                  :value="item.value"
+                  :approval-task-id="approvalTaskId"
+                />
                 <template v-else-if="item.isImage">
                   <div v-if="(item.value as string[])?.length === 0">-</div>
                   <template v-else>
@@ -121,6 +126,7 @@
   const props = defineProps<{
     sourceId: string;
     description: CrmDescriptionItem[];
+    approvalTaskId?: string;
     readonly?: boolean;
   }>();
   const emit = defineEmits<{

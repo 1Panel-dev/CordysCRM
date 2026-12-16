@@ -301,7 +301,7 @@ class ApprovalActionServiceTest {
         service.approve(request, task.getApproverId(), "org-1");
         assertThrows(GenericException.class, () -> service.approve(request, task.getApproverId(), "org-1"));
 
-        ArgumentCaptor<List<ApprovalTask>> nextTasks = ArgumentCaptor.forClass((Class) List.class);
+        ArgumentCaptor<List<ApprovalTask>> nextTasks = ArgumentCaptor.captor();
         verify(taskMapper).batchInsert(nextTasks.capture());
         assertEquals(1, nextTasks.getValue().size());
         assertEquals(1, nextTasks.getValue().getFirst().getNodeRound());
@@ -363,7 +363,8 @@ class ApprovalActionServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "FINISHED_INSTANCE", "OTHER_NODE", "OLD_ROUND", "CLEARED_ROUND", "OLD_SIGN_NODE" })
+    @ValueSource(strings = { "FINISHED_INSTANCE", "OTHER_NODE", "OLD_ROUND", "CLEARED_ROUND", "MISSING_ROUND",
+            "OLD_SIGN_NODE" })
     void approveRejectsTasksOutsideTheCurrentNodeOrRound(String scenario) {
         ApprovalTask task = task("task-1", ApprovalTaskType.NL, ApprovalStatus.APPROVING, 1);
         ApprovalInstance instance = prepareApproval(task, false);
@@ -372,6 +373,7 @@ class ApprovalActionServiceTest {
         case "OTHER_NODE" -> instance.setCurrentNodeId("NEXT001");
         case "OLD_ROUND" -> when(extInstanceMapper.getNodeRound(instance.getId(), task.getNodeId())).thenReturn(2);
         case "CLEARED_ROUND" -> task.setNodeRound(-1);
+        case "MISSING_ROUND" -> task.setNodeRound(null);
         case "OLD_SIGN_NODE" -> {
             task.setType(ApprovalTaskType.SN.name());
             instance.setCurrentNodeId("NEXT001");
@@ -608,7 +610,6 @@ class ApprovalActionServiceTest {
     }
 
     @Test
-    @SuppressWarnings({ "unchecked", "rawtypes" })
     void backToSignTaskCreatesNewRoundFromRealNode() {
         ApprovalInstance instance = new ApprovalInstance();
         instance.setId("instance-1");
@@ -631,7 +632,7 @@ class ApprovalActionServiceTest {
         assertEquals("NODE001", request.getReturnToFlowNodeId());
         ReflectionTestUtils.invokeMethod(service, "appendBackTasks", request, instance, "submitter", "org-1");
 
-        ArgumentCaptor<List<ApprovalTask>> taskCaptor = ArgumentCaptor.forClass((Class) List.class);
+        ArgumentCaptor<List<ApprovalTask>> taskCaptor = ArgumentCaptor.captor();
         verify(taskMapper).batchInsert(taskCaptor.capture());
         List<ApprovalTask> tasks = taskCaptor.getValue();
         ApprovalTask newRootTask = tasks.get(0);

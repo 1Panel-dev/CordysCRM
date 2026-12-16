@@ -59,9 +59,10 @@ public class PoolCustomerUserViewControllerTest extends BaseTest {
 
         FilterCondition condition2 = new FilterCondition();
         condition2.setName("1231233333");
-        condition2.setValue("[\n" +
-                "                \"2\"\n" +
-                "            ]");
+        condition2.setValue("""
+                [
+                                "2"
+                            ]""");
         condition2.setOperator("IN");
         condition2.setMultipleValue(false);
         condition2.setType("1231");

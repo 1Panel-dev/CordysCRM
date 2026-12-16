@@ -398,7 +398,7 @@ class ApprovalFlowControllerTests extends BaseTest {
 
         // 校验筛选结果
         Assertions.assertEquals(1, namePageResult.size());
-        Assertions.assertEquals("更新后的报价审批流", namePageResult.get(0).getName());
+        Assertions.assertEquals("更新后的报价审批流", namePageResult.getFirst().getName());
 
         // 按表单类型筛选
         ApprovalFlowPageRequest formTypeFilterRequest = new ApprovalFlowPageRequest();
@@ -565,7 +565,7 @@ class ApprovalFlowControllerTests extends BaseTest {
         criteria.setOrganizationId(DEFAULT_ORGANIZATION_ID);
         criteria.setEnable(false);
         List<ApprovalFlow> flows = approvalFlowMapper.select(criteria);
-        return flows.isEmpty() ? null : flows.get(0);
+        return flows.isEmpty() ? null : flows.getFirst();
     }
 
     @Test

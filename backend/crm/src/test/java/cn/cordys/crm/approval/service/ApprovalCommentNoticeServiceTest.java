@@ -68,7 +68,7 @@ class ApprovalCommentNoticeServiceTest {
         service.sendNotice(comment("comment-a"), List.of(), true);
 
         assertEquals(1, sent.size());
-        NoticeSendContext context = sent.get(0);
+        NoticeSendContext context = sent.getFirst();
         assertEquals(MODULE, context.getTaskType());
         assertEquals(NotificationConstants.Event.APPROVAL_COMMENT, context.getAction());
         assertEquals(Map.of("owner", "owner"), context.getNewValues());
@@ -119,8 +119,8 @@ class ApprovalCommentNoticeServiceTest {
         service.sendNotice(comment("comment-a"), List.of("owner"), true);
 
         assertEquals(1, sent.size());
-        assertEquals(NotificationConstants.Event.APPROVAL_COMMENT_MENTIONED, sent.get(0).getAction());
-        assertEquals(List.of("owner"), sent.get(0).getMentionedUserIds());
+        assertEquals(NotificationConstants.Event.APPROVAL_COMMENT_MENTIONED, sent.getFirst().getAction());
+        assertEquals(List.of("owner"), sent.getFirst().getMentionedUserIds());
     }
 
     @Test
@@ -133,8 +133,8 @@ class ApprovalCommentNoticeServiceTest {
         service.sendNotice(comment, List.of("newMention"), false);
 
         assertEquals(1, sent.size());
-        assertEquals(NotificationConstants.Event.APPROVAL_COMMENT_MENTIONED, sent.get(0).getAction());
-        assertEquals(List.of("newMention"), sent.get(0).getMentionedUserIds());
+        assertEquals(NotificationConstants.Event.APPROVAL_COMMENT_MENTIONED, sent.getFirst().getAction());
+        assertEquals(List.of("newMention"), sent.getFirst().getMentionedUserIds());
         // 编辑不重复提醒负责人
         verifyNoInteractions(instanceMapper);
     }
@@ -173,7 +173,7 @@ class ApprovalCommentNoticeServiceTest {
         service.sendNotice(comment("comment-a"), List.of(), true);
 
         assertEquals(1, sent.size());
-        assertEquals("custom-form-a", sent.get(0).getParamMap().get("resourceType"));
+        assertEquals("custom-form-a", sent.getFirst().getParamMap().get("resourceType"));
         verify(instanceMapper).getResourceOwner("custom_form_data", "resource-a", "org-a");
     }
 
@@ -187,7 +187,7 @@ class ApprovalCommentNoticeServiceTest {
         service.sendNotice(comment("comment-a"), List.of("receiver"), true);
 
         assertEquals(1, sent.size());
-        assertEquals(resourceType, sent.get(0).getParamMap().get("resourceType"));
+        assertEquals(resourceType, sent.getFirst().getParamMap().get("resourceType"));
     }
 
     @ParameterizedTest
@@ -199,7 +199,7 @@ class ApprovalCommentNoticeServiceTest {
         service.sendNotice(comment("comment-a"), List.of("receiver"), true);
 
         assertEquals(1, sent.size());
-        assertEquals(NotificationConstants.Event.APPROVAL_COMMENT_MENTIONED, sent.get(0).getAction());
+        assertEquals(NotificationConstants.Event.APPROVAL_COMMENT_MENTIONED, sent.getFirst().getAction());
     }
 
     @Test

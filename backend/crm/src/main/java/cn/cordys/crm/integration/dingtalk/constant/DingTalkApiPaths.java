@@ -9,9 +9,8 @@ public interface DingTalkApiPaths {
     String DING_USER_TOKEN_URL = "https://api.dingtalk.com/v1.0/oauth2/userAccessToken";
 
     /**
-     * 根据unionid获取userid
-     * POST
-     * https://oapi.dingtalk.com/topapi/user/getbyunionid?access_token=ACCESS_TOKEN
+     * 根据 {@code unionid} 获取 {@code userid}。
+     * {@code POST} {@value}，其中 {@code {0}} 为访问令牌。
      */
     String DING_USERID_BY_UNIONID = "https://oapi.dingtalk.com/topapi/user/getbyunionid?access_token={0}";
 

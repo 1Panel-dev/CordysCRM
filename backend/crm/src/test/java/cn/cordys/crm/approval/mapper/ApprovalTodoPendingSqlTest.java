@@ -2,6 +2,7 @@ package cn.cordys.crm.approval.mapper;
 
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.mapping.BoundSql;
+import org.apache.ibatis.mapping.ParameterMapping;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -52,7 +53,7 @@ class ApprovalTodoPendingSqlTest {
         assertEquals(filtered, sql.getSql().contains("AND ai.type = ?"));
         assertEquals(filtered ? List.of("approverId", "pendingStatus", "resourceType")
                         : List.of("approverId", "pendingStatus"),
-                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
         assertEquals(filtered ? List.of("approver-a", "APPROVING", resourceType) : List.of("approver-a", "APPROVING"),
                 sql.getParameterMappings().stream().map(mapping -> parameters.get(mapping.getProperty())).toList());
     }
@@ -67,7 +68,7 @@ class ApprovalTodoPendingSqlTest {
         assertTrue(sql.getSql().contains("GROUP BY ai.type"));
         assertFalse(sql.getSql().contains("AND ai.type = ?"));
         assertEquals(List.of("approverId", "pendingStatus"),
-                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
         assertEquals(List.of("approver-a", "APPROVING"),
                 sql.getParameterMappings().stream().map(mapping -> parameters.get(mapping.getProperty())).toList());
     }

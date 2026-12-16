@@ -3,13 +3,16 @@
     ref="crmTableRef"
     v-model:checked-row-keys="checkedRowKeys"
     v-bind="propsRes"
+    :aggregate-values="aggregateValues"
     :class="`crm-opportunity-table-${props.formKey}`"
     :not-show-table="activeShowType === 'billboard'"
+    show-aggregate-summary-without-table
     :not-show-table-filter="isAdvancedSearchMode"
     :action-config="actionConfig"
     :fullscreen-target-ref="props.fullscreenTargetRef"
     :hiddenBackToTop="activeShowType === 'billboard'"
     :customTotal="activeShowType === 'billboard'"
+    @aggregate-fields-change="setAggregateFields"
     @page-change="propsEvent.pageChange"
     @page-size-change="propsEvent.pageSizeChange"
     @sorter-change="propsEvent.sorterChange"
@@ -112,28 +115,8 @@
         @init="handleBillboardInit"
       />
     </template>
-    <template v-if="showStatisticInfo" #totalRight>
-      <div v-if="activeShowType === 'billboard'">
-        {{ t('crmPagination.total', { count: billboardTotalCount }) }}
-      </div>
-      <div class="ml-[24px]">
-        {{ t('opportunity.averageAmount') }}
-        <span class="ml-[4px]">
-          {{ abbreviateNumber(totalAmountInfo?.averageAmount, '').value }}
-          <span class="unit">
-            {{ abbreviateNumber(totalAmountInfo?.averageAmount, '').unit }}
-          </span>
-        </span>
-      </div>
-      <div class="ml-[24px]">
-        {{ t('opportunity.totalAmount') }}
-        <span class="ml-[4px]">
-          {{ abbreviateNumber(totalAmountInfo?.amount, '').value }}
-          <span class="unit">
-            {{ abbreviateNumber(totalAmountInfo?.amount, '').unit }}
-          </span>
-        </span>
-      </div>
+    <template v-if="activeShowType === 'billboard'" #totalRight>
+      <div class="shrink-0">{{ t('crmPagination.total', { count: billboardTotalCount }) }}</div>
     </template>
   </CrmTable>
   <TransferModal
@@ -201,7 +184,7 @@
   import { ProcessStatusEnum } from '@lib/shared/enums/process';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import useLocale from '@lib/shared/locale/useLocale';
-  import { abbreviateNumber, characterLimit } from '@lib/shared/method';
+  import { characterLimit } from '@lib/shared/method';
   import { ExportTableColumnItem } from '@lib/shared/models/common';
   import type { TransferParams } from '@lib/shared/models/customer/index';
   import type { OpportunityItem, OpportunityStageConfig } from '@lib/shared/models/opportunity';
@@ -248,6 +231,7 @@
   import useLocalForage from '@/hooks/useLocalForage';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
+  import useTableAggregate from '@/hooks/useTableAggregate';
   import useUpdateReviewChange from '@/hooks/useUpdateReviewChange';
   import useViewChartParams, { STORAGE_VIEW_CHART_KEY, ViewChartResult } from '@/hooks/useViewChartParams';
   import { useUserStore } from '@/store';
@@ -836,7 +820,7 @@
     loadList,
     setLoadListParams,
     setAdvanceFilter,
-    filterItem,
+    listConditions,
     advanceFilter,
   } = useTableRes;
   const exportParams = computed(() => {
@@ -847,57 +831,16 @@
     };
   });
 
-  const showStatisticInfo = computed(() => {
-    const hasAmountColumn = !!propsRes.value.columns.find((i) => i.key === 'amount');
+  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('amount', async (aggregateFields) => {
+    const query = { ...listConditions.value, aggregateFields };
     if (props.detailTabResourceId) {
-      // 详情标签没有看板模式，只要展示金额列就显示统计。
-      return hasAmountColumn;
-    }
-    return !props.hideBoard && (hasAmountColumn || activeShowType.value === 'billboard');
-  });
-  const statisticInfo = ref({ amount: 0, averageAmount: 0 });
-  async function getStatistic(_keyword?: string) {
-    try {
-      if (props.detailTabResourceId) {
-        // 详情标签统计走专用接口，由后端按标签配置追加固定关联条件并校验数据范围。
-        if (!props.detailTabPageFormId || !props.detailTabQuery) return;
-        statisticInfo.value = await getFormDetailTabStatistic(props.detailTabPageFormId, props.detailTabResourceId, {
-          keyword: _keyword ?? keyword.value,
-          combineSearch: advanceFilter,
-          filters: filterItem.value,
-          ...props.detailTabQuery,
-        });
-        return;
-      }
-      const res = await getOptStatistic({
-        keyword: _keyword ?? keyword.value,
-        viewId: activeTab.value,
-        customerId: props.sourceId,
-        combineSearch: advanceFilter,
-        filters: filterItem.value,
+      if (!props.detailTabPageFormId || !props.detailTabQuery) return undefined;
+      return getFormDetailTabStatistic(props.detailTabPageFormId, props.detailTabResourceId, {
+        ...query,
+        ...props.detailTabQuery,
       });
-      statisticInfo.value = res;
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error(error);
     }
-  }
-  const totalAmountInfo = computed(() => {
-    if (checkedRowKeys.value.length > 0) {
-      const amount = propsRes.value.data
-        .filter((item: OpportunityItem) => checkedRowKeys.value.includes(item.id) && item.amount.toString() !== '-')
-        .reduce((total: number, item: OpportunityItem) => {
-          return Number(total) + Number(item.amount.toString().replace(/,/g, '') || 0);
-        }, 0);
-      return {
-        averageAmount: amount / checkedRowKeys.value.length,
-        amount,
-      };
-    }
-    return {
-      averageAmount: statisticInfo.value?.averageAmount ?? 0,
-      amount: statisticInfo.value?.amount ?? 0,
-    };
+    return getOptStatistic({ ...query, customerId: props.sourceId });
   });
 
   const crmTableRef = ref<InstanceType<typeof CrmTable>>();
@@ -950,10 +893,10 @@
     });
     if (activeShowType.value === 'billboard') {
       billboardRef.value?.refresh();
-      getStatistic(_keyword);
+      getStatistic();
     } else {
       loadList(false, refreshId);
-      getStatistic(_keyword);
+      getStatistic();
       if (!refreshId) {
         crmTableRef.value?.scrollTo({ top: 0 });
       }
