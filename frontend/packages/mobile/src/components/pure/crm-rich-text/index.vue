@@ -152,7 +152,7 @@
       color: var(--primary-8);
     }
     :deep(.image-preview) {
-      padding: 0;
+      padding: 4px 0;
       max-width: 100%;
       vertical-align: bottom;
     }

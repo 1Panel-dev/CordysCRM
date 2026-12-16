@@ -28,7 +28,7 @@
         >
           {{ placeholder || t('crmFormCreate.richText.placeholder') }}
         </div>
-        <n-image-group>
+        <n-image-group :render-toolbar="renderImageToolbar">
           <EditorContent v-if="editor && (!readonly || hasContent)" :editor="editor" />
           <span v-else-if="readonly">-</span>
         </n-image-group>
@@ -38,7 +38,7 @@
 </template>
 
 <script setup lang="ts">
-  import { NImageGroup, NModal, useMessage } from 'naive-ui';
+  import { type ImageGroupRenderToolbar, NImageGroup, NModal, uploadDownload, useMessage } from 'naive-ui';
 
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { getGenerateId } from '@lib/shared/method';
@@ -88,6 +88,28 @@
   // uploadId 关联文档中的占位节点和内存中的上传状态，成功后将预览路径写入节点。
   const uploads = reactive(new Map<string, ImageUpload>());
   const imageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/bmp', 'image/webp'];
+
+  function downloadPreviewImage(event: MouseEvent) {
+    event.stopPropagation();
+    // 图片组切换后，使用预览层当前的 Blob 地址，复用已鉴权的图片内容。
+    const toolbarButton = event.currentTarget as HTMLButtonElement;
+    const src = toolbarButton.closest('.n-image-preview-container')?.querySelector('img')?.src;
+    if (src?.startsWith('blob:')) uploadDownload(src, props.label || t('crmFormCreate.richText.image'));
+  }
+
+  const renderImageToolbar: ImageGroupRenderToolbar = ({ nodes }) => [
+    nodes.prev,
+    nodes.next,
+    nodes.rotateCounterclockwise,
+    nodes.rotateClockwise,
+    nodes.resizeToOriginalSize,
+    nodes.zoomOut,
+    nodes.zoomIn,
+    h('button', { 'type': 'button', 'aria-label': t('common.download'), 'onClickCapture': downloadPreviewImage }, [
+      nodes.download,
+    ]),
+    nodes.close,
+  ];
 
   function syncCounts(instance: Editor) {
     let pending = 0;
