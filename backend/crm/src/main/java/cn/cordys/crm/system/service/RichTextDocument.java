@@ -25,6 +25,8 @@ public final class RichTextDocument {
     private static final Pattern IMAGE_PATH = Pattern.compile(PREVIEW_PATH + "([0-9]{1,32})");
     private static final Set<String> IMAGE_ATTRIBUTES = Set.of("src", "alt", "title", "width", "height");
     private static final Set<String> LINK_SCHEMES = Set.of("http", "https", "mailto", "tel");
+    private static final Set<String> PLAIN_TEXT_BLOCK_NODES = Set.of("paragraph", "heading", "codeBlock",
+            "horizontalRule", "tableRow");
 
     private RichTextDocument() {
     }
@@ -83,6 +85,104 @@ public final class RichTextDocument {
 
     private static ObjectNode documentRoot(ObjectNode fieldValue) {
         return fieldValue.get("doc") instanceof ObjectNode doc ? doc : fieldValue;
+    }
+
+    /**
+     * 提取富文本文档中的纯文本内容，用于操作日志等不支持图片的场景。
+     * <p>
+     * 支持 Tiptap 文档对象、版本化文档 JSON 字符串及历史纯文本值；图片节点保留替代文字或链接地址，无法解析时返回空串。
+     * </p>
+     *
+     * @param value 字段值，可为 {@code null}、文档对象或 JSON 字符串
+     * @return 纯文本内容，入参为 {@code null} 时返回 {@code null}
+     */
+    public static String toPlainText(Object value) {
+        if (value == null) {
+            return null;
+        }
+        JsonNode root;
+        if (value instanceof String text) {
+            if (StringUtils.isBlank(text)) {
+                return StringUtils.EMPTY;
+            }
+            try {
+                root = JSON.MAPPER.readTree(text);
+            } catch (JacksonException | IllegalArgumentException e) {
+                // 历史日志可能保存纯文本而非文档 JSON
+                return text;
+            }
+        } else {
+            try {
+                root = JSON.MAPPER.valueToTree(value);
+            } catch (JacksonException | IllegalArgumentException e) {
+                return StringUtils.EMPTY;
+            }
+        }
+        if (root == null || root.isNull()) {
+            return StringUtils.EMPTY;
+        }
+        if (!root.isObject() && !root.isArray()) {
+            return root.asString();
+        }
+        JsonNode document = root.path("doc").isObject() ? root.path("doc") : root;
+        StringBuilder text = new StringBuilder();
+        appendPlainText(document, text);
+        return text.toString().replaceAll("\\n{3,}", "\n\n").stripTrailing();
+    }
+
+    private static void appendPlainText(JsonNode node, StringBuilder text) {
+        if (node == null || node.isNull()) {
+            return;
+        }
+        if (node.isArray()) {
+            for (JsonNode child : node) {
+                appendPlainText(child, text);
+            }
+            return;
+        }
+        if (!node.isObject()) {
+            if (node.isString()) {
+                text.append(node.asString());
+            }
+            return;
+        }
+        String type = node.path("type").asString();
+        if ("image".equals(type)) {
+            appendImageText(node.path("attrs"), text);
+            return;
+        }
+        if ("hardBreak".equals(type)) {
+            text.append('\n');
+            return;
+        }
+        if ("text".equals(type)) {
+            if (node.path("text").isString()) {
+                text.append(node.path("text").asString());
+            }
+            return;
+        }
+        JsonNode content = node.path("content");
+        if (content.isArray()) {
+            for (JsonNode child : content) {
+                appendPlainText(child, text);
+            }
+        }
+        if (PLAIN_TEXT_BLOCK_NODES.contains(type)) {
+            text.append('\n');
+        }
+    }
+
+    /**
+     * 图片节点不渲染图片本身，依次保留替代文字、标题或链接地址作为可读文本。
+     */
+    private static void appendImageText(JsonNode attrs, StringBuilder text) {
+        for (String field : new String[] { "alt", "title", "src" }) {
+            JsonNode value = attrs.path(field);
+            if (value.isString() && StringUtils.isNotBlank(value.asString())) {
+                text.append(value.asString());
+                return;
+            }
+        }
     }
 
     static boolean isDocument(Map<?, ?> value) {
