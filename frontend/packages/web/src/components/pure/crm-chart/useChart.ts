@@ -10,6 +10,10 @@ import tooltip from './components/tooltip.vue';
 
 import { ChartTypeEnum } from './type';
 
+// 标题与右侧工具栏的顶部偏移和小号按钮高度保持一致。
+const headerTop = 16;
+const headerHeight = 24;
+
 export interface ChartProps {
   id: string;
   components: any[];
@@ -116,7 +120,7 @@ export default function useChart(props: ChartProps) {
       left: '2%',
       right: '2%',
       bottom: props.xData?.value && props.xData?.value.length >= 30 ? '10%' : '3%',
-      top: '70px',
+      top: headerTop + headerHeight + 16,
       containLabel: true,
     },
     xAxis: [
@@ -259,25 +263,28 @@ export default function useChart(props: ChartProps) {
     return xyAxis.value;
   });
 
-  const chartOptions = ref<EChartsOption>(
-    deepMerge(
+  function createChartOptions(): EChartsOption {
+    return deepMerge(
       {
         title: {
           text: title.value,
           textAlign: 'left',
-          left: '1%',
-          top: '2%',
+          left: 16,
+          top: headerTop,
+          padding: 0,
           textStyle: {
             fontSize: 14,
+            lineHeight: headerHeight,
           },
         },
         ...partConfig.value,
         series: props.series.value,
       } as EChartsOption,
       props.customConfig?.value || {}
-    )
-  );
+    );
+  }
 
+  const chartOptions = ref<EChartsOption>(createChartOptions());
   const myChart = shallowRef<echarts.ECharts>();
   const chartDom = ref<HTMLElement | null>(null);
   /**
@@ -326,22 +333,7 @@ export default function useChart(props: ChartProps) {
   watch(
     () => props.data.value,
     () => {
-      chartOptions.value = deepMerge(
-        {
-          title: {
-            text: title.value,
-            textAlign: 'left',
-            left: '1%',
-            top: '2%',
-            textStyle: {
-              fontSize: 14,
-            },
-          },
-          ...partConfig.value,
-          series: props.series.value,
-        } as EChartsOption,
-        props.customConfig?.value || {}
-      );
+      chartOptions.value = createChartOptions();
       nextTick(() => {
         refreshChart();
       });
