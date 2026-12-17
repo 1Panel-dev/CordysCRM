@@ -22,6 +22,7 @@ export default {
   'aiChat.confirmExecute': 'Confirm',
   'aiChat.confirmCancel': 'Cancel',
   'aiChat.thinking': 'Thinking',
+  'aiChat.streamInterrupted': 'The connection ended before a result arrived. Reopen this conversation to resume.',
   'aiChat.thinkingInProgress': 'Thinking',
   'aiChat.thinkingStopped': 'Stopped',
   'aiChat.generating': 'Generating',

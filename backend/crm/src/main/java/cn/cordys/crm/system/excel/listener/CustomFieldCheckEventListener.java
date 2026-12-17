@@ -562,7 +562,7 @@ public class CustomFieldCheckEventListener extends AnalysisEventListener<Map<Int
      */
     private String checkIllegalHead(Map<Integer, String> headMap) {
         for (BaseField field : fieldMap.values()) {
-            if (!field.canImport(field) || Strings.CS.equals(field.getType(), FieldType.TEXTAREA.name())) {
+            if (!BaseField.canImport(field) || Strings.CS.equals(field.getType(), FieldType.TEXTAREA.name())) {
                 continue;
             }
             // 受显隐规则控制的字段可能因隐藏而缺失对应表头, 不强制要求其表头存在
@@ -625,6 +625,6 @@ public class CustomFieldCheckEventListener extends AnalysisEventListener<Map<Int
         if (StringUtils.isNotEmpty(field.getResourceFieldId())) {
             return true;
         }
-        return !field.canImport(field) && !field.isSerialNumber();
+        return !BaseField.canImport(field) && !field.isSerialNumber();
     }
 }

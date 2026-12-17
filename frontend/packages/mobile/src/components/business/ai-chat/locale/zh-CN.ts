@@ -22,6 +22,7 @@ export default {
   'aiChat.confirmExecute': '确认执行',
   'aiChat.confirmCancel': '取消/拒绝',
   'aiChat.thinking': '思考过程',
+  'aiChat.streamInterrupted': '对话连接已中断，尚未收到结果。请重新打开此会话继续。',
   'aiChat.thinkingInProgress': '思考中',
   'aiChat.thinkingStopped': '已停止',
   'aiChat.generating': '正在生成',
