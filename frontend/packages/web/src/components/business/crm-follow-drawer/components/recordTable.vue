@@ -201,6 +201,7 @@
 
   import { FieldTypeEnum, FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import useLocale from '@lib/shared/locale/useLocale';
   import { transformData } from '@lib/shared/method/formCreate';
   import type { ExportTableColumnItem, FilterConditionItem, SortParams } from '@lib/shared/models/common';
   import { FormDetailTabQuery } from '@lib/shared/models/system/module';
@@ -253,6 +254,7 @@
   const { t } = useI18n();
   const route = useRoute();
   const Message = useMessage();
+  const { currentLocale } = useLocale(Message.loading);
   const { setItem, getItem } = useLocalForage();
   const { openModal } = useModal();
 
@@ -455,7 +457,7 @@
     permission: ['FOLLOW_RECORD:EXPORT'],
     operationColumn: {
       key: 'operation',
-      width: 140,
+      width: currentLocale.value === 'en-US' ? 160 : 140,
       fixed: 'right',
       render: (row: any) =>
         h(CrmOperationButton, {

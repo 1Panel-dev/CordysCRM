@@ -124,7 +124,11 @@
   import { NBadge, NButton, NSpin, NTooltip } from 'naive-ui';
   import dayjs from 'dayjs';
 
-  import { MessageNotificationSubcategoryEnum } from '@lib/shared/enums/messageNotificationEnum';
+  import {
+    MessageNotificationEventEnum,
+    MessageNotificationSubcategoryEnum,
+  } from '@lib/shared/enums/messageNotificationEnum';
+  import { ApprovalListTypeEnum } from '@lib/shared/enums/process';
   import { SystemMessageStatusEnum, SystemMessageTypeEnum } from '@lib/shared/enums/systemEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import type { MessageCenterItem, MessageCenterSubsetParams } from '@lib/shared/models/system/message';
@@ -234,17 +238,10 @@
     openNewPage(AppRouteEnum.FOLLOW_MANAGEMENT_PLAN, { id: item.resourceId });
   }
 
-  function openNewPageCustomForm(item: MessageCenterItem, customFormId: string | undefined = item.formType) {
+  function openNewPageCustomForm(item: MessageCenterItem) {
     openNewPage(AppRouteEnum.CUSTOM_FORM_INDEX, {
       id: item.resourceId,
-      customFormId,
-    });
-  }
-
-  function openNewPagePendingTodo(item: MessageCenterItem) {
-    openNewPage(AppRouteEnum.WORKBENCH, {
-      todoType: 'pending',
-      resourceType: item.resourceType,
+      customFormId: item.formType,
     });
   }
 
@@ -450,30 +447,29 @@
     );
   }
 
-  function getBusinessTypeAction(businessType: string): MessageDetailAction | undefined {
-    const type = businessType.toUpperCase();
-    const subcategory = getNotificationSubcategory(type);
-    const formTypeAction = subcategory ? formTypeDetailConfig[subcategory] : undefined;
-    return formTypeAction || resourceTypeDetailConfig[type];
+  function openNewPageTodo(item: MessageCenterItem) {
+    // 抄送和评论 @ 提醒有独立分组，其余待办通知默认进入「待我审批」。
+    const operation = item.operation?.toUpperCase();
+    let todoType = ApprovalListTypeEnum.PENDING;
+    if (operation === MessageNotificationEventEnum.APPROVAL_CC) {
+      todoType = ApprovalListTypeEnum.COPIED;
+    } else if (operation === MessageNotificationEventEnum.APPROVAL_COMMENT_MENTIONED) {
+      todoType = ApprovalListTypeEnum.MENTIONED;
+    }
+    // 排除待办分类标识 APPROVAL，用业务类型或自定义表单 ID 定位 Tab，缺失时由工作台选中默认项。
+    const resourceType = [item.resourceType, item.formType].find(
+      (type) => type && type.toUpperCase() !== MessageNotificationSubcategoryEnum.APPROVAL
+    );
+    openNewPage(AppRouteEnum.WORKBENCH, { todoType, resourceType: resourceType ?? '' });
   }
 
   function getResourceDetailAction(item: MessageCenterItem): MessageDetailAction | undefined {
-    const types = [item.resourceType, item.formType].filter((type): type is string => Boolean(type));
-    const resourceTypes = types.map((type) => type.toUpperCase());
-
-    if (resourceTypes.includes('APPROVAL')) {
-      const operation = (item.operation ?? '').toUpperCase();
-      const businessType = types.find((type) => type.toUpperCase() !== 'APPROVAL');
-      // 评论通知的 resourceId 为评论ID，无法直接定位业务数据
-      if (businessType && !operation.includes('COMMENT') && businessType.toUpperCase() !== 'CUSTOM_FORM') {
-        return (
-          getBusinessTypeAction(businessType) || {
-            permission: [],
-            action: (approvalItem) => openNewPageCustomForm(approvalItem, businessType),
-          }
-        );
-      }
-      return { permission: [], action: openNewPagePendingTodo };
+    // 优先按消息分类判断跳转目标。待办通知进入工作台，审批结果等业务通知打开单据详情。
+    if (
+      item.formType?.toUpperCase() === MessageNotificationSubcategoryEnum.APPROVAL ||
+      item.resourceType?.toUpperCase() === MessageNotificationSubcategoryEnum.APPROVAL
+    ) {
+      return { permission: [], action: openNewPageTodo };
     }
     const subcategory = getNotificationSubcategory(item.formType);
     const formTypeAction = subcategory ? formTypeDetailConfig[subcategory] : undefined;
