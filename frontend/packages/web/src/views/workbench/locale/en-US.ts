@@ -39,7 +39,7 @@ export default {
   'workbench.nearlyThreeDays': 'Last 3 days',
   'workbench.nearlySevenDays': 'Last 7 days',
   'workbench.lastOneMonth': 'Last month',
-  'workbench.createFollowUpRecord': 'New follow-up record',
+  'workbench.createFollowUpRecord': 'New follow-up',
   'workbench.createFollowUpPlan': 'New follow-up plan',
   'workbench.dataOverView': 'Data overview',
   'workbench.today': 'Today',
