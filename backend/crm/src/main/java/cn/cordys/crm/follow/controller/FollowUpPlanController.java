@@ -12,6 +12,7 @@ import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsPermission;
 import cn.cordys.common.permission.CsBatchPermission;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.common.statistic.ListStatisticResponse;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.follow.domain.FollowUpPlan;
@@ -20,6 +21,7 @@ import cn.cordys.crm.follow.dto.request.FollowUpPlanExportRequest;
 import cn.cordys.crm.follow.dto.request.FollowUpPlanStatusRequest;
 import cn.cordys.crm.follow.dto.request.FollowUpPlanUpdateRequest;
 import cn.cordys.crm.follow.dto.request.PlanHomePageRequest;
+import cn.cordys.crm.follow.dto.request.PlanHomeStatisticRequest;
 import cn.cordys.crm.follow.dto.response.FollowUpPlanDetailResponse;
 import cn.cordys.crm.follow.dto.response.FollowUpPlanListResponse;
 import cn.cordys.crm.follow.service.FollowUpPlanService;
@@ -88,6 +90,17 @@ public class FollowUpPlanController {
                 OrganizationContext.getOrganizationId(), request.getViewId(), PermissionConstants.FOLLOW_PLAN_READ);
         return followUpPlanService.totalList(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId(),
                 dataPermission);
+    }
+
+    @PostMapping("/statistic")
+    @CsPermission(PermissionConstants.FOLLOW_PLAN_READ)
+    @Operation(summary = "跟进计划列表统计")
+    public ListStatisticResponse searchStatistic(@Validated @RequestBody PlanHomeStatisticRequest request) {
+        ConditionFilterUtils.parseCondition(request, FormKey.FOLLOW_PLAN.getKey());
+        DeptDataPermissionDTO dataPermission = dataScopeService.getDeptDataPermission(SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId(), request.getViewId(), PermissionConstants.FOLLOW_PLAN_READ);
+        return followUpPlanService.searchStatistic(request, SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId(), dataPermission);
     }
 
     @GetMapping("/delete/{id}")

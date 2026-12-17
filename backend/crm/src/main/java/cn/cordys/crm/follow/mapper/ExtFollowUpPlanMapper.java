@@ -1,6 +1,7 @@
 package cn.cordys.crm.follow.mapper;
 
 import cn.cordys.common.dto.DeptDataPermissionDTO;
+import cn.cordys.common.statistic.ListStatisticMapper;
 import cn.cordys.common.statistic.StatisticSqlMapper;
 import cn.cordys.crm.customer.dto.request.CustomerMergeRequest;
 import cn.cordys.crm.follow.domain.FollowUpPlan;
@@ -12,7 +13,7 @@ import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 
-public interface ExtFollowUpPlanMapper extends StatisticSqlMapper {
+public interface ExtFollowUpPlanMapper extends StatisticSqlMapper, ListStatisticMapper {
 
     void clearEstimatedTime(@Param("id") String id);
 

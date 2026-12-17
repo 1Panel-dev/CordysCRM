@@ -21,6 +21,9 @@ import cn.cordys.common.permission.PermissionCache;
 import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
+import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticResponse;
+import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.Translator;
@@ -80,6 +83,8 @@ public class FollowUpRecordService extends BaseFollowUpService {
     private FollowUpPlanService followUpPlanService;
     @Resource
     private ExtFollowUpRecordMapper extFollowUpRecordMapper;
+    @Resource
+    private ListStatisticService listStatisticService;
     @Resource
     private BaseService baseService;
     @Resource
@@ -541,6 +546,12 @@ public class FollowUpRecordService extends BaseFollowUpService {
         buildListData(recordList, orgId);
         Map<String, List<OptionDTO>> optionMap = buildOptionMap(orgId, recordList);
         return PageUtils.setPageInfoWithOption(page, recordList, optionMap);
+    }
+
+    public ListStatisticResponse searchStatistic(ListStatisticRequest request, String userId, String orgId,
+            DeptDataPermissionDTO dataPermission) {
+        return listStatisticService.aggregate(FormKey.FOLLOW_RECORD, request, userId, orgId, dataPermission,
+                extFollowUpRecordMapper, new ListStatisticResponse());
     }
 
     /**

@@ -147,7 +147,8 @@
         fur.comment_count,
         ctc.phone,
         if (fur.type = 'CLUE', c.pool_id, cu.pool_id) as poolId
-        <include refid="totalListFromWhere">
+        <include refid="listScope">
+            <property name="list" value="true"/>
             <property name="countQuery" value="false"/>
         </include>
         <include refid="sort">
@@ -157,12 +158,23 @@
 
     <select id="selectTotalList_COUNT" resultType="java.lang.Long">
         SELECT COUNT(*)
-        <include refid="totalListFromWhere">
+        <include refid="listScope">
+            <property name="list" value="true"/>
             <property name="countQuery" value="true"/>
         </include>
     </select>
 
-    <sql id="totalListFromWhere">
+    <select id="aggregateList" resultType="map">
+        <include refid="cn.cordys.common.mapper.CommonMapper.listAggregateFields">
+            <property name="mainTableAlias" value="fur"/>
+            <property name="amountColumn" value=""/>
+            <property name="valueFieldTable" value="follow_up_record_field"/>
+            <property name="hasSubTable" value="false"/>
+            <property name="countQuery" value="false"/>
+        </include>
+    </select>
+
+    <sql id="listScope">
         <!-- 无筛选的全量计数可一次生成已转客户的线索集合，减少逐行关联。 -->
         <bind name="useTransitionSubquery" value="${countQuery}
                 and (request.keyword == null or request.keyword == '')
@@ -192,9 +204,11 @@
             <property name="conditions" value="request.viewCombineSearch.conditions"/>
             <property name="tablePrefix" value="viewCombine"/>
         </include>
-        <include refid="fieldSortJoin">
-            <property name="sort" value="request.sort"/>
-        </include>
+        <if test="${list}">
+            <include refid="fieldSortJoin">
+                <property name="sort" value="request.sort"/>
+            </include>
+        </if>
         <if test="dataPermission.deptIds != null and dataPermission.deptIds.size() > 0">
             join sys_organization_user souu on fur.owner = souu.user_id
         </if>
