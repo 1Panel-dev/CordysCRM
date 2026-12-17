@@ -178,8 +178,8 @@ class ApprovalCommentNoticeServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"clue,CLUE", "customer,CUSTOMER", "opportunity,OPPORTUNITY", "quotation,OPPORTUNITY",
-            "contract,CONTRACT", "invoice,CONTRACT", "order,ORDER", "custom-form-a,custom-form-a"})
+    @CsvSource({"clue,CLUE", "customer,CUSTOMER", "opportunity,OPPORTUNITY", "quotation,QUOTATION",
+            "contract,CONTRACT", "invoice,INVOICE", "order,ORDER", "custom-form-a,custom-form-a"})
     void resourceTypeMapsToBusinessModule(String formType, String resourceType) {
         instance.setType(formType);
         stubInstance();
