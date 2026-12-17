@@ -224,12 +224,10 @@ function toStreamEvent(block: SseBlock, options: AgentChatStreamOptions): AgentC
 
 async function* readAgentStream(
   reader: ReadableStreamDefaultReader<Uint8Array>,
-  options: AgentChatStreamOptions,
-  onErrorEvent: () => void
+  options: AgentChatStreamOptions
 ): AsyncIterable<AgentChatStreamEvent> {
   const decoder = new TextDecoder();
   let buffer = '';
-  let hasErrorEvent = false;
 
   function readBufferedEvents(): AgentChatStreamEvent[] {
     const events: AgentChatStreamEvent[] = [];
@@ -267,27 +265,21 @@ async function* readAgentStream(
 
       yield event;
 
-      if (event.type === 'error') {
-        hasErrorEvent = true;
-        onErrorEvent();
-        break;
+      if (event.type === 'error' || event.type === 'done') {
+        return;
       }
     }
 
-    if (hasErrorEvent || result.done) {
+    if (result.done) {
       break;
     }
   }
 
-  if (!hasErrorEvent && buffer.trim()) {
+  if (buffer.trim()) {
     const event = toStreamEvent(parseSseBlock(buffer), options);
 
     if (event) {
       yield event;
-
-      if (event.type === 'error') {
-        onErrorEvent();
-      }
     }
   }
 }
@@ -319,18 +311,8 @@ export default function useAiApi(CDR: CordysAxios) {
       }
 
       reader = response.body.getReader();
-
-      let hasErrorEvent = false;
-
-      yield* readAgentStream(reader, options, () => {
-        hasErrorEvent = true;
-      });
-
-      if (!hasErrorEvent) {
-        yield {
-          type: 'done',
-        };
-      }
+      // 流关闭可能是中途断开，只有服务端的 done 事件才能表示完成。
+      yield* readAgentStream(reader, options);
     } catch (error) {
       if (!options.signal?.aborted) {
         throw error;
@@ -367,7 +349,7 @@ export default function useAiApi(CDR: CordysAxios) {
 
       reader = response.body.getReader();
 
-      yield* readAgentStream(reader, options, () => undefined);
+      yield* readAgentStream(reader, options);
     } catch (error) {
       if (!options.signal?.aborted) {
         throw error;

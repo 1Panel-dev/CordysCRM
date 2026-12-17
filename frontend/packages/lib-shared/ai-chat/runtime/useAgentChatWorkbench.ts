@@ -266,7 +266,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
 
       entries.forEach((entry) => {
         // true 表示已输出并入库；false 或缺省表示仍未确认完成，切回时还有 reconnect 兜底。
-        if (statusMap[entry.streamSession.requestId] === true) {
+        if (entry.streamSession.status === 'disconnected' && statusMap[entry.streamSession.requestId] === true) {
           entry.streamSession.status = 'done';
           entry.streamSession.lastSequence = 0;
           hasFinishedEntry = true;
@@ -470,6 +470,40 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
     }, 400);
   }
 
+  async function reconnectRuntimeEntry(entry: ConversationRuntimeEntry): Promise<void> {
+    if (!entry.conversationId || !entry.streamSession.requestId || entry.streamSession.status === 'streaming') {
+      return;
+    }
+
+    abortEntryReconnect(entry);
+    const reconnectVersion = entry.streamSession.reconnectVersion + 1;
+    const reconnectAbortController = new AbortController();
+
+    entry.streamSession.reconnectVersion = reconnectVersion;
+    entry.streamSession.activeReconnectVersion = reconnectVersion;
+    entry.streamSession.reconnectAbortController = reconnectAbortController;
+    entry.streamSession.status = 'reconnecting';
+    touchRuntimeEntries();
+
+    try {
+      await entry.runtime.resumeStream();
+    } catch (error) {
+      if (entry.streamSession.reconnectVersion !== reconnectVersion) {
+        return;
+      }
+
+      entry.streamSession.status = 'disconnected';
+      options.onError?.(error instanceof Error ? error : new Error(String(error)));
+    } finally {
+      if (entry.streamSession.reconnectVersion === reconnectVersion) {
+        if (entry.streamSession.reconnectAbortController === reconnectAbortController) {
+          abortEntryReconnect(entry);
+        }
+        touchRuntimeEntries();
+      }
+    }
+  }
+
   function createRuntime(entry: ConversationRuntimeEntry, initialMessages: AiChatMessage[] = []): AiChatRuntime {
     async function loadConversationDetailToRuntime(): Promise<void> {
       if (!entry.conversationId) {
@@ -487,7 +521,10 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
       initialMessages,
       transport: createAgentChatTransport({
         onEvent(event) {
-          updateEntrySequence(entry, event);
+          // 追问关闭前保留前一条事件的游标，续接时可再次取得仍待处理的交互。
+          if (event.type !== 'confirm') {
+            updateEntrySequence(entry, event);
+          }
 
           if (event.type === 'done') {
             entry.streamSession.status = 'done';
@@ -499,6 +536,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
         },
         send(context) {
           // 每一轮发送分配唯一 requestId，作为未产生 runId 前的取消锚点与保存兜底
+          entry.sessionId = '';
           entry.streamSession.requestId = createChatRequestId();
           entry.streamSession.lastSequence = 0;
           entry.streamSession.status = 'streaming';
@@ -595,6 +633,10 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
       async onConfirm(data: AgentChatConfirmData, request) {
         if (data.dialogId) {
           await options.apis.confirmAgentChat(data.dialogId, request);
+          // 弹窗在断流期间仍可回复，提交成功后继续订阅原任务。
+          if (entry.streamSession.status === 'disconnected' && activeEntry.value === entry) {
+            reconnectRuntimeEntry(entry);
+          }
         }
       },
       async onFinish(event) {
@@ -603,15 +645,24 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
           return;
         }
 
-        const conversationId = entry.conversationId;
+        const { conversationId, sessionId, streamSession } = entry;
 
-        if (!conversationId) {
+        // SDK 在断流时也触发 onFinish。只自动续接一次尚未收到正文的运行，避免重放已显示的正文。
+        if (streamSession.status === 'streaming' || streamSession.status === 'reconnecting') {
+          const latest = entry.runtime.state.messages.value.at(-1);
+          const hasAnswer = latest?.role === 'assistant' && latest.parts.some((part) => part.type === 'text');
+          const recover = streamSession.status === 'streaming' && !event?.isAbort && !hasAnswer;
+          streamSession.status = conversationId && sessionId ? 'disconnected' : 'error';
+          if (recover && streamSession.status === 'disconnected' && activeEntry.value === entry) {
+            await reconnectRuntimeEntry(entry);
+          } else {
+            touchRuntimeEntries();
+          }
           return;
         }
 
-        if (!['error', 'cancelled'].includes(entry.streamSession.status)) {
-          entry.streamSession.status = 'done';
-          touchRuntimeEntries();
+        if (!conversationId) {
+          return;
         }
 
         clearDraft(conversationId);
@@ -658,44 +709,6 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
 
   async function searchHistory(keyword: string): Promise<void> {
     await loadHistory({ reset: true, keyword });
-  }
-
-  async function reconnectRuntimeEntry(entry: ConversationRuntimeEntry): Promise<void> {
-    if (
-      !entry.conversationId ||
-      !entry.streamSession.requestId ||
-      entry.streamSession.status === 'streaming'
-    ) {
-      return;
-    }
-
-    abortEntryReconnect(entry);
-    const reconnectVersion = entry.streamSession.reconnectVersion + 1;
-    const reconnectAbortController = new AbortController();
-
-    entry.streamSession.reconnectVersion = reconnectVersion;
-    entry.streamSession.activeReconnectVersion = reconnectVersion;
-    entry.streamSession.reconnectAbortController = reconnectAbortController;
-    entry.streamSession.status = 'reconnecting';
-    touchRuntimeEntries();
-
-    try {
-      await entry.runtime.resumeStream();
-    } catch (error) {
-      if (entry.streamSession.reconnectVersion !== reconnectVersion) {
-        return;
-      }
-
-      entry.streamSession.status = 'disconnected';
-      options.onError?.(error instanceof Error ? error : new Error(String(error)));
-    } finally {
-      if (entry.streamSession.reconnectVersion === reconnectVersion) {
-        if (entry.streamSession.reconnectAbortController === reconnectAbortController) {
-          abortEntryReconnect(entry);
-        }
-        touchRuntimeEntries();
-      }
-    }
   }
 
   async function loadHistoryConversationIntoEntry(entry: ConversationRuntimeEntry): Promise<void> {

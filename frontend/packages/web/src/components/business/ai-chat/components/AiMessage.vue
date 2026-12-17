@@ -73,8 +73,11 @@
           :attachments="messageAttachments"
         />
 
+        <div v-if="showInterrupted" role="status" class="text-[var(--text-n4)]">
+          {{ t('aiChat.streamInterrupted') }}
+        </div>
         <div
-          v-if="thoughtParts.length || renderableParts.length || showAssistantLoading"
+          v-else-if="thoughtParts.length || renderableParts.length || showAssistantLoading"
           class="ai-chat-message__bubble max-w-full overflow-hidden"
           :class="{ 'w-full': !isUser }"
         >
@@ -250,7 +253,6 @@
   const editContent = ref('');
   const editComposerRef = ref<InstanceType<typeof AiComposer> | null>(null);
 
-  const canRetry = computed(() => props.message.role === 'assistant' && !runtime.state.loading.value);
   const canSubmitEdit = computed(() => editContent.value.trim().length > 0 && !runtime.state.loading.value);
   const isGenerating = computed(() => Boolean(props.isGenerating));
   const copyableText = computed(() => getAiChatMessageCopyText(props.message));
@@ -362,6 +364,12 @@
         };
       })
       .filter((item) => !isUser.value && ['reasoning', 'data-progress'].includes(item.part.type))
+  );
+  const showInterrupted = computed(
+    () => !isUser.value && !props.isGenerating && !renderableParts.value.length && !props.message.metadata?.finishReason
+  );
+  const canRetry = computed(
+    () => props.message.role === 'assistant' && !runtime.state.loading.value && !showInterrupted.value
   );
   const showAssistantLoading = computed(
     () => !isUser.value && isGenerating.value && !hasRenderableAiChatContent(props.message.parts)

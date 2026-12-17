@@ -9,6 +9,7 @@ export default {
   'aiChat.inputPlaceholder': 'Enter an instruction or question',
   'aiChat.send': 'Send',
   'aiChat.thinking': 'Thinking',
+  'aiChat.streamInterrupted': 'The connection ended before a result arrived. Reopen this conversation to resume.',
   'aiChat.thinkingInProgress': 'Thinking',
   'aiChat.thinkingStopped': 'Stopped',
   'aiChat.generating': 'Generating',

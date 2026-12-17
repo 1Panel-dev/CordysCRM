@@ -55,18 +55,23 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
       generateId: createId,
       transport: transport.value,
       onError(error) {
-        currentConfirm.value = undefined;
         options.onError?.(error);
       },
       onData(dataPart) {
         if (dataPart.type === 'data-confirm') {
-          currentConfirm.value = dataPart.data as AgentChatConfirmData;
+          const dialog = dataPart.data as AgentChatConfirmData;
+          if (currentConfirm.value?.dialogId !== dialog.dialogId) {
+            currentConfirm.value = dialog;
+          }
         } else if (dataPart.type === 'data-error') {
           currentConfirm.value = undefined;
         }
       },
       async onFinish(event) {
-        currentConfirm.value = undefined;
+        // 连接中断后保留待回答的弹窗和已填内容，直到交互回复或收到明确终态。
+        if (event.message.metadata?.finishReason || event.isAbort) {
+          currentConfirm.value = undefined;
+        }
         await options.onFinish?.(event);
       },
     });
@@ -354,7 +359,9 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
 
   async function confirm(data: AgentChatConfirmData, request: AgentChatConfirmRequest): Promise<void> {
     await options.onConfirm?.(data, request);
-    currentConfirm.value = undefined;
+    if (currentConfirm.value?.dialogId === data.dialogId) {
+      currentConfirm.value = undefined;
+    }
   }
 
   const runtime: AiChatRuntime = {
