@@ -904,9 +904,9 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
           FieldTypeEnum.DATA_SOURCE_MULTIPLE,
         ].includes(item.type)
       ) {
-        // 处理成员和数据源类型的字段
-        if (!options || options.length === 0) {
-          // 处理匹配不到 optionsMap 的数据源/成员/部门字段
+        // 数据源选择器按实际 ID 回显，空值显示占位符，失效 ID 由标签显示缺失提示。
+        if (!options?.length && !dataSourceTypes.includes(item.type)) {
+          // 处理匹配不到 optionMap 的成员/部门字段
           if (typeof field?.fieldValue === 'string' || typeof field?.fieldValue === 'number') {
             // 单选
             formDetail.value[item.id] = [t('common.optionNotExist')];
