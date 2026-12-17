@@ -69,6 +69,7 @@ export async function replaceSvgWithBase64(container: HTMLElement) {
 }
 
 const RICH_TEXT_IMAGE_SELECTOR = '[data-rich-text-image] img';
+const RICH_TEXT_CONTENT_SELECTOR = '.crm-rich-text-content';
 const IMAGE_LOAD_TIMEOUT = 15000;
 
 async function waitForRichTextImages(container: HTMLElement) {
@@ -118,23 +119,57 @@ function fitRichTextImages(container: HTMLElement) {
   };
 }
 
+function getRichTextLineRanges(container: HTMLElement, containerTop: number) {
+  const ranges: { top: number; bottom: number }[] = [];
+  const range = container.ownerDocument.createRange();
+  container.querySelectorAll(RICH_TEXT_CONTENT_SELECTOR).forEach((content) => {
+    const walker = container.ownerDocument.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node) {
+      if (node.parentElement && node.textContent?.trim()) {
+        const lineHeight = Number.parseFloat(getComputedStyle(node.parentElement).lineHeight);
+        range.selectNodeContents(node);
+        // 同一个文本节点可能自动换成多行，分别保护每一行。
+        Array.from(range.getClientRects()).forEach((rect) => {
+          if (rect.width <= 0 || rect.height <= 0) return;
+          const top = rect.top - containerTop;
+          const bottom = rect.bottom - containerTop;
+          // 单倍行距下字体框可能互相重叠，使用行高中相邻两行的分界。
+          if (lineHeight > 0 && lineHeight < rect.height) {
+            const inset = (rect.height - lineHeight) / 2;
+            ranges.push({ top: Math.round(top + inset), bottom: Math.round(bottom - inset) });
+          } else {
+            ranges.push({ top: Math.floor(top), bottom: Math.ceil(bottom) });
+          }
+        });
+      }
+      node = walker.nextNode();
+    }
+  });
+  return ranges;
+}
+
 function getPageRanges(container: HTMLElement) {
   const containerTop = container.getBoundingClientRect().top;
-  const images = Array.from(container.querySelectorAll(RICH_TEXT_IMAGE_SELECTOR), (image) => {
-    const { top, bottom } = image.getBoundingClientRect();
-    return { top: Math.floor(top - containerTop), bottom: Math.ceil(bottom - containerTop) };
-  }).sort((a, b) => b.top - a.top);
+  const toVerticalRange = ({ top, bottom }: DOMRect) => ({
+    top: Math.floor(top - containerTop),
+    bottom: Math.ceil(bottom - containerTop),
+  });
+  const images = Array.from(container.querySelectorAll(RICH_TEXT_IMAGE_SELECTOR), (image) =>
+    toVerticalRange(image.getBoundingClientRect())
+  ).sort((a, b) => b.top - a.top);
+  const content = [...images, ...getRichTextLineRanges(container, containerTop)].sort((a, b) => b.top - a.top);
+  const findBreak = (pageLimit: number, ranges: typeof images) =>
+    ranges.reduce((bottom, range) => (range.top < bottom && range.bottom > bottom ? range.top : bottom), pageLimit);
   const totalHeight = container.scrollHeight;
   const pages: { top: number; height: number }[] = [];
   let top = 0;
 
   while (top < totalHeight) {
     const pageLimit = Math.min(top + PAGE_CONTENT_HEIGHT, totalHeight);
-    let bottom = pageLimit;
-    // 从页尾向上移动分割线，避免分割线穿过前一张图。
-    images.forEach((image) => {
-      if (image.top < bottom && image.bottom > bottom) bottom = image.top;
-    });
+    let bottom = findBreak(pageLimit, content);
+    // 极紧的行距可能使文字范围重叠到整页，此时仍优先保留完整图片。
+    if (bottom <= top) bottom = findBreak(pageLimit, images);
     if (bottom <= top) bottom = pageLimit;
     pages.push({ top, height: bottom - top });
     top = bottom;
@@ -151,7 +186,7 @@ export default async function exportPDF(
   const element = document.getElementById(contentId);
   if (!element) return;
 
-  await Promise.all([replaceSvgWithBase64(element), waitForRichTextImages(element)]);
+  await Promise.all([replaceSvgWithBase64(element), waitForRichTextImages(element), element.ownerDocument.fonts.ready]);
   const restoreImageSizes = fitRichTextImages(element);
   const pdf = new JSPDF({ unit: 'pt', format: 'a4', orientation: 'p' });
   pdf.setFontSize(10);
