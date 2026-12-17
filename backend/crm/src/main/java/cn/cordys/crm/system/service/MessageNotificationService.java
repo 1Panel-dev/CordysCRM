@@ -211,7 +211,7 @@ public class MessageNotificationService {
         String taskId = IDGenerator.nextStr();
         String event = StringUtils.defaultIfBlank(
                 resolveActionEvent(request.getTriggerType(), request.getConfig()), "CUSTOM_EVENT_" + taskId);
-        Long nextPos = getNextPos(orgId, request.getFormType());
+        Long nextPos = getNextPos(orgId, request.getTaskType());
         MessageTask task = new MessageTask();
         task.setId(taskId);
         task.setEvent(event);
@@ -254,8 +254,8 @@ public class MessageNotificationService {
 
     }
 
-    private Long getNextPos(String orgId, String formType) {
-        Long pos = extMessageTaskMapper.selectNextPos(orgId, formType);
+    private Long getNextPos(String orgId, String taskType) {
+        Long pos = extMessageTaskMapper.selectNextPos(orgId, taskType);
         return pos == null ? 1 : pos + 1;
     }
 
@@ -1411,10 +1411,10 @@ public class MessageNotificationService {
             MessageTask dropNode = messageTaskMapper.selectByPrimaryKey(request.getDropNodeId());
             pos = dropNode.getPos();
             if (request.getDropPosition() == -1) {
-                extMessageTaskMapper.moveUpTask(pos, request.getFormType(), DEFAULT_POS);
+                extMessageTaskMapper.moveUpTask(pos, task.getTaskType(), DEFAULT_POS);
                 pos = pos + 1;
             } else {
-                extMessageTaskMapper.moveDownTask(pos, request.getFormType(), DEFAULT_POS);
+                extMessageTaskMapper.moveDownTask(pos, task.getTaskType(), DEFAULT_POS);
             }
         }
         task.setPos(pos);
