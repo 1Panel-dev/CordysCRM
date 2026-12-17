@@ -39,7 +39,7 @@ export default {
   'workbench.nearlyThreeDays': '近 3 天',
   'workbench.nearlySevenDays': '近 7 天',
   'workbench.lastOneMonth': '近 1 个月',
-  'workbench.createFollowUpRecord': '新建记录',
+  'workbench.createFollowUpRecord': '新建跟进',
   'workbench.createFollowUpPlan': '新建计划',
   'workbench.dataOverView': '数据概览',
   'workbench.today': '今天',
