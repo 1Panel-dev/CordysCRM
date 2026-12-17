@@ -32,6 +32,24 @@
                     ,IF(cc.expire_time IS NOT NULL AND cc.expire_time &lt;= #{collaborationCurrentTime},
                         'COLLABORATION', cc.collaboration_type) AS collaboration_type
                 </if>
+        <include refid="listScope">
+            <property name="list" value="true"/>
+        </include>
+        <include refid="sort">
+            <property name="sort" value="request.sort"/>
+        </include>
+    </select>
+
+    <select id="aggregateList" resultType="map">
+        <include refid="cn.cordys.common.mapper.CommonMapper.listAggregateFields">
+            <property name="mainTableAlias" value="c"/>
+            <property name="amountColumn" value=""/>
+            <property name="hasSubTable" value="false"/>
+            <property name="valueFieldTable" value="customer_field"/>
+        </include>
+    </select>
+
+    <sql id="listScope">
         from customer c
 
         <include refid="fieldConditionJoin">
@@ -46,9 +64,11 @@
             <property name="conditions" value="request.viewCombineSearch.conditions"/>
             <property name="tablePrefix" value="viewCombine"/>
         </include>
-        <include refid="fieldSortJoin">
-            <property name="sort" value="request.sort"/>
-        </include>
+        <if test="${list}">
+            <include refid="fieldSortJoin">
+                <property name="sort" value="request.sort"/>
+            </include>
+        </if>
 
         <if test="dataPermission != null and dataPermission.deptIds.size() > 0">
             join sys_organization_user sou on c.owner = sou.user_id
@@ -70,7 +90,7 @@
             and c.owner != #{userId}
         </if>
 
-        <if test="request.transition and !request.transitionDataPermission.all">
+        <if test="${list} and request.transition and !request.transitionDataPermission.all">
             join (
                 select c.id from customer c
                 left join customer_collaboration cc on c.id = cc.customer_id
@@ -103,11 +123,12 @@
                 (!dataPermission.all and !dataPermission.self and !dataPermission.visible and dataPermission.deptIds.isEmpty()))">
             and 0 = 1
         </if>
-        <if test="request.poolId == null and !request.transition">
+        <!-- 汇总仅取客户主列表，排除公海和转换选取范围。 -->
+        <if test="!${list} or (request.poolId == null and !request.transition)">
             and c.in_shared_pool is false
         </if>
 
-        <if test="request.poolId != null and !request.transition">
+        <if test="${list} and request.poolId != null and !request.transition">
             and c.in_shared_pool is true and c.pool_id = #{request.poolId}
         </if>
 
@@ -129,11 +150,7 @@
         <include refid="viewCombine">
             <property name="combineSearch" value="request.viewCombineSearch"/>
         </include>
-
-        <include refid="sort">
-            <property name="sort" value="request.sort"/>
-        </include>
-    </select>
+    </sql>
 
     <select id="chart" resultType="cn.cordys.common.dto.chart.ChartResult">
         select

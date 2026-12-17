@@ -541,6 +541,12 @@
 
     <!-- 主列表和汇总复用业务 Mapper 的 listScope。只按记录去重，等额的不同记录都要计入汇总。 -->
     <sql id="listAggregate">
+        <include refid="cn.cordys.common.mapper.CommonMapper.listAggregateFields">
+            <property name="hasSubTable" value="true"/>
+        </include>
+    </sql>
+
+    <sql id="listAggregateFields">
         <bind name="source" value="false"/>
         <bind name="selectedIds" value="null"/>
         SELECT SUM(amount) AS amount, SUM(amount) / COUNT(*) AS averageAmount
@@ -551,7 +557,11 @@
             </foreach>
         </foreach>
         FROM (
-            SELECT DISTINCT ${mainTableAlias}.id, ${mainTableAlias}.${amountColumn} AS amount
+            SELECT DISTINCT ${mainTableAlias}.id,
+            <choose>
+                <when test="'${amountColumn}' != ''">${mainTableAlias}.${amountColumn}</when>
+                <otherwise>NULL</otherwise>
+            </choose> AS amount
             <foreach collection="fields" item="field" index="i">
                 , <choose>
                     <when test="field.column != null">
@@ -563,8 +573,10 @@
                                      THEN CAST(f.field_value AS DECIMAL(65, 20)) END
                          FROM ${valueFieldTable} f
                          WHERE f.resource_id = ${mainTableAlias}.id AND f.field_id = #{field.fieldId}
+                         <if test="${hasSubTable}">
                            AND (f.ref_sub_id IS NULL OR f.ref_sub_id = '')
-                           AND (f.row_id IS NULL OR f.row_id = ''))
+                           AND (f.row_id IS NULL OR f.row_id = '')
+                         </if>)
                     </otherwise>
                 </choose> AS v${i}
             </foreach>

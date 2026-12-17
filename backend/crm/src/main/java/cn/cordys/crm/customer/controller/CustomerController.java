@@ -13,6 +13,7 @@ import cn.cordys.common.dto.ExportSelectRequest;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.chart.ChartResult;
+import cn.cordys.common.dto.condition.BaseCondition;
 import cn.cordys.common.dto.condition.FilterCondition;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.Pager;
@@ -23,6 +24,7 @@ import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticResponse;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.contract.dto.request.ContractPaymentRecordPageRequest;
@@ -140,12 +142,25 @@ public class CustomerController {
     @CsPermission(PermissionConstants.CUSTOMER_MANAGEMENT_READ)
     @Operation(summary = "客户列表")
     public PagerWithOption<List<CustomerListResponse>> list(@Validated @RequestBody CustomerPageRequest request) {
-        ConditionFilterUtils.parseCondition(request, FormKey.CUSTOMER.getKey());
-        DeptDataPermissionDTO deptDataPermission = dataScopeService.getDeptDataPermission(SessionUtils.getUserId(),
-                OrganizationContext.getOrganizationId(), request.getViewId(),
-                PermissionConstants.CUSTOMER_MANAGEMENT_READ);
+        DeptDataPermissionDTO deptDataPermission = prepareList(request);
         return customerService.list(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId(),
                 deptDataPermission);
+    }
+
+    @PostMapping("/statistic")
+    @CsPermission(PermissionConstants.CUSTOMER_MANAGEMENT_READ)
+    @Operation(summary = "客户列表统计")
+    public ListStatisticResponse searchStatistic(@Validated @RequestBody ListStatisticRequest request) {
+        DeptDataPermissionDTO deptDataPermission = prepareList(request);
+        return customerService.searchStatistic(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId(),
+                deptDataPermission);
+    }
+
+    private DeptDataPermissionDTO prepareList(BaseCondition request) {
+        ConditionFilterUtils.parseCondition(request, FormKey.CUSTOMER.getKey());
+        return dataScopeService.getDeptDataPermission(SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId(), request.getViewId(),
+                PermissionConstants.CUSTOMER_MANAGEMENT_READ);
     }
 
     /**

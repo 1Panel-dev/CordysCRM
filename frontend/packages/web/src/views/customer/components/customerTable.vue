@@ -3,11 +3,13 @@
     ref="crmTableRef"
     v-model:checked-row-keys="checkedRowKeys"
     v-bind="propsRes"
+    :aggregate-values="aggregateValues"
     class="crm-customer-table"
     :columns="propsRes.columns"
     :not-show-table-filter="isAdvancedSearchMode"
     :action-config="tableActionConfig"
     @row-key-change="handleRowKeyChange"
+    @aggregate-fields-change="setAggregateFields"
     @page-change="propsEvent.pageChange"
     @page-size-change="propsEvent.pageSizeChange"
     @sorter-change="propsEvent.sorterChange"
@@ -173,7 +175,13 @@
   import customerOverviewDrawer from './customerOverviewDrawer.vue';
   import mergeAccountModal from './mergeAccountModal.vue';
 
-  import { batchDeleteCustomer, batchTransferCustomer, deleteCustomer, transferCustomer } from '@/api/modules';
+  import {
+    batchDeleteCustomer,
+    batchTransferCustomer,
+    deleteCustomer,
+    getCustomerStatistic,
+    transferCustomer,
+  } from '@/api/modules';
   import { getModuleFilterConfigList } from '@/config/messageFilterConfig';
   import { processStatusOptions } from '@/config/process';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
@@ -182,6 +190,7 @@
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
+  import useTableAggregate from '@/hooks/useTableAggregate';
   import useUpdateReviewChange from '@/hooks/useUpdateReviewChange';
   import useViewChartParams, { STORAGE_VIEW_CHART_KEY, ViewChartResult } from '@/hooks/useViewChartParams';
   import { getExportColumns } from '@/utils/export';
@@ -701,7 +710,19 @@
     enableApproval,
     showApprovalStatus,
   });
-  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter } = useTableRes;
+  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
+    useTableRes;
+
+  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
+    if (props.detailTabResourceId || props.formKey !== FormDesignKeyEnum.CUSTOMER || !tableQueryParams.value.current) {
+      return undefined;
+    }
+    return getCustomerStatistic({ ...listConditions.value, aggregateFields });
+  });
+
+  watch(tableQueryParams, ({ current }) => {
+    if (current === 1) getStatistic();
+  });
 
   const exportParams = computed(() => {
     return {
@@ -833,6 +854,7 @@
       ...propsRes.value.crmPagination,
       itemCount: (propsRes.value.crmPagination?.itemCount ?? 1) - 1,
     };
+    getStatistic();
   }
 
   async function handleMoveRefresh() {

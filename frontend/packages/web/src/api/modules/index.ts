@@ -400,6 +400,7 @@ export const {
   getCustomerTab,
   addContactView,
   getCustomerList,
+  getCustomerStatistic,
   addCustomerView,
   dragContactView,
   checkOpportunity,

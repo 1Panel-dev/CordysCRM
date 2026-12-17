@@ -1,6 +1,7 @@
 export const GetCustomerFormConfigUrl = '/account/module/form'; // 获取客户表单配置
 export const UpdateCustomerUrl = '/account/update'; // 更新客户
 export const GetCustomerListUrl = '/account/page'; // 分页查询客户
+export const GetCustomerStatisticUrl = '/account/statistic'; // 客户列表统计
 export const AddCustomerUrl = '/account/add'; // 添加客户
 export const GetCustomerUrl = '/account/get'; // 获取客户详情
 export const DeleteCustomerUrl = '/account/delete'; // 删除客户
