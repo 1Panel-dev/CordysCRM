@@ -214,6 +214,7 @@ public class AttachmentPermissionService {
         case CONTACT -> PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_READ;
         case OPPORTUNITY -> PermissionConstants.OPPORTUNITY_MANAGEMENT_READ;
         case PRODUCT -> PermissionConstants.PRODUCT_MANAGEMENT_READ;
+        case PRICE -> PermissionConstants.PRICE_READ;
         case QUOTATION -> PermissionConstants.OPPORTUNITY_QUOTATION_READ;
         case CONTRACT -> PermissionConstants.CONTRACT_READ;
         case INVOICE -> PermissionConstants.CONTRACT_INVOICE_READ;

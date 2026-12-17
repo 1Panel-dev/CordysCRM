@@ -117,6 +117,7 @@ class AttachmentPermissionServiceTest {
             "contact,CUSTOMER_MANAGEMENT_CONTACT:READ",
             "opportunity,OPPORTUNITY_MANAGEMENT:READ",
             "product,PRODUCT_MANAGEMENT:READ",
+            "price,PRICE:READ",
             "quotation,OPPORTUNITY_QUOTATION:READ",
             "contract,CONTRACT:READ",
             "invoice,CONTRACT_INVOICE:READ",
