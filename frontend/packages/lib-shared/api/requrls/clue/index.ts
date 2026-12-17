@@ -3,6 +3,7 @@ export const GetClueFormConfigUrl = '/lead/module/form'; // 获取线索表单�
 export const UpdateClueUrl = '/lead/update'; // 更新线索
 export const UpdateClueStatusUrl = '/lead/status/update'; // 更新线索状态
 export const GetClueListUrl = '/lead/page'; // 分页查询线索
+export const GetClueStatisticUrl = '/lead/statistic'; // 线索列表统计
 export const GetClueTransitionCustomerListUrl = '/lead/transition/account/page'; // 线索转为客户列表
 export const AddClueUrl = '/lead/add'; // 添加线索
 export const GetClueUrl = '/lead/get'; // 获取线索详情

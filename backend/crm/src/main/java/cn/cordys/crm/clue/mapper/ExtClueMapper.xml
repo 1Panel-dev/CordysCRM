@@ -22,6 +22,24 @@
                c.follower, c.follow_time, c.last_stage, c.transition_type, c.products, c.reason_id,
                c.approval_status, c.approved,
                <include refid="freezeColumns"/>
+        <include refid="listScope">
+            <property name="list" value="true"/>
+        </include>
+        <include refid="sort">
+            <property name="sort" value="request.sort"/>
+        </include>
+    </select>
+
+    <select id="aggregateList" resultType="map">
+        <include refid="cn.cordys.common.mapper.CommonMapper.listAggregateFields">
+            <property name="mainTableAlias" value="c"/>
+            <property name="amountColumn" value=""/>
+            <property name="hasSubTable" value="false"/>
+            <property name="valueFieldTable" value="clue_field"/>
+        </include>
+    </select>
+
+    <sql id="listScope">
         from `clue` c
 
         <include refid="fieldConditionJoin">
@@ -36,9 +54,11 @@
             <property name="conditions" value="request.viewCombineSearch.conditions"/>
             <property name="tablePrefix" value="viewCombine"/>
         </include>
-        <include refid="fieldSortJoin">
-            <property name="sort" value="request.sort"/>
-        </include>
+        <if test="${list}">
+            <include refid="fieldSortJoin">
+                <property name="sort" value="request.sort"/>
+            </include>
+        </if>
 
         <if test="dataPermission != null and dataPermission.deptIds.size() > 0">
             join sys_organization_user sou on c.owner = sou.user_id
@@ -54,11 +74,12 @@
         </if>
 
         where c.organization_id = #{orgId}
-        <if test="request.poolId == null">
+        <!-- 汇总仅取线索主列表，排除线索池。 -->
+        <if test="!${list} or request.poolId == null">
             and c.in_shared_pool is false
         </if>
 
-        <if test="request.poolId != null">
+        <if test="${list} and request.poolId != null">
             and c.in_shared_pool is true and c.pool_id = #{request.poolId}
         </if>
 
@@ -103,11 +124,7 @@
         <include refid="viewCombine">
             <property name="combineSearch" value="request.viewCombineSearch"/>
         </include>
-
-        <include refid="sort">
-            <property name="sort" value="request.sort"/>
-        </include>
-    </select>
+    </sql>
 
     <select id="chart" resultType="cn.cordys.common.dto.chart.ChartResult">
         select

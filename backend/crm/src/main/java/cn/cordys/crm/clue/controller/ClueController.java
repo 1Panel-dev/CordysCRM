@@ -10,10 +10,13 @@ import cn.cordys.common.dto.ExportDTO;
 import cn.cordys.common.dto.ExportSelectRequest;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.chart.ChartResult;
+import cn.cordys.common.dto.condition.BaseCondition;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsBatchPermission;
 import cn.cordys.common.permission.CsPermission;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticResponse;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.clue.domain.Clue;
@@ -96,11 +99,24 @@ public class ClueController {
     @CsPermission(PermissionConstants.CLUE_MANAGEMENT_READ)
     @Operation(summary = "线索列表")
     public PagerWithOption<List<ClueListResponse>> list(@Validated @RequestBody CluePageRequest request) {
-        ConditionFilterUtils.parseCondition(request, FormKey.CLUE.getKey());
-        DeptDataPermissionDTO deptDataPermission = dataScopeService.getDeptDataPermission(SessionUtils.getUserId(),
-                OrganizationContext.getOrganizationId(), request.getViewId(), PermissionConstants.CLUE_MANAGEMENT_READ);
+        DeptDataPermissionDTO deptDataPermission = prepareList(request);
         return clueService.list(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId(),
                 deptDataPermission, false);
+    }
+
+    @PostMapping("/statistic")
+    @CsPermission(PermissionConstants.CLUE_MANAGEMENT_READ)
+    @Operation(summary = "线索列表统计")
+    public ListStatisticResponse searchStatistic(@Validated @RequestBody ListStatisticRequest request) {
+        DeptDataPermissionDTO deptDataPermission = prepareList(request);
+        return clueService.searchStatistic(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId(),
+                deptDataPermission);
+    }
+
+    private DeptDataPermissionDTO prepareList(BaseCondition request) {
+        ConditionFilterUtils.parseCondition(request, FormKey.CLUE.getKey());
+        return dataScopeService.getDeptDataPermission(SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId(), request.getViewId(), PermissionConstants.CLUE_MANAGEMENT_READ);
     }
 
     @GetMapping("/get/{id}")
