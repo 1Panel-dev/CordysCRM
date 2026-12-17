@@ -84,8 +84,10 @@ import {
   GetContractTabUrl,
   GetContractViewDetailUrl,
   GetContractViewListUrl,
+  GetInvoicedStatisticUrl,
   GetPaymentPlanDetailUrl,
   GetPaymentPlanFormConfigUrl,
+  GetPaymentPlanStatisticUrl,
   GetPaymentPlanTabUrl,
   GetPaymentPlanViewDetailUrl,
   GetPaymentPlanViewListUrl,
@@ -811,6 +813,16 @@ export default function useContractApi(CDR: CordysAxios) {
     return CDR.post<TableStatisticResponse>({ url: ContractStatisticUrl, data }, { ignoreCancelToken: true });
   }
 
+  // 回款计划统计
+  function getPaymentPlanStatistic(data: TableStatisticQuery) {
+    return CDR.post<TableStatisticResponse>({ url: GetPaymentPlanStatisticUrl, data }, { ignoreCancelToken: true });
+  }
+
+  // 发票统计
+  function getInvoicedStatistic(data: TableStatisticQuery) {
+    return CDR.post<TableStatisticResponse>({ url: GetInvoicedStatisticUrl, data }, { ignoreCancelToken: true });
+  }
+
   // 回款记录统计
   function getPaymentRecordStatistic(data: TableStatisticQuery) {
     return CDR.post<TableStatisticResponse>({ url: GetPaymentRecordStatisticUrl, data }, { ignoreCancelToken: true });
@@ -905,6 +917,7 @@ export default function useContractApi(CDR: CordysAxios) {
     getContractStatistic,
     // 回款计划
     getPaymentPlanList,
+    getPaymentPlanStatistic,
     getContractPaymentPlanList,
     addPaymentPlan,
     updatePaymentPlan,
@@ -972,6 +985,7 @@ export default function useContractApi(CDR: CordysAxios) {
     getBusinessTitleModuleForm,
     // 发票
     getInvoicedList,
+    getInvoicedStatistic,
     getInvoicedInContractList,
     addInvoiced,
     updateInvoiced,

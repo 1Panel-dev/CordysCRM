@@ -7,6 +7,8 @@
     :class="`crm-contract-payment-table-${FormDesignKeyEnum.INVOICE}`"
     :not-show-table-filter="isAdvancedSearchMode"
     :action-config="props.readonly ? undefined : actionConfig"
+    :aggregate-values="canAggregate ? aggregateValues : undefined"
+    @aggregate-fields-change="setAggregateFields"
     @page-change="propsEvent.pageChange"
     @page-size-change="propsEvent.pageSizeChange"
     @sorter-change="propsEvent.sorterChange"
@@ -136,7 +138,7 @@
   import CrmViewSelect from '@/components/business/crm-view-select/index.vue';
   import DetailDrawer from './detail.vue';
 
-  import { batchDeleteInvoiced, deleteInvoiced, getCustomerInvoiceList } from '@/api/modules';
+  import { batchDeleteInvoiced, deleteInvoiced, getCustomerInvoiceList, getInvoicedStatistic } from '@/api/modules';
   import { deleteInvoiceContentMap } from '@/config/contract';
   import { getModuleFilterConfigList } from '@/config/messageFilterConfig';
   import { processStatusOptions } from '@/config/process';
@@ -146,6 +148,7 @@
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
+  import useTableAggregate from '@/hooks/useTableAggregate';
   import { getExportColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';
 
@@ -529,7 +532,19 @@
     enableApproval,
     showApprovalStatus,
   });
-  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter } = useTableRes;
+  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
+    useTableRes;
+
+  const canAggregate = computed(() => !props.isContractTab && !props.detailTabResourceId && !props.customerId);
+  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
+    if (!canAggregate.value || !tableQueryParams.value.current) return undefined;
+    return getInvoicedStatistic({ ...listConditions.value, aggregateFields });
+  });
+
+  watch(tableQueryParams, ({ current }) => {
+    if (current === 1) getStatistic();
+  });
+
   const exportColumns = computed<ExportTableColumnItem[]>(() =>
     getExportColumns(propsRes.value.columns, customFieldsFilterConfig.value as FilterFormItem[], fieldList.value, true)
   );
@@ -631,6 +646,7 @@
       ...propsRes.value.crmPagination,
       itemCount: (propsRes.value.crmPagination?.itemCount ?? 1) - 1,
     };
+    getStatistic();
   }
 
   watch(

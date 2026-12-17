@@ -14,6 +14,8 @@ import cn.cordys.common.permission.CsPermission;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticResponse;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.contract.domain.ContractPaymentPlan;
@@ -88,6 +90,18 @@ public class ContractPaymentPlanController {
                 OrganizationContext.getOrganizationId(), request.getViewId(),
                 PermissionConstants.CONTRACT_PAYMENT_PLAN_READ);
         return contractPaymentPlanService.list(request, SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId(), deptDataPermission);
+    }
+
+    @PostMapping("/statistic")
+    @CsPermission(PermissionConstants.CONTRACT_PAYMENT_PLAN_READ)
+    @Operation(summary = "回款计划列表统计")
+    public ListStatisticResponse searchStatistic(@Validated @RequestBody ListStatisticRequest request) {
+        ConditionFilterUtils.parseCondition(request, FormKey.CONTRACT_PAYMENT_PLAN.getKey());
+        DeptDataPermissionDTO deptDataPermission = dataScopeService.getDeptDataPermission(SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId(), request.getViewId(),
+                PermissionConstants.CONTRACT_PAYMENT_PLAN_READ);
+        return contractPaymentPlanService.searchStatistic(request, SessionUtils.getUserId(),
                 OrganizationContext.getOrganizationId(), deptDataPermission);
     }
 

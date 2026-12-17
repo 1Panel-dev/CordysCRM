@@ -7,6 +7,8 @@
     :class="`crm-contract-payment-table-${props.formKey}`"
     :not-show-table-filter="isAdvancedSearchMode"
     :action-config="props.readonly ? undefined : actionConfig"
+    :aggregate-values="canAggregate ? aggregateValues : undefined"
+    @aggregate-fields-change="setAggregateFields"
     @page-change="propsEvent.pageChange"
     @page-size-change="propsEvent.pageSizeChange"
     @sorter-change="propsEvent.sorterChange"
@@ -145,13 +147,20 @@
   import ContractStatus from './contractPaymentStatus.vue';
   import DetailDrawer from './detail.vue';
 
-  import { batchDeletePaymentPlan, deletePaymentPlan, getAccountPayment, updatePaymentPlan } from '@/api/modules';
+  import {
+    batchDeletePaymentPlan,
+    deletePaymentPlan,
+    getAccountPayment,
+    getPaymentPlanStatistic,
+    updatePaymentPlan,
+  } from '@/api/modules';
   import { contractPaymentPlanStatusOptions } from '@/config/contract';
   import { getModuleFilterConfigList } from '@/config/messageFilterConfig';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
+  import useTableAggregate from '@/hooks/useTableAggregate';
   // import useViewChartParams, { STORAGE_VIEW_CHART_KEY, ViewChartResult } from '@/hooks/useViewChartParams';
   import { getExportColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';
@@ -473,7 +482,19 @@
     permission: ['CONTRACT_PAYMENT_PLAN:EXPORT'],
     containerClass: `.crm-contract-payment-table-${props.formKey}`,
   });
-  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter } = useTableRes;
+  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
+    useTableRes;
+
+  const canAggregate = computed(() => !props.isContractTab && !props.detailTabResourceId && !props.customerId);
+  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
+    if (!canAggregate.value || !tableQueryParams.value.current) return undefined;
+    return getPaymentPlanStatistic({ ...listConditions.value, aggregateFields });
+  });
+
+  watch(tableQueryParams, ({ current }) => {
+    if (current === 1) getStatistic();
+  });
+
   const exportColumns = computed<ExportTableColumnItem[]>(() =>
     getExportColumns(propsRes.value.columns, customFieldsFilterConfig.value as FilterFormItem[], fieldList.value, true)
   );
@@ -547,6 +568,7 @@
       ...propsRes.value.crmPagination,
       itemCount: (propsRes.value.crmPagination?.itemCount ?? 1) - 1,
     };
+    getStatistic();
   }
 
   watch(

@@ -26,6 +26,9 @@ import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
+import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticResponse;
+import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.uid.utils.EnumUtils;
 import cn.cordys.common.util.BeanUtils;
@@ -139,6 +142,8 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
     @Resource
     private ExtContractInvoiceMapper extContractInvoiceMapper;
     @Resource
+    private ListStatisticService listStatisticService;
+    @Resource
     private BaseMapper<ContractInvoice> contractInvoiceMapper;
     @Resource
     private ModuleFormCacheService moduleFormCacheService;
@@ -177,6 +182,12 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         Map<String, List<OptionDTO>> optionMap = buildOptionMap(list, results, orgId);
 
         return PageUtils.setPageInfoWithOption(page, results, optionMap);
+    }
+
+    public ListStatisticResponse searchStatistic(ListStatisticRequest request, String userId, String orgId,
+            DeptDataPermissionDTO deptDataPermission) {
+        return listStatisticService.aggregate(FormKey.INVOICE, request, userId, orgId,
+                deptDataPermission, extContractInvoiceMapper, new ListStatisticResponse());
     }
 
     private Map<String, List<OptionDTO>> buildOptionMap(List<ContractInvoiceListResponse> list,

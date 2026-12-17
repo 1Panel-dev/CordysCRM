@@ -14,6 +14,8 @@ import cn.cordys.common.permission.CsPermission;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticResponse;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.contract.domain.ContractInvoice;
@@ -81,6 +83,18 @@ public class ContractInvoiceController {
                 PermissionConstants.CONTRACT_INVOICE_READ);
         return contractInvoiceService.list(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId(),
                 deptDataPermission);
+    }
+
+    @PostMapping("/statistic")
+    @CsPermission(PermissionConstants.CONTRACT_INVOICE_READ)
+    @Operation(summary = "发票列表统计")
+    public ListStatisticResponse searchStatistic(@Validated @RequestBody ListStatisticRequest request) {
+        ConditionFilterUtils.parseCondition(request, FormKey.INVOICE.getKey());
+        DeptDataPermissionDTO deptDataPermission = dataScopeService.getDeptDataPermission(SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId(), request.getViewId(),
+                PermissionConstants.CONTRACT_INVOICE_READ);
+        return contractInvoiceService.searchStatistic(request, SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId(), deptDataPermission);
     }
 
     @GetMapping("/get/snapshot/{id}")
