@@ -135,7 +135,7 @@
     // 自定义表单使用动态表单 ID，详情读取成功后复用已加载的标签配置。
     const config =
       routeFormKey.value === FormDesignKeyEnum.CUSTOM_FORM &&
-      route.query.approvalInstanceId &&
+      (route.query.taskId || route.query.commentMentionId || route.query.approvalInstanceId) &&
       detail.value.id === sourceId.value
         ? formConfig.value
         : detailTabFormConfig.value;
