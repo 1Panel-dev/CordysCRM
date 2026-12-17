@@ -765,7 +765,7 @@
 
     function formatDateValue(item: unknown): string {
       const dateValue = String(item);
-      if (fieldType === FieldTypeEnum.TIME_RANGE_PICKER && operator === OperatorEnum.DYNAMICS) {
+      if (operator === OperatorEnum.DYNAMICS) {
         const [rangeType, amount, unit] = dateValue.split(',');
         if (rangeType === 'CUSTOM') {
           const unitLabel = unitOptions.find((option) => option.value === unit)?.label ?? unit;
