@@ -1,7 +1,8 @@
+import { nextTick } from 'vue';
+
 import { Canvg } from 'canvg';
 import html2canvas from 'html2canvas-pro';
 import JSPDF from 'jspdf';
-import { nextTick } from 'vue';
 
 const A4_WIDTH = 595;
 const A4_HEIGHT = 842;
@@ -11,9 +12,7 @@ const PAGE_HEIGHT = A4_HEIGHT - FOOTER_HEIGHT - HEADER_HEIGHT;
 const PDF_WIDTH = A4_WIDTH - 32; // 左右分别 16px 间距
 const CONTAINER_WIDTH = 1190;
 export const SCALE_RATIO = window.devicePixelRatio * 1.5;
-// 实际每页高度 = PDF页面高度/页面容器宽度与 pdf 宽度的比例(这里比例*SCALE_RATIO 是因为html2canvas截图时生成的是 SCALE_RATIO 倍的清晰度)
-export const IMAGE_HEIGHT = Math.ceil(PAGE_HEIGHT * (CONTAINER_WIDTH / PDF_WIDTH) * SCALE_RATIO);
-export const MAX_CANVAS_HEIGHT = IMAGE_HEIGHT * 20; // 一次截图最大高度是 20 页整（过长会无法截完整，出现空白）
+const PAGE_CONTENT_HEIGHT = Math.floor((PAGE_HEIGHT * CONTAINER_WIDTH) / PDF_WIDTH);
 
 /**
  * 替换svg为base64
@@ -57,86 +56,92 @@ async function convertSvgToBase64(svgElement: SVGSVGElement) {
 export async function replaceSvgWithBase64(container: HTMLElement) {
   await inlineSvgUseElements(container);
   const svgElements = container.querySelectorAll('.c-icon');
-  svgElements.forEach(async (svgElement) => {
-    const img = new Image();
-    img.src = await convertSvgToBase64(svgElement as SVGSVGElement);
-    img.width = svgElement.clientWidth;
-    img.height = svgElement.clientHeight;
-    img.style.marginRight = '8px';
-    svgElement.parentNode?.replaceChild(img, svgElement);
-  });
+  await Promise.all(
+    Array.from(svgElements, async (svgElement) => {
+      const img = new Image();
+      img.src = await convertSvgToBase64(svgElement as SVGSVGElement);
+      img.width = svgElement.clientWidth;
+      img.height = svgElement.clientHeight;
+      img.style.marginRight = '8px';
+      svgElement.parentNode?.replaceChild(img, svgElement);
+    })
+  );
 }
 
+const RICH_TEXT_IMAGE_SELECTOR = '[data-rich-text-image] img';
+const IMAGE_LOAD_TIMEOUT = 15000;
 
-/**  
- * 处理 DOM 元素的分页，防止内容被截断  
- * @param containerId 容器 ID  
- * @param pageHeight PDF 一页的有效高度 (对应你的 PAGE_HEIGHT 或 IMAGE_HEIGHT / SCALE_RATIO)  
- */  
-function handlePageBreak(containerId: string, pageHeight: number) {  
-  const container = document.getElementById(containerId);  
-  if (!container) return;  
-  
-  // 获取所有直接子元素，这里假设子元素是不可分割的块（比如一行表格、一个段落）  
-  // 根据实际情况，你可能需要更精确的选择器，比如 '.table-row', 'p', 'img'  
-  const children = Array.from(container.children) as HTMLElement[];  
-    
-  let currentPageHeight = 0;  
-  const nodesToMove: { node: HTMLElement; spacerHeight: number }[] = [];  
-  
-  children.forEach((child) => {  
-    const childHeight = child.offsetHeight;  
-    // 如果元素本身就比一页还高，那没法处理，只能让它截断  
-    if (childHeight > pageHeight) {  
-      currentPageHeight += childHeight;  
-      // 重置当前页高度计数，近似处理  
-      currentPageHeight = currentPageHeight % pageHeight;   
-      return;  
-    }  
-  
-    // 判断加上当前元素后是否超出一页  
-    if (currentPageHeight + childHeight > pageHeight) {  
-      // 计算需要插入的空白高度，把当前元素挤到下一页开头  
-      const spacerHeight = pageHeight - currentPageHeight;  
-      nodesToMove.push({ node: child, spacerHeight });  
-      // 当前元素被挤到下一页了，所以新的当前页高度就是它自己的高度  
-      currentPageHeight = childHeight;   
-    } else {  
-      // 没超出一页，累加高度  
-      currentPageHeight += childHeight;  
-    }  
-  });  
-  
-  // 统一插入空白占位符  
-  // 需要倒序插入，否则会影响后续元素的 offsetTop 计算（虽然这里用的是累加高度，倒序更安全）  
-  for (let i = nodesToMove.length - 1; i >= 0; i--) {  
-    const { node, spacerHeight } = nodesToMove[i];  
-    const spacer = document.createElement('div');  
-    spacer.style.height = `${spacerHeight}px`;  
-    spacer.style.width = '100%';  
-    // 标记一下，方便导出后移除  
-    spacer.className = 'pdf-page-break-spacer';   
-    spacer.style.backgroundColor = 'transparent'; // 确保透明  
-    container.insertBefore(spacer, node);  
-  }  
-    
-  return () => {  
-    // 返回一个清理函数，在导出完成后移除这些占位符，恢复网页原样  
-    const spacers = container.querySelectorAll('.pdf-page-break-spacer');  
-    spacers.forEach(spacer => spacer.remove());  
-  }  
-}  
+async function waitForRichTextImages(container: HTMLElement) {
+  let timeout: number | undefined;
+  let observer: MutationObserver | undefined;
+  const previewsReady = new Promise<void>((resolve) => {
+    const check = () => {
+      if (!container.querySelector('[data-rich-text-image-loading]')) resolve();
+    };
+    observer = new MutationObserver(check);
+    observer.observe(container, { subtree: true, childList: true, attributes: true });
+    check();
+  });
 
+  try {
+    await Promise.race([
+      previewsReady.then(() =>
+        Promise.allSettled(
+          Array.from(container.querySelectorAll<HTMLImageElement>(RICH_TEXT_IMAGE_SELECTOR), (image) => image.decode())
+        )
+      ),
+      new Promise<void>((resolve) => {
+        timeout = window.setTimeout(resolve, IMAGE_LOAD_TIMEOUT);
+      }),
+    ]);
+    await nextTick();
+  } finally {
+    observer?.disconnect();
+    window.clearTimeout(timeout);
+  }
+}
 
-/**
- * 导出PDF
- * @param name 文件名
- * @param contentId 内容DOM id
- * @param doneCallback 保存后的回调
- * @param beforeSave 文件生成后、保存前执行，校验失败时终止下载
- * @description 通过html2canvas生成图片，再通过jsPDF生成pdf
- * （使用html2canvas截图时，因为插件有截图极限，超出极限部分会出现截图失败，所以这里设置了MAX_CANVAS_HEIGHT截图高度，然后根据这个截图高度分页截图，然后根据每个截图裁剪每页 pdf 的图片并添加到 pdf 内）
- */
+function fitRichTextImages(container: HTMLElement) {
+  const resizedFrames = new Map<HTMLElement, string>();
+  container.querySelectorAll<HTMLImageElement>(RICH_TEXT_IMAGE_SELECTOR).forEach((image) => {
+    const frame = image.closest<HTMLElement>('.crm-rich-text-image-frame');
+    const { width, height } = image.getBoundingClientRect();
+    if (frame && height > PAGE_CONTENT_HEIGHT - 2) {
+      resizedFrames.set(frame, frame.style.width);
+      frame.style.width = `${(width * (PAGE_CONTENT_HEIGHT - 2)) / height}px`;
+    }
+  });
+  return () => {
+    resizedFrames.forEach((width, frame) => {
+      frame.style.width = width;
+    });
+  };
+}
+
+function getPageRanges(container: HTMLElement) {
+  const containerTop = container.getBoundingClientRect().top;
+  const images = Array.from(container.querySelectorAll(RICH_TEXT_IMAGE_SELECTOR), (image) => {
+    const { top, bottom } = image.getBoundingClientRect();
+    return { top: Math.floor(top - containerTop), bottom: Math.ceil(bottom - containerTop) };
+  }).sort((a, b) => b.top - a.top);
+  const totalHeight = container.scrollHeight;
+  const pages: { top: number; height: number }[] = [];
+  let top = 0;
+
+  while (top < totalHeight) {
+    const pageLimit = Math.min(top + PAGE_CONTENT_HEIGHT, totalHeight);
+    let bottom = pageLimit;
+    // 从页尾向上移动分割线，避免分割线穿过前一张图。
+    images.forEach((image) => {
+      if (image.top < bottom && image.bottom > bottom) bottom = image.top;
+    });
+    if (bottom <= top) bottom = pageLimit;
+    pages.push({ top, height: bottom - top });
+    top = bottom;
+  }
+  return pages;
+}
+
 export default async function exportPDF(
   name: string,
   contentId: string,
@@ -144,84 +149,51 @@ export default async function exportPDF(
   beforeSave?: () => Promise<void>
 ) {
   const element = document.getElementById(contentId);
-  if (element) {
-    await replaceSvgWithBase64(element);
-    const totalHeight = element.scrollHeight;
-    // jsPDFs实例
-    const pdf = new JSPDF({
-      unit: 'pt',
-      format: 'a4',
-      orientation: 'p',
-    });
-    pdf.setFontSize(10);
-    // 计算pdf总页数
-    let totalPages = 0;
-    let position = 0; // 当前截图位置
-    let pageIndex = 1;
-    let loopTimes = 0;
-    const screenshotList: HTMLCanvasElement[] = [];
-    // 创建图片裁剪画布
-    const cropCanvas = document.createElement('canvas');
-    cropCanvas.width = CONTAINER_WIDTH * SCALE_RATIO; // 因为截图时放大了 SCALE_RATIO 倍，所以这里也要放大
-    cropCanvas.height = IMAGE_HEIGHT;
-    const tempContext = cropCanvas.getContext('2d', { willReadFrequently: true });
-    // 这里是大的分页，也就是截图画布的分页
-    while (position < totalHeight) {
-      // 截图高度
-      const screenshotHeight = Math.min(MAX_CANVAS_HEIGHT, totalHeight - position);
+  if (!element) return;
+
+  await Promise.all([replaceSvgWithBase64(element), waitForRichTextImages(element)]);
+  const restoreImageSizes = fitRichTextImages(element);
+  const pdf = new JSPDF({ unit: 'pt', format: 'a4', orientation: 'p' });
+  pdf.setFontSize(10);
+
+  try {
+    const pages = getPageRanges(element);
+    for (let index = 0; index < pages.length; index++) {
+      const page = pages[index];
+      // 逐页截图，将画布大小限制在一页内，并保留页尾留白。
       // eslint-disable-next-line no-await-in-loop
       const canvas = await html2canvas(element, {
         x: 0,
-        y: position,
+        y: page.top,
         width: CONTAINER_WIDTH,
-        height: screenshotHeight,
+        height: page.height,
         backgroundColor: '#f9f9fe',
-        scale: SCALE_RATIO, // 缩放增加清晰度
+        scale: SCALE_RATIO,
       });
-      screenshotList.push(canvas);
-      position += screenshotHeight;
-      totalPages += Math.ceil(canvas.height / IMAGE_HEIGHT);
-      loopTimes++;
+      if (index > 0) pdf.addPage();
+      pdf.addImage(
+        canvas.toDataURL('image/jpeg', 1),
+        'JPEG',
+        16,
+        16,
+        PDF_WIDTH,
+        (page.height * PDF_WIDTH) / CONTAINER_WIDTH
+      );
+      pdf.text(
+        `${index + 1} / ${pages.length}`,
+        pdf.internal.pageSize.width / 2 - 10,
+        pdf.internal.pageSize.height - 4
+      );
+      canvas.width = 0;
+      canvas.height = 0;
     }
-    totalPages -= loopTimes - 1; // 减去多余的页数
-    // 生成 PDF
-    screenshotList.forEach((_canvas) => {
-      const canvasWidth = _canvas.width;
-      const canvasHeight = _canvas.height;
-      const pages = Math.ceil(canvasHeight / IMAGE_HEIGHT);
-      for (let i = 1; i <= pages; i++) {
-        // 这里是小的分页，是 pdf 的每一页
-        const pagePosition = (i - 1) * IMAGE_HEIGHT;
-        if (tempContext) {
-          if (pageIndex === totalPages) {
-            // 填充背景颜色为白色
-            tempContext.fillStyle = '#ffffff';
-            tempContext.fillRect(0, 0, cropCanvas.width, cropCanvas.height);
-          }
-          // 将大分页的画布图片裁剪成pdf 页面内容大小，并渲染到临时画布上
-          tempContext.drawImage(_canvas, 0, -pagePosition, canvasWidth, canvasHeight);
-          const tempCanvasData = cropCanvas.toDataURL('image/jpeg', 1);
-          // 将临时画布图片渲染到 pdf 上
-          pdf.addImage(tempCanvasData, 'PNG', 16, 16, PDF_WIDTH, PAGE_HEIGHT);
-        }
-        cropCanvas.remove();
-        pdf.text(
-          `${pageIndex} / ${totalPages}`,
-          pdf.internal.pageSize.width / 2 - 10,
-          pdf.internal.pageSize.height - 4
-        );
-        if (i < pages) {
-          pdf.addPage();
-          pageIndex++;
-        }
-      }
-      _canvas.remove();
-    });
-    if (beforeSave) await beforeSave();
-    pdf.save(`${name}.pdf`);
-    nextTick(() => {
-      doneCallback?.();
-    });
+  } finally {
+    restoreImageSizes();
   }
-}
 
+  if (beforeSave) await beforeSave();
+  pdf.save(`${name}.pdf`);
+  nextTick(() => {
+    doneCallback?.();
+  });
+}
