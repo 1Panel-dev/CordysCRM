@@ -94,6 +94,7 @@ import {
   GetCustomerOpportunityListUrl,
   GetCustomerOptionsUrl,
   GetCustomerRelationListUrl,
+  GetCustomerStatisticUrl,
   GetCustomerTabUrl,
   GetCustomerUrl,
   GetCustomerViewDetailUrl,
@@ -223,6 +224,10 @@ export default function useProductApi(CDR: CordysAxios) {
   // 获取客户列表
   function getCustomerList(data: CustomerTableParams) {
     return CDR.post<CommonList<CustomerListItem>>({ url: GetCustomerListUrl, data });
+  }
+
+  function getCustomerStatistic(data: TableStatisticQuery) {
+    return CDR.post<TableStatisticResponse>({ url: GetCustomerStatisticUrl, data }, { ignoreCancelToken: true });
   }
 
   // 获取客户表单配置
@@ -879,6 +884,7 @@ export default function useProductApi(CDR: CordysAxios) {
     addCustomer,
     updateCustomer,
     getCustomerList,
+    getCustomerStatistic,
     getCustomerContactTab,
     getCustomerFormConfig,
     getCustomer,

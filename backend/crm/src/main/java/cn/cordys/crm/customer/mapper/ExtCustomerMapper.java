@@ -5,6 +5,7 @@ import cn.cordys.common.dto.BatchUpdateDbParam;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.chart.ChartResult;
+import cn.cordys.common.statistic.ListStatisticMapper;
 import cn.cordys.common.statistic.StatisticSqlMapper;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.dto.request.CustomerBatchTransferRequest;
@@ -24,7 +25,7 @@ import java.util.List;
 /**
  * @author jianxing
  */
-public interface ExtCustomerMapper extends StatisticSqlMapper {
+public interface ExtCustomerMapper extends StatisticSqlMapper, ListStatisticMapper {
 
     List<CustomerListResponse> list(@Param("request") CustomerPageRequest request, @Param("orgId") String orgId,
             @Param("userId") String userId, @Param("dataPermission") DeptDataPermissionDTO deptDataPermission);
