@@ -153,15 +153,24 @@
                 <n-ellipsis>{{ field.name }}</n-ellipsis>
               </td>
               <td>
-                <n-select
+                <n-form-item
                   size="small"
-                  multiple
-                  :max-tag-count="2"
-                  :value="aggregateMethodsByField[fieldKey(field)] ?? []"
-                  :options="aggregateMethodOptions"
-                  :placeholder="t('common.pleaseSelect')"
-                  @update:value="(methods) => updateAggregateMethods(field, methods)"
-                />
+                  :show-label="false"
+                  :show-feedback="missingAggregateMethodIds.includes(fieldKey(field))"
+                  :validation-status="missingAggregateMethodIds.includes(fieldKey(field)) ? 'error' : undefined"
+                  :feedback="t('crmTable.columnSetting.aggregateMethodRequired')"
+                  feedback-style="min-height: 16px"
+                >
+                  <n-select
+                    size="small"
+                    multiple
+                    :max-tag-count="2"
+                    :value="aggregateMethodsByField[fieldKey(field)] ?? []"
+                    :options="aggregateMethodOptions"
+                    :placeholder="t('common.pleaseSelect')"
+                    @update:value="(methods) => updateAggregateMethods(field, methods)"
+                  />
+                </n-form-item>
               </td>
             </tr>
             <tr v-if="!aggregateFieldOptions.length">
@@ -217,12 +226,9 @@
         <n-radio-button value="pagePagination" :label="t('crmTable.columnSetting.pagePagination')" />
       </n-radio-group>
     </n-scrollbar>
-    <div v-if="layoutType === 'aggregateSet' && aggregateSettingsError" class="px-[8px] text-[12px]">
-      {{ t(aggregateSettingsError) }}
-    </div>
     <div v-if="layoutType === 'aggregateSet'" class="flex justify-end gap-[8px] p-[8px]">
       <n-button size="small" @click="closeAggregateSettings">{{ t('common.cancel') }}</n-button>
-      <n-button size="small" type="primary" :disabled="!!aggregateSettingsError" @click="confirmAggregateSettings">
+      <n-button size="small" type="primary" :disabled="hasAggregateSettingsError" @click="confirmAggregateSettings">
         {{ t('common.confirm') }}
       </n-button>
     </div>
@@ -234,6 +240,7 @@
     NButton,
     NCheckbox,
     NEllipsis,
+    NFormItem,
     NPopover,
     NRadioButton,
     NRadioGroup,
@@ -288,13 +295,13 @@
   const paginationType = ref<PaginationType>('scrollPagination');
   const selectedAggregateFieldIds = ref<string[]>([]);
   const aggregateMethodsByField = ref<Record<string, AggregateMethod[]>>({});
+  const missingAggregateMethodIds = computed(() =>
+    selectedAggregateFieldIds.value.filter((fieldId) => !aggregateMethodsByField.value[fieldId]?.length)
+  );
 
-  const aggregateSettingsError = computed(() => {
-    if (selectedAggregateFieldIds.value.length > MAX_AGGREGATE_FIELDS) {
-      return 'crmTable.columnSetting.aggregateLimit';
-    }
-    return '';
-  });
+  const hasAggregateSettingsError = computed(
+    () => selectedAggregateFieldIds.value.length > MAX_AGGREGATE_FIELDS || missingAggregateMethodIds.value.length > 0
+  );
 
   const aggregateFieldOptions = computed(() => props.aggregateFields ?? []);
   const aggregateMethodOptions = computed(() => [
@@ -418,7 +425,7 @@
   }
 
   async function confirmAggregateSettings() {
-    if (aggregateSettingsError.value) return;
+    if (hasAggregateSettingsError.value) return;
     const selectedIds = new Set(selectedAggregateFieldIds.value);
     const fieldIds = new Set([...selectedIds, ...Object.keys(aggregateMethodsByField.value)]);
     const fields = Array.from(fieldIds).flatMap((fieldId) => {

@@ -17,6 +17,7 @@ export default {
   'crmTable.aggregateFieldLabel': '{name}：',
   'crmTable.columnSetting.noAggregateField': '暂无可汇总字段',
   'crmTable.columnSetting.aggregateLimit': '最多配置 3 个字段',
+  'crmTable.columnSetting.aggregateMethodRequired': '请选择统计方式',
   'crmTable.columnSetting.sum': '求和',
   'crmTable.columnSetting.average': '平均',
   'crmTable.columnSetting.max': '最大',

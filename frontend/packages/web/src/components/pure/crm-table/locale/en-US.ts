@@ -17,6 +17,7 @@ export default {
   'crmTable.aggregateFieldLabel': '{name}:',
   'crmTable.columnSetting.noAggregateField': 'No summary fields available',
   'crmTable.columnSetting.aggregateLimit': 'You can configure up to 3 fields',
+  'crmTable.columnSetting.aggregateMethodRequired': 'Select a summary method.',
   'crmTable.columnSetting.sum': 'Sum',
   'crmTable.columnSetting.average': 'Average',
   'crmTable.columnSetting.max': 'Maximum',
