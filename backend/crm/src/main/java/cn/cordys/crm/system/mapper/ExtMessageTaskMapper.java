@@ -29,9 +29,9 @@ public interface ExtMessageTaskMapper {
 
     List<MessageTaskResponse> getMessageList(@Param("request") MessageRequest request);
 
-    void moveUpTask(@Param("end") Long end, @Param("formType") String formType, @Param("pos") Long pos);
+    void moveUpTask(@Param("end") Long end, @Param("taskType") String taskType, @Param("pos") Long pos);
 
-    void moveDownTask(@Param("end") Long end, @Param("formType") String formType, @Param("pos") Long pos);
+    void moveDownTask(@Param("end") Long end, @Param("taskType") String taskType, @Param("pos") Long pos);
 
-    Long selectNextPos(@Param("orgId") String orgId, @Param("formType") String formType);
+    Long selectNextPos(@Param("orgId") String orgId, @Param("taskType") String taskType);
 }
