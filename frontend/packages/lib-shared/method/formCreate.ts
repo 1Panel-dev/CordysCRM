@@ -157,11 +157,10 @@ export function initFieldValue(
     const doc = readRichText(value);
     return doc ? JSON.stringify({ version: 1, doc }) : '';
   }
-  if (
-    [FieldTypeEnum.DATA_SOURCE, FieldTypeEnum.DATA_SOURCE_MULTIPLE].includes(field.type) &&
-    (typeof value === 'string' || value === undefined || value === null)
-  ) {
-    return value ? [value] : [];
+  if ([FieldTypeEnum.DATA_SOURCE, FieldTypeEnum.DATA_SOURCE_MULTIPLE].includes(field.type)) {
+    if (Array.isArray(value)) return value.filter((id) => id !== '' && id != null);
+    if (typeof value === 'number' || (typeof value === 'string' && value !== '')) return [value];
+    return [];
   }
   if (value === undefined && field.type === FieldTypeEnum.INPUT_NUMBER) {
     return null;
