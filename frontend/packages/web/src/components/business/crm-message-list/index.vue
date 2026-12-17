@@ -62,11 +62,16 @@
                 <div v-if="item.type === SystemMessageTypeEnum.ANNOUNCEMENT_NOTICE" class="whitespace-pre-line">
                   {{ getMessageContent(item) }}
                 </div>
-                <div v-else class="flex min-w-0 items-center overflow-hidden break-all">
+                <div v-else class="break-words">
                   <template v-for="(part, index) in getMessageContentParts(item)" :key="index">
                     <n-tooltip v-if="part.isResourceName && isResourceNameClickable(item)" :delay="300">
                       <template #trigger>
-                        <n-button class="!h-auto !p-0" type="primary" text @click.stop="openResourceDetail(item)">
+                        <n-button
+                          class="!h-auto max-w-full !p-0"
+                          type="primary"
+                          text
+                          @click.stop="openResourceDetail(item)"
+                        >
                           <span class="message-resource-name">{{ part.text }}</span>
                         </n-button>
                       </template>
@@ -651,9 +656,10 @@
       .message-resource-name {
         display: inline-block;
         overflow: hidden;
-        margin: 0 4px;
-        max-width: 300px;
+        padding: 0 4px;
+        max-width: min(300px, 100%);
         text-overflow: ellipsis;
+        vertical-align: bottom;
         white-space: nowrap;
       }
       .set-read-button {
@@ -671,8 +677,5 @@
     justify-self: start;
     min-width: 0;
     max-width: 100%;
-  }
-  :deep(.n-button .message-resource-name) {
-    max-width: 300px;
   }
 </style>

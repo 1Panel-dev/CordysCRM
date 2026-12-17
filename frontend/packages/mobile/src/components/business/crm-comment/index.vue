@@ -23,6 +23,7 @@
         :item-gap="0"
         :load-list-api="handleLoadCommentList"
         :close-init-load="!props.sourceId"
+        :hide-empty="Boolean(activeEditor)"
         :disable-pull-refresh="props.embedded || props.disablePullRefresh"
         @update:model-value="handleCommentsUpdate"
       >
