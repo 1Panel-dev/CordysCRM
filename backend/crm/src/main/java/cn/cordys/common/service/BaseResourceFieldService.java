@@ -11,6 +11,7 @@ import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
+import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.uid.SerialNumGenerator;
 import cn.cordys.common.util.BeanUtils;
@@ -56,6 +57,8 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+
+import static cn.cordys.common.constants.CommonResultCode.FIELD_VALIDATE_ERROR;
 
 /**
  * 资源与模块字段值的公共处理类
@@ -1375,8 +1378,7 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
             throw new GenericException(Translator.get("module.field.not_match_type"));
         }
         if (field.needRequireCheck() && !isNotBlank(request.getFieldValue())) {
-            throw new GenericException(CommonResultCode.FIELD_VALIDATE_ERROR,
-                    Translator.getWithArgs("field_validate_error", field.getName()));
+            throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED, Translator.getWithArgs(FIELD_VALIDATE_ERROR.getMessage(), field.getName()));
         }
         AbstractModuleFieldResolver resolver = ModuleFieldResolverFactory.getResolver(field.getType());
         resolver.validate(field, request.getFieldValue());

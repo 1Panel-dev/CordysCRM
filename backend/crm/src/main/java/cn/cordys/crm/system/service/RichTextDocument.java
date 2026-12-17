@@ -1,6 +1,7 @@
 package cn.cordys.crm.system.service;
 
 import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.util.JSON;
 import org.apache.commons.lang3.StringUtils;
 import tools.jackson.core.JacksonException;
@@ -265,7 +266,7 @@ public final class RichTextDocument {
     }
 
     private static GenericException invalidDocument() {
-        return new GenericException("Invalid Tiptap rich text document");
+        return new GenericException(CrmHttpResultCode.VALIDATE_FAILED, "Invalid Tiptap rich text document");
     }
 
     public record Content(ObjectNode document, Set<String> images) {
