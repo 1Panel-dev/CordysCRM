@@ -21,7 +21,7 @@
       ref="crmListRef"
       :keyword="keyword"
       :list-params="listParams"
-      class="py-[16px]"
+      class="-mr-[20px] py-[16px] pr-[20px]"
       :item-gap="16"
       :close-init-load="!activeFilter"
       :load-list-api="getFollowRecordPage"

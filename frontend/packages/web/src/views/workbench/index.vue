@@ -21,7 +21,7 @@
               <FollowDetail
                 :refresh-key="refreshKey"
                 active-type="followPlan"
-                wrapper-class="h-[calc(100%-63px)] !p-[0_24px_24px] !pr-[20px] workbench-follow-up-list overflow-hidden"
+                wrapper-class="h-[calc(100%-63px)] !p-[0_24px_24px] workbench-follow-up-list overflow-hidden"
                 virtual-scroll-height="100%"
                 follow-api-key="myPlan"
                 source-id="NULL"
@@ -217,8 +217,11 @@
     }
   }
   .workbench-follow-up-list {
+    > :deep(.n-spin-container) {
+      margin-right: -24px;
+    }
     :deep(.v-vl-visible-items) {
-      padding-right: 8px;
+      padding-right: 24px;
     }
   }
   .task-item {
