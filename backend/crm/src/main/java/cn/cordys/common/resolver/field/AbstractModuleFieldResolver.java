@@ -1,6 +1,7 @@
 package cn.cordys.common.resolver.field;
 
 import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.system.dto.field.base.BaseField;
@@ -57,8 +58,7 @@ public abstract class AbstractModuleFieldResolver<T extends BaseField> {
     }
 
     protected void throwValidateException(String name) {
-        throw new GenericException(FIELD_VALIDATE_ERROR,
-                Translator.getWithArgs(FIELD_VALIDATE_ERROR.getMessage(), name));
+        throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED, Translator.getWithArgs(FIELD_VALIDATE_ERROR.getMessage(), name));
     }
 
     protected void throwOptionException(String name) {
