@@ -522,6 +522,7 @@ export const {
   getCustomerOpenSeaFollowRecordList,
   getAccountContract,
   getAccountContractStatistic,
+  getCustomerContractStatistic,
   getAccountPayment,
   getAccountPaymentStatistic,
   getAccountPaymentRecord,

@@ -220,9 +220,9 @@
     changeContractStatus,
     deleteContract,
     getAccountContract,
-    getAccountContractStatistic,
     getContractStatistic,
     getContractStatusConfig,
+    getCustomerContractStatistic,
     getFormDetailTabStatistic,
   } from '@/api/modules';
   import { getModuleFilterConfigList } from '@/config/messageFilterConfig';
@@ -772,22 +772,7 @@
       return getFormDetailTabStatistic(formKey, resourceId, { ...query, ...props.detailTabQuery });
     }
     if (props.detailTabResourceId) return undefined;
-    if (props.customerId) {
-      // 旧版客户标签缺少关联配置，原接口只支持未筛选的合同金额。
-      if (query.filters.length || query.combineSearch.conditions?.length || query.keyword) return undefined;
-      const { totalAmount } = await getAccountContractStatistic(props.customerId);
-      return {
-        aggregateValues: {
-          amount: {
-            SUM: totalAmount,
-            get AVG() {
-              const count = propsRes.value.crmPagination?.itemCount;
-              return count ? totalAmount / count : null;
-            },
-          },
-        },
-      };
-    }
+    if (props.customerId) return getCustomerContractStatistic(props.customerId, query);
     return getContractStatistic(query);
   });
 

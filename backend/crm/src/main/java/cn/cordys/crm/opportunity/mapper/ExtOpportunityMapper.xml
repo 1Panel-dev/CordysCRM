@@ -236,7 +236,7 @@
     <select id="searchStatistic" resultType="cn.cordys.crm.opportunity.dto.response.OpportunitySearchStatisticResponse">
         SELECT
         sum(o.amount) as amount,
-        sum(o.amount)  / count(*) as averageAmount
+        avg(o.amount) as averageAmount
         FROM
         opportunity o
         LEFT JOIN customer c ON o.customer_id = c.id

@@ -43,7 +43,9 @@
   };
 
   function formatValue(rawValue: number | string | null | undefined) {
-    if (rawValue == null || rawValue === '') return '—';
+    // 未返回统计结果时保留占位符，字段全空时才把空的聚合结果显示为 0。
+    if (rawValue === undefined) return '—';
+    if (rawValue === null || rawValue === '') return '0';
     const numericValue = Number(rawValue);
     if (!Number.isFinite(numericValue)) return '—';
     const { value, unit } = abbreviateNumber(numericValue, '');

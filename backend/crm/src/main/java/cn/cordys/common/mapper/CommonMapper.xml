@@ -549,7 +549,7 @@
     <sql id="listAggregateFields">
         <bind name="source" value="false"/>
         <bind name="selectedIds" value="null"/>
-        SELECT SUM(amount) AS amount, SUM(amount) / COUNT(*) AS averageAmount
+        SELECT SUM(amount) AS amount, AVG(amount) AS averageAmount
         <foreach collection="fields" item="field" index="i">
             <!-- 统计函数来自枚举，别名由序号和枚举名生成，字段 ID 只参与参数绑定。 -->
             <foreach collection="field.methods" item="method">

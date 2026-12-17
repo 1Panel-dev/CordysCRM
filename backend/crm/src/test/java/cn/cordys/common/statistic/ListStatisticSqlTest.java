@@ -24,6 +24,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -62,6 +63,25 @@ class ListStatisticSqlTest {
                 Arguments.of(ExtOrderMapper.class, new ListStatisticRequest(), "sales_order_field", "cc.name like"));
     }
 
+    static Stream<Arguments> amountLists() {
+        return Stream.of(
+                Arguments.of(ExtOpportunityMapper.class, new OpportunitySearchStatisticRequest(), "o.amount"),
+                Arguments.of(ExtContractMapper.class, new ListStatisticRequest(), "ct.amount"),
+                Arguments.of(ExtOrderMapper.class, new ListStatisticRequest(), "so.amount"),
+                Arguments.of(ExtContractPaymentRecordMapper.class, new ContractPaymentRecordStatisticRequest(),
+                        "cpr.record_amount"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("amountLists")
+    void excludesMissingAmountsFromLegacyAverages(Class<?> mapper, ListStatisticRequest request, String amount) {
+        var statement = CONFIG.getMappedStatement(mapper.getName() + ".searchStatistic");
+        var params = Map.of("request", request, "orgId", "org", "userId", "user",
+                "dataPermission", new DeptDataPermissionDTO());
+        String sql = statement.getBoundSql(params).getSql().replaceAll("\\s+", " ");
+        assertTrue(sql.contains("avg(" + amount + ") as averageAmount"), sql);
+    }
+
     @ParameterizedTest
     @MethodSource("lists")
     void aggregatesOncePerRecordWithListConditions(Class<?> mapper, ListStatisticRequest request,
@@ -94,6 +114,7 @@ class ListStatisticSqlTest {
         assertTrue(sql.contains("SELECT DISTINCT") && sql.contains(owner + " = ?"));
         assertTrue(sql.contains(condition) && sql.contains("FROM " + table + " f"));
         assertTrue(sql.contains("filter_0") && sql.contains("combine_0") && sql.contains("viewCombine_0"));
+        assertTrue(sql.contains("AVG(amount) AS averageAmount"));
         assertTrue(sql.contains("SUM(v0) AS v0_SUM") && sql.contains("AVG(v0) AS v0_AVG"));
         assertTrue(sql.contains("MAX(v1) AS v1_MAX") && sql.contains("MIN(v1) AS v1_MIN"));
         assertFalse(sql.contains("custom-id") || sql.contains("order by") || sql.contains("limit"));

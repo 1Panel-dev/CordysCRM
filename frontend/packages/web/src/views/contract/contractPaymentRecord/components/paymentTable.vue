@@ -504,12 +504,7 @@
         });
       }
       if (props.customerId) {
-        const result = await getAccountPaymentRecordStatistic({ ...query, customerId: props.customerId });
-        return {
-          aggregateValues: result.aggregateValues,
-          amount: result.receivedAmount,
-          averageAmount: result.receivedAmount / (propsRes.value.crmPagination?.itemCount || 1),
-        };
+        return getAccountPaymentRecordStatistic({ ...query, customerId: props.customerId });
       }
       return getPaymentRecordStatistic({ ...query, contractId: props.sourceId });
     }

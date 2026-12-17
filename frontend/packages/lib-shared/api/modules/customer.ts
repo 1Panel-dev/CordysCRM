@@ -871,6 +871,13 @@ export default function useProductApi(CDR: CordysAxios) {
     return CDR.get({ url: `${GetAccountContractStatisticUrl}/${id}` });
   }
 
+  function getCustomerContractStatistic(id: string, data: TableStatisticQuery) {
+    return CDR.post<Pick<TableStatisticResponse, 'aggregateValues'>>(
+      { url: `${GetAccountContractStatisticUrl}/${id}`, data },
+      { ignoreCancelToken: true }
+    );
+  }
+
   function getAccountPayment(data: TableQueryParams) {
     return CDR.post<CommonList<PaymentPlanItem>>({ url: GetAccountPaymentListUrl, data });
   }
@@ -1019,6 +1026,7 @@ export default function useProductApi(CDR: CordysAxios) {
     generateCustomerContactChart,
     getAccountContract,
     getAccountContractStatistic,
+    getCustomerContractStatistic,
     getAccountPayment,
     getAccountPaymentStatistic,
     getAccountPaymentRecord,
