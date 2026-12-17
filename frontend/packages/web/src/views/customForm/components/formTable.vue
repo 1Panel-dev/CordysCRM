@@ -3,7 +3,7 @@
     ref="crmTableRef"
     v-model:checked-row-keys="checkedRowKeys"
     v-bind="propsRes"
-    :aggregate-values="aggregateValues"
+    :aggregate-values="props.detailTabResourceId ? undefined : aggregateValues"
     class="crm-customForm-table"
     :not-show-table-filter="isAdvancedSearchMode"
     :action-config="props.readonly ? undefined : actionConfig"

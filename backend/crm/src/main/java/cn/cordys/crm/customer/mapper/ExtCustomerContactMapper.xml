@@ -6,7 +6,24 @@
     <select id="list" resultType="cn.cordys.crm.customer.dto.response.CustomerContactListResponse">
         select cc.id, cc.customer_id, cc.name, cc.create_time, cc.update_time, cc.create_user, cc.update_user,
                cc.enable, cc.owner, cc.disable_reason, cc.phone
+        <include refid="listScope">
+            <property name="list" value="true"/>
+        </include>
+        <include refid="sort">
+            <property name="sort" value="request.sort"/>
+        </include>
+    </select>
 
+    <select id="aggregateList" resultType="map">
+        <include refid="cn.cordys.common.mapper.CommonMapper.listAggregateFields">
+            <property name="mainTableAlias" value="cc"/>
+            <property name="amountColumn" value=""/>
+            <property name="hasSubTable" value="false"/>
+            <property name="valueFieldTable" value="customer_contact_field"/>
+        </include>
+    </select>
+
+    <sql id="listScope">
         from customer_contact cc
 
         <include refid="fieldConditionJoin">
@@ -21,9 +38,11 @@
             <property name="conditions" value="request.viewCombineSearch.conditions"/>
             <property name="tablePrefix" value="viewCombine"/>
         </include>
-        <include refid="fieldSortJoin">
-            <property name="sort" value="request.sort"/>
-        </include>
+        <if test="${list}">
+            <include refid="fieldSortJoin">
+                <property name="sort" value="request.sort"/>
+            </include>
+        </if>
 
         <if test="dataPermission != null and dataPermission.deptIds.size() > 0">
             join sys_organization_user sou on cc.owner = sou.user_id
@@ -60,11 +79,7 @@
         <include refid="viewCombine">
             <property name="combineSearch" value="request.viewCombineSearch"/>
         </include>
-
-        <include refid="sort">
-            <property name="sort" value="request.sort"/>
-        </include>
-    </select>
+    </sql>
 
     <select id="chart" resultType="cn.cordys.common.dto.chart.ChartResult">
         select

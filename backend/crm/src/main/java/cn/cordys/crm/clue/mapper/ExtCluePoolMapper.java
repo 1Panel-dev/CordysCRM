@@ -1,6 +1,7 @@
 package cn.cordys.crm.clue.mapper;
 
 import cn.cordys.common.dto.BasePageRequest;
+import cn.cordys.common.statistic.ListStatisticMapper;
 import cn.cordys.crm.clue.domain.CluePool;
 import cn.cordys.crm.clue.domain.CluePoolPickRule;
 import cn.cordys.crm.clue.domain.CluePoolRecycleRule;
@@ -9,7 +10,7 @@ import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 
-public interface ExtCluePoolMapper {
+public interface ExtCluePoolMapper extends ListStatisticMapper {
 
     /**
      * 查询线索池列表

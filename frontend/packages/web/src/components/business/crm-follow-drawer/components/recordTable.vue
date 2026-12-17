@@ -8,7 +8,7 @@
       :not-show-table="activeShowType === 'timeline'"
       :hiddenBackToTop="activeShowType === 'timeline'"
       :action-config="actionConfig"
-      :aggregate-values="aggregateValues"
+      :aggregate-values="props.detailTabResourceId ? undefined : aggregateValues"
       @aggregate-fields-change="setAggregateFields"
       @page-change="propsEvent.pageChange"
       @page-size-change="propsEvent.pageSizeChange"

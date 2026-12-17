@@ -302,23 +302,26 @@
     if (tableKey === realTableKey.value) savedAggregateFields.value = fields;
   }
 
-  const aggregateFieldOptions = computed(() =>
-    props.aggregateFields?.filter(
+  const supportsAggregate = computed(() => props.aggregateValues !== undefined);
+  const aggregateFieldOptions = computed(() => {
+    if (!supportsAggregate.value) return undefined;
+    const fields = props.aggregateFields?.filter(
       (field) =>
         field.readable &&
+        !field.resourceFieldId &&
+        !field.subTableFieldId &&
         ([FieldTypeEnum.INPUT_NUMBER, FieldTypeEnum.STATISTIC].includes(field.type) ||
           // 系统金额公式对应数值列，历史配置可能没有声明结果格式。
           (field.type === FieldTypeEnum.FORMULA &&
             (field.businessKey === 'amount' || field.formulaResultFormat === 'number')))
-    )
-  );
+    );
+    return fields?.length ? fields : undefined;
+  });
 
   const summaryGroups = computed(() => {
     const groups = savedAggregateFields.value.flatMap((config) => {
       if (config.selected === false) return [];
-      const field = aggregateFieldOptions.value?.find(
-        (item) => (item.resourceFieldId ? item.id : item.businessKey || item.id) === config.fieldId
-      );
+      const field = aggregateFieldOptions.value?.find((item) => (item.businessKey || item.id) === config.fieldId);
       return field && config.methods.length ? [{ ...config, name: field.name }] : [];
     });
     return groups.slice(0, MAX_AGGREGATE_FIELDS);
@@ -664,7 +667,9 @@
         checkedRows.forEach((row) => {
           const raw = (row.aggregateSourceValues as Record<string, unknown> | undefined)?.[fieldId];
           if (typeof raw !== 'number' && (typeof raw !== 'string' || !raw.trim())) return;
-          const value = Number(raw);
+          const value = Number(
+            typeof raw === 'string' && /^-?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(raw) ? raw.replace(/,/g, '') : raw
+          );
           if (!Number.isFinite(value)) return;
           sum += value;
           min = min === null ? value : Math.min(min, value);

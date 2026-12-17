@@ -16,6 +16,8 @@ import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
+import cn.cordys.common.statistic.ListStatisticResponse;
+import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.uid.utils.EnumUtils;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.CommonBeanFactory;
@@ -46,6 +48,7 @@ import cn.cordys.crm.clue.dto.request.CluePoolImportRequest;
 import cn.cordys.crm.clue.dto.request.PoolCluePickRequest;
 import cn.cordys.crm.clue.mapper.ExtClueCapacityMapper;
 import cn.cordys.crm.clue.mapper.ExtClueMapper;
+import cn.cordys.crm.clue.mapper.ExtCluePoolMapper;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.constants.NotificationConstants;
@@ -56,6 +59,7 @@ import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.request.PoolBatchAssignRequest;
 import cn.cordys.crm.system.dto.request.PoolBatchPickRequest;
 import cn.cordys.crm.system.dto.request.PoolFreezeRequest;
+import cn.cordys.crm.system.dto.request.PoolListStatisticRequest;
 import cn.cordys.crm.system.dto.request.PoolUnfreezeRequest;
 import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
@@ -141,6 +145,10 @@ public class PoolClueService {
     @Resource
     private CluePoolService cluePoolService;
     @Resource
+    private ExtCluePoolMapper extCluePoolMapper;
+    @Resource
+    private ListStatisticService listStatisticService;
+    @Resource
     private ClueFieldService clueFieldService;
     @Resource
     private ModuleFormService moduleFormService;
@@ -156,6 +164,16 @@ public class PoolClueService {
     private ApprovalFlowService approvalFlowService;
     @Resource
     private ApprovalTodoService approvalTodoService;
+
+    /**
+     * 调用前须校验线索池成员权限，汇总只覆盖指定池内可见字段。
+     */
+    public ListStatisticResponse searchStatistic(PoolListStatisticRequest request, String userId, String orgId) {
+        var hiddenFields = cluePoolService.getCluePoolHiddenFieldsByPoolIds(List.of(request.getPoolId()));
+        request.excludeHiddenFields(hiddenFields.stream().map(CluePoolHiddenField::getFieldId).toList());
+        return listStatisticService.aggregate(FormKey.CLUE, request, userId, orgId, null,
+                extCluePoolMapper, new ListStatisticResponse());
+    }
 
     /**
      * 获取当前用户线索池选项

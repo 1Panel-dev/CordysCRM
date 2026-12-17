@@ -1,6 +1,7 @@
 package cn.cordys.crm.customer.mapper;
 
 import cn.cordys.common.dto.BasePageRequest;
+import cn.cordys.common.statistic.ListStatisticMapper;
 import cn.cordys.crm.customer.domain.CustomerPool;
 import cn.cordys.crm.customer.domain.CustomerPoolPickRule;
 import cn.cordys.crm.customer.domain.CustomerPoolRecycleRule;
@@ -9,7 +10,7 @@ import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 
-public interface ExtCustomerPoolMapper {
+public interface ExtCustomerPoolMapper extends ListStatisticMapper {
 
     /**
      * 分页获取公海池

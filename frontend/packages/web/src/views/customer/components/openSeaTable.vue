@@ -3,10 +3,13 @@
     ref="crmTableRef"
     v-model:checked-row-keys="checkedRowKeys"
     v-bind="propsRes"
+    :aggregate-fields="visibleAggregateFields"
+    :aggregate-values="canAggregate ? aggregateValues : undefined"
     :class="`crm-open-sea-table-${props.formKey}`"
     :not-show-table-filter="isAdvancedSearchMode"
     :action-config="props.readonly ? undefined : actionConfig"
     :columns="filterColumns"
+    @aggregate-fields-change="setAggregateFields"
     @page-change="propsEvent.pageChange"
     @page-size-change="propsEvent.pageSizeChange"
     @sorter-change="handleSorterChange"
@@ -21,6 +24,7 @@
       <div v-if="!props.hiddenPoolSelect" class="flex items-center gap-[12px]">
         <n-select
           v-model:value="openSea"
+          :disabled="propsRes.loading"
           :options="openSeaOptions"
           :render-option="renderOption"
           :show-checkmark="false"
@@ -173,6 +177,7 @@
     batchDeleteOpenSeaCustomer,
     batchPickOpenSeaCustomer,
     deleteOpenSeaCustomer,
+    getOpenSeaCustomerStatistic,
     getOpenSeaOptions,
     pickOpenSeaCustomer,
   } from '@/api/modules';
@@ -184,6 +189,7 @@
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
   import useOpenNewPage from '@/hooks/useOpenNewPage';
+  import useTableAggregate from '@/hooks/useTableAggregate';
   import useViewChartParams, { STORAGE_VIEW_CHART_KEY, ViewChartResult } from '@/hooks/useViewChartParams';
   import { getExportColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';
@@ -663,10 +669,10 @@
     return splitOperationActions(actions);
   }
 
-  const hiddenColumns = computed<string[]>(() => {
-    const openSeaSetting = openSeaOptions.value.find((item) => item.id === openSea.value);
-    return openSeaSetting?.fieldConfigs.filter((item) => !item.enable).map((item) => item.fieldId) || [];
-  });
+  const currentPool = computed(() => openSeaOptions.value.find((item) => item.id === openSea.value));
+  const hiddenColumns = computed<string[]>(
+    () => currentPool.value?.fieldConfigs.filter((item) => !item.enable).map((item) => item.fieldId) || []
+  );
 
   defineExpose({
     handleAdvanceFilter,
@@ -784,10 +790,23 @@
     enableApproval,
     showApprovalStatus,
   });
-  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter } = useTableRes;
+  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
+    useTableRes;
   batchTableQueryParams.value = tableQueryParams.value;
   const filterColumns = computed(() => {
     return propsRes.value.columns.filter((item) => !hiddenColumns.value.includes(item.key as string));
+  });
+
+  const visibleAggregateFields = computed(() =>
+    fieldList.value.filter((field) => !hiddenColumns.value.includes(field.id))
+  );
+  const canAggregate = computed(() => props.formKey === FormDesignKeyEnum.CUSTOMER_OPEN_SEA && !!currentPool.value);
+  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
+    if (!canAggregate.value || tableQueryParams.value.poolId !== openSea.value) return undefined;
+    return getOpenSeaCustomerStatistic({ ...listConditions.value, poolId: String(openSea.value), aggregateFields });
+  });
+  watch(tableQueryParams, ({ current }) => {
+    if (current === 1) getStatistic();
   });
 
   function handleSorterChange(sorter: SortParams) {
@@ -886,7 +905,7 @@
     try {
       const res = await getOpenSeaOptions();
       openSeaOptions.value = res;
-      openSea.value = openSeaOptions.value[0]?.id || '';
+      openSea.value = currentPool.value?.id ?? openSeaOptions.value[0]?.id ?? '';
       if (openSea.value) {
         searchData(undefined, openSea.value);
       }
@@ -922,6 +941,7 @@
       ...propsRes.value.crmPagination,
       itemCount: (propsRes.value.crmPagination?.itemCount ?? 1) - 1,
     };
+    getStatistic();
   }
 
   function refreshOrRemoveItem(id: string, reload = false) {

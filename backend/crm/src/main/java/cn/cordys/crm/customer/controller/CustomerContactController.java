@@ -10,10 +10,13 @@ import cn.cordys.common.dto.ExportDTO;
 import cn.cordys.common.dto.ExportSelectRequest;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.chart.ChartResult;
+import cn.cordys.common.dto.condition.BaseCondition;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsBatchPermission;
 import cn.cordys.common.permission.CsPermission;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticResponse;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.customer.domain.CustomerContact;
@@ -84,12 +87,25 @@ public class CustomerContactController {
     @Operation(summary = "联系人列表")
     public PagerWithOption<List<CustomerContactListResponse>> list(
             @Validated @RequestBody CustomerContactPageRequest request) {
-        ConditionFilterUtils.parseCondition(request, FormKey.CONTACT.getKey());
-        DeptDataPermissionDTO deptDataPermission = dataScopeService.getDeptDataPermission(SessionUtils.getUserId(),
-                OrganizationContext.getOrganizationId(), request.getViewId(),
-                PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_READ);
+        DeptDataPermissionDTO deptDataPermission = prepareList(request);
         return customerContactService.list(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId(),
                 deptDataPermission);
+    }
+
+    @PostMapping("/statistic")
+    @CsPermission(PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_READ)
+    @Operation(summary = "联系人列表统计")
+    public ListStatisticResponse searchStatistic(@Validated @RequestBody ListStatisticRequest request) {
+        DeptDataPermissionDTO deptDataPermission = prepareList(request);
+        return customerContactService.searchStatistic(request, SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId(), deptDataPermission);
+    }
+
+    private DeptDataPermissionDTO prepareList(BaseCondition request) {
+        ConditionFilterUtils.parseCondition(request, FormKey.CONTACT.getKey());
+        return dataScopeService.getDeptDataPermission(SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId(), request.getViewId(),
+                PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_READ);
     }
 
     @PostMapping("/chart")

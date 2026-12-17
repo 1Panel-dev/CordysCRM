@@ -3,7 +3,7 @@
     ref="crmTableRef"
     v-model:checked-row-keys="checkedRowKeys"
     v-bind="propsRes"
-    :aggregate-values="aggregateValues"
+    :aggregate-values="canAggregate ? aggregateValues : undefined"
     class="crm-clue-table"
     :not-show-table-filter="isAdvancedSearchMode"
     :action-config="props.readonly ? undefined : actionConfig"
@@ -753,10 +753,9 @@
   const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
     useTableRes;
 
+  const canAggregate = computed(() => props.tableFormKey === FormDesignKeyEnum.CLUE && !props.detailTabResourceId);
   const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
-    if (props.detailTabResourceId || props.tableFormKey !== FormDesignKeyEnum.CLUE || !tableQueryParams.value.current) {
-      return undefined;
-    }
+    if (!canAggregate.value || !tableQueryParams.value.current) return undefined;
     return getClueStatistic({ ...listConditions.value, aggregateFields });
   });
 
