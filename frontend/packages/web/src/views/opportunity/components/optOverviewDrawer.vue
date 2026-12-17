@@ -136,6 +136,7 @@
         <div v-if="activeTab === 'quotation'" class="h-full px-[24px] pt-[24px]">
           <Suspense>
             <quotationTable
+              :table-key="TableKeyEnum.OPPORTUNITY_DETAIL_QUOTATION"
               :form-key="FormDesignKeyEnum.OPPORTUNITY_QUOTATION"
               :source-id="sourceId"
               :refresh-key="refreshKey"
@@ -180,6 +181,7 @@
 
   import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { ProcessStatusEnum } from '@lib/shared/enums/process';
+  import { TableKeyEnum } from '@lib/shared/enums/tableEnum';
   import { useChangeRecordFilters } from '@lib/shared/hooks/useChangeRecords';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { characterLimit } from '@lib/shared/method';

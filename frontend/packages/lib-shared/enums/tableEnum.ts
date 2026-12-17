@@ -39,6 +39,17 @@ export enum TableKeyEnum {
   CONTRACT_INVOICE = 'contractInvoice',
   ORDER = 'order', // 订单
   CONTRACT_ORDER = 'contractOrder', // 合同下的订单
+  // 内置详情标签按入口保存设置，同一入口的不同记录共用。
+  CUSTOMER_DETAIL_CONTACT = 'customerDetailContact',
+  CUSTOMER_DETAIL_OPPORTUNITY = 'customerDetailOpportunity',
+  CUSTOMER_DETAIL_CONTRACT = 'customerDetailContract',
+  CUSTOMER_DETAIL_PAYMENT_PLAN = 'customerDetailPaymentPlan',
+  CUSTOMER_DETAIL_PAYMENT_RECORD = 'customerDetailPaymentRecord',
+  CUSTOMER_DETAIL_INVOICE = 'customerDetailInvoice',
+  CUSTOMER_DETAIL_ORDER = 'customerDetailOrder',
+  OPPORTUNITY_DETAIL_QUOTATION = 'opportunityDetailQuotation',
+  CONTRACT_DETAIL_PAYMENT_PLAN = 'contractDetailPaymentPlan',
+  CONTRACT_DETAIL_PAYMENT_RECORD = 'contractDetailPaymentRecord',
   // 全局搜索
   SEARCH_ADVANCED_CLUE = 'searchAdvancedClue', // 线索
   SEARCH_ADVANCED_CUSTOMER = 'searchAdvancedCustomer', // 客户
