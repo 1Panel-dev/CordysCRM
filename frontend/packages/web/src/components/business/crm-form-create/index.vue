@@ -993,7 +993,9 @@
     try {
       await formRef.value?.validate();
       // 获取变更说明后重新校验并读取最新字段值。
-      const extraParams = await getUpdateReviewExtraParams(shouldConfirmUpdateChange.value);
+      const extraParams = await getUpdateReviewExtraParams(
+        !props.inlineApprovalEdit && shouldConfirmUpdateChange.value
+      );
       if (extraParams === false || !(await validateSubmitRules())) {
         return;
       }
