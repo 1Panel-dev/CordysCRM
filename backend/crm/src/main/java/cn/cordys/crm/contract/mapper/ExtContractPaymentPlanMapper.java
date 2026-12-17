@@ -2,6 +2,7 @@ package cn.cordys.crm.contract.mapper;
 
 import cn.cordys.common.dto.BatchUpdateDbParam;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
+import cn.cordys.common.statistic.ListStatisticMapper;
 import cn.cordys.common.statistic.StatisticSqlMapper;
 import cn.cordys.crm.contract.domain.ContractPaymentPlan;
 import cn.cordys.crm.contract.dto.request.ContractPaymentPlanPageRequest;
@@ -13,7 +14,7 @@ import java.util.List;
 /**
  * @author jianxing
  */
-public interface ExtContractPaymentPlanMapper extends StatisticSqlMapper {
+public interface ExtContractPaymentPlanMapper extends StatisticSqlMapper, ListStatisticMapper {
     default List<ContractPaymentPlanListResponse> list(ContractPaymentPlanPageRequest request, String userId,
             String orgId, DeptDataPermissionDTO deptDataPermission) {
         return list(request, userId, orgId, deptDataPermission, null);

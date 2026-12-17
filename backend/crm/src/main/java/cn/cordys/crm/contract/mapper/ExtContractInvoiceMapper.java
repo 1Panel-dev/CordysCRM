@@ -1,6 +1,7 @@
 package cn.cordys.crm.contract.mapper;
 
 import cn.cordys.common.dto.DeptDataPermissionDTO;
+import cn.cordys.common.statistic.ListStatisticMapper;
 import cn.cordys.common.statistic.StatisticSqlMapper;
 import cn.cordys.crm.contract.domain.ContractInvoice;
 import cn.cordys.crm.contract.dto.request.ContractInvoicePageRequest;
@@ -11,7 +12,7 @@ import org.apache.ibatis.annotations.Param;
 import java.math.BigDecimal;
 import java.util.List;
 
-public interface ExtContractInvoiceMapper extends StatisticSqlMapper {
+public interface ExtContractInvoiceMapper extends StatisticSqlMapper, ListStatisticMapper {
 
     default List<ContractInvoiceListResponse> list(ContractInvoicePageRequest request, String orgId, String userId,
             DeptDataPermissionDTO deptDataPermission) {

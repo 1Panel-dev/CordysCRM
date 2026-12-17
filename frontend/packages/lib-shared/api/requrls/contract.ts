@@ -41,6 +41,7 @@ export const DragContractViewUrl = '/contract/view/edit/pos'; // 拖拽合同视
 
 // 回款计划列表
 export const PaymentPlanPageUrl = '/contract/payment-plan/page'; // 回款计划列表
+export const GetPaymentPlanStatisticUrl = '/contract/payment-plan/statistic'; // 回款计划统计
 export const ContractPaymentPlanPageUrl = '/contract/contract-payment-plan/page'; // 回款计划列表
 export const PaymentPlanAddUrl = '/contract/payment-plan/add'; // 添加回款计划
 export const PaymentPlanUpdateUrl = '/contract/payment-plan/update'; // 更新回款计划
@@ -129,6 +130,7 @@ export const BusinessTitleModuleFormUrl = '/contract/business-title/module/form'
 // 发票
 export const ContractInvoicedUpdateUrl = '/invoice/update'; // 发票更新
 export const ContractInvoicedPageUrl = '/invoice/page'; // 发票列表
+export const GetInvoicedStatisticUrl = '/invoice/statistic'; // 发票统计
 export const ContractInvoicedInContractPageUrl = '/contract/invoice/page'; // 合同下的发票列表
 export const ContractInvoicedExportSelectedUrl = '/invoice/export-select'; // 发票导出选中
 export const ContractInvoicedExportAllUrl = '/invoice/export-all'; // 发票导出全量

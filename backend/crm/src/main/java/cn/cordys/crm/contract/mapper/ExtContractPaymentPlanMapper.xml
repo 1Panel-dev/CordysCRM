@@ -6,6 +6,24 @@
         select cpp.id, cpp.name, cpp.owner, cpp.create_time, cpp.update_time, cpp.create_user, cpp.update_user,
         cpp.plan_status, cpp.contract_id,
         c.name as contract_name
+        <include refid="listScope">
+            <property name="list" value="true"/>
+        </include>
+        <include refid="sort">
+            <property name="sort" value="request.sort"/>
+        </include>
+    </select>
+
+    <select id="aggregateList" resultType="map">
+        <include refid="cn.cordys.common.mapper.CommonMapper.listAggregateFields">
+            <property name="mainTableAlias" value="cpp"/>
+            <property name="amountColumn" value=""/>
+            <property name="valueFieldTable" value="contract_payment_plan_field"/>
+            <property name="hasSubTable" value="true"/>
+        </include>
+    </select>
+
+    <sql id="listScope">
         from contract_payment_plan cpp
         left join contract c on c.id = cpp.contract_id
 
@@ -21,9 +39,11 @@
             <property name="conditions" value="request.viewCombineSearch.conditions"/>
             <property name="tablePrefix" value="viewCombine"/>
         </include>
-        <include refid="fieldSortJoin">
-            <property name="sort" value="request.sort"/>
-        </include>
+        <if test="${list}">
+            <include refid="fieldSortJoin">
+                <property name="sort" value="request.sort"/>
+            </include>
+        </if>
 
         <if test="dataPermission != null and dataPermission.deptIds.size() > 0">
             join sys_organization_user sou on cpp.owner = sou.user_id
@@ -54,7 +74,7 @@
             AND 0
         </if>
 
-        <if test="request.contractId != null and request.contractId != ''">
+        <if test="${list} and request.contractId != null and request.contractId != ''">
             and cpp.contract_id = #{request.contractId}
         </if>
 
@@ -67,7 +87,7 @@
                     #{id}
                 </foreach>
             </when>
-            <when test="request.customerId != null and request.customerId != ''">
+            <when test="${list} and request.customerId != null and request.customerId != ''">
                 and c.customer_id = #{request.customerId}
             </when>
         </choose>
@@ -86,11 +106,7 @@
         <include refid="viewCombine">
             <property name="combineSearch" value="request.viewCombineSearch"/>
         </include>
-
-        <include refid="sort">
-            <property name="sort" value="request.sort"/>
-        </include>
-    </select>
+    </sql>
 
     <select id="getListByIds" resultType="cn.cordys.crm.contract.dto.response.ContractPaymentPlanListResponse">
         select cpp.id, cpp.owner, cpp.create_time, cpp.update_time, cpp.create_user, cpp.update_user,

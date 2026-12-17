@@ -103,6 +103,8 @@ public class ListStatisticService {
                     case OPPORTUNITY_AMOUNT, QUOTATION_TOTAL_AMOUNT, CONTRACT_TOTAL_AMOUNT, ORDER_TOTAL_AMOUNT -> "amount";
                     case OPPORTUNITY_POSSIBLE -> "possible";
                     case CONTRACT_PAYMENT_RECORD_AMOUNT -> "record_amount";
+                    case INVOICE_AMOUNT -> "amount";
+                    case INVOICE_TAX_RATE -> "tax_rate";
                     default -> throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED);
                 };
                 return new Column(id, column, requested.methods());
