@@ -18,6 +18,7 @@ import cn.cordys.security.SessionConstants;
 import cn.cordys.security.SessionUser;
 import cn.cordys.security.UserDTO;
 import jakarta.servlet.Filter;
+import jakarta.servlet.http.HttpServletRequest;
 import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.authc.AuthenticationToken;
 import org.apache.shiro.authc.IncorrectCredentialsException;
@@ -87,6 +88,7 @@ class AuthenticationSecurityTest {
         SessionUser.secret = "synthetic-secret";
         beans = mockStatic(CommonBeanFactory.class);
         beans.when(() -> CommonBeanFactory.getBean(Environment.class)).thenReturn(new MockEnvironment());
+        beans.when(() -> CommonBeanFactory.verifyApiKey(anyString(), anyString())).thenCallRealMethod();
         translator = mockStatic(Translator.class, invocation -> invocation.getArgument(0));
         users = mock(UserLoginService.class);
         personalCenterService = new PersonalCenterService();
@@ -308,27 +310,35 @@ class AuthenticationSecurityTest {
         verifyNoInteractions(users);
     }
 
-    @Test
-    void xpackDocumentationDoesNotAuthenticateOrExposeOtherResources() throws Exception {
-        Filter preApiKey = (request, response, chain) -> chain.doFilter(request, response);
-        beans.when(CommonBeanFactory::getFilter).thenReturn(preApiKey);
-        mvc = createMvc();
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void documentationIsPublicWithoutGrantingAnIdentity(boolean withXpack) throws Exception {
+        if (withXpack) {
+            Filter preApiKey = (request, response, chain) -> chain.doFilter(request, response);
+            beans.when(CommonBeanFactory::getFilter).thenReturn(preApiKey);
+            mvc = createMvc();
+        }
         MockHttpSession session = new MockHttpSession();
 
-        for (String path : new String[] { "/swagger-ui/index.html", "/v3/api-docs", "/v3/api-docs/account" }) {
-            mvc.perform(get(path).session(session).header("X-MCP", String.valueOf(System.currentTimeMillis())))
+        for (String path : new String[] { "/swagger-ui.html", "/swagger-ui/index.html", "/swagger-ui/swagger-ui.css",
+                "/v3/api-docs", "/v3/api-docs/swagger-config", "/v3/api-docs/account", "/v3/api-docs.yaml" }) {
+            mvc.perform(get(path).session(session))
                     .andExpect(status().isOk()).andExpect(content().string("synthetic API documentation"));
         }
+        mvc.perform(get("/v3/api-docs").session(session).header("X-MCP", String.valueOf(System.currentTimeMillis())))
+                .andExpect(status().isOk()).andExpect(content().string("synthetic API documentation"));
         mvc.perform(get("/is-login").session(session)).andExpect(content().string(""));
         mvc.perform(get("/department/tree").session(session)).andExpect(status().isUnauthorized());
         mvc.perform(get("/v3/api-docs-forged").session(session)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/swagger-ui-forged/index").session(session)).andExpect(status().isUnauthorized());
         assertNull(session.getAttribute(SessionConstants.ATTR_USER));
         verifyNoInteractions(users);
     }
 
     @Test
     void verifiedApiKeyWorksEvenAfterAFailedLocalLoginAndDoesNotPersistTheSession() throws Exception {
-        beans.when(() -> CommonBeanFactory.getUser(any())).thenReturn("admin");
+        LegacyLicenseService service = installLegacyLicenseService();
+        when(service.getUser("synthetic-key", "synthetic-signature")).thenReturn("admin");
         MockHttpSession session = new MockHttpSession();
         session.setAttribute("authenticate", "LOCAL");
 
@@ -337,6 +347,8 @@ class AuthenticationSecurityTest {
 
         verify(users).authenticateUser("admin");
         verify(users, never()).checkUserPassword(anyString(), anyString());
+        verify(service).getUser("synthetic-key", "synthetic-signature");
+        verify(service, never()).getUser(any(HttpServletRequest.class));
         assertTrue(session.isInvalid());
     }
 
@@ -348,7 +360,37 @@ class AuthenticationSecurityTest {
 
         assertNull(session.getAttribute(SessionConstants.ATTR_USER));
         verifyNoInteractions(users);
-        beans.verify(() -> CommonBeanFactory.getUser(any()));
+        beans.verify(() -> CommonBeanFactory.verifyApiKey("synthetic-key", "invalid-signature"));
+    }
+
+    @Test
+    void legacyRequestIdentityCannotOverrideFailedSignatureVerification() throws Exception {
+        LegacyLicenseService service = installLegacyLicenseService();
+        when(service.getUser(any(HttpServletRequest.class))).thenReturn("admin");
+        when(service.getUser("synthetic-key", "invalid-signature")).thenThrow(new IllegalArgumentException());
+        MockHttpSession session = new MockHttpSession();
+
+        mvc.perform(get("/language").session(session).header("Authorization", "synthetic-key:invalid-signature"))
+                .andExpect(status().isUnauthorized());
+
+        verify(service).getUser("synthetic-key", "invalid-signature");
+        verify(service, never()).getUser(any(HttpServletRequest.class));
+        verifyNoInteractions(users);
+        assertNull(session.getAttribute(SessionConstants.ATTR_USER));
+    }
+
+    private LegacyLicenseService installLegacyLicenseService() {
+        LegacyLicenseService service = mock(LegacyLicenseService.class);
+        beans.when(CommonBeanFactory::packageExists).thenReturn(true);
+        beans.when(() -> CommonBeanFactory.getBean("extLicenseService")).thenReturn(service);
+        return service;
+    }
+
+    /** 模拟旧扩展的两个公开重载，由实际的反射调用选择验签入口。 */
+    public interface LegacyLicenseService {
+        String getUser(HttpServletRequest request);
+
+        String getUser(String accessKey, String signature);
     }
 
     @Test
@@ -436,7 +478,8 @@ class AuthenticationSecurityTest {
 
     @RestController
     static class TestEndpoints {
-        @GetMapping({ "/swagger-ui/index.html", "/v3/api-docs", "/v3/api-docs/account" })
+        @GetMapping({ "/swagger-ui.html", "/swagger-ui/index.html", "/swagger-ui/swagger-ui.css",
+                "/v3/api-docs", "/v3/api-docs/swagger-config", "/v3/api-docs/account", "/v3/api-docs.yaml" })
         String apiDocumentation() {
             return "synthetic API documentation";
         }

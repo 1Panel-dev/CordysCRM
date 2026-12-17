@@ -85,6 +85,11 @@ public class ShiroConfig {
         chain.putAll(ShiroFilter.loadBaseFilterChain());
         chain.putAll(ShiroFilter.ignoreCsrfFilter());
 
+        // 开源版和加载扩展的版本均可匿名读取文档，不经 API Key 认证，也不创建登录身份。
+        chain.put("/swagger-ui/**", "anon");
+        chain.put("/v3/api-docs/**", "anon");
+        chain.put("/v3/api-docs.yaml", "anon");
+
         // 配置自定义的过滤器链
         configureXFilter(chain, filters);
 
@@ -95,9 +100,6 @@ public class ShiroConfig {
         String pattern = "apikey, csrf, authc";
         final Filter preApiKey = CommonBeanFactory.getFilter();
         if (preApiKey != null) {
-            // 文档保持公开读取，但不能通过访问文档建立管理员会话。
-            chain.put("/swagger-ui/**", "anon");
-            chain.put("/v3/api-docs/**", "anon");
             filters.put("preApikey", preApiKey);
             pattern = "preApikey, " + pattern;
         }

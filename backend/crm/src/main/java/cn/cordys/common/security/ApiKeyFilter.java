@@ -29,20 +29,15 @@ public class ApiKeyFilter extends AnonymousFilter {
      */
     @Override
     protected boolean onPreHandle(ServletRequest request, ServletResponse response, Object mappedValue) {
-        HttpServletRequest httpRequest = WebUtils.toHttp(request);
-
-        // 如果不是 API 密钥请求且用户未认证，允许请求继续:
-        if (!ApiKeyHandler.isApiKeyCall(httpRequest) && !SecurityUtils.getSubject().isAuthenticated()) {
+        String[] credentials = ApiKeyHandler.parseCredentials(WebUtils.toHttp(request));
+        if (credentials == null || SecurityUtils.getSubject().isAuthenticated()) {
             return true;
         }
 
-        // 处理 API 密钥认证
-        if (!SecurityUtils.getSubject().isAuthenticated()) {
-            String userId = CommonBeanFactory.getUser(httpRequest);
-            if (StringUtils.isNotBlank(userId)) {
-                // getUser 验证 API Key 后才允许建立免密身份。
-                SecurityUtils.getSubject().login(new VerifiedUserToken(userId));
-            }
+        // 即使前置过滤器已放行，也必须按密钥与签名重新确认所属用户。
+        String userId = CommonBeanFactory.verifyApiKey(credentials[0], credentials[1]);
+        if (StringUtils.isNotBlank(userId)) {
+            SecurityUtils.getSubject().login(new VerifiedUserToken(userId));
         }
 
         // 如果仍未认证，设置响应头为无效状态
