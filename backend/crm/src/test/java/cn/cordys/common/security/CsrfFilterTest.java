@@ -160,6 +160,13 @@ class CsrfFilterTest {
         assertThrows(RuntimeException.class, () -> validate(token, user.getSessionId()));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = { "/swagger-ui-forged/update", "/v3/api-docs-forged/update" })
+    void similarDocumentationPathsStillRequireCsrfTokens(String path) {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", path);
+        assertThrows(RuntimeException.class, () -> filter.onPreHandle(request, new MockHttpServletResponse(), null));
+    }
+
     private boolean validate(String token, String headerSessionId) {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/department/update");
         if (token != null) {
