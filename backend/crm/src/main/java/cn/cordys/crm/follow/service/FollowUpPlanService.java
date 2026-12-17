@@ -21,6 +21,8 @@ import cn.cordys.common.permission.PermissionCache;
 import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
+import cn.cordys.common.statistic.ListStatisticResponse;
+import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.Translator;
@@ -38,6 +40,7 @@ import cn.cordys.crm.follow.dto.request.FollowUpPlanPageRequest;
 import cn.cordys.crm.follow.dto.request.FollowUpPlanStatusRequest;
 import cn.cordys.crm.follow.dto.request.FollowUpPlanUpdateRequest;
 import cn.cordys.crm.follow.dto.request.PlanHomePageRequest;
+import cn.cordys.crm.follow.dto.request.PlanHomeStatisticRequest;
 import cn.cordys.crm.follow.dto.response.FollowUpPlanDetailResponse;
 import cn.cordys.crm.follow.dto.response.FollowUpPlanListResponse;
 import cn.cordys.crm.follow.mapper.ExtFollowUpPlanMapper;
@@ -83,6 +86,8 @@ public class FollowUpPlanService extends BaseFollowUpService {
     private FollowUpPlanFieldService followUpPlanFieldService;
     @Resource
     private ExtFollowUpPlanMapper extFollowUpPlanMapper;
+    @Resource
+    private ListStatisticService listStatisticService;
     @Resource
     private BaseService baseService;
     @Resource
@@ -303,6 +308,12 @@ public class FollowUpPlanService extends BaseFollowUpService {
         List<FollowUpPlanListResponse> buildList = buildListData(list, orgId);
         Map<String, List<OptionDTO>> optionMap = buildOptionMap(orgId, list, buildList);
         return PageUtils.setPageInfoWithOption(page, buildList, optionMap);
+    }
+
+    public ListStatisticResponse searchStatistic(PlanHomeStatisticRequest request, String userId, String orgId,
+            DeptDataPermissionDTO dataPermission) {
+        return listStatisticService.aggregate(FormKey.FOLLOW_PLAN, request, userId, orgId, dataPermission,
+                extFollowUpPlanMapper, new ListStatisticResponse());
     }
 
     public Map<String, List<OptionDTO>> buildOptionMap(String orgId, List<FollowUpPlanListResponse> list,

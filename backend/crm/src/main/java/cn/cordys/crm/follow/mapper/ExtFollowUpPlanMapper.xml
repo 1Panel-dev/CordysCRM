@@ -178,6 +178,24 @@
         fup.organization_id,
         ctc.phone,
         if (fup.type = 'CLUE', c.pool_id, cu.pool_id) as poolId
+        <include refid="listScope">
+            <property name="list" value="true"/>
+        </include>
+        <include refid="sort">
+            <property name="sort" value="request.sort"/>
+        </include>
+    </select>
+
+    <select id="aggregateList" resultType="map">
+        <include refid="cn.cordys.common.mapper.CommonMapper.listAggregateFields">
+            <property name="mainTableAlias" value="fup"/>
+            <property name="amountColumn" value=""/>
+            <property name="valueFieldTable" value="follow_up_plan_field"/>
+            <property name="hasSubTable" value="false"/>
+        </include>
+    </select>
+
+    <sql id="listScope">
         FROM follow_up_plan fup
         LEFT JOIN clue c ON c.id = fup.clue_id
         LEFT JOIN customer cu ON cu.id = fup.customer_id
@@ -194,9 +212,11 @@
             <property name="conditions" value="request.viewCombineSearch.conditions"/>
             <property name="tablePrefix" value="viewCombine"/>
         </include>
-        <include refid="fieldSortJoin">
-            <property name="sort" value="request.sort"/>
-        </include>
+        <if test="${list}">
+            <include refid="fieldSortJoin">
+                <property name="sort" value="request.sort"/>
+            </include>
+        </if>
         <if test="dataPermission.deptIds != null and dataPermission.deptIds.size() > 0">
             join sys_organization_user souu on fup.owner = souu.user_id
         </if>
@@ -255,7 +275,7 @@
         )
 
         <if test="request.status != null and request.status != '' and request.status != 'ALL'">
-            AND status = #{request.status}
+            AND fup.status = #{request.status}
         </if>
 
         <!-- 高级搜索/过滤, 排序条件 -->
@@ -268,10 +288,7 @@
         <include refid="viewCombine">
             <property name="combineSearch" value="request.viewCombineSearch"/>
         </include>
-        <include refid="sort">
-            <property name="sort" value="request.sort"/>
-        </include>
-    </select>
+    </sql>
 
     <sql id="fieldConditionJoin">
         <if test="${conditions} != null and ${conditions}.size() > 0">

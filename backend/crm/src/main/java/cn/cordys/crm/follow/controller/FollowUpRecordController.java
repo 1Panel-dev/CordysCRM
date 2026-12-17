@@ -12,6 +12,8 @@ import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsPermission;
 import cn.cordys.common.permission.CsBatchPermission;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticResponse;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.follow.domain.FollowUpRecord;
@@ -87,6 +89,17 @@ public class FollowUpRecordController {
         DeptDataPermissionDTO dataPermission = dataScopeService.getDeptDataPermission(SessionUtils.getUserId(),
                 OrganizationContext.getOrganizationId(), request.getViewId(), PermissionConstants.FOLLOW_RECORD_READ);
         return followUpRecordService.totalList(request, SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId(), dataPermission);
+    }
+
+    @PostMapping("/statistic")
+    @CsPermission(PermissionConstants.FOLLOW_RECORD_READ)
+    @Operation(summary = "跟进记录列表统计")
+    public ListStatisticResponse searchStatistic(@Validated @RequestBody ListStatisticRequest request) {
+        ConditionFilterUtils.parseCondition(request, FormKey.FOLLOW_RECORD.getKey());
+        DeptDataPermissionDTO dataPermission = dataScopeService.getDeptDataPermission(SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId(), request.getViewId(), PermissionConstants.FOLLOW_RECORD_READ);
+        return followUpRecordService.searchStatistic(request, SessionUtils.getUserId(),
                 OrganizationContext.getOrganizationId(), dataPermission);
     }
 

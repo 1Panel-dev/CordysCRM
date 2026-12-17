@@ -1,8 +1,10 @@
 import type { CordysAxios } from '@lib/shared/api/http/Axios';
 import {
   AddFollowPlanCommentUrl,
-  AddFollowRecordCommentUrl,
+  AddFollowPlanUrl,
   AddFollowPlanViewUrl,
+  AddFollowRecordCommentUrl,
+  AddFollowRecordUrl,
   AddFollowRecordViewUrl,
   DeleteFollowPlanCommentUrl,
   DeleteFollowPlanUrl,
@@ -10,42 +12,42 @@ import {
   DeleteFollowRecordCommentUrl,
   DeleteFollowRecordUrl,
   DeleteFollowRecordViewUrl,
+  DownloadFollowPlanTemplateUrl,
+  DownloadFollowRecordTemplateUrl,
   DragFollowPlanViewUrl,
   DragFollowRecordViewUrl,
   EnableFollowPlanViewUrl,
   EnableFollowRecordViewUrl,
+  ExportAllFollowPlanUrl,
+  ExportAllFollowRecordUrl,
+  ExportFollowPlanUrl,
+  ExportFollowRecordUrl,
   FixedFollowPlanViewUrl,
   FixedFollowRecordViewUrl,
   GetFollowPlanCommentListUrl,
   GetFollowPlanPageUrl,
+  GetFollowPlanStatisticUrl,
   GetFollowPlanTabUrl,
   GetFollowPlanUrl,
   GetFollowPlanViewDetailUrl,
   GetFollowPlanViewListUrl,
   GetFollowRecordCommentListUrl,
   GetFollowRecordPageUrl,
+  GetFollowRecordStatisticUrl,
   GetFollowRecordTabUrl,
   GetFollowRecordUrl,
   GetFollowRecordViewDetailUrl,
   GetFollowRecordViewListUrl,
-  UpdateFollowPlanStatusUrl,
-  UpdateFollowPlanUrl,
-  UpdateFollowPlanViewUrl,
-  UpdateFollowPlanCommentUrl,
-  UpdateFollowRecordCommentUrl,
-  UpdateFollowRecordUrl,
-  AddFollowRecordUrl,
-  AddFollowPlanUrl,
-  DownloadFollowPlanTemplateUrl,
-  DownloadFollowRecordTemplateUrl,
-  ExportFollowPlanUrl,
-  ExportFollowRecordUrl,
-  ExportAllFollowPlanUrl,
-  ExportAllFollowRecordUrl,
   ImportFollowPlanUrl,
   ImportFollowRecordUrl,
   PreCheckFollowPlanImportUrl,
   PreCheckFollowRecordImportUrl,
+  UpdateFollowPlanCommentUrl,
+  UpdateFollowPlanStatusUrl,
+  UpdateFollowPlanUrl,
+  UpdateFollowPlanViewUrl,
+  UpdateFollowRecordCommentUrl,
+  UpdateFollowRecordUrl,
   UpdateFollowRecordViewUrl,
 } from '@lib/shared/api/requrls/follow';
 import type {
@@ -54,8 +56,9 @@ import type {
   TableDraggedParams,
   TableExportParams,
   TableExportSelectedParams,
+  TableStatisticQuery,
+  TableStatisticResponse,
 } from '@lib/shared/models/common';
-import type { ValidateInfo } from '@lib/shared/models/system/org';
 import type {
   CustomerFollowRecordTableParams,
   CustomerTabHidden,
@@ -70,12 +73,17 @@ import type {
   SaveFollowCommentParams,
   UpdateFollowCommentParams,
 } from '@lib/shared/models/follow';
+import type { ValidateInfo } from '@lib/shared/models/system/org';
 import type { ViewItem, ViewParams } from '@lib/shared/models/view';
 
 export default function useFollowApi(CDR: CordysAxios) {
   // 跟进记录列表
   function getFollowRecordPage(data: CustomerFollowRecordTableParams) {
     return CDR.post<CommonList<FollowDetailItem>>({ url: GetFollowRecordPageUrl, data });
+  }
+
+  function getFollowRecordStatistic(data: TableStatisticQuery) {
+    return CDR.post<TableStatisticResponse>({ url: GetFollowRecordStatisticUrl, data }, { ignoreCancelToken: true });
   }
 
   // 跟进记录详情
@@ -95,6 +103,10 @@ export default function useFollowApi(CDR: CordysAxios) {
   // 跟进计划列表
   function getFollowPLanPage(data: CustomerFollowRecordTableParams) {
     return CDR.post<CommonList<FollowDetailItem>>({ url: GetFollowPlanPageUrl, data });
+  }
+
+  function getFollowPlanStatistic(data: TableStatisticQuery) {
+    return CDR.post<TableStatisticResponse>({ url: GetFollowPlanStatisticUrl, data }, { ignoreCancelToken: true });
   }
 
   // 跟进记录详情
@@ -280,8 +292,10 @@ export default function useFollowApi(CDR: CordysAxios) {
   return {
     getFollowPlanDetail,
     getFollowPLanPage,
+    getFollowPlanStatistic,
     getFollowRecordDetail,
     getFollowRecordPage,
+    getFollowRecordStatistic,
     deleteFollowRecord,
     getFollowRecordTab,
     getFollowPlanTab,

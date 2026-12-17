@@ -8,6 +8,8 @@
       :not-show-table="activeShowType === 'timeline'"
       :hiddenBackToTop="activeShowType === 'timeline'"
       :action-config="actionConfig"
+      :aggregate-values="aggregateValues"
+      @aggregate-fields-change="setAggregateFields"
       @page-change="propsEvent.pageChange"
       @page-size-change="propsEvent.pageSizeChange"
       @sorter-change="handleSorterChange"
@@ -231,12 +233,13 @@
   import OpenSeaOverviewDrawer from '@/views/customer/components/openSeaOverviewDrawer.vue';
   import OptOverviewDrawer from '@/views/opportunity/components/optOverviewDrawer.vue';
 
-  import { deleteFollowRecord, getFollowRecordDetail } from '@/api/modules';
+  import { deleteFollowRecord, getFollowRecordDetail, getFollowRecordStatistic } from '@/api/modules';
   import { baseFilterConfigList } from '@/config/clue';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useLocalForage from '@/hooks/useLocalForage';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
+  import useTableAggregate from '@/hooks/useTableAggregate';
   import { getExportColumns, splitFollowResourceNameColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';
 
@@ -494,7 +497,17 @@
           : h(CrmNameTooltip, { text: row.opportunityName }),
     },
   });
-  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter } = useTableRes;
+  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
+    useTableRes;
+
+  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
+    if (props.detailTabResourceId || !tableQueryParams.value.current) return undefined;
+    return getFollowRecordStatistic({ ...listConditions.value, aggregateFields });
+  });
+
+  watch(tableQueryParams, (params) => {
+    if (params.current === 1) getStatistic();
+  });
 
   const showExportModal = ref(false);
 
