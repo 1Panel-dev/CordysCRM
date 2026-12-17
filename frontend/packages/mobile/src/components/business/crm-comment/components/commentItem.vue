@@ -38,9 +38,8 @@
         <CrmFileList
           v-if="props.comment.attachments?.length"
           :file-list="props.comment.attachments"
-          :readonly="!props.canEdit"
           class="mt-[8px] !px-0 !pb-0"
-          @delete-file="emit('deleteAttachment', props.comment, $event)"
+          readonly
         />
       </div>
 
@@ -119,7 +118,6 @@
     (e: 'reply', comment: FollowCommentItem): void;
     (e: 'edit', comment: FollowCommentItem): void;
     (e: 'delete', comment: FollowCommentItem): void;
-    (e: 'deleteAttachment', comment: FollowCommentItem, fileId: string): void;
   }>();
 
   const { t } = useI18n();
