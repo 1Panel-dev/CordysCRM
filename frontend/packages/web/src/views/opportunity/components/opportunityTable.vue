@@ -3,7 +3,7 @@
     ref="crmTableRef"
     v-model:checked-row-keys="checkedRowKeys"
     v-bind="propsRes"
-    :aggregate-values="aggregateValues"
+    :aggregate-values="canAggregate ? aggregateValues : undefined"
     :class="`crm-opportunity-table-${props.formKey}`"
     :not-show-table="activeShowType === 'billboard'"
     show-aggregate-summary-without-table
@@ -831,7 +831,9 @@
     };
   });
 
+  const canAggregate = computed(() => props.formKey !== FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY);
   const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('amount', async (aggregateFields) => {
+    if (!canAggregate.value) return undefined;
     const query = { ...listConditions.value, aggregateFields };
     if (props.detailTabResourceId) {
       if (!props.detailTabPageFormId || !props.detailTabQuery) return undefined;

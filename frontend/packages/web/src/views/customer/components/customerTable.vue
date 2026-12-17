@@ -3,7 +3,7 @@
     ref="crmTableRef"
     v-model:checked-row-keys="checkedRowKeys"
     v-bind="propsRes"
-    :aggregate-values="aggregateValues"
+    :aggregate-values="canAggregate ? aggregateValues : undefined"
     class="crm-customer-table"
     :columns="propsRes.columns"
     :not-show-table-filter="isAdvancedSearchMode"
@@ -713,10 +713,9 @@
   const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
     useTableRes;
 
+  const canAggregate = computed(() => props.formKey === FormDesignKeyEnum.CUSTOMER && !props.detailTabResourceId);
   const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
-    if (props.detailTabResourceId || props.formKey !== FormDesignKeyEnum.CUSTOMER || !tableQueryParams.value.current) {
-      return undefined;
-    }
+    if (!canAggregate.value || !tableQueryParams.value.current) return undefined;
     return getCustomerStatistic({ ...listConditions.value, aggregateFields });
   });
 

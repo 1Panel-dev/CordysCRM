@@ -35,6 +35,7 @@ export const GetClueHeaderListUrl = '/lead/owner/history/list'; // 线索负责�
 // 线索池客户
 export const PickClueUrl = '/pool/lead/pick'; // 领取线索
 export const GetCluePoolListUrl = '/pool/lead/page'; // 分页查询线索池线索
+export const GetPoolLeadStatisticUrl = '/pool/lead/statistic'; // 线索池列表统计
 export const BatchPickClueUrl = '/pool/lead/batch-pick'; // 批量领取线索
 export const BatchDeleteCluePoolUrl = '/pool/lead/batch-delete'; // 批量删除线索池线索
 export const BatchAssignClueUrl = '/pool/lead/batch-assign'; // 批量分配线索

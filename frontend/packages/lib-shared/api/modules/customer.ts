@@ -78,6 +78,7 @@ import {
   GetCustomerCollaborationListUrl,
   GetCustomerContactFormConfigUrl,
   GetCustomerContactListUrl,
+  GetCustomerContactStatisticUrl,
   GetCustomerContactTabUrl,
   GetCustomerContactUrl,
   GetCustomerFollowPlanFormConfigUrl,
@@ -104,6 +105,7 @@ import {
   GetGlobalModuleCountUrl,
   GetGlobalOpenSeaCustomerListUrl,
   GetOpenSeaCustomerListUrl,
+  GetOpenSeaCustomerStatisticUrl,
   GetOpenSeaCustomerUrl,
   GetOpenSeaOptionsUrl,
   ImportAccountUrl,
@@ -372,6 +374,10 @@ export default function useProductApi(CDR: CordysAxios) {
     return CDR.post<CommonList<CustomerContractListItem>>({ url: GetCustomerContactListUrl, data });
   }
 
+  function getCustomerContactStatistic(data: TableStatisticQuery) {
+    return CDR.post<TableStatisticResponse>({ url: GetCustomerContactStatisticUrl, data }, { ignoreCancelToken: true });
+  }
+
   // 更新客户联系人
   function updateCustomerContact(data: UpdateCustomerContractParams) {
     return CDR.post({ url: UpdateCustomerContactUrl, data });
@@ -475,6 +481,10 @@ export default function useProductApi(CDR: CordysAxios) {
   // 获取公海客户列表
   function getOpenSeaCustomerList(data: OpenSeaCustomerTableParams) {
     return CDR.post<CommonList<CustomerOpenSeaListItem>>({ url: GetOpenSeaCustomerListUrl, data });
+  }
+
+  function getOpenSeaCustomerStatistic(data: TableStatisticQuery & { poolId: string }) {
+    return CDR.post<TableStatisticResponse>({ url: GetOpenSeaCustomerStatisticUrl, data }, { ignoreCancelToken: true });
   }
 
   // 领取公海客户
@@ -912,6 +922,7 @@ export default function useProductApi(CDR: CordysAxios) {
     getCustomerFollowPlan,
     addCustomerContact,
     getCustomerContactList,
+    getCustomerContactStatistic,
     updateCustomerContact,
     disableCustomerContact,
     getCustomerContactFormConfig,
@@ -928,6 +939,7 @@ export default function useProductApi(CDR: CordysAxios) {
     deleteCustomerOpenSea,
     isCustomerOpenSeaNoPick,
     getOpenSeaCustomerList,
+    getOpenSeaCustomerStatistic,
     getCustomerOpportunityPage,
     pickOpenSeaCustomer,
     batchPickOpenSeaCustomer,

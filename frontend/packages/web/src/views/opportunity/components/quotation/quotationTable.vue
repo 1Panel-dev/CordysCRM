@@ -3,7 +3,7 @@
     ref="crmTableRef"
     v-model:checked-row-keys="checkedRowKeys"
     v-bind="propsRes"
-    :aggregate-values="aggregateValues"
+    :aggregate-values="canAggregate ? aggregateValues : undefined"
     :class="`crm-quotation-table-${props.formKey}`"
     :action-config="props.readonly ? undefined : actionConfig"
     :not-show-table-filter="isAdvancedSearchMode"
@@ -604,8 +604,9 @@
   });
   const { propsRes, propsEvent, loadList, setLoadListParams, setAdvanceFilter, listConditions, tableQueryParams } =
     useTableRes;
+  const canAggregate = computed(() => !props.sourceId && !props.detailTabResourceId);
   const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('amount', async (aggregateFields) => {
-    if (props.sourceId || props.detailTabResourceId || !tableQueryParams.value.current) return undefined;
+    if (!canAggregate.value || !tableQueryParams.value.current) return undefined;
     return getQuotationStatistic({ ...listConditions.value, aggregateFields });
   });
   watch(tableQueryParams, ({ current }) => {

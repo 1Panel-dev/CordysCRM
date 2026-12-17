@@ -3,10 +3,13 @@
     ref="crmTableRef"
     v-model:checked-row-keys="checkedRowKeys"
     v-bind="propsRes"
+    :aggregate-fields="visibleAggregateFields"
+    :aggregate-values="canAggregate ? aggregateValues : undefined"
     :class="`crm-clue-pool-table-${props.formKey}`"
     :not-show-table-filter="isAdvancedSearchMode"
     :action-config="props.readonly ? undefined : actionConfig"
     :columns="filterColumns"
+    @aggregate-fields-change="setAggregateFields"
     @page-change="propsEvent.pageChange"
     @page-size-change="propsEvent.pageSizeChange"
     @sorter-change="handleSorterChange"
@@ -22,6 +25,7 @@
         <n-select
           v-if="!props.hiddenPoolSelect"
           v-model:value="poolId"
+          :disabled="propsRes.loading"
           :options="cluePoolOptions"
           value-field="id"
           :render-option="renderOption"
@@ -174,6 +178,7 @@
     batchDeleteCluePool,
     batchPickClue,
     deleteCluePool,
+    getCluePoolStatistic,
     getPoolOptions,
     pickClue,
   } from '@/api/modules';
@@ -186,6 +191,7 @@
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
   import useOpenNewPage from '@/hooks/useOpenNewPage';
+  import useTableAggregate from '@/hooks/useTableAggregate';
   import useViewChartParams, { STORAGE_VIEW_CHART_KEY, ViewChartResult } from '@/hooks/useViewChartParams';
   import { getExportColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';
@@ -751,7 +757,8 @@
     showApprovalStatus,
   });
 
-  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter } = useTableRes;
+  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
+    useTableRes;
 
   const hasPageInit = ref(false);
   function handleSorterChange(sorter: SortParams) {
@@ -766,12 +773,24 @@
     }
   }
 
-  const hiddenColumns = computed<string[]>(() => {
-    const cluePoolSetting = cluePoolOptions.value.find((item) => item.id === poolId.value);
-    return cluePoolSetting?.fieldConfigs.filter((item) => !item.enable).map((item) => item.fieldId) || [];
-  });
+  const currentPool = computed(() => cluePoolOptions.value.find((item) => item.id === poolId.value));
+  const hiddenColumns = computed<string[]>(
+    () => currentPool.value?.fieldConfigs.filter((item) => !item.enable).map((item) => item.fieldId) || []
+  );
   const filterColumns = computed(() => {
     return propsRes.value.columns.filter((item) => !hiddenColumns.value.includes(item.fieldId as string));
+  });
+
+  const visibleAggregateFields = computed(() =>
+    fieldList.value.filter((field) => !hiddenColumns.value.includes(field.id))
+  );
+  const canAggregate = computed(() => props.formKey === FormDesignKeyEnum.CLUE_POOL && !!currentPool.value);
+  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
+    if (!canAggregate.value || tableQueryParams.value.poolId !== poolId.value) return undefined;
+    return getCluePoolStatistic({ ...listConditions.value, poolId: poolId.value, aggregateFields });
+  });
+  watch(tableQueryParams, ({ current }) => {
+    if (current === 1) getStatistic();
   });
 
   const exportParams = computed(() => {
@@ -816,7 +835,7 @@
   async function getCluePoolOptions() {
     try {
       cluePoolOptions.value = await getPoolOptions();
-      poolId.value = cluePoolOptions.value[0]?.id || '';
+      poolId.value = currentPool.value?.id ?? cluePoolOptions.value[0]?.id ?? '';
       if (!hasPageInit.value) {
         setLoadListParams({
           keyword: keyword.value,
@@ -876,6 +895,7 @@
       ...propsRes.value.crmPagination,
       itemCount: (propsRes.value.crmPagination?.itemCount ?? 1) - 1,
     };
+    getStatistic();
   }
 
   function refreshOrRemoveItem(id: string, reload = false) {

@@ -58,6 +58,7 @@ import {
   GetGlobalSearchClueListUrl,
   GetLeadTransitionCustomerRecordListUrl,
   GetPoolClueUrl,
+  GetPoolLeadStatisticUrl,
   GetPoolLeadViewDetailUrl,
   GetPoolLeadViewListUrl,
   GetPoolOptionsUrl,
@@ -291,6 +292,10 @@ export default function useProductApi(CDR: CordysAxios) {
   // 获取线索池线索列表
   function getCluePoolList(data: CluePoolTableParams) {
     return CDR.post<CommonList<CluePoolListItem>>({ url: GetCluePoolListUrl, data });
+  }
+
+  function getCluePoolStatistic(data: TableStatisticQuery & { poolId: string }) {
+    return CDR.post<TableStatisticResponse>({ url: GetPoolLeadStatisticUrl, data }, { ignoreCancelToken: true });
   }
 
   // 批量领取线索池线索
@@ -540,6 +545,7 @@ export default function useProductApi(CDR: CordysAxios) {
     getClueHeaderList,
     pickClue,
     getCluePoolList,
+    getCluePoolStatistic,
     batchPickClue,
     batchDeleteCluePool,
     batchAssignClue,

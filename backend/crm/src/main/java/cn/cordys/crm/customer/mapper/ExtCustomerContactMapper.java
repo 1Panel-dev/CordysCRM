@@ -6,6 +6,7 @@ import cn.cordys.common.dto.ChartAnalysisDbRequest;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.chart.ChartResult;
+import cn.cordys.common.statistic.ListStatisticMapper;
 import cn.cordys.common.statistic.StatisticSqlMapper;
 import cn.cordys.crm.customer.domain.CustomerContact;
 import cn.cordys.crm.customer.dto.request.ContactUniqueRequest;
@@ -22,7 +23,7 @@ import java.util.List;
 /**
  * @author jianxing
  */
-public interface ExtCustomerContactMapper extends StatisticSqlMapper {
+public interface ExtCustomerContactMapper extends StatisticSqlMapper, ListStatisticMapper {
 
     List<CustomerContactListResponse> list(@Param("request") CustomerContactPageRequest request,
             @Param("userId") String userId, @Param("orgId") String orgId,

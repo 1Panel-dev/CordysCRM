@@ -4,9 +4,11 @@
       ref="crmTableRef"
       v-model:checked-row-keys="checkedRowKeys"
       v-bind="propsRes"
+      :aggregate-values="canAggregate ? aggregateValues : undefined"
       class="crm-contact-table"
       :not-show-table-filter="isAdvancedSearchMode"
       :action-config="props.readonly ? undefined : actionConfig"
+      @aggregate-fields-change="setAggregateFields"
       @page-change="propsEvent.pageChange"
       @page-size-change="propsEvent.pageSizeChange"
       @sorter-change="propsEvent.sorterChange"
@@ -212,12 +214,14 @@
     deleteCustomerContact,
     disableCustomerContact,
     enableCustomerContact,
+    getCustomerContactStatistic,
   } from '@/api/modules';
   import { getModuleFilterConfigList } from '@/config/messageFilterConfig';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
+  import useTableAggregate from '@/hooks/useTableAggregate';
   import useViewChartParams, { STORAGE_VIEW_CHART_KEY, ViewChartResult } from '@/hooks/useViewChartParams';
   import { getExportColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';
@@ -499,7 +503,20 @@
     },
   });
 
-  const { propsRes, propsEvent, loadList, setLoadListParams, setAdvanceFilter, tableQueryParams } = useTableRes;
+  const { propsRes, propsEvent, loadList, setLoadListParams, setAdvanceFilter, tableQueryParams, listConditions } =
+    useTableRes;
+
+  const canAggregate = computed(
+    () => props.formKey === FormDesignKeyEnum.CONTACT && !props.sourceId && !props.detailTabResourceId
+  );
+  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
+    if (!canAggregate.value || !tableQueryParams.value.current) return undefined;
+    return getCustomerContactStatistic({ ...listConditions.value, aggregateFields });
+  });
+  watch(tableQueryParams, ({ current }) => {
+    if (current === 1) getStatistic();
+  });
+
   const backupData = ref<CustomerContractListItem[]>([]);
 
   const filterConfigList = computed(() => getModuleFilterConfigList('contact'));
@@ -672,6 +689,7 @@
       ...propsRes.value.crmPagination,
       itemCount: (propsRes.value.crmPagination?.itemCount ?? 1) - 1,
     };
+    getStatistic();
   }
 
   watch(

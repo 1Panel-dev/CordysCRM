@@ -33,6 +33,9 @@ import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseChartService;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticResponse;
+import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.uid.utils.EnumUtils;
 import cn.cordys.common.util.BeanUtils;
@@ -129,6 +132,8 @@ public class CustomerContactService {
     @Resource
     private ExtCustomerContactMapper extCustomerContactMapper;
     @Resource
+    private ListStatisticService listStatisticService;
+    @Resource
     private BaseMapper<Customer> customerMapper;
     @Resource
     private BaseService baseService;
@@ -177,6 +182,12 @@ public class CustomerContactService {
         Map<String, List<OptionDTO>> optionMap = getListOptionMap(orgId, list);
 
         return PageUtils.setPageInfoWithOption(page, list, optionMap);
+    }
+
+    public ListStatisticResponse searchStatistic(ListStatisticRequest request, String userId, String orgId,
+            DeptDataPermissionDTO deptDataPermission) {
+        return listStatisticService.aggregate(FormKey.CONTACT, request, userId, orgId, deptDataPermission,
+                extCustomerContactMapper, new ListStatisticResponse());
     }
 
     public Map<String, List<OptionDTO>> getListOptionMap(String orgId, List<CustomerContactListResponse> list) {

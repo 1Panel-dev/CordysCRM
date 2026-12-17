@@ -6,12 +6,14 @@ import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.ExportDTO;
 import cn.cordys.common.dto.ExportSelectRequest;
 import cn.cordys.common.dto.chart.ChartResult;
+import cn.cordys.common.dto.condition.BaseCondition;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsPermission;
 import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.response.result.CrmHttpResultCode;
+import cn.cordys.common.statistic.ListStatisticResponse;
 import cn.cordys.common.util.Translator;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
@@ -31,6 +33,7 @@ import cn.cordys.crm.system.constants.ExportConstants;
 import cn.cordys.crm.system.dto.request.PoolBatchAssignRequest;
 import cn.cordys.crm.system.dto.request.PoolBatchPickRequest;
 import cn.cordys.crm.system.dto.request.PoolFreezeRequest;
+import cn.cordys.crm.system.dto.request.PoolListStatisticRequest;
 import cn.cordys.crm.system.dto.request.PoolUnfreezeRequest;
 import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
@@ -81,14 +84,26 @@ public class PoolClueController {
     @Operation(summary = "线索列表")
     @RequiresPermissions(value = { PermissionConstants.CLUE_MANAGEMENT_POOL_READ })
     public PagerWithOption<List<ClueListResponse>> list(@Validated @RequestBody CluePageRequest request) {
-        if (StringUtils.isEmpty(request.getPoolId())) {
-            throw new GenericException(Translator.get("miss.lead_pool_id"));
-        }
-        poolClueService.checkPoolMember(request.getPoolId(), SessionUtils.getUserId(),
-                OrganizationContext.getOrganizationId());
-        ConditionFilterUtils.parseCondition(request, FormKey.CLUE.getKey());
+        prepareList(request, request.getPoolId());
         return clueService.list(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId(), null,
                 false);
+    }
+
+    @PostMapping("/statistic")
+    @Operation(summary = "线索池列表统计")
+    @RequiresPermissions(PermissionConstants.CLUE_MANAGEMENT_POOL_READ)
+    public ListStatisticResponse searchStatistic(@Validated @RequestBody PoolListStatisticRequest request) {
+        prepareList(request, request.getPoolId());
+        return poolClueService.searchStatistic(request, SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId());
+    }
+
+    private void prepareList(BaseCondition request, String poolId) {
+        if (StringUtils.isEmpty(poolId)) {
+            throw new GenericException(Translator.get("miss.lead_pool_id"));
+        }
+        poolClueService.checkPoolMember(poolId, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
+        ConditionFilterUtils.parseCondition(request, FormKey.CLUE.getKey());
     }
 
     @PostMapping("/pick")

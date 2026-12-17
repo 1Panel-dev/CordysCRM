@@ -20,6 +20,8 @@ import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseChartService;
 import cn.cordys.common.service.BaseService;
+import cn.cordys.common.statistic.ListStatisticResponse;
+import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.uid.utils.EnumUtils;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.CommonBeanFactory;
@@ -52,6 +54,7 @@ import cn.cordys.crm.customer.dto.request.PoolCustomerPickRequest;
 import cn.cordys.crm.customer.mapper.ExtCustomerCapacityMapper;
 import cn.cordys.crm.customer.mapper.ExtCustomerMapper;
 import cn.cordys.crm.customer.mapper.ExtCustomerOwnerMapper;
+import cn.cordys.crm.customer.mapper.ExtCustomerPoolMapper;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.constants.SheetKey;
@@ -62,6 +65,7 @@ import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.request.PoolBatchAssignRequest;
 import cn.cordys.crm.system.dto.request.PoolBatchPickRequest;
 import cn.cordys.crm.system.dto.request.PoolFreezeRequest;
+import cn.cordys.crm.system.dto.request.PoolListStatisticRequest;
 import cn.cordys.crm.system.dto.request.PoolUnfreezeRequest;
 import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
@@ -142,6 +146,10 @@ public class PoolCustomerService {
     @Resource
     private CustomerPoolService customerPoolService;
     @Resource
+    private ExtCustomerPoolMapper extCustomerPoolMapper;
+    @Resource
+    private ListStatisticService listStatisticService;
+    @Resource
     private ModuleFormCacheService moduleFormCacheService;
     @Resource
     private CustomerContactService customerContactService;
@@ -163,6 +171,16 @@ public class PoolCustomerService {
     private BaseService baseService;
     @Resource
     private ApprovalFlowService approvalFlowService;
+
+    /**
+     * 调用前须校验公海成员权限，汇总只覆盖指定池内可见字段。
+     */
+    public ListStatisticResponse searchStatistic(PoolListStatisticRequest request, String userId, String orgId) {
+        var hiddenFields = customerPoolService.getCustomerPoolHiddenFieldByPoolIds(List.of(request.getPoolId()));
+        request.excludeHiddenFields(hiddenFields.stream().map(CustomerPoolHiddenField::getFieldId).toList());
+        return listStatisticService.aggregate(FormKey.CUSTOMER, request, userId, orgId, null,
+                extCustomerPoolMapper, new ListStatisticResponse());
+    }
 
     /**
      * 获取当前用户公海选项
