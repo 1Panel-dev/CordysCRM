@@ -17,6 +17,8 @@ import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
+import cn.cordys.common.statistic.ListStatisticResponse;
+import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.uid.utils.EnumUtils;
 import cn.cordys.common.util.BeanUtils;
@@ -28,6 +30,7 @@ import cn.cordys.crm.product.domain.ProductField;
 import cn.cordys.crm.product.domain.ProductFieldBlob;
 import cn.cordys.crm.product.dto.request.ProductEditRequest;
 import cn.cordys.crm.product.dto.request.ProductPageRequest;
+import cn.cordys.crm.product.dto.request.ProductStatisticRequest;
 import cn.cordys.crm.product.dto.response.ProductGetResponse;
 import cn.cordys.crm.product.dto.response.ProductListResponse;
 import cn.cordys.crm.product.mapper.ExtProductMapper;
@@ -92,6 +95,8 @@ public class ProductService {
     @Resource
     private ExtProductMapper extProductMapper;
     @Resource
+    private ListStatisticService listStatisticService;
+    @Resource
     private BaseService baseService;
     @Resource
     private ProductFieldService productFieldService;
@@ -121,6 +126,11 @@ public class ProductService {
         // 获取选项值对应的 option
         Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(productFormConfig, moduleFieldValues);
         return PageUtils.setPageInfoWithOption(page, buildList, optionMap);
+    }
+
+    public ListStatisticResponse statistic(ProductStatisticRequest request, String userId, String orgId) {
+        return listStatisticService.aggregate(FormKey.PRODUCT, request, userId, orgId, null,
+                extProductMapper, new ListStatisticResponse());
     }
 
     public List<ProductListResponse> buildListData(List<ProductListResponse> list) {

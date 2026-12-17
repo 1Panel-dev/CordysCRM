@@ -4,9 +4,11 @@
       ref="crmTableRef"
       v-model:checked-row-keys="checkedRowKeys"
       v-bind="propsRes"
+      :aggregate-values="props.detailTabResourceId ? undefined : aggregateValues"
       class="crm-product-table"
       :action-config="props.readonly ? undefined : actionConfig"
       :draggable="!props.readonly && hasAnyPermission(['PRODUCT_MANAGEMENT:UPDATE'])"
+      @aggregate-fields-change="setAggregateFields"
       @page-change="propsEvent.pageChange"
       @page-size-change="propsEvent.pageSizeChange"
       @sorter-change="propsEvent.sorterChange"
@@ -106,11 +108,12 @@
   import CrmTableExportModal from '@/components/business/crm-table-export-modal/index.vue';
   import DetailDrawer from './detail.vue';
 
-  import { batchDeleteProduct, deleteProduct, dragSortProduct } from '@/api/modules';
+  import { batchDeleteProduct, deleteProduct, dragSortProduct, getProductStatistic } from '@/api/modules';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
+  import useTableAggregate from '@/hooks/useTableAggregate';
   import { getExportColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';
 
@@ -310,7 +313,18 @@
     },
     permission: ['PRODUCT_MANAGEMENT:UPDATE', 'PRODUCT_MANAGEMENT:DELETE'],
   });
-  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter } = useTableRes;
+  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
+    useTableRes;
+
+  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
+    if (props.detailTabResourceId || !tableQueryParams.value.current) return undefined;
+    return getProductStatistic({ ...listConditions.value, aggregateFields });
+  });
+
+  watch(tableQueryParams, ({ current }) => {
+    if (current === 1) getStatistic();
+  });
+
   const exportParams = computed(() => {
     return {
       ...tableQueryParams.value,

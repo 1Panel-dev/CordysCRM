@@ -102,6 +102,7 @@ public class ListStatisticService {
                 String column = switch (business) {
                     case OPPORTUNITY_AMOUNT, QUOTATION_TOTAL_AMOUNT, CONTRACT_TOTAL_AMOUNT, ORDER_TOTAL_AMOUNT -> "amount";
                     case OPPORTUNITY_POSSIBLE -> "possible";
+                    case PRODUCT_PRICE -> "price";
                     case CONTRACT_PAYMENT_RECORD_AMOUNT -> "record_amount";
                     default -> throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED);
                 };

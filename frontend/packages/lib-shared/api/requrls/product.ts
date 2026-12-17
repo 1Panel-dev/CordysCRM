@@ -1,6 +1,7 @@
 export const GetProductFormConfigUrl = '/product/module/form'; // 获取产品表单配置
 export const UpdateProductUrl = '/product/update'; // 更新产品
 export const GetProductListUrl = '/product/page'; // 产品列表
+export const GetProductStatisticUrl = '/product/statistic'; // 产品列表汇总
 export const AddProductUrl = '/product/add'; // 添加产品
 export const GetProductUrl = '/product/get'; // 获取产品详情
 export const DeleteProductUrl = '/product/delete'; // 删除产品
@@ -19,6 +20,7 @@ export const ExportAllProductUrl = '/product/export-all'; // 导出所有产品
 export const UpdateProductPriceUrl = '/price/update'; // 更新价格表
 export const BatchUpdateProductPriceUrl = '/price/batch/update'; // 批量更新价格表
 export const GetProductPriceListUrl = '/price/page'; // 价格表列表
+export const GetProductPriceStatisticUrl = '/price/statistic'; // 价格表汇总
 export const AddProductPriceUrl = '/price/add'; // 添加价格表
 export const GetProductPriceFormConfigUrl = '/price/module/form'; // 获取价格表单配置
 export const GetProductPriceUrl = '/price/get'; // 获取价格表详情
