@@ -509,7 +509,7 @@
     <select id="searchStatistic" resultType="cn.cordys.crm.order.dto.response.OrderStatisticResponse">
         SELECT
         sum(so.amount) as amount,
-        sum(so.amount)  / count(*) as averageAmount
+        avg(so.amount) as averageAmount
         FROM
         sales_order so
         LEFT JOIN contract c ON so.contract_id = c.id

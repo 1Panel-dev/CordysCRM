@@ -662,6 +662,7 @@
     return Object.fromEntries(
       summaryGroups.value.map(({ fieldId }) => {
         let sum = 0;
+        let count = 0;
         let min: number | null = null;
         let max: number | null = null;
         checkedRows.forEach((row) => {
@@ -671,12 +672,12 @@
             typeof raw === 'string' && /^-?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(raw) ? raw.replace(/,/g, '') : raw
           );
           if (!Number.isFinite(value)) return;
+          count += 1;
           sum += value;
           min = min === null ? value : Math.min(min, value);
           max = max === null ? value : Math.max(max, value);
         });
-        // 沿用旧版选中行口径，缺少金额的已加载行也计入平均值分母。
-        return [fieldId, { SUM: sum, AVG: checkedRows.length ? sum / checkedRows.length : 0, MIN: min, MAX: max }];
+        return [fieldId, { SUM: sum, AVG: count ? sum / count : 0, MIN: min, MAX: max }];
       })
     );
   });
