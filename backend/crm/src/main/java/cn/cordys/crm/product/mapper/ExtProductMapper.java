@@ -2,6 +2,7 @@ package cn.cordys.crm.product.mapper;
 
 import cn.cordys.common.dto.BatchUpdateDbParam;
 import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.statistic.ListStatisticMapper;
 import cn.cordys.common.statistic.StatisticSqlMapper;
 import cn.cordys.crm.product.domain.Product;
 import cn.cordys.crm.product.dto.request.ProductPageRequest;
@@ -13,7 +14,7 @@ import java.util.List;
 /**
  * @author jianxing
  */
-public interface ExtProductMapper extends StatisticSqlMapper {
+public interface ExtProductMapper extends StatisticSqlMapper, ListStatisticMapper {
 
     List<ProductListResponse> list(@Param("request") ProductPageRequest request, @Param("orgId") String orgId);
 

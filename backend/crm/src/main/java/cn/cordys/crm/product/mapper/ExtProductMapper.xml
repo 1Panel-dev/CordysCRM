@@ -29,6 +29,24 @@
 
     <select id="list" resultType="cn.cordys.crm.product.dto.response.ProductListResponse">
         select p.id, p.name, p.price, p.status, p.pos, p.organization_id, p.create_time, p.update_time, p.create_user, p.update_user
+        <include refid="listScope">
+            <property name="list" value="true"/>
+        </include>
+        <include refid="sort">
+            <property name="sort" value="request.sort"/>
+        </include>
+    </select>
+
+    <select id="aggregateList" resultType="map">
+        <include refid="cn.cordys.common.mapper.CommonMapper.listAggregateFields">
+            <property name="mainTableAlias" value="p"/>
+            <property name="amountColumn" value=""/>
+            <property name="hasSubTable" value="false"/>
+            <property name="valueFieldTable" value="product_field"/>
+        </include>
+    </select>
+
+    <sql id="listScope">
         from product p
 
         <include refid="fieldConditionJoin">
@@ -40,9 +58,11 @@
             <property name="tablePrefix" value="combine"/>
         </include>
 
-        <include refid="fieldSortJoin">
-            <property name="sort" value="request.sort"/>
-        </include>
+        <if test="${list}">
+            <include refid="fieldSortJoin">
+                <property name="sort" value="request.sort"/>
+            </include>
+        </if>
 
         where p.organization_id = #{orgId}
         <if test="request.status != null and request.status != ''">
@@ -57,10 +77,7 @@
         <include refid="combine">
             <property name="combineSearch" value="request.combineSearch"/>
         </include>
-        <include refid="sort">
-            <property name="sort" value="request.sort"/>
-        </include>
-    </select>
+    </sql>
 
 
     <sql id="fieldConditionJoin">

@@ -9,6 +9,8 @@ import cn.cordys.common.dto.request.PosRequest;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
+import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticResponse;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.product.domain.ProductPrice;
@@ -78,6 +80,14 @@ public class ProductPriceController {
     public PagerWithOption<List<ProductPriceResponse>> list(@Validated @RequestBody ProductPricePageRequest request) {
         ConditionFilterUtils.parseCondition(request, FormKey.PRICE.getKey());
         return priceService.list(request, OrganizationContext.getOrganizationId());
+    }
+
+    @PostMapping("/statistic")
+    @RequiresPermissions(PermissionConstants.PRICE_READ)
+    @Operation(summary = "价格表汇总")
+    public ListStatisticResponse statistic(@Validated @RequestBody ListStatisticRequest request) {
+        ConditionFilterUtils.parseCondition(request, FormKey.PRICE.getKey());
+        return priceService.statistic(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 
     @PostMapping("/add")

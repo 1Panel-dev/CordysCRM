@@ -14,12 +14,14 @@ import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsBatchPermission;
 import cn.cordys.common.permission.CsPermission;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.common.statistic.ListStatisticResponse;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.product.domain.Product;
 import cn.cordys.crm.product.dto.request.ProductEditRequest;
 import cn.cordys.crm.product.dto.request.ProductExportRequest;
 import cn.cordys.crm.product.dto.request.ProductPageRequest;
+import cn.cordys.crm.product.dto.request.ProductStatisticRequest;
 import cn.cordys.crm.product.dto.response.ProductGetResponse;
 import cn.cordys.crm.product.dto.response.ProductListResponse;
 import cn.cordys.crm.product.service.ProductExportService;
@@ -82,6 +84,14 @@ public class ProductController {
     public PagerWithOption<List<ProductListResponse>> list(@Validated @RequestBody ProductPageRequest request) {
         ConditionFilterUtils.parseCondition(request, FormKey.PRODUCT.getKey());
         return productService.list(request, OrganizationContext.getOrganizationId());
+    }
+
+    @PostMapping("/statistic")
+    @RequiresPermissions(PermissionConstants.PRODUCT_MANAGEMENT_READ)
+    @Operation(summary = "产品列表汇总")
+    public ListStatisticResponse statistic(@Validated @RequestBody ProductStatisticRequest request) {
+        ConditionFilterUtils.parseCondition(request, FormKey.PRODUCT.getKey());
+        return productService.statistic(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 
     @GetMapping("/get/{id}")

@@ -1,6 +1,7 @@
 package cn.cordys.crm.product.mapper;
 
 import cn.cordys.common.dto.BatchUpdateDbParam;
+import cn.cordys.common.statistic.ListStatisticMapper;
 import cn.cordys.common.statistic.StatisticSqlMapper;
 import cn.cordys.crm.product.domain.ProductPrice;
 import cn.cordys.crm.product.domain.ProductPriceField;
@@ -13,17 +14,17 @@ import java.util.List;
 /**
  * @author song-cc-rock
  */
-public interface ExtProductPriceMapper extends StatisticSqlMapper {
+public interface ExtProductPriceMapper extends StatisticSqlMapper, ListStatisticMapper {
 
     /**
      * 查询价格列表
      *
-     * @param request    请求参数
-     * @param currentOrg 当前组织
+     * @param request 请求参数
+     * @param orgId   当前组织
      * @return 价格列表
      */
     List<ProductPriceResponse> list(@Param("request") ProductPricePageRequest request,
-            @Param("currentOrg") String currentOrg);
+            @Param("orgId") String orgId);
 
     /**
      * 获取位置值

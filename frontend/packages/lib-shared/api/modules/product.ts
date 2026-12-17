@@ -5,6 +5,7 @@ import {
   BatchDeleteProductUrl,
   BatchUpdateProductPriceUrl,
   BatchUpdateProductUrl,
+  CopyProductPriceUrl,
   DeleteProductPriceUrl,
   DeleteProductUrl,
   DownloadProductPriceTemplateUrl,
@@ -12,23 +13,24 @@ import {
   DragSortProductPriceUrl,
   DragSortProductUrl,
   ExportAllProductPriceUrl,
+  ExportAllProductUrl,
   ExportProductPriceUrl,
+  ExportProductUrl,
   GetProductFormConfigUrl,
   GetProductListUrl,
   GetProductOptionsUrl,
   GetProductPriceFormConfigUrl,
   GetProductPriceListUrl,
+  GetProductPriceStatisticUrl,
   GetProductPriceUrl,
+  GetProductStatisticUrl,
   GetProductUrl,
   ImportProductPriceUrl,
   ImportProductUrl,
-  ExportProductUrl,
-  ExportAllProductUrl,
   PreCheckImportProductPriceUrl,
   PreCheckProductImportUrl,
   UpdateProductPriceUrl,
   UpdateProductUrl,
-  CopyProductPriceUrl,
 } from '@lib/shared/api/requrls/product';
 import type {
   CommonList,
@@ -37,6 +39,8 @@ import type {
   TableExportParams,
   TableExportSelectedParams,
   TableQueryParams,
+  TableStatisticQuery,
+  TableStatisticResponse,
 } from '@lib/shared/models/common';
 import { BatchUpdatePoolAccountParams } from '@lib/shared/models/customer';
 import type {
@@ -63,6 +67,10 @@ export default function useProductApi(CDR: CordysAxios) {
   // 获取产品列表
   function getProductList(data: TableQueryParams) {
     return CDR.post<CommonList<ProductListItem>>({ url: GetProductListUrl, data });
+  }
+
+  function getProductStatistic(data: TableStatisticQuery) {
+    return CDR.post<TableStatisticResponse>({ url: GetProductStatisticUrl, data }, { ignoreCancelToken: true });
   }
 
   // 获取产品表单配置
@@ -142,6 +150,10 @@ export default function useProductApi(CDR: CordysAxios) {
     return CDR.post({ url: GetProductPriceListUrl, data });
   }
 
+  function getProductPriceStatistic(data: TableStatisticQuery) {
+    return CDR.post<TableStatisticResponse>({ url: GetProductPriceStatisticUrl, data }, { ignoreCancelToken: true });
+  }
+
   // 添加价格表
   function addProductPrice(data: AddPriceParams) {
     return CDR.post({ url: AddProductPriceUrl, data });
@@ -207,6 +219,7 @@ export default function useProductApi(CDR: CordysAxios) {
     addProduct,
     updateProduct,
     getProductList,
+    getProductStatistic,
     getProductFormConfig,
     getProduct,
     deleteProduct,
@@ -221,6 +234,7 @@ export default function useProductApi(CDR: CordysAxios) {
     getProductOptions,
     updateProductPrice,
     getProductPriceList,
+    getProductPriceStatistic,
     addProductPrice,
     getProductPrice,
     deleteProductPrice,

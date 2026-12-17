@@ -4,10 +4,12 @@
       ref="crmTableRef"
       v-model:checked-row-keys="checkedRowKeys"
       v-bind="propsRes"
+      :aggregate-values="props.detailTabResourceId ? undefined : aggregateValues"
       :action-config="props.readonly ? undefined : actionConfig"
       :fullscreen-target-ref="priceCardRef"
       :draggable="!props.readonly && hasAnyPermission(['PRICE:UPDATE'])"
       class="crm-price-table"
+      @aggregate-fields-change="setAggregateFields"
       @page-change="propsEvent.pageChange"
       @page-size-change="propsEvent.pageSizeChange"
       @sorter-change="propsEvent.sorterChange"
@@ -104,12 +106,13 @@
   import CrmTableExportModal from '@/components/business/crm-table-export-modal/index.vue';
   import PriceDetailDrawer from './priceDetailDrawer.vue';
 
-  import { copyProductPrice, deleteProductPrice, dragSortProductPrice } from '@/api/modules';
+  import { copyProductPrice, deleteProductPrice, dragSortProductPrice, getProductPriceStatistic } from '@/api/modules';
   import { baseFilterConfigList } from '@/config/clue';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
+  import useTableAggregate from '@/hooks/useTableAggregate';
   import { getExportColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';
 
@@ -270,7 +273,18 @@
     },
     permission: ['PRICE:UPDATE', 'PRICE:DELETE'],
   });
-  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter } = useTableRes;
+  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
+    useTableRes;
+
+  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
+    if (props.detailTabResourceId || !tableQueryParams.value.current) return undefined;
+    return getProductPriceStatistic({ ...listConditions.value, aggregateFields });
+  });
+
+  watch(tableQueryParams, ({ current }) => {
+    if (current === 1) getStatistic();
+  });
+
   function filterChange(val: any) {
     propsEvent.value.filterChange(val);
   }

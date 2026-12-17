@@ -16,6 +16,9 @@ import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.service.BaseService;
+import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticResponse;
+import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.uid.SerialNumGenerator;
 import cn.cordys.common.uid.utils.EnumUtils;
@@ -123,6 +126,8 @@ public class ProductPriceService {
     @Resource
     private ExtProductPriceMapper extProductPriceMapper;
     @Resource
+    private ListStatisticService listStatisticService;
+    @Resource
     private LogService logService;
     @Resource
     private BaseMapper<OpportunityQuotationField> opportunityFieldMapper;
@@ -157,6 +162,11 @@ public class ProductPriceService {
                 ProductPriceResponse::getModuleFields);
         Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(priceFormConfig, moduleFieldValues);
         return PageUtils.setPageInfoWithOption(page, processList(results, priceFormConfig), optionMap);
+    }
+
+    public ListStatisticResponse statistic(ListStatisticRequest request, String userId, String orgId) {
+        return listStatisticService.aggregate(FormKey.PRICE, request, userId, orgId, null,
+                extProductPriceMapper, new ListStatisticResponse());
     }
 
     /**

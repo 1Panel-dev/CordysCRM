@@ -6,6 +6,24 @@
     <select id="list" resultType="cn.cordys.crm.product.dto.response.ProductPriceResponse">
         select pp.id, pp.name, pp.status, pp.pos, pp.organization_id, pp.create_time, pp.update_time, pp.create_user,
         pp.update_user
+        <include refid="listScope">
+            <property name="list" value="true"/>
+        </include>
+        <include refid="sort">
+            <property name="sort" value="request.sort"/>
+        </include>
+    </select>
+
+    <select id="aggregateList" resultType="map">
+        <include refid="cn.cordys.common.mapper.CommonMapper.listAggregateFields">
+            <property name="mainTableAlias" value="pp"/>
+            <property name="amountColumn" value=""/>
+            <property name="hasSubTable" value="true"/>
+            <property name="valueFieldTable" value="product_price_field"/>
+        </include>
+    </select>
+
+    <sql id="listScope">
         from product_price pp
 
         <include refid="fieldConditionJoin">
@@ -20,11 +38,13 @@
             <property name="conditions" value="request.viewCombineSearch.conditions"/>
             <property name="tablePrefix" value="viewCombine"/>
         </include>
-        <include refid="fieldSortJoin">
-            <property name="sort" value="request.sort"/>
-        </include>
+        <if test="${list}">
+            <include refid="fieldSortJoin">
+                <property name="sort" value="request.sort"/>
+            </include>
+        </if>
 
-        where pp.organization_id = #{currentOrg}
+        where pp.organization_id = #{orgId}
         <if test="request.keyword != null and request.keyword != ''">
             and pp.name like concat('%', #{request.keyword},'%')
         </if>
@@ -37,10 +57,7 @@
         <include refid="viewCombine">
             <property name="combineSearch" value="request.viewCombineSearch"/>
         </include>
-        <include refid="sort">
-            <property name="sort" value="request.sort"/>
-        </include>
-    </select>
+    </sql>
 
     <!-- common sql start -->
     <sql id="fieldConditionJoin">
