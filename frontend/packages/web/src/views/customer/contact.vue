@@ -60,10 +60,19 @@
   });
 
   onMounted(async () => {
-    await initOpenSeaOptions();
-    if (!route.query.id) return;
-    activeSourceId.value = route.query.id as string;
-    if (route.query.inSharedPool === 'true') {
+    const { id, customerId, inSharedPool } = route.query;
+    // 旧版查重链接用 id 传客户 ID，并附带 inSharedPool。
+    const targetCustomerId = customerId ?? (inSharedPool !== undefined ? id : undefined);
+    if (!targetCustomerId) {
+      if (typeof id === 'string' && id) {
+        contactTableRef.value?.showDetail(id);
+      }
+      return;
+    }
+    if (typeof targetCustomerId !== 'string') return;
+    activeSourceId.value = targetCustomerId;
+    if (inSharedPool === 'true') {
+      await initOpenSeaOptions();
       poolId.value = (route.query.poolId as string) ?? '';
       showOpenSeaOverviewDrawer.value = true;
     } else {
