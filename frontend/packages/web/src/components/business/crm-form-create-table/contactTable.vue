@@ -427,11 +427,11 @@
     }
   }
 
-  function showDetail(row: CustomerContractListItem) {
+  function showDetail(id: string) {
     if (!hasAnyPermission(['CUSTOMER_MANAGEMENT_CONTACT:READ'])) {
       return;
     }
-    activeContactId.value = row.id;
+    activeContactId.value = id;
     detailDrawerVisible.value = true;
   }
 
@@ -447,6 +447,7 @@
   defineExpose({
     handleAdvanceFilter,
     handleSearchData,
+    showDetail,
   });
   const { useTableRes, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
     formKey: props.formKey,
@@ -489,7 +490,7 @@
         return h(
           CrmTableButton,
           {
-            onClick: () => showDetail(row),
+            onClick: () => showDetail(row.id),
           },
           { default: () => row.name, trigger: () => row.name }
         );
