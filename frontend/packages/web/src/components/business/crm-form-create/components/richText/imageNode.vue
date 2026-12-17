@@ -5,6 +5,7 @@
     class="my-[8px] inline-block max-w-full align-bottom"
     contenteditable="false"
     data-rich-text-image
+    :data-rich-text-image-loading="node.attrs.src && !previewUrl && !previewFailed ? '' : undefined"
   >
     <!-- 图片框使用 inline-block，避免 Chrome 在行末 inline-flex 后首次拼音组词时提前提交。 -->
     <span
