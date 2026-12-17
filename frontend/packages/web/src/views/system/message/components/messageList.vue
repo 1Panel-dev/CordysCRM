@@ -1640,6 +1640,7 @@
     propsRes: tableProps,
     propsEvent,
     loadList,
+    setPagination,
     setLoadListParams,
     resetSortAndFilter,
   } = useTable<SceneRow>(fetchMessageTasks, {
@@ -1944,9 +1945,13 @@
 
   async function refreshAfterMutation() {
     await refreshCategoryCounts();
-    if (!categoryList.value.some((item) => item.key === activeCategory.value)) {
-      activeCategory.value = categoryList.value[0]?.key ?? '';
+    if (categoryList.value.some((item) => item.key === activeCategory.value)) {
+      selectedIds.value = [];
+      setPagination(1);
+      await loadList();
+      return;
     }
+    activeCategory.value = categoryList.value[0]?.key ?? '';
     await loadTasksForCategory();
   }
 
