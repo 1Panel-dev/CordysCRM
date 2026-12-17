@@ -26,6 +26,7 @@ export const CustomFormUserViewUrl = '/custom-form/view';
 // 表单数据
 export const AddCustomFormDataUrl = '/custom-form/data/add'; // 添加自定义表单数据
 export const GetCustomFormDataPageUrl = '/custom-form/data/page'; // 自定义表单数据列表
+export const GetCustomFormDataStatisticUrl = '/custom-form/data/statistic';
 export const BatchUpdateCustomFormDataUrl = '/custom-form/data/batch/update'; // 批量更新自定义表单数据
 export const BatchDeleteCustomFormDataUrl = '/custom-form/data/batch/delete'; // 批量删除自定义表单数据
 export const UpdateCustomFormDataUrl = '/custom-form/data/update'; // 更新自定义表单数据

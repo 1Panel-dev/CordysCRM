@@ -6,6 +6,7 @@ import cn.cordys.common.dto.ExportDTO;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsPermission;
+import cn.cordys.common.statistic.ListStatisticResponse;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.form.domain.CustomFormData;
@@ -13,6 +14,7 @@ import cn.cordys.crm.form.dto.request.CustomFormDataAddRequest;
 import cn.cordys.crm.form.dto.request.CustomFormDataBatchUpdateRequest;
 import cn.cordys.crm.form.dto.request.CustomFormDataExportRequest;
 import cn.cordys.crm.form.dto.request.CustomFormDataPageRequest;
+import cn.cordys.crm.form.dto.request.CustomFormDataStatisticRequest;
 import cn.cordys.crm.form.dto.request.CustomFormDataUpdateRequest;
 import cn.cordys.crm.form.dto.request.CustomFormExportSelectRequest;
 import cn.cordys.crm.form.dto.request.CustomerFormImportRequest;
@@ -63,6 +65,17 @@ public class CustomFormDataController {
         ConditionFilterUtils.parseCondition(request, request.getCustomFormId());
         return customFormDataService.page(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId(),
                 false);
+    }
+
+    @PostMapping("/statistic")
+    @Operation(summary = "表单数据列表统计")
+    @CsPermission(PermissionConstants.CUSTOM_FORM_READ)
+    public ListStatisticResponse searchStatistic(@Validated @RequestBody CustomFormDataStatisticRequest request) {
+        String userId = SessionUtils.getUserId();
+        String orgId = OrganizationContext.getOrganizationId();
+        customFormDataService.checkViewResource(request.getViewId(), request.getCustomFormId(), userId, orgId);
+        ConditionFilterUtils.parseCondition(request, request.getCustomFormId());
+        return customFormDataService.searchStatistic(request, userId, orgId);
     }
 
     @GetMapping("/get/{id}")

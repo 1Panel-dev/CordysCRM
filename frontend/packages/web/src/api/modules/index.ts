@@ -80,6 +80,7 @@ export const {
   getCustomFormList,
   getCustomFormDataDetail,
   getCustomFormDataPage,
+  getCustomFormDataStatistic,
   getCustomFormViewList,
   getCustomFormViewDetail,
   addCustomFormView,

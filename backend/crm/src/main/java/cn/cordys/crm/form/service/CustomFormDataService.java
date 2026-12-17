@@ -29,6 +29,8 @@ import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseResourceFieldService;
 import cn.cordys.common.service.BaseService;
+import cn.cordys.common.statistic.ListStatisticResponse;
+import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.uid.utils.EnumUtils;
 import cn.cordys.common.util.BeanUtils;
@@ -57,6 +59,7 @@ import cn.cordys.crm.form.domain.CustomFormRoleUser;
 import cn.cordys.crm.form.dto.request.CustomFormDataAddRequest;
 import cn.cordys.crm.form.dto.request.CustomFormDataBatchUpdateRequest;
 import cn.cordys.crm.form.dto.request.CustomFormDataPageRequest;
+import cn.cordys.crm.form.dto.request.CustomFormDataStatisticRequest;
 import cn.cordys.crm.form.dto.request.CustomFormDataUpdateRequest;
 import cn.cordys.crm.form.dto.request.CustomerFormImportRequest;
 import cn.cordys.crm.form.dto.response.CustomFormDataGetResponse;
@@ -133,6 +136,8 @@ public class CustomFormDataService implements ApprovalResourceHandler {
     private BaseMapper<CustomFormData> customFormDataMapper;
     @Resource
     private ExtCustomFormDataMapper extCustomFormDataMapper;
+    @Resource
+    private ListStatisticService listStatisticService;
     @Resource
     private BaseMapper<CustomFormRole> customFormRoleMapper;
     @Resource
@@ -287,6 +292,23 @@ public class CustomFormDataService implements ApprovalResourceHandler {
         } finally {
             CustomFormDataFieldService.clearFormKey();
         }
+    }
+
+    /**
+     * 视图校验和筛选解析完成后，只按表单角色和主列表视图汇总，不使用关联详情的读取权限。
+     */
+    public ListStatisticResponse searchStatistic(CustomFormDataStatisticRequest request, String userId, String orgId) {
+        String formId = request.getCustomFormId();
+        CustomFormRoleKey dataScope = getDataScope(formId, userId, orgId);
+        CustomFormViewScope scope = resolveViewScope(request.getViewId(), dataScope, userId, orgId);
+        var response = new ListStatisticResponse();
+        if (CollectionUtils.isNotEmpty(request.getAggregateFields())) {
+            var result = listStatisticService.query(formId, request, orgId, columns ->
+                    extCustomFormDataMapper.aggregateList(request, orgId, userId, scope.ownerOnly(),
+                            scope.departmentIds(), columns));
+            response.setAggregateValues(result.aggregateValues());
+        }
+        return response;
     }
 
     private CustomFormRoleKey getPageManageDataScope(String formId, String userId, String orgId, boolean relatedOwner) {
