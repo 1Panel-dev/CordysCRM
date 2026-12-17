@@ -32,12 +32,8 @@
   <CrmModal v-model:show="customVisible" :width="600" :positive-text="t('common.save')" @confirm="handleSave">
     <template #title>
       <div class="flex gap-[4px] overflow-hidden">
-        <div class="text-[var(--text-n1)]">{{ t('common.custom') }}</div>
-        <div class="flex text-[var(--text-n4)]">
-          (
-          <div>{{ t('workbench.quickAccess.customRules') }}</div>
-          )
-        </div>
+        <div class="shrink-0 whitespace-nowrap text-[var(--text-n1)]">{{ t('common.custom') }}</div>
+        <div class="min-w-0 text-[var(--text-n4)]">({{ t('workbench.quickAccess.customRules') }})</div>
       </div>
     </template>
 
