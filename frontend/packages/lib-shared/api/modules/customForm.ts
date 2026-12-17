@@ -1,38 +1,39 @@
 import type { CordysAxios } from '@lib/shared/api/http/Axios';
 import {
+  AddCustomFormDataUrl,
   AddCustomFormUrl,
+  BatchDeleteCustomFormDataUrl,
+  BatchUpdateCustomFormDataUrl,
+  CustomFormExportAllUrl,
+  CustomFormExportSelectedUrl,
+  CustomFormUserViewUrl,
+  DeleteCustomFormDataUrl,
+  DeleteCustomFormUrl,
+  DisableCustomFormUrl,
+  DownloadCustomFormTemplateUrl,
+  EnableCustomFormUrl,
   GetCustomFormAdminUrl,
+  GetCustomFormAllOptionsUrl,
+  GetCustomFormCreatePermissionUrl,
+  GetCustomFormDataDetailUrl,
+  GetCustomFormDataPageUrl,
+  GetCustomFormDataStatisticUrl,
+  GetCustomFormDataTabUrl,
+  GetCustomFormListUrl,
+  GetCustomFormOptionsUrl,
+  GetCustomFormRoleListUrl,
   GetCustomFormRoleUserDeptTreeUrl,
   GetCustomFormRoleUserRoleTreeUrl,
-  GetCustomFormRoleListUrl,
   GetCustomFormRoleUsersUrl,
   GetCustomFormUrl,
+  ImportCustomFormUrl,
+  PreCheckCustomFormImportUrl,
+  RefreshStatisticUrl,
   RelateCustomFormMemberUrl,
   RemoveCustomFormMemberUrl,
   SaveCustomFormAdminUrl,
-  UpdateCustomFormUrl,
-  GetCustomFormDataDetailUrl,
-  GetCustomFormDataPageUrl,
-  AddCustomFormDataUrl,
   UpdateCustomFormDataUrl,
-  DeleteCustomFormDataUrl,
-  BatchDeleteCustomFormDataUrl,
-  BatchUpdateCustomFormDataUrl,
-  GetCustomFormListUrl,
-  GetCustomFormOptionsUrl,
-  GetCustomFormAllOptionsUrl,
-  DeleteCustomFormUrl,
-  EnableCustomFormUrl,
-  DisableCustomFormUrl,
-  PreCheckCustomFormImportUrl,
-  DownloadCustomFormTemplateUrl,
-  ImportCustomFormUrl,
-  CustomFormExportAllUrl,
-  CustomFormExportSelectedUrl,
-  GetCustomFormCreatePermissionUrl,
-  RefreshStatisticUrl,
-  CustomFormUserViewUrl,
-  GetCustomFormDataTabUrl,
+  UpdateCustomFormUrl,
 } from '@lib/shared/api/requrls/customForm';
 import type {
   CommonList,
@@ -40,8 +41,10 @@ import type {
   TableDraggedParams,
   TableExportParams,
   TableExportSelectedParams,
+  TableStatisticQuery,
+  TableStatisticResponse,
 } from '@lib/shared/models/common';
-import type { ViewParams } from '@lib/shared/models/view';
+import type { CustomerTabHidden } from '@lib/shared/models/customer';
 import type {
   AddCustomFormDataParams,
   BatchUpdateCustomFormDataParams,
@@ -50,9 +53,9 @@ import type {
   CustomFormDetail,
   CustomFormItem,
   CustomFormMemberItem,
+  CustomFormPageItem,
   CustomFormRoleItem,
   CustomFormRoleUserQueryParams,
-  CustomFormPageItem,
   CustomFormSaveRequest,
   CustomFormUserViewDetail,
   CustomFormUserViewItem,
@@ -61,9 +64,9 @@ import type {
   UpdateCustomFormDataParams,
 } from '@lib/shared/models/customForm';
 import type { SelectedUsersItem } from '@lib/shared/models/system/module';
-import type { DeptUserTreeNode } from '@lib/shared/models/system/role';
 import { ValidateInfo } from '@lib/shared/models/system/org';
-import type { CustomerTabHidden } from '@lib/shared/models/customer';
+import type { DeptUserTreeNode } from '@lib/shared/models/system/role';
+import type { ViewParams } from '@lib/shared/models/view';
 
 export default function useCustomFormApi(CDR: CordysAxios) {
   function addCustomForm(data: CustomFormSaveRequest) {
@@ -136,6 +139,10 @@ export default function useCustomFormApi(CDR: CordysAxios) {
 
   function getCustomFormDataPage(data: GetCustomFormDataPageParams) {
     return CDR.post<CommonList<CustomFormPageItem>>({ url: GetCustomFormDataPageUrl, data });
+  }
+
+  function getCustomFormDataStatistic(data: TableStatisticQuery & { customFormId: string }) {
+    return CDR.post<TableStatisticResponse>({ url: GetCustomFormDataStatisticUrl, data }, { ignoreCancelToken: true });
   }
 
   function getCustomFormViewList(customFormId: string) {
@@ -252,6 +259,7 @@ export default function useCustomFormApi(CDR: CordysAxios) {
     getCustomFormList,
     getCustomFormDataDetail,
     getCustomFormDataPage,
+    getCustomFormDataStatistic,
     getCustomFormViewList,
     getCustomFormViewDetail,
     addCustomFormView,

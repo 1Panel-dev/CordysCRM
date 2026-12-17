@@ -5,6 +5,24 @@
     <select id="list" resultType="cn.cordys.crm.form.dto.response.CustomFormDataListResponse">
         select d.id, d.custom_form_id as customFormId, d.name, d.owner, d.create_user as createUser, d.update_user as updateUser,
                d.create_time as createTime, d.update_time as updateTime, d.approval_status as approvalStatus, d.approved
+        <include refid="listScope">
+            <property name="list" value="true"/>
+        </include>
+        <include refid="sort">
+            <property name="sort" value="request.sort"/>
+        </include>
+    </select>
+
+    <select id="aggregateList" resultType="map">
+        <include refid="cn.cordys.common.mapper.CommonMapper.listAggregateFields">
+            <property name="mainTableAlias" value="d"/>
+            <property name="amountColumn" value=""/>
+            <property name="hasSubTable" value="true"/>
+            <property name="valueFieldTable" value="custom_form_data_field"/>
+        </include>
+    </select>
+
+    <sql id="listScope">
         from custom_form_data d
 
         <if test="departmentIds != null and departmentIds.size() > 0">
@@ -24,9 +42,11 @@
             <property name="conditions" value="request.viewCombineSearch.conditions"/>
             <property name="tablePrefix" value="viewCombine"/>
         </include>
-        <include refid="fieldSortJoin">
-            <property name="sort" value="request.sort"/>
-        </include>
+        <if test="${list}">
+            <include refid="fieldSortJoin">
+                <property name="sort" value="request.sort"/>
+            </include>
+        </if>
 
         where d.custom_form_id = #{request.customFormId}
 
@@ -61,11 +81,7 @@
         <include refid="viewCombine">
             <property name="combineSearch" value="request.viewCombineSearch"/>
         </include>
-
-        <include refid="sort">
-            <property name="sort" value="request.sort"/>
-        </include>
-    </select>
+    </sql>
 
     <select id="listForExport" resultType="cn.cordys.crm.form.dto.response.CustomFormDataListResponse">
         select d.id, d.custom_form_id as customFormId, d.name, d.owner, d.create_user as createUser, d.update_user as updateUser,

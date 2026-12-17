@@ -22,6 +22,7 @@ import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * 只允许汇总当前组织、当前表单的可读数值字段。
@@ -49,12 +50,21 @@ public class ListStatisticService {
      */
     public Result query(FormKey form, ListStatisticRequest request, String userId, String orgId,
             DeptDataPermissionDTO permission, ListStatisticMapper mapper) {
+        return query(form.getKey(), request, orgId,
+                columns -> mapper.aggregateList(request, orgId, userId, permission, columns));
+    }
+
+    /**
+     * 按实际表单键校验字段，由调用方按主列表的权限范围执行聚合。
+     */
+    public Result query(String formKey, ListStatisticRequest request, String orgId,
+            Function<List<Column>, Map<String, BigDecimal>> loadRow) {
         List<Column> columns = List.of();
         if (CollectionUtils.isNotEmpty(request.getAggregateFields())) {
-            List<BaseField> fields = moduleFormCacheService.getConfig(form.getKey(), orgId).getFields();
-            columns = request.getAggregateFields().stream().map(field -> resolve(form, fields, field)).toList();
+            List<BaseField> fields = moduleFormCacheService.getConfig(formKey, orgId).getFields();
+            columns = request.getAggregateFields().stream().map(field -> resolve(formKey, fields, field)).toList();
         }
-        Map<String, BigDecimal> row = mapper.aggregateList(request, orgId, userId, permission, columns);
+        Map<String, BigDecimal> row = loadRow.apply(columns);
         // MyBatis 对所有列均为 NULL 的聚合行可能返回 null。
         if (row == null) {
             row = Map.of();
@@ -75,7 +85,7 @@ public class ListStatisticService {
             Map<String, Map<String, BigDecimal>> aggregateValues) {
     }
 
-    private Column resolve(FormKey form, List<BaseField> fields, AggregateField requested) {
+    private Column resolve(String formKey, List<BaseField> fields, AggregateField requested) {
         String id = requested.fieldId();
         for (BaseField field : fields) {
             if (!Boolean.TRUE.equals(field.getReadable()) || StringUtils.isNotBlank(field.getResourceFieldId())
@@ -84,7 +94,7 @@ public class ListStatisticService {
             }
             BusinessModuleField business = BusinessModuleField.ofKey(field.getInternalKey());
             if (business != null) {
-                if (!form.getKey().equals(business.getFormKey())
+                if (!formKey.equals(business.getFormKey())
                         || !(id.equals(field.getId()) || id.equals(business.getBusinessKey()))) {
                     continue;
                 }

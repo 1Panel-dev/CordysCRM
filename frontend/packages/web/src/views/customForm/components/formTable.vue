@@ -3,6 +3,7 @@
     ref="crmTableRef"
     v-model:checked-row-keys="checkedRowKeys"
     v-bind="propsRes"
+    :aggregate-values="aggregateValues"
     class="crm-customForm-table"
     :not-show-table-filter="isAdvancedSearchMode"
     :action-config="props.readonly ? undefined : actionConfig"
@@ -15,6 +16,7 @@
     @filter-change="propsEvent.filterChange"
     @batch-action="handleBatchAction"
     @refresh="searchData"
+    @aggregate-fields-change="setAggregateFields"
   >
     <template #actionLeft>
       <div class="flex items-center gap-[12px]">
@@ -138,7 +140,7 @@
   import CrmViewSelect from '@/components/business/crm-view-select/index.vue';
   import detail from './detail.vue';
 
-  import { batchDeleteCustomFormData, deleteCustomFormData } from '@/api/modules';
+  import { batchDeleteCustomFormData, deleteCustomFormData, getCustomFormDataStatistic } from '@/api/modules';
   import { baseFilterConfigList } from '@/config/clue';
   import { processStatusOptions } from '@/config/process';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
@@ -146,6 +148,7 @@
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
+  import useTableAggregate from '@/hooks/useTableAggregate';
   import { getExportColumns } from '@/utils/export';
 
   import type { InternalRowData } from 'naive-ui/es/data-table/src/interface';
@@ -398,7 +401,15 @@
     showApprovalStatus,
   });
 
-  const { propsRes, propsEvent, loadList, setLoadListParams, tableQueryParams, setAdvanceFilter } = useTableRes;
+  const { propsRes, propsEvent, loadList, setLoadListParams, tableQueryParams, setAdvanceFilter, listConditions } =
+    useTableRes;
+  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
+    if (props.detailTabResourceId || !tableQueryParams.value.current) return undefined;
+    return getCustomFormDataStatistic({ ...listConditions.value, customFormId: customFormId.value, aggregateFields });
+  });
+  watch(tableQueryParams, ({ current }) => {
+    if (current === 1) getStatistic();
+  });
   const formColumns = computed(() => columns.value);
   const customFormFilterConfigList = computed<FilterFormItem[]>(() => [
     ...(showApprovalStatus.value
@@ -628,6 +639,7 @@
       ...propsRes.value.crmPagination,
       itemCount: (propsRes.value.crmPagination?.itemCount ?? 1) - 1,
     };
+    getStatistic();
   }
 
   function handleDataChanged() {
