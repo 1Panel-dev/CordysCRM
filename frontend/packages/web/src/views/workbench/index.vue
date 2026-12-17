@@ -42,7 +42,9 @@
                     </div>
                     <div class="flex flex-1 items-center justify-between">
                       {{ t('workbench.dataOverview.pendingApproval') }}
-                      <div class="font-semibold text-[var(--primary-8)]">{{ pendingApprovalCount }}</div>
+                      <div class="shrink-0 whitespace-nowrap font-semibold text-[var(--primary-8)]">
+                        {{ pendingApprovalCount }}
+                      </div>
                     </div>
                   </div>
                   <div class="task-item" @click="openTaskDrawer(ApprovalListTypeEnum.MENTIONED)">
