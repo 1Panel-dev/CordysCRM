@@ -154,12 +154,19 @@ public class WeComNoticeSender extends AbstractNoticeSender {
             Object resourceTypeObj = paramMap.get("resourceType");
             formType = resourceTypeObj == null ? null : resourceTypeObj.toString();
         }
-        DetailRoute route = StringUtils.isBlank(formType) ? null : DETAIL_ROUTES.get(formType.toUpperCase());
-        if (route == null) {
+        String baseUrl = appendServerPortIfMissing(Strings.CS.removeEnd(baseUrlObj.toString().trim(), "/"));
+        if (StringUtils.isBlank(formType)) {
             return null;
         }
-        String baseUrl = appendServerPortIfMissing(Strings.CS.removeEnd(baseUrlObj.toString().trim(), "/"));
-        return baseUrl + "/#/" + route.path() + "?" + route.idParam() + "=" + resourceIdObj;
+        String type = formType.toUpperCase();
+        DetailRoute route = DETAIL_ROUTES.get(type);
+        if (route != null) {
+            return baseUrl + "/#/" + route.path() + "?" + route.idParam() + "=" + resourceIdObj;
+        }
+        if (Strings.CS.equals(type, "APPROVAL")) {
+            return null;
+        }
+        return baseUrl + "/#/customForm/index?customFormId=" + formType + "&id=" + resourceIdObj;
     }
 
 
