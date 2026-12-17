@@ -3,6 +3,7 @@
     ref="crmTableRef"
     v-model:checked-row-keys="checkedRowKeys"
     v-bind="propsRes"
+    :aggregate-values="aggregateValues"
     :class="`crm-quotation-table-${props.formKey}`"
     :action-config="props.readonly ? undefined : actionConfig"
     :not-show-table-filter="isAdvancedSearchMode"
@@ -12,6 +13,7 @@
     @filter-change="propsEvent.filterChange"
     @batch-action="handleBatchAction"
     @refresh="searchData"
+    @aggregate-fields-change="setAggregateFields"
   >
     <template #actionLeft>
       <div class="flex items-center gap-[12px]">
@@ -130,7 +132,7 @@
   import customerOverviewDrawer from '@/views/customer/components/customerOverviewDrawer.vue';
   import openSeaOverviewDrawer from '@/views/customer/components/openSeaOverviewDrawer.vue';
 
-  import { batchVoided, deleteQuotation, getOpenSeaOptions, voidQuotation } from '@/api/modules';
+  import { batchVoided, deleteQuotation, getOpenSeaOptions, getQuotationStatistic, voidQuotation } from '@/api/modules';
   import { getModuleFilterConfigList } from '@/config/messageFilterConfig';
   import { quotationDataActionMap } from '@/config/opportunity';
   import { processStatusOptions } from '@/config/process';
@@ -141,6 +143,7 @@
   import useModal from '@/hooks/useModal';
   import useOpenNewPage from '@/hooks/useOpenNewPage';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
+  import useTableAggregate from '@/hooks/useTableAggregate';
   import { hasAnyPermission } from '@/utils/permission';
 
   import { FullPageEnum } from '@/enums/routeEnum';
@@ -599,7 +602,15 @@
       ],
     };
   });
-  const { propsRes, propsEvent, loadList, setLoadListParams, setAdvanceFilter } = useTableRes;
+  const { propsRes, propsEvent, loadList, setLoadListParams, setAdvanceFilter, listConditions, tableQueryParams } =
+    useTableRes;
+  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('amount', async (aggregateFields) => {
+    if (props.sourceId || props.detailTabResourceId || !tableQueryParams.value.current) return undefined;
+    return getQuotationStatistic({ ...listConditions.value, aggregateFields });
+  });
+  watch(tableQueryParams, ({ current }) => {
+    if (current === 1) getStatistic();
+  });
   const isAdvancedSearchMode = ref(false);
   const crmTableRef = ref<InstanceType<typeof CrmTable>>();
 
@@ -669,6 +680,7 @@
       ...propsRes.value.crmPagination,
       itemCount: (propsRes.value.crmPagination?.itemCount ?? 1) - 1,
     };
+    getStatistic();
   }
 
   watch(

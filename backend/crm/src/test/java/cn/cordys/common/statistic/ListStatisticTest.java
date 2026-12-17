@@ -58,6 +58,20 @@ class ListStatisticTest {
     }
 
     @Test
+    void aggregatesQuotationAmountByBusinessKey() {
+        var amount = readable(new FormulaField(), "quotation-amount-id");
+        amount.setInternalKey("quotationTotalAmount");
+        var request = new ListStatisticRequest();
+        request.setAggregateFields(List.of(new AggregateField("amount", Set.of(Method.SUM))));
+        var result = service(amount).query(FormKey.QUOTATION, request, "user", "org",
+                new DeptDataPermissionDTO(), (query, org, user, permission, columns) -> {
+                    assertEquals("amount", columns.getFirst().column());
+                    return Map.of("v0_SUM", BigDecimal.TEN);
+                });
+        assertEquals(BigDecimal.TEN, result.aggregateValues().get("amount").get("SUM"));
+    }
+
+    @Test
     void emptyResultRetainsActualFormIdAndOldDefaults() {
         var amount = readable(new FormulaField(), "actual-id");
         amount.setInternalKey("contractTotalAmount");
@@ -119,6 +133,7 @@ class ListStatisticTest {
         config.setFields(List.of(fields));
         var cache = mock(ModuleFormCacheService.class);
         when(cache.getConfig("contract", "org")).thenReturn(config);
+        when(cache.getConfig(FormKey.QUOTATION.getKey(), "org")).thenReturn(config);
         return new ListStatisticService(cache);
     }
 

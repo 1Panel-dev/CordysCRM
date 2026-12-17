@@ -52,6 +52,7 @@ export const DragQuotationViewUrl = '/opportunity/quotation/view/edit/pos';
 
 // 报价单
 export const QuotationPageUrl = '/opportunity/quotation/page';
+export const QuotationStatisticUrl = '/opportunity/quotation/statistic';
 export const AddQuotationUrl = '/opportunity/quotation/add';
 export const UpdateQuotationUrl = '/opportunity/quotation/update';
 export const GetQuotationFormConfigUrl = '/opportunity/quotation/module/form';
