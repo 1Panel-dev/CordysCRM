@@ -322,6 +322,23 @@
       TaskList,
       TaskItem.configure({ nested: true }),
       Extension.create({
+        name: 'preserveTypingMarks',
+        dispatchTransaction({ transaction, next }) {
+          const { selection, storedMarks } = this.editor.state;
+          // 点击原光标位置也会重设选区，保留尚未输入的字体等格式。
+          if (
+            storedMarks &&
+            transaction.getMeta('pointer') &&
+            !transaction.docChanged &&
+            !transaction.storedMarksSet &&
+            transaction.selection.eq(selection)
+          ) {
+            transaction.setStoredMarks(storedMarks);
+          }
+          next(transaction);
+        },
+      }),
+      Extension.create({
         name: 'paragraphLayout',
         addGlobalAttributes() {
           return [
