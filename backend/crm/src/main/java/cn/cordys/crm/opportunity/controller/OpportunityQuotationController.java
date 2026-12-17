@@ -13,6 +13,8 @@ import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticResponse;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.opportunity.domain.OpportunityQuotation;
@@ -84,6 +86,18 @@ public class OpportunityQuotationController {
         }
         return opportunityQuotationService.list(request, OrganizationContext.getOrganizationId(),
                 SessionUtils.getUserId(), deptDataPermission, false);
+    }
+
+    @PostMapping("/statistic")
+    @CsPermission(PermissionConstants.OPPORTUNITY_QUOTATION_READ)
+    @Operation(summary = "报价单列表汇总")
+    public ListStatisticResponse statistic(@Validated @RequestBody ListStatisticRequest request) {
+        ConditionFilterUtils.parseCondition(request, FormKey.QUOTATION.getKey());
+        String userId = SessionUtils.getUserId();
+        String orgId = OrganizationContext.getOrganizationId();
+        DeptDataPermissionDTO permission = dataScopeService.getDeptDataPermission(userId, orgId, request.getViewId(),
+                PermissionConstants.OPPORTUNITY_QUOTATION_READ);
+        return opportunityQuotationService.statistic(request, userId, orgId, permission);
     }
 
     //新增

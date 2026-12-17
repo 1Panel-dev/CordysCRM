@@ -90,7 +90,7 @@ public class ListStatisticService {
                 }
                 // 合同、订单的内置金额是没有公式结果格式的数值列。
                 String column = switch (business) {
-                    case OPPORTUNITY_AMOUNT, CONTRACT_TOTAL_AMOUNT, ORDER_TOTAL_AMOUNT -> "amount";
+                    case OPPORTUNITY_AMOUNT, QUOTATION_TOTAL_AMOUNT, CONTRACT_TOTAL_AMOUNT, ORDER_TOTAL_AMOUNT -> "amount";
                     case OPPORTUNITY_POSSIBLE -> "possible";
                     case CONTRACT_PAYMENT_RECORD_AMOUNT -> "record_amount";
                     default -> throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED);

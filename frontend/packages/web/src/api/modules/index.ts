@@ -290,6 +290,7 @@ export const {
   enableQuotationView,
   dragQuotationView,
   getQuotationList,
+  getQuotationStatistic,
   addQuotation,
   updateQuotation,
   getQuotationDetail,

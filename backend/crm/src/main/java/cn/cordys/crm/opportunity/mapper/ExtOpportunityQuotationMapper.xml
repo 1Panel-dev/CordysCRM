@@ -49,6 +49,23 @@
         select oq.id, oq.name, oq.opportunity_id, o.name as opportunityName, oq.approval_status, oq.approved, oq.invalid, oq.amount,
         oq.until_time, oq.organization_id, oq.create_time,
         oq.update_time, oq.create_user, oq.update_user
+        <include refid="listScope">
+            <property name="list" value="true"/>
+        </include>
+        <include refid="sort">
+            <property name="sort" value="request.sort"/>
+        </include>
+    </select>
+
+    <select id="aggregateList" resultType="map">
+        <include refid="cn.cordys.common.mapper.CommonMapper.listAggregate">
+            <property name="mainTableAlias" value="oq"/>
+            <property name="amountColumn" value="amount"/>
+            <property name="valueFieldTable" value="opportunity_quotation_field"/>
+        </include>
+    </select>
+
+    <sql id="listScope">
         from opportunity_quotation oq
         left join opportunity o on oq.opportunity_id = o.id
 
@@ -64,9 +81,11 @@
             <property name="conditions" value="request.viewCombineSearch.conditions"/>
             <property name="tablePrefix" value="viewCombine"/>
         </include>
-        <include refid="fieldSortJoin">
-            <property name="sort" value="request.sort"/>
-        </include>
+        <if test="${list}">
+            <include refid="fieldSortJoin">
+                <property name="sort" value="request.sort"/>
+            </include>
+        </if>
         <if test="dataPermission != null and dataPermission.deptIds.size() > 0">
             join sys_organization_user on oq.create_user = sys_organization_user.user_id
             and (
@@ -95,7 +114,7 @@
             AND 0
         </if>
 
-        <if test="request.opportunityId != null and request.opportunityId != ''">
+        <if test="${list} and request.opportunityId != null and request.opportunityId != ''">
             and o.id = #{request.opportunityId}
         </if>
         <if test="!source and request.keyword != null and request.keyword != ''">
@@ -114,10 +133,7 @@
         <include refid="viewCombine">
             <property name="combineSearch" value="request.viewCombineSearch"/>
         </include>
-        <include refid="sort">
-            <property name="sort" value="request.sort"/>
-        </include>
-    </select>
+    </sql>
 
     <select id="getQuotationByTimestamp"
             resultType="cn.cordys.crm.opportunity.domain.OpportunityQuotation">

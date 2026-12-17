@@ -23,6 +23,9 @@ import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.service.BaseService;
+import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticResponse;
+import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.CommonBeanFactory;
@@ -130,6 +133,8 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
     private PermissionCache permissionCache;
     @Resource
     private ExtOpportunityQuotationMapper extOpportunityQuotationMapper;
+    @Resource
+    private ListStatisticService listStatisticService;
     @Resource
     private SqlSessionFactory sqlSessionFactory;
     @Resource
@@ -826,6 +831,12 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
     @Override
     public FormKey getFormKey() {
         return FormKey.QUOTATION;
+    }
+
+    public ListStatisticResponse statistic(ListStatisticRequest request, String userId, String orgId,
+            DeptDataPermissionDTO permission) {
+        return listStatisticService.aggregate(FormKey.QUOTATION, request, userId, orgId, permission,
+                extOpportunityQuotationMapper, new ListStatisticResponse());
     }
 
     /**

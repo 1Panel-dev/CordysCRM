@@ -60,6 +60,7 @@ import {
   OptUpdateUrl,
   PreCheckOptImportUrl,
   QuotationPageUrl,
+  QuotationStatisticUrl,
   RevokeQuotationUrl,
   SaveOpportunityStageAdvancedConfigUrl,
   SortOpportunityStageUrl,
@@ -417,6 +418,10 @@ export default function useProductApi(CDR: CordysAxios) {
     return CDR.post<CommonList<QuotationItem>>({ url: QuotationPageUrl, data });
   }
 
+  function getQuotationStatistic(data: TableStatisticQuery) {
+    return CDR.post<TableStatisticResponse>({ url: QuotationStatisticUrl, data }, { ignoreCancelToken: true });
+  }
+
   // 添加报价
   function addQuotation(data: SaveQuotationParams) {
     return CDR.post({ url: AddQuotationUrl, data });
@@ -565,6 +570,7 @@ export default function useProductApi(CDR: CordysAxios) {
     enableQuotationView,
     dragQuotationView,
     getQuotationList,
+    getQuotationStatistic,
     addQuotation,
     updateQuotation,
     getQuotationDetail,

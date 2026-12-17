@@ -12,6 +12,7 @@ import cn.cordys.crm.contract.mapper.ExtContractPaymentRecordMapper;
 import cn.cordys.crm.customer.mapper.ExtCustomerMapper;
 import cn.cordys.crm.opportunity.dto.request.OpportunitySearchStatisticRequest;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityMapper;
+import cn.cordys.crm.opportunity.mapper.ExtOpportunityQuotationMapper;
 import cn.cordys.crm.order.mapper.ExtOrderMapper;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
@@ -36,7 +37,8 @@ class ListStatisticSqlTest {
     @BeforeAll
     static void loadMappers() throws Exception {
         for (var mapper : List.of(CommonMapper.class, ExtCustomerMapper.class, ExtOpportunityMapper.class,
-                ExtContractMapper.class, ExtContractPaymentRecordMapper.class, ExtOrderMapper.class)) {
+                ExtContractMapper.class, ExtContractPaymentRecordMapper.class, ExtOrderMapper.class,
+                ExtOpportunityQuotationMapper.class)) {
             String path = mapper.getName().replace('.', '/') + ".xml";
             try (var xml = mapper.getClassLoader().getResourceAsStream(path)) {
                 new XMLMapperBuilder(xml, CONFIG, path, CONFIG.getSqlFragments()).parse();
@@ -52,6 +54,8 @@ class ListStatisticSqlTest {
         payment.setCustomerId("customer-id");
         return Stream.of(
                 Arguments.of(ExtOpportunityMapper.class, opportunity, "opportunity_field", "o.stage = 'SUCCESS'"),
+                Arguments.of(ExtOpportunityQuotationMapper.class, new ListStatisticRequest(),
+                        "opportunity_quotation_field", "o.name like"),
                 Arguments.of(ExtContractMapper.class, new ListStatisticRequest(), "contract_field", "c.name like"),
                 Arguments.of(ExtContractPaymentRecordMapper.class, payment, "contract_payment_record_field",
                         "cpr.contract_id = ?"),
@@ -86,7 +90,8 @@ class ListStatisticSqlTest {
         var bound = statement.getBoundSql(params);
         CCJSqlParserUtil.parse(bound.getSql());
         String sql = bound.getSql().replaceAll("\\s+", " ");
-        assertTrue(sql.contains("SELECT DISTINCT") && sql.contains(".owner = ?"));
+        String owner = mapper == ExtOpportunityQuotationMapper.class ? "oq.create_user" : ".owner";
+        assertTrue(sql.contains("SELECT DISTINCT") && sql.contains(owner + " = ?"));
         assertTrue(sql.contains(condition) && sql.contains("FROM " + table + " f"));
         assertTrue(sql.contains("filter_0") && sql.contains("combine_0") && sql.contains("viewCombine_0"));
         assertTrue(sql.contains("SUM(v0) AS v0_SUM") && sql.contains("AVG(v0) AS v0_AVG"));
