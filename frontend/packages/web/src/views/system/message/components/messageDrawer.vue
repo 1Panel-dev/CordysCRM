@@ -28,6 +28,7 @@
               type="segment"
               no-content
               :tab-list="tabList"
+              :tab-style="{ paddingInline: '2px' }"
               @change="handleChangeType"
             />
           </div>
