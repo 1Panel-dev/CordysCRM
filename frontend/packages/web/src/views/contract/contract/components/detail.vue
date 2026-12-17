@@ -99,6 +99,7 @@
         <div v-if="activeTab === 'payment'" class="h-full px-[24px] pt-[24px]">
           <Suspense>
             <PaymentTable
+              :table-key="TableKeyEnum.CONTRACT_DETAIL_PAYMENT_PLAN"
               :form-key="FormDesignKeyEnum.CONTRACT_CONTRACT_PAYMENT"
               :sourceId="props.sourceId"
               :sourceName="title"
@@ -112,6 +113,7 @@
         <div v-if="activeTab === 'paymentRecord'" class="h-full px-[24px] pt-[24px]">
           <Suspense>
             <PaymentRecordTable
+              :table-key="TableKeyEnum.CONTRACT_DETAIL_PAYMENT_RECORD"
               :form-key="FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD"
               :sourceId="props.sourceId"
               :sourceName="title"
@@ -203,6 +205,7 @@
   import { ContractStatusEnum } from '@lib/shared/enums/contractEnum';
   import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { ProcessStatusEnum } from '@lib/shared/enums/process';
+  import { TableKeyEnum } from '@lib/shared/enums/tableEnum';
   import { useChangeRecordFilters } from '@lib/shared/hooks/useChangeRecords';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { characterLimit } from '@lib/shared/method';

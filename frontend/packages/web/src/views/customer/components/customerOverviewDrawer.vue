@@ -160,6 +160,7 @@
           <Suspense>
             <ContactTable
               :key="String(detailReadonly)"
+              :table-key="TableKeyEnum.CUSTOMER_DETAIL_CONTACT"
               :refresh-key="refreshKey"
               :source-id="props.sourceId"
               :initial-source-name="sourceName"
@@ -209,6 +210,7 @@
           <Suspense>
             <opportunityTable
               :key="String(detailReadonly)"
+              :table-key="TableKeyEnum.CUSTOMER_DETAIL_OPPORTUNITY"
               :source-id="props.sourceId"
               :customer-name="sourceName"
               is-customer-tab
@@ -235,6 +237,7 @@
           <Suspense>
             <ContractTable
               :key="String(detailReadonly)"
+              :table-key="TableKeyEnum.CUSTOMER_DETAIL_CONTRACT"
               :customer-id="props.sourceId"
               :parent-resource-id="props.sourceId"
               :parent-form-id="FormDesignKeyEnum.CUSTOMER"
@@ -250,6 +253,7 @@
           <Suspense>
             <PaymentTable
               :key="String(detailReadonly)"
+              :table-key="TableKeyEnum.CUSTOMER_DETAIL_PAYMENT_PLAN"
               :form-key="FormDesignKeyEnum.CONTRACT_PAYMENT"
               :customer-id="props.sourceId"
               :readonly="detailReadonly"
@@ -265,6 +269,7 @@
           <Suspense>
             <PaymentRecordTable
               :key="String(detailReadonly)"
+              :table-key="TableKeyEnum.CUSTOMER_DETAIL_PAYMENT_RECORD"
               :form-key="FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD"
               :customer-id="props.sourceId"
               :readonly="detailReadonly"
@@ -280,6 +285,7 @@
           <Suspense>
             <InvoiceTable
               :key="String(detailReadonly)"
+              :table-key="TableKeyEnum.CUSTOMER_DETAIL_INVOICE"
               :customer-id="props.sourceId"
               :readonly="detailReadonly"
               :hide-create="collaborationReadonly"
@@ -296,6 +302,7 @@
           <Suspense>
             <OrderTable
               :key="String(detailReadonly)"
+              :table-key="TableKeyEnum.CUSTOMER_DETAIL_ORDER"
               :formKey="FormDesignKeyEnum.CUSTOMER_ORDER"
               :sourceId="props.sourceId"
               isCustomerTab
@@ -373,6 +380,7 @@
   import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { ModuleConfigEnum, ReasonTypeEnum } from '@lib/shared/enums/moduleEnum';
   import { ProcessStatusEnum } from '@lib/shared/enums/process';
+  import { TableKeyEnum } from '@lib/shared/enums/tableEnum';
   import { useChangeRecordFilters } from '@lib/shared/hooks/useChangeRecords';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import type { CollaborationItem, CollaborationType } from '@lib/shared/models/customer';

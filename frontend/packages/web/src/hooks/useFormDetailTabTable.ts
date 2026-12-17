@@ -116,8 +116,8 @@ export default function useFormDetailTabTable() {
         relatedFormId,
         relatedFieldId,
       },
-      // 关联表单与关联字段的组合在当前表单内唯一，用于隔离各关联列表的列配置缓存。
-      tableKey: `form-detail-tab:${relatedFormId}:${relatedFieldId}`,
+      // 按所属表单和关联关系隔离，切换同一表单的不同记录时保留设置。
+      tableKey: `form-detail-tab:${pageFormId}:${relatedFormId}:${relatedFieldId}`,
     };
 
     const config = systemDetailTabTableConfigMap[relatedFormId as FormDesignKeyEnum];
