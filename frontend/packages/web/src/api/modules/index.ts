@@ -321,6 +321,7 @@ export const {
   importLead,
   importPoolLead,
   getClueList,
+  getClueStatistic,
   getPoolClue,
   addClueView,
   dragClueView,

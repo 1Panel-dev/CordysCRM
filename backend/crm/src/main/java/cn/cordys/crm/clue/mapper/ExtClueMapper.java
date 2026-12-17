@@ -6,6 +6,7 @@ import cn.cordys.common.dto.BatchUpdateDbParam;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.chart.ChartResult;
+import cn.cordys.common.statistic.ListStatisticMapper;
 import cn.cordys.common.statistic.StatisticSqlMapper;
 import cn.cordys.crm.clue.domain.Clue;
 import cn.cordys.crm.clue.dto.request.ClueBatchTransferRequest;
@@ -24,7 +25,7 @@ import java.util.List;
 /**
  * @author jianxing
  */
-public interface ExtClueMapper extends StatisticSqlMapper {
+public interface ExtClueMapper extends StatisticSqlMapper, ListStatisticMapper {
 
     List<ClueListResponse> list(@Param("request") CluePageRequest request, @Param("orgId") String orgId,
             @Param("userId") String userId, @Param("dataPermission") DeptDataPermissionDTO deptDataPermission,

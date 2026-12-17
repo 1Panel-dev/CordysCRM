@@ -33,6 +33,9 @@ import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseChartService;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.common.statistic.ListStatisticRequest;
+import cn.cordys.common.statistic.ListStatisticResponse;
+import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.uid.utils.EnumUtils;
 import cn.cordys.common.util.BeanUtils;
@@ -187,6 +190,8 @@ public class ClueService implements ApprovalResourceHandler {
     @Resource
     private ExtClueMapper extClueMapper;
     @Resource
+    private ListStatisticService listStatisticService;
+    @Resource
     private BaseService baseService;
     @Resource
     private DictService dictService;
@@ -274,6 +279,12 @@ public class ClueService implements ApprovalResourceHandler {
         Map<String, List<OptionDTO>> optionMap = buildOptionMap(orgId, list, buildList);
 
         return PageUtils.setPageInfoWithOption(page, buildList, optionMap);
+    }
+
+    public ListStatisticResponse searchStatistic(ListStatisticRequest request, String userId, String orgId,
+            DeptDataPermissionDTO deptDataPermission) {
+        return listStatisticService.aggregate(FormKey.CLUE, request, userId, orgId, deptDataPermission,
+                extClueMapper, new ListStatisticResponse());
     }
 
     public Map<String, List<OptionDTO>> buildOptionMap(String orgId, List<ClueListResponse> list,

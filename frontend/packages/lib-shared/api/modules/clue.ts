@@ -48,6 +48,7 @@ import {
   GetClueListUrl,
   GetCluePoolFollowRecordListUrl,
   GetCluePoolListUrl,
+  GetClueStatisticUrl,
   GetClueTabUrl,
   GetClueTransitionCustomerListUrl,
   GetClueUrl,
@@ -55,6 +56,7 @@ import {
   GetClueViewListUrl,
   GetGlobalCluePoolListUrl,
   GetGlobalSearchClueListUrl,
+  GetLeadTransitionCustomerRecordListUrl,
   GetPoolClueUrl,
   GetPoolLeadViewDetailUrl,
   GetPoolLeadViewListUrl,
@@ -67,6 +69,7 @@ import {
   PreCheckPoolLeadImportUrl,
   ReTransitionCustomerUrl,
   TransformClueUrl,
+  UnfreezeClueUrl,
   UpdateClueFollowPlanStatusUrl,
   UpdateClueFollowPlanUrl,
   UpdateClueFollowRecordUrl,
@@ -74,8 +77,6 @@ import {
   UpdateClueUrl,
   UpdateClueViewUrl,
   UpdatePoolLeadViewUrl,
-  UnfreezeClueUrl,
-  GetLeadTransitionCustomerRecordListUrl,
 } from '@lib/shared/api/requrls/clue';
 import { CustomerFollowPlanStatusEnum } from '@lib/shared/enums/customerEnum';
 import type {
@@ -103,6 +104,8 @@ import type {
   TableDraggedParams,
   TableExportParams,
   TableExportSelectedParams,
+  TableStatisticQuery,
+  TableStatisticResponse,
 } from '@lib/shared/models/common';
 import type {
   BatchMoveToPublicPoolParams,
@@ -146,6 +149,10 @@ export default function useProductApi(CDR: CordysAxios) {
   // 获取线索列表
   function getClueList(data: CustomerTableParams) {
     return CDR.post<CommonList<ClueListItem>>({ url: GetClueListUrl, data });
+  }
+
+  function getClueStatistic(data: TableStatisticQuery) {
+    return CDR.post<TableStatisticResponse>({ url: GetClueStatisticUrl, data }, { ignoreCancelToken: true });
   }
 
   // 获取线索转为客户列表
@@ -261,6 +268,11 @@ export default function useProductApi(CDR: CordysAxios) {
     return CDR.get<FollowDetailItem>({ url: `${GetClueFollowPlanUrl}/${id}` });
   }
 
+  // 更新线索跟进计划状态
+  function updateClueFollowPlanStatus(data: UpdateFollowPlanStatusParams) {
+    return CDR.post({ url: UpdateClueFollowPlanStatusUrl, data });
+  }
+
   // 取消跟进计划
   function cancelClueFollowPlan(id: string) {
     return updateClueFollowPlanStatus({ id, status: CustomerFollowPlanStatusEnum.CANCELLED });
@@ -344,11 +356,6 @@ export default function useProductApi(CDR: CordysAxios) {
   // 获取线索tab显隐藏
   function getClueTab() {
     return CDR.get<CustomerTabHidden>({ url: GetClueTabUrl });
-  }
-
-  // 更新线索跟进计划状态
-  function updateClueFollowPlanStatus(data: UpdateFollowPlanStatusParams) {
-    return CDR.post({ url: UpdateClueFollowPlanStatusUrl, data });
   }
 
   // 导出全量线索列表
@@ -511,6 +518,7 @@ export default function useProductApi(CDR: CordysAxios) {
     updateClue,
     updateClueStatus,
     getClueList,
+    getClueStatistic,
     batchTransferClue,
     batchToCluePool,
     batchDeleteClue,

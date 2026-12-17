@@ -3,10 +3,12 @@
     ref="crmTableRef"
     v-model:checked-row-keys="checkedRowKeys"
     v-bind="propsRes"
+    :aggregate-values="aggregateValues"
     class="crm-clue-table"
     :not-show-table-filter="isAdvancedSearchMode"
     :action-config="props.readonly ? undefined : actionConfig"
     :fullscreen-target-ref="leadCardRef"
+    @aggregate-fields-change="setAggregateFields"
     @page-change="propsEvent.pageChange"
     @page-size-change="propsEvent.pageSizeChange"
     @sorter-change="propsEvent.sorterChange"
@@ -190,7 +192,7 @@
   import CrmViewSelect from '@/components/business/crm-view-select/index.vue';
   import convertClueModal from './convertClueModal.vue';
 
-  import { batchDeleteClue, batchTransferClue, deleteClue } from '@/api/modules';
+  import { batchDeleteClue, batchTransferClue, deleteClue, getClueStatistic } from '@/api/modules';
   import { getLeadHomeConditions } from '@/config/clue';
   import { getModuleFilterConfigList } from '@/config/messageFilterConfig';
   import { defaultTransferForm } from '@/config/opportunity';
@@ -201,6 +203,7 @@
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
+  import useTableAggregate from '@/hooks/useTableAggregate';
   import useUpdateReviewChange from '@/hooks/useUpdateReviewChange';
   import useViewChartParams, { STORAGE_VIEW_CHART_KEY, ViewChartResult } from '@/hooks/useViewChartParams';
   import { useUserStore } from '@/store';
@@ -747,7 +750,20 @@
     enableApproval,
     showApprovalStatus,
   });
-  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter } = useTableRes;
+  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
+    useTableRes;
+
+  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
+    if (props.detailTabResourceId || props.tableFormKey !== FormDesignKeyEnum.CLUE || !tableQueryParams.value.current) {
+      return undefined;
+    }
+    return getClueStatistic({ ...listConditions.value, aggregateFields });
+  });
+
+  watch(tableQueryParams, ({ current }) => {
+    if (current === 1) getStatistic();
+  });
+
   const exportParams = computed(() => {
     return {
       ...tableQueryParams.value,
@@ -871,6 +887,7 @@
       ...propsRes.value.crmPagination,
       itemCount: (propsRes.value.crmPagination?.itemCount ?? 1) - 1,
     };
+    getStatistic();
   }
 
   watch(
