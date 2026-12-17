@@ -160,16 +160,6 @@
       });
   }
 
-  const hasExportPermission = computed(() =>
-    hasAnyPermission([
-      'CUSTOMER_MANAGEMENT:EXPORT',
-      'OPPORTUNITY_MANAGEMENT:EXPORT',
-      'CLUE_MANAGEMENT:EXPORT',
-      'CONTRACT:EXPORT',
-      'ORDER:EXPORT',
-    ])
-  );
-
   const personalMenuOptions = computed(() => [
     {
       key: 'header',

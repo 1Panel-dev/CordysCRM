@@ -102,8 +102,10 @@ public class ApprovalCommentNoticeService {
         return switch (formKey) {
             case CLUE -> NotificationConstants.Module.CLUE;
             case CUSTOMER -> NotificationConstants.Module.CUSTOMER;
-            case OPPORTUNITY, QUOTATION -> NotificationConstants.Module.OPPORTUNITY;
-            case CONTRACT, INVOICE -> NotificationConstants.Module.CONTRACT;
+            case OPPORTUNITY -> NotificationConstants.Module.OPPORTUNITY;
+            case QUOTATION -> formKey.getKey().toUpperCase();
+            case CONTRACT -> NotificationConstants.Module.CONTRACT;
+            case INVOICE -> formKey.getKey().toUpperCase();
             case ORDER -> NotificationConstants.Module.ORDER;
             // 自定义表单（FormKey 为 null）以表单ID作为资源类型，而非 APPROVAL
             case null, default -> StringUtils.isNotBlank(formType) ? formType : NotificationConstants.Module.APPROVAL;
