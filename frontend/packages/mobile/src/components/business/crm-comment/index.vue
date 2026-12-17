@@ -39,7 +39,6 @@
               @reply="openReplyEditor"
               @edit="openEditEditor"
               @delete="handleDelete"
-              @delete-attachment="handleDeleteAttachment"
             />
 
             <div v-if="hasReplies(item)" class="crm-comment-list-replies">
@@ -56,7 +55,6 @@
                 @reply="openReplyEditor"
                 @edit="openEditEditor"
                 @delete="handleDelete"
-                @delete-attachment="handleDeleteAttachment"
               />
 
               <button
@@ -339,22 +337,6 @@
     }
 
     await deleteComment(comment);
-    await reloadComments();
-  }
-
-  async function handleDeleteAttachment(comment: FollowCommentItem, fileId: string) {
-    if (submitLoading.value || !canEditComment(comment) || !comment.attachments?.some((file) => file.id === fileId)) {
-      return;
-    }
-
-    await editComment(
-      {
-        content: comment.content,
-        mentionUserIds: comment.mentionUsers?.map((user) => user.id),
-        attachmentIds: comment.attachments.filter((file) => file.id !== fileId).map((file) => file.id),
-      },
-      comment
-    );
     await reloadComments();
   }
 
