@@ -223,6 +223,7 @@
     PaginationProps,
   } from 'naive-ui';
   import type { FilterOption, InternalRowData, TableColumns } from 'naive-ui/es/data-table/src/interface';
+  import { depx } from 'seemly';
   import Sortable from 'sortablejs';
 
   const appStore = useAppStore();
@@ -425,6 +426,8 @@
     span.style.visibility = 'hidden';
     span.style.position = 'absolute';
     span.style.fontSize = `${fontSize}px`;
+    span.style.fontWeight = '500';
+    span.style.whiteSpace = 'nowrap';
     span.style.fontFamily = "'Helvetica Neue', Arial, 'PingFang SC', 'Source Han Serif'";
     span.innerText = text;
     document.body.appendChild(span);
@@ -435,10 +438,6 @@
 
   // 计算列的最小宽度
   function calculateColumnMinWidth(column: CrmDataTableColumn) {
-    if (column.minWidth) return column.minWidth;
-
-    let minWidth = 80;
-
     // 计算标题文本宽度
     const title = typeof column.title === 'string' ? column.title : (column.key as string);
     const textWidth = getTextWidth(title);
@@ -446,8 +445,7 @@
     const iconSpace = (column.sorter ? 23 : 0) + (column.filter ? 24 : 0);
 
     // 计算总宽度 = 文本宽度 + 图标空间 + 左右padding(各16px)
-    minWidth = Math.ceil(textWidth + iconSpace + 32);
-    return minWidth;
+    return Math.ceil(textWidth + iconSpace + 32);
   }
 
   async function initColumn() {
@@ -635,14 +633,18 @@
 
       // 代码定义的初始化列宽
       const codeMinWidth = propsColumns.find((e) => e.key === column.key)?.minWidth;
+      const minWidth = depx(codeMinWidth ?? column.minWidth ?? 0) || calculateColumnMinWidth(column);
+      // Naive UI 按 width 累加固定列偏移，缓存宽度不足时只校正本次渲染的列宽。
+      const width = Math.max(depx(column.width ?? 0) || 0, minWidth);
       return {
         ...column,
         ...sorterAndFilterColumn(column),
         titleAlign: 'left',
         resizable: column.resizable !== undefined ? column.resizable : true,
         render,
-        maxWidth: 300,
-        minWidth: typeof codeMinWidth === 'number' ? codeMinWidth : calculateColumnMinWidth(column),
+        width,
+        minWidth,
+        maxWidth: Math.max(300, minWidth),
       };
     });
   }
@@ -743,6 +745,8 @@
 
   function handleColumnResize(_resizedWidth: number, limitedWidth: number, column: DataTableBaseColumn) {
     if (column.key !== undefined && Number.isFinite(limitedWidth) && limitedWidth > 0) {
+      const currentColumn = currentColumns.value.find((item) => item.key === column.key);
+      if (currentColumn) currentColumn.width = limitedWidth;
       pendingColumnWidths.set(String(column.key), Math.round(limitedWidth));
     }
   }
@@ -1044,11 +1048,7 @@
   });
 
   const scrollXWidth = computed(() =>
-    currentColumns.value.reduce((prev, curr) => {
-      const width = typeof curr.width === 'number' ? curr.width : 0;
-      const minWidth = typeof curr.minWidth === 'number' ? curr.minWidth : calculateColumnMinWidth(curr);
-      return prev + Math.max(width, typeof minWidth === 'number' ? minWidth : 0);
-    }, 0)
+    currentColumns.value.reduce((total, column) => total + (depx(column.width ?? 0) || 0), 0)
   );
 
   function backToTop() {
@@ -1098,6 +1098,12 @@
   }
   :deep(.sort-down-icon) {
     transform: translateY(-11px);
+  }
+  .n-data-table :deep(.n-data-table-th__title-wrapper .n-data-table-th__title) {
+    flex-shrink: 1 !important;
+    .n-ellipsis {
+      max-width: 100%;
+    }
   }
   .not-show-filter {
     :deep(.n-data-table-filter) {
