@@ -97,6 +97,7 @@
   </div>
   <ManageViewsDrawer
     v-model:visible="manageViewsDrawerVisible"
+    :views="allViews"
     :type="props.type"
     :custom-form-id="props.customFormId"
     :config-list="props.filterConfigList"
@@ -117,6 +118,7 @@
   <chartsDrawer
     v-if="isInitChartDrawer"
     v-model:show="chartDrawerVisible"
+    :options="options"
     :config-list="props.filterConfigList"
     :custom-list="props.customFieldsConfigList"
     :type="props.type"
@@ -186,8 +188,10 @@
 
   const activeTab = defineModel<string>('activeTab', { default: '' });
   const viewType = computed(() => (props.customFormId ? FormDesignKeyEnum.CUSTOM_FORM : props.type));
-  const internalViews = computed<ViewItem[]>(() => viewStore.internalViews);
-  const customViews = computed<ViewItem[]>(() => viewStore.customViews);
+  const viewKey = computed(() => viewStore.getViewKey(viewType.value, props.customFormId));
+  const internalViews = computed<ViewItem[]>(() => viewStore.internalViews[viewKey.value] ?? []);
+  const customViews = computed<ViewItem[]>(() => viewStore.customViews[viewKey.value] ?? []);
+  const allViews = computed(() => [...internalViews.value, ...customViews.value]);
 
   async function handleChangeActive(id: string, refreshTable?: boolean) {
     await viewStore.loadCustomViews(viewType.value, props.customFormId);
@@ -207,11 +211,8 @@
     }
   }
 
-  const tags = computed(() =>
-    [...internalViews.value, ...customViews.value].filter((item) => item.enable && item.fixed)
-  );
-
-  const sortData = computed(() => [...internalViews.value, ...customViews.value].filter((item) => item.enable));
+  const sortData = computed(() => allViews.value.filter((item) => item.enable));
+  const tags = computed(() => sortData.value.filter((item) => item.fixed));
 
   const { tabList, initTab } = useHiddenTab(props.type, props.customFormId);
 
@@ -221,9 +222,7 @@
     await viewStore.loadCustomViews(viewType.value, props.customFormId);
     nextTick(async () => {
       // 如果上一次的值存在则取上一次，不存在就取固定视图的第一个
-      const lastTab = await viewStore.getActiveView(
-        props.customFormId ? `custom-form-${props.customFormId}` : props.type
-      );
+      const lastTab = await viewStore.getActiveView(viewKey.value);
       if (lastTab && sortData.value.find((item) => item.id === lastTab)) {
         activeTab.value = lastTab;
       } else {
@@ -235,7 +234,7 @@
   watch(
     () => activeTab.value,
     (val) => {
-      viewStore.setActiveView(props.customFormId ? `custom-form-${props.customFormId}` : props.type, val);
+      viewStore.setActiveView(viewKey.value, val);
       // 视图筛选条件由后端按 viewId 拼装，前端只同步选中的视图
       if (!props.customFormId || !val) return;
       emit('viewChange', val);

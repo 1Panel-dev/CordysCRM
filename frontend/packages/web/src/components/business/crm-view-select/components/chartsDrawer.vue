@@ -121,7 +121,6 @@
   import { FieldTypeEnum, FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { SelectedUsersItem } from '@lib/shared/models/system/module';
-  import { ViewItem } from '@lib/shared/models/view';
 
   import FilterContent from '@/components/pure/crm-advance-filter/components/filterContent.vue';
   import { ConditionsItem, FilterForm, FilterFormItem, FilterResult } from '@/components/pure/crm-advance-filter/type';
@@ -144,12 +143,13 @@
   import { TabType } from '@/hooks/useHiddenTab';
   import useOpenNewPage from '@/hooks/useOpenNewPage';
   import useViewChartParams from '@/hooks/useViewChartParams';
-  import useViewStore from '@/store/modules/view';
 
   import { InternalRowData } from 'naive-ui/es/data-table/src/interface';
+  import type { SelectMixedOption } from 'naive-ui/es/select/src/interface';
 
   const props = defineProps<{
     type: TabType;
+    options: SelectMixedOption[];
     configList: FilterFormItem[];
     customList?: FilterFormItem[];
     defaultViewId?: string;
@@ -170,22 +170,7 @@
   const show = defineModel<boolean>('show', {
     required: true,
   });
-  const viewStore = useViewStore();
   const activeView = ref<string>(props.defaultViewId || '');
-  const options = computed(() => [
-    {
-      type: 'group',
-      name: t('crmViewSelect.systemView'),
-      key: 'internal',
-      children: [...(viewStore.internalViews as ViewItem[])].filter((item) => item.enable),
-    },
-    {
-      type: 'group',
-      name: t('crmViewSelect.myView'),
-      key: 'custom',
-      children: [...(viewStore.customViews as ViewItem[])].filter((item) => item.enable),
-    },
-  ]);
 
   const defaultFormModel: FilterForm = {
     searchMode: 'AND',
