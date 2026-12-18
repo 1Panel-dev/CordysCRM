@@ -421,12 +421,9 @@ public class CustomerContactService {
         baseService.handleAddLogWithResourceName(customerContact, request.getModuleFields());
 
         // 添加联系人通知
-        Customer customer = customerMapper.selectByPrimaryKey(request.getCustomerId());
-        if (customer != null && StringUtils.isNotEmpty(customer.getOwner())) {
-            commonNoticeSendService.sendNoticeByConfig(NotificationConstants.Module.CUSTOMER,
-                    NotificationConstants.Event.CUSTOMER_CONCAT_ADD, userId, orgId, true, true,
-                    null, null, customerContact, request.getModuleFields());
-        }
+        commonNoticeSendService.sendNoticeByConfig(NotificationConstants.Module.CUSTOMER,
+                NotificationConstants.Event.CUSTOMER_CONCAT_ADD, userId, orgId, true, true,
+                null, null, customerContact, request.getModuleFields());
         return customerContact;
     }
 
