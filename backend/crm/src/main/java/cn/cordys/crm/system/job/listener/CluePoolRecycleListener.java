@@ -50,7 +50,7 @@ public class CluePoolRecycleListener implements ApplicationListener<ExecuteEvent
         try {
             recycle();
         } catch (Exception e) {
-            log.error("定时回收线索池异常：", e.getMessage());
+            log.error("定时回收线索池异常：", e);
         }
     }
 
