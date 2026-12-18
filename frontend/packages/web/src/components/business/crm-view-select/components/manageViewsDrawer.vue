@@ -71,6 +71,7 @@
 
   const props = defineProps<{
     type: TabType;
+    views: ViewItem[];
     customFormId?: string;
     configList: FilterFormItem[]; // 系统字段
     customList?: FilterFormItem[]; // 自定义字段
@@ -162,9 +163,7 @@
     }
   }
 
-  const tags = computed(() =>
-    [...viewStore.internalViews, ...viewStore.customViews].filter((item) => item.enable && item.fixed)
-  );
+  const tags = computed(() => props.views.filter((item) => item.enable && item.fixed));
 
   const columns: CrmDataTableColumn[] = [
     {
@@ -290,14 +289,14 @@
   });
 
   watch(
-    [() => viewStore.internalViews, () => viewStore.customViews],
-    () => {
-      propsRes.value.data = [...viewStore.internalViews, ...viewStore.customViews];
+    () => props.views,
+    (views) => {
+      propsRes.value.data = [...views];
       if (propsRes.value.crmPagination) {
         propsRes.value.crmPagination.itemCount = propsRes.value.data.length;
       }
     },
-    { deep: true }
+    { deep: true, immediate: true }
   );
 
   // 拖拽限制

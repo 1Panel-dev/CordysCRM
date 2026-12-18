@@ -30,26 +30,25 @@ function getViewApiArgs(type: ViewType, customFormId?: string, ...args: unknown[
 
 // 视图
 const useViewStore = defineStore('view', {
-  persist: true,
   state: () => ({
-    customViews: [] as ViewItem[],
-    internalViews: [] as ViewItem[],
+    // 列表和跟进抽屉可同时挂载，按业务类型和自定义表单 ID 隔离视图。
+    customViews: {} as Record<string, ViewItem[]>,
+    internalViews: {} as Record<string, ViewItem[]>,
   }),
   actions: {
-    getInternalKey(type: ViewType, customFormId?: string) {
-      const scope = type === FormDesignKeyEnum.CUSTOM_FORM ? `custom-form-${customFormId}` : type;
-      return `internal_views_${scope}`;
+    getViewKey(type: ViewType, customFormId?: string) {
+      return type === FormDesignKeyEnum.CUSTOM_FORM ? `custom-form-${customFormId}` : type;
     },
 
     async getInternalViews(key: string): Promise<ViewItem[]> {
       const { getItem } = useLocalForage();
-      const data = await getItem<ViewItem[]>(key);
+      const data = await getItem<ViewItem[]>(`internal_views_${key}`);
       return data ?? [];
     },
 
     async setInternalViews(key: string, data: ViewItem[]) {
       const { setItem } = useLocalForage();
-      await setItem(key, data);
+      await setItem(`internal_views_${key}`, data);
     },
 
     async getActiveView(key: string) {
@@ -128,8 +127,8 @@ const useViewStore = defineStore('view', {
     async loadInternalViews(type: ViewType, internalList: TabPaneProps[], customFormId?: string) {
       const userStore = useUserStore();
 
-      const storageKey = this.getInternalKey(type, customFormId);
-      const stored = await this.getInternalViews(storageKey);
+      const key = this.getViewKey(type, customFormId);
+      const stored = await this.getInternalViews(key);
       const listMap = internalList.reduce<Record<string, TabPaneProps>>((map, item) => {
         map[item.name as string] = item;
         return map;
@@ -178,19 +177,18 @@ const useViewStore = defineStore('view', {
           ),
       ];
       // admin 不显示部门视图
-      if (userStore.userInfo.id === 'admin') {
-        // @ts-ignore-next-line
-        this.internalViews = merged.filter((item) => item.id !== CustomerSearchTypeEnum.DEPARTMENT);
-      } else {
-        this.internalViews = merged;
-      }
-      await this.setInternalViews(storageKey, this.internalViews);
+      const views =
+        userStore.userInfo.id === 'admin'
+          ? merged.filter((item) => item.id !== CustomerSearchTypeEnum.DEPARTMENT)
+          : merged;
+      this.internalViews[key] = views;
+      await this.setInternalViews(key, views);
     },
 
     async loadCustomViews(type: ViewType, customFormId?: string) {
       try {
         const views = await viewApiMap.list[type](...getViewApiArgs(type, customFormId));
-        this.customViews =
+        this.customViews[this.getViewKey(type, customFormId)] =
           type === FormDesignKeyEnum.CUSTOM_FORM
             ? (views as CustomFormUserViewItem[]).map((item) => ({
                 ...item,
@@ -242,11 +240,13 @@ const useViewStore = defineStore('view', {
 
     // 拖拽
     async toggleDrag(type: ViewType, params: TableDraggedParams, customFormId?: string) {
-      const isInternal = this.internalViews.some((item) => item.id === params.moveId);
+      const key = this.getViewKey(type, customFormId);
+      const internalViews = this.internalViews[key] ?? [];
+      const isInternal = internalViews.some((item) => item.id === params.moveId);
       if (isInternal) {
-        const movedItem = this.internalViews.splice(params.oldIndex, 1)[0];
-        this.internalViews.splice(params.newIndex, 0, movedItem);
-        await this.setInternalViews(this.getInternalKey(type, customFormId), this.internalViews);
+        const movedItem = internalViews.splice(params.oldIndex, 1)[0];
+        internalViews.splice(params.newIndex, 0, movedItem);
+        await this.setInternalViews(key, internalViews);
       } else {
         try {
           await viewApiMap.drag[type](...getViewApiArgs(type, customFormId, params));
@@ -261,9 +261,11 @@ const useViewStore = defineStore('view', {
     // 固定/取消固定
     async toggleFixed(type: ViewType, option: ViewItem, customFormId?: string) {
       if (option.type === 'internal') {
-        const index = this.internalViews.findIndex((i: ViewItem) => i.id === option.id);
-        if (index !== -1) this.internalViews[index].fixed = !this.internalViews[index].fixed;
-        this.setInternalViews(this.getInternalKey(type, customFormId), this.internalViews);
+        const key = this.getViewKey(type, customFormId);
+        const view = this.internalViews[key]?.find((item) => item.id === option.id);
+        if (!view) return;
+        view.fixed = !view.fixed;
+        await this.setInternalViews(key, this.internalViews[key]);
       } else {
         try {
           await viewApiMap.fixed[type](...getViewApiArgs(type, customFormId, option.id));
@@ -277,9 +279,11 @@ const useViewStore = defineStore('view', {
 
     async toggleEnabled(type: ViewType, option: ViewItem, customFormId?: string) {
       if (option.type === 'internal') {
-        const index = this.internalViews.findIndex((i: ViewItem) => i.id === option.id);
-        if (index !== -1) this.internalViews[index].enable = !this.internalViews[index].enable;
-        this.setInternalViews(this.getInternalKey(type, customFormId), this.internalViews);
+        const key = this.getViewKey(type, customFormId);
+        const view = this.internalViews[key]?.find((item) => item.id === option.id);
+        if (!view) return;
+        view.enable = !view.enable;
+        await this.setInternalViews(key, this.internalViews[key]);
       } else {
         try {
           await viewApiMap.enable[type](...getViewApiArgs(type, customFormId, option.id));
