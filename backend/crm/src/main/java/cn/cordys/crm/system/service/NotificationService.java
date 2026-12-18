@@ -61,9 +61,8 @@ public class NotificationService {
         if (StringUtils.isNotBlank(notificationRequest.getSubject())) {
             notificationRequest.setSubject("%" + notificationRequest.getSubject() + "%");
         }
-        if (StringUtils.isBlank(notificationRequest.getReceiver())) {
-            notificationRequest.setReceiver(userId);
-        }
+        // 消息列表和未读统计仅允许查询当前登录用户的收件箱。
+        notificationRequest.setReceiver(userId);
     }
 
     public List<NotificationDTO> listNotification(NotificationRequest notificationRequest, String userId,
