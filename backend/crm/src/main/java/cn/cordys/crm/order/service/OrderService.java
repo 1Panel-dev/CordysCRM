@@ -1289,12 +1289,12 @@ public class OrderService implements ApprovalResourceHandler {
         final Map<String, String> stageMap = extOrderStageConfigMapper.getStageConfigList(order.getOrganizationId())
                 .stream()
                 .collect(Collectors.toMap(StageConfigResponse::getId, StageConfigResponse::getName));
+        final Map<String, String> originalVal = new HashMap<>(1);
+        originalVal.put("orderStage", stageMap.get(order.getStage()));
 
         doSort(request, order, userId);
 
         // 阶段变更记录: 审批实例按变更字段匹配节点条件时依赖此处写入的日志上下文
-        final Map<String, String> originalVal = new HashMap<>(1);
-        originalVal.put("orderStage", stageMap.get(order.getStage()));
         final Map<String, String> modifiedVal = new HashMap<>(1);
         modifiedVal.put("orderStage", stageMap.get(request.getStage()));
 
