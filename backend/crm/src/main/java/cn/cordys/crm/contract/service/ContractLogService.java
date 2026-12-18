@@ -50,10 +50,10 @@ public class ContractLogService extends BaseModuleLogService {
             if (Strings.CS.equals(column, "stage")) {
                 differ.setColumnName(Translator.get("log.contractStage"));
                 if (differ.getOldValue() != null) {
-                    differ.setOldValueName(stageMap.get(differ.getOldValue()));
+                    differ.setOldValueName(stageMap.getOrDefault(differ.getOldValue(), differ.getOldValue().toString()));
                 }
                 if (differ.getNewValue() != null) {
-                    differ.setNewValueName(stageMap.get(differ.getNewValue()));
+                    differ.setNewValueName(stageMap.getOrDefault(differ.getNewValue(), differ.getNewValue().toString()));
                 }
             }
 

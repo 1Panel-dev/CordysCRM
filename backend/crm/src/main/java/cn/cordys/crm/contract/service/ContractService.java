@@ -1477,6 +1477,9 @@ public class ContractService implements ApprovalResourceHandler {
                 .getStageConfigList(contract.getOrganizationId()).stream()
                 .collect(Collectors.toMap(StageConfigResponse::getId, StageConfigResponse::getName));
 
+        final Map<String, String> originalVal = new HashMap<>(1);
+        originalVal.put("contractStage", stageMap.get(contract.getStage()));
+
         // 消息通知: doSort 会就地修改 contract, 先把改前实体与改前字段值记录下来
         String orgId = contract.getOrganizationId();
         Contract oldContract = BeanUtils.copyBean(new Contract(), contract);
@@ -1495,8 +1498,6 @@ public class ContractService implements ApprovalResourceHandler {
         }
 
         // 阶段变更记录: 审批实例按变更字段匹配节点条件时依赖此处写入的日志上下文
-        final Map<String, String> originalVal = new HashMap<>(1);
-        originalVal.put("contractStage", stageMap.get(contract.getStage()));
         final Map<String, String> modifiedVal = new HashMap<>(1);
         modifiedVal.put("contractStage", stageMap.get(request.getStage()));
 
