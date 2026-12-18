@@ -449,12 +449,12 @@
   }
 
   async function initDatasourceLinkOptions(
-    beFilledSubFields: FormCreateField[],
+    beFilledSubFields: Set<FormCreateField>,
     datasourceMap: Record<string, string[]>
   ) {
     try {
       const paramsList = Object.keys(datasourceMap).map((key) => ({
-        sourceIds: datasourceMap[key],
+        sourceIds: Array.from(new Set(datasourceMap[key])),
         dataSourceType: key,
       }));
       const resList = await Promise.all(paramsList.map((params) => getDatasourceRefDetailList(params)));
@@ -477,8 +477,9 @@
           if (currentOption) {
             return {
               ...transformData({
-                item: currentOption,
-                originalData: currentOption as any,
+                // transformData 会原地替换子表格中的选项 ID，保留原始详情供其他字段使用。
+                item: cloneDeep(currentOption),
+                originalData: currentOption,
                 fields: currentFormConfig.fields || [],
                 excludeFieldIds: [],
                 needParseSubTable: true,
@@ -503,7 +504,7 @@
     dataSourceFormFields?: FormCreateField[]
   ) {
     const datasourceMap: Record<string, string[]> = {};
-    const beFilledSubFields: FormCreateField[] = []; // 需要填充的子字段列表
+    const beFilledSubFields = new Set<FormCreateField>(); // 多行共用同一个子字段，只初始化一次
     subLinkFieldParents.forEach((linkField) => {
       if (linkField.enable === false) {
         return;
@@ -555,7 +556,7 @@
                         });
                       }
                       currentChildField.fieldValue = subData[`${childLinkField.id}_original`];
-                      beFilledSubFields.push(currentChildField);
+                      beFilledSubFields.add(currentChildField);
                     }
                     break;
                   case multipleTypes.includes(currentChildField.type):
