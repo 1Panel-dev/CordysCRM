@@ -82,18 +82,14 @@ public class CompressUtils {
      */
     public static File zipFiles(String zipFilePath, List<File> fileList) throws IOException {
         File zipFile = getFile(zipFilePath);
-        // 文件输出流
-        FileOutputStream outputStream = getFileStream(zipFile);
-        // 压缩流
-        ZipOutputStream zipOutputStream = new ZipOutputStream(outputStream);
-
-        // 压缩列表中的文件
-        for (File file : fileList) {
-            zipFile(file, zipOutputStream);
+        // 文件输出流 + 压缩流（try-with-resources 保证异常时也能关闭，避免文件句柄泄漏）
+        try (FileOutputStream outputStream = getFileStream(zipFile);
+                ZipOutputStream zipOutputStream = new ZipOutputStream(outputStream)) {
+            // 压缩列表中的文件
+            for (File file : fileList) {
+                zipFile(file, zipOutputStream);
+            }
         }
-        // 关闭压缩流、文件流
-        zipOutputStream.close();
-        outputStream.close();
         return zipFile;
     }
 
