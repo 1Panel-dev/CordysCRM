@@ -1430,10 +1430,11 @@ public class ApprovalActionService {
         String name = resourceService.getInstanceResourceName(FormKey.ofKey(instance.getType()),
                 instance.getResourceId());
         String state = Translator.get("contract.approval_status." + instance.getApprovalStatus().toLowerCase());
-        Map<String, Object> paramMap = new HashMap<>(3);
+        Map<String, Object> paramMap = new HashMap<>(4);
         paramMap.put("type", type);
         paramMap.put("name", StringUtils.defaultString(name));
         paramMap.put("state", state);
+        paramMap.put("resourceType", instance.getType().toUpperCase());
         commonNoticeSendService.sendNoticeByConfig(NoticeSendContext.builder()
                 .taskType(NotificationConstants.Module.APPROVAL)
                 .action(NotificationConstants.Event.APPROVAL_CC)

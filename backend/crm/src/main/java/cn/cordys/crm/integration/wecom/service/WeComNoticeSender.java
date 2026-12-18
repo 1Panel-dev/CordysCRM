@@ -7,6 +7,7 @@ import cn.cordys.crm.integration.common.request.WecomThirdConfigRequest;
 import cn.cordys.crm.integration.sso.service.TokenService;
 import cn.cordys.crm.integration.wecom.dto.Text;
 import cn.cordys.crm.integration.wecom.dto.WeComSendDTO;
+import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.constants.OrganizationConfigConstants;
 import cn.cordys.crm.system.domain.OrganizationConfig;
 import cn.cordys.crm.system.domain.OrganizationConfigDetail;
@@ -150,11 +151,17 @@ public class WeComNoticeSender extends AbstractNoticeSender {
             return null;
         }
         String formType = StringUtils.defaultIfBlank(messageDetailDTO.getFormType(), messageDetailDTO.getTaskType());
+        String baseUrl = appendServerPortIfMissing(Strings.CS.removeEnd(baseUrlObj.toString().trim(), "/"));
         if (Strings.CI.equals(formType, "APPROVAL")) {
             Object resourceTypeObj = paramMap.get("resourceType");
-            formType = resourceTypeObj == null ? null : resourceTypeObj.toString();
+            String resourceType = resourceTypeObj == null ? null : resourceTypeObj.toString();
+            String todoType = resolveApprovalTodoType(messageDetailDTO.getEvent());
+            if (todoType != null) {
+                return baseUrl + "/#/workbench?todoType=" + todoType
+                        + (StringUtils.isBlank(resourceType) ? "" : "&resourceType=" + resourceType);
+            }
+            formType = resourceType;
         }
-        String baseUrl = appendServerPortIfMissing(Strings.CS.removeEnd(baseUrlObj.toString().trim(), "/"));
         if (StringUtils.isBlank(formType)) {
             return null;
         }
@@ -169,6 +176,19 @@ public class WeComNoticeSender extends AbstractNoticeSender {
         return baseUrl + "/#/customForm/index?customFormId=" + formType + "&id=" + resourceIdObj;
     }
 
+
+    private String resolveApprovalTodoType(String event) {
+        if (Strings.CI.equals(event, NotificationConstants.Event.APPROVAL_TODO)) {
+            return "pending";
+        }
+        if (Strings.CI.equals(event, NotificationConstants.Event.APPROVAL_COMMENT_MENTIONED)) {
+            return "mentioned";
+        }
+        if (Strings.CI.equals(event, NotificationConstants.Event.APPROVAL_CC)) {
+            return "copied";
+        }
+        return null;
+    }
 
     private static final Pattern IPV4_PATTERN = Pattern.compile("^\\d{1,3}(\\.\\d{1,3}){3}$");
 
