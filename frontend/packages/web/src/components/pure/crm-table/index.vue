@@ -316,7 +316,7 @@
           (field.type === FieldTypeEnum.FORMULA &&
             (field.businessKey === 'amount' || field.formulaResultFormat === 'number')))
     );
-    return fields?.length ? fields : undefined;
+    return fields ?? [];
   });
 
   const summaryGroups = computed(() => {
