@@ -61,7 +61,7 @@ public class CustomerPoolRecycleListener implements ApplicationListener<ExecuteE
         try {
             this.recycle();
         } catch (Exception e) {
-            log.error("回收客户资源异常: ", e.getMessage());
+            log.error("回收客户资源异常: ", e);
         }
     }
 
