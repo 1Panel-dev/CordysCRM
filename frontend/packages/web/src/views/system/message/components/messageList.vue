@@ -1269,7 +1269,15 @@
     return '[]';
   }
 
+  const useDefaultFieldTemplate = computed(
+    () =>
+      editorMode.value === 'copy' &&
+      editor.triggerType === MessageNotificationTriggerEnum.FIELD &&
+      editorSource.value?.config.fieldTypeConfig?.[0]?.name !== editor.conditionFilter.list[0]?.dataIndex
+  );
+
   function getTemplateForSave() {
+    if (useDefaultFieldTemplate.value) return getDefaultCustomTemplate();
     const template = editor.template.trim();
     const isNewScene = editorMode.value === 'create' || editorMode.value === 'copy';
     if (isNewScene && (!template || template === '[]')) {
@@ -1292,7 +1300,7 @@
     const previewRecordName = isFollowCategory
       ? t('system.message.settings.preview.resourceName')
       : `${category}${t('system.message.settings.preview.recordNameSuffix')}`;
-    const templateValues = editor.templateValue.filter((value) => value.trim());
+    const templateValues = useDefaultFieldTemplate.value ? [] : editor.templateValue.filter((value) => value.trim());
     const firstCondition = editor.conditionFilter.list[0];
     const approvalCondition = firstCondition?.dataIndex === 'approvalStatus' ? firstCondition : undefined;
     const isApprovalAction = editor.actionTypeConfig.endsWith('_APPROVAL');
@@ -2412,6 +2420,7 @@
     } else {
       saveType = MessageNotificationTypeEnum.SYSTEM;
     }
+    const templateValue = editor.templateValue.length ? editor.templateValue : source?.templateValue ?? [];
     const params: MessageTaskSaveParams = {
       name,
       taskType: editor.group === 'custom' ? MessageNotificationCategoryEnum.CUSTOM_FORM : editor.taskType,
@@ -2424,7 +2433,7 @@
       triggerType: editorMode.value === 'update' && source?.sysEnable ? source.triggerType : editor.triggerType,
       config: editorMode.value === 'update' && source?.sysEnable ? source.config : getEditorConfig(),
       template: editorMode.value === 'update' && source?.sysEnable ? source.template : getTemplateForSave(),
-      templateValue: editor.templateValue.length ? editor.templateValue : source?.templateValue ?? [],
+      templateValue: useDefaultFieldTemplate.value ? [] : templateValue,
       type: saveType,
     };
     try {
