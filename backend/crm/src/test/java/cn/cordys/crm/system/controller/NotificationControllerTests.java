@@ -1,6 +1,7 @@
 package cn.cordys.crm.system.controller;
 
 import cn.cordys.common.constants.InternalUser;
+import cn.cordys.common.dto.OptionCountDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.pager.Pager;
 import cn.cordys.common.response.handler.ResultHolder;
@@ -184,15 +185,19 @@ public class NotificationControllerTests extends BaseTest {
             Assertions.assertEquals(0, first.getUnreadCount());
             Assertions.assertEquals(1, first.getTotalCount());
 
-            request.setReceiver(null);
+            // 保留请求中的其他接收人，列表和未读统计都应只返回当前用户的数据。
             request.setResourceType(firstFormId);
             request.setCurrent(1);
             request.setPageSize(10);
             result = requestPostWithOkAndReturn(NOTIFICATION_LIST_PAGE, request);
-            response = JSON.parseObject(result.getResponse().getContentAsString(StandardCharsets.UTF_8),
-                    ResultHolder.class);
-            Pager<?> page = JSON.parseObject(JSON.toJSONString(response.getData()), Pager.class);
-            Assertions.assertEquals(1, ((List<?>) page.getList()).size());
+            List<NotificationDTO> noticesOnPage = getPageResult(result, NotificationDTO.class).getList();
+            Assertions.assertEquals(1, noticesOnPage.size());
+            Assertions.assertEquals(firstRead.getId(), noticesOnPage.getFirst().getId());
+
+            result = requestPostWithOkAndReturn(NOTIFICATION_COUNT, request);
+            List<OptionCountDTO> counts = getResultDataArray(result, OptionCountDTO.class);
+            Assertions.assertEquals(List.of(new OptionCountDTO("total", 1),
+                    new OptionCountDTO(firstUnread.getResourceType(), 1)), counts);
         } finally {
             extNotificationMapper.deleteByResourceId(resourceId);
         }
