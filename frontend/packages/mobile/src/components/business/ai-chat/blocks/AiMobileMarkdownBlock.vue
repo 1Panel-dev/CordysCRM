@@ -9,7 +9,7 @@
         <div @click="handleMarkdownClick" v-html="html" />
       </van-collapse-item>
     </van-collapse>
-    <div v-else @click="handleMarkdownClick" v-html="html" />
+    <div v-else :class="{ 'ai-answer': answer }" @click="handleMarkdownClick" v-html="html" />
   </div>
 </template>
 
@@ -20,12 +20,14 @@
   import { renderMarkdown } from '@lib/shared/ai-chat';
   import { useI18n } from '@lib/shared/hooks/useI18n';
 
+  import '@lib/shared/ai-chat/answer.less';
   import type { ReasoningUIPart, TextUIPart } from 'ai';
 
   const props = defineProps<{
     part: TextUIPart | ReasoningUIPart;
     index?: number;
     isGenerating?: boolean;
+    answer?: boolean;
   }>();
 
   const { t } = useI18n();
@@ -35,6 +37,7 @@
   const html = computed(() =>
     renderMarkdown(props.part.text, {
       copyText: t('common.copy'),
+      answer: props.answer && !props.isGenerating ? { comparisonScale: t('aiChat.comparisonScale') } : undefined,
     })
   );
 

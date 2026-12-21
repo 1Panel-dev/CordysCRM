@@ -1,5 +1,6 @@
 export default {
   'aiChat.welcome': '想先处理什么？',
+  'aiChat.comparisonScale': '条形长度按本列最大值等比显示',
   'aiChat.scopeCount': '已引用 {count} 条记录',
   'aiChat.promptPlaceholder': '输入问题，{at} 引用记录',
   'aiChat.sendAction': '发送',
