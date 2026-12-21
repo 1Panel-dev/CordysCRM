@@ -297,7 +297,7 @@ class ApprovalAutoPassFlowTest {
         ReflectionTestUtils.setField(flowService, "approvalNodeApproverMapper", nodeMapper);
         ApprovalNodeApproverRequest request = new ApprovalNodeApproverRequest();
         request.setNodeType(ApprovalNodeTypeEnum.APPROVER.name());
-        request.setNumber("PN001");
+        request.setNumber("NODE001");
         request.setApprovalType(type.name());
         request.setAutoApprovalComment(comment);
         ReflectionTestUtils.invokeMethod(flowService, "saveNodesAndLinks", List.of(request), List.of(),
