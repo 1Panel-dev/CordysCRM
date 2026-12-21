@@ -328,6 +328,7 @@ public class ApprovalResourceService {
             userApprove.setId("Cbot");
             userApprove.setName("Cbot");
             userApprove.setApproveResult(autoRecord.getResult());
+            userApprove.setApproveReason(autoRecord.getComment());
             approveUserMap.put("auto", userApprove);
         }
 

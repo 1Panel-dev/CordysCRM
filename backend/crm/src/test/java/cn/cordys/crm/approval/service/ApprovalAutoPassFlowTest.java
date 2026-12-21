@@ -21,6 +21,8 @@ import cn.cordys.crm.approval.domain.ApprovalNode;
 import cn.cordys.crm.approval.domain.ApprovalNodeApprover;
 import cn.cordys.crm.approval.domain.ApprovalRecord;
 import cn.cordys.crm.approval.domain.ApprovalTask;
+import cn.cordys.crm.approval.dto.request.ApprovalFlowNodeConfigRequest;
+import cn.cordys.crm.approval.dto.request.ApprovalNodeApproverRequest;
 import cn.cordys.crm.approval.dto.response.ApprovalNodeApproverResponse;
 import cn.cordys.crm.approval.dto.response.ApprovalNodeResponse;
 import cn.cordys.crm.approval.mapper.ExtApprovalInstanceMapper;
@@ -34,16 +36,19 @@ import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.service.ModuleFormService;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
+import jakarta.validation.Validation;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -108,6 +113,8 @@ class ApprovalAutoPassFlowTest {
         previousMessageSource = (MessageSource) ReflectionTestUtils.getField(Translator.class, "messageSource");
         StaticMessageSource messages = new StaticMessageSource();
         messages.addMessage("opportunity", Locale.SIMPLIFIED_CHINESE, "商机");
+        messages.addMessage("auto.approval.passed", LocaleContextHolder.getLocale(), "自动通过");
+        messages.addMessage("auto.approval.rejected", LocaleContextHolder.getLocale(), "自动拒绝");
         ReflectionTestUtils.setField(Translator.class, "messageSource", messages);
         generator = new DefaultUidGenerator();
         ReflectionTestUtils.setField(generator, "workerIdAssigner", (WorkerIdAssigner) () -> 1L);
@@ -263,11 +270,59 @@ class ApprovalAutoPassFlowTest {
         verify(flowService, never()).getNextNode(anyString(), anyList(), anySet());
     }
 
+    @Test
+    void autoApprovalCommentAcceptsUpTo300CharactersIncludingLineBreaks() {
+        ApprovalNodeApproverRequest node = new ApprovalNodeApproverRequest();
+        node.setId("node-1");
+        node.setNodeType(ApprovalNodeTypeEnum.APPROVER.name());
+        node.setAutoApprovalComment("同意\n".repeat(100));
+        ApprovalFlowNodeConfigRequest config = new ApprovalFlowNodeConfigRequest();
+        config.setNodes(List.of(node));
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            var validator = factory.getValidator();
+            assertTrue(validator.validate(config).isEmpty());
+            node.setAutoApprovalComment(node.getAutoApprovalComment() + "字");
+            assertEquals("nodes[0].autoApprovalComment",
+                    validator.validate(config).iterator().next().getPropertyPath().toString());
+        }
+    }
+
     @ParameterizedTest
-    @EnumSource(value = ApprovalTypeEnum.class, names = { "AUTO_PASS", "AUTO_REJECT" })
+    @CsvSource({ "AUTO_PASS,符合免审条件,符合免审条件", "AUTO_PASS,,自动通过", "AUTO_REJECT,,自动拒绝",
+            "MANUAL,切换前的自动意见," })
     @SuppressWarnings("unchecked")
-    void resubmitRunsAutomaticStartNodeAndRecordsOnlyThisRound(ApprovalTypeEnum type) {
+    void savesAndReadsAutoApprovalCommentByNodeType(ApprovalTypeEnum type, String comment, String expected) {
+        BaseMapper<ApprovalNode> nodes = mock(BaseMapper.class);
+        ReflectionTestUtils.setField(flowService, "approvalNodeMapper", nodes);
+        ReflectionTestUtils.setField(flowService, "approvalNodeApproverMapper", nodeMapper);
+        ApprovalNodeApproverRequest request = new ApprovalNodeApproverRequest();
+        request.setNodeType(ApprovalNodeTypeEnum.APPROVER.name());
+        request.setNumber("PN001");
+        request.setApprovalType(type.name());
+        request.setAutoApprovalComment(comment);
+        ReflectionTestUtils.invokeMethod(flowService, "saveNodesAndLinks", List.of(request), List.of(),
+                "version-1", "flow-1", "CREATE");
+
+        ArgumentCaptor<List<ApprovalNode>> savedNodes = ArgumentCaptor.captor();
+        ArgumentCaptor<List<ApprovalNodeApprover>> savedApprovers = ArgumentCaptor.captor();
+        verify(nodes).batchInsert(savedNodes.capture());
+        verify(nodeMapper).batchInsert(savedApprovers.capture());
+        ApprovalNodeApprover saved = savedApprovers.getValue().getFirst();
+        when(nodes.select(any(ApprovalNode.class))).thenReturn(savedNodes.getValue());
+        when(nodeMapper.selectByPrimaryKey(saved.getId())).thenReturn(saved);
+
+        List<ApprovalNodeResponse> result = ReflectionTestUtils.invokeMethod(flowService, "getNodesByFlowVersionId",
+                "version-1");
+        assertEquals(expected, ((ApprovalNodeApproverResponse) result.getFirst()).getAutoApprovalComment());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "AUTO_PASS,符合免审条件,符合免审条件", "AUTO_REJECT,未达到申请标准,未达到申请标准",
+            "AUTO_PASS,,自动通过", "AUTO_REJECT,'  ',自动拒绝" })
+    @SuppressWarnings("unchecked")
+    void resubmitRunsAutomaticStartNodeAndRecordsOnlyThisRound(ApprovalTypeEnum type, String comment, String expected) {
         prepareResubmitNode(type);
+        nodeMapper.selectByPrimaryKey("NODE003").setAutoApprovalComment(comment);
         ApplicationContext context = (ApplicationContext) ReflectionTestUtils.getField(CommonBeanFactory.class,
                 "context");
         when(context.getBean(ApprovalActionService.class)).thenReturn(actionService);
@@ -283,6 +338,7 @@ class ApprovalAutoPassFlowTest {
         assertEquals("instance-1", record.getValue().getInstanceId());
         assertEquals("NODE003", record.getValue().getNodeId());
         assertEquals(passed ? "AUTO_APPROVED" : "AUTO_UNAPPROVED", record.getValue().getResult());
+        assertEquals(expected, record.getValue().getComment());
         verify(flowService).updateApprovalPostField(eq(instance), eq("NODE003"),
                 eq(passed ? ApprovalAction.APPROVE : ApprovalAction.REJECT), anyString());
         verify(flowService, never()).getNextNode(eq("NODE001"), anyList(), anySet());

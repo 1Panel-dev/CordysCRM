@@ -737,6 +737,11 @@ public class ApprovalFlowService {
                     ApprovalNodeApproverResponse approverResponse = BeanUtils.copyBean(
                             new ApprovalNodeApproverResponse(), node);
                     BeanUtils.copyBean(approverResponse, approverNode);
+                    ApprovalTypeEnum approvalType = ApprovalTypeEnum.valueOf(approverNode.getApprovalType());
+                    if (approvalType != ApprovalTypeEnum.MANUAL) {
+                        approverResponse.setAutoApprovalComment(resolveAutoApprovalComment(
+                                approverNode.getAutoApprovalComment(), approvalType == ApprovalTypeEnum.AUTO_PASS));
+                    }
                     // 解析 JSON 字段为对象
                     parseApproverNodeFields(approverNode, approverResponse);
                     return approverResponse;
@@ -1110,6 +1115,9 @@ public class ApprovalFlowService {
                         "approverList", "ccList", "passPostConfig", "rejectPostConfig", "fieldPermissions");
                 approverNode.setId(newNodeId);
                 approverNode.setFlowVersionId(flowVersionId);
+                if (ApprovalTypeEnum.MANUAL.name().equals(approverNode.getApprovalType())) {
+                    approverNode.setAutoApprovalComment(null);
+                }
                 approverNode.setApproverList(JSON.toJSONString(approverRequest.getApproverList()));
                 approverNode.setCcList(JSON.toJSONString(approverRequest.getCcList()));
                 approverNode.setPassPostConfig(JSON.toJSONString(approverRequest.getPassPostConfig()));
@@ -2295,8 +2303,9 @@ public class ApprovalFlowService {
         ApprovalNodeApproverResponse nextApproverNode = (ApprovalNodeApproverResponse) nextNode;
         if (ApprovalTypeEnum.valueOf(nextApproverNode.getApprovalType()) == ApprovalTypeEnum.AUTO_PASS) {
             // 自动通过, 插入审批记录, 获取下一个节点
-            saveAutoRecord(instance, nextApproverNode.getId(), ApprovalStatus.AUTO_APPROVED, null, null,
-                    nextApproverNode.getCcList(), true, null, currentOrgId);
+            saveAutoRecord(instance, nextApproverNode.getId(), ApprovalStatus.AUTO_APPROVED,
+                    nextApproverNode.getAutoApprovalComment(), null, nextApproverNode.getCcList(), true, null,
+                    currentOrgId);
             updateApprovalPostField(instance, nextApproverNode.getId(), ApprovalAction.APPROVE,
                     InternalUser.ADMIN.getValue());
             return getNextNodeWithExceptionHandler(instance, nextApproverNode.getId(), fieldValues, currentOrgId,
@@ -2304,8 +2313,9 @@ public class ApprovalFlowService {
         }
         if (ApprovalTypeEnum.valueOf(nextApproverNode.getApprovalType()) == ApprovalTypeEnum.AUTO_REJECT) {
             // 自动驳回, 插入审批记录
-            saveAutoRecord(instance, nextApproverNode.getId(), ApprovalStatus.AUTO_UNAPPROVED, null, null,
-                    nextApproverNode.getCcList(), true, null, currentOrgId);
+            saveAutoRecord(instance, nextApproverNode.getId(), ApprovalStatus.AUTO_UNAPPROVED,
+                    nextApproverNode.getAutoApprovalComment(), null, nextApproverNode.getCcList(), true, null,
+                    currentOrgId);
             ApprovalNodeExceptionResponse exNode = BeanUtils.copyBean(new ApprovalNodeExceptionResponse(),
                     nextApproverNode);
             exNode.setNodeType(ApprovalNodeTypeEnum.EXCEPTION.name());
@@ -2533,6 +2543,14 @@ public class ApprovalFlowService {
     }
 
     /**
+     * 配置回显和审批记录共用默认意见，兼容未配置意见的旧版节点。
+     */
+    private String resolveAutoApprovalComment(String comment, boolean passed) {
+        return StringUtils.isNotBlank(comment) ? comment
+                : Translator.get(passed ? "auto.approval.passed" : "auto.approval.rejected");
+    }
+
+    /**
      * 自动审批的记录
      *
      * @param instance       实例
@@ -2556,12 +2574,7 @@ public class ApprovalFlowService {
         record.setNodeRound(nodeRound);
         record.setResult(approvalStatus.name());
         boolean isAutoApproved = approvalStatus == ApprovalStatus.AUTO_APPROVED;
-        if (StringUtils.isBlank(comment)) {
-            record.setComment(
-                    isAutoApproved ? Translator.get("auto.approval.passed") : Translator.get("auto.approval.rejected"));
-        } else {
-            record.setComment(comment);
-        }
+        record.setComment(resolveAutoApprovalComment(comment, isAutoApproved));
         record.setCreateTime(System.currentTimeMillis());
         record.setCreateUser(InternalUser.ADMIN.getValue());
         record.setUpdateTime(System.currentTimeMillis());

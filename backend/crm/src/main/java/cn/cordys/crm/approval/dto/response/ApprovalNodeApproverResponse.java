@@ -21,6 +21,9 @@ public class ApprovalNodeApproverResponse extends ApprovalNodeResponse {
     @Schema(description = "审批类型名称")
     private String approvalTypeName;
 
+    @Schema(description = "自动通过或自动拒绝时的审批意见")
+    private String autoApprovalComment;
+
     @Schema(description = "多人审批方式")
     private String multiApproverMode;
 
