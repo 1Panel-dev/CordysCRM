@@ -14,7 +14,7 @@
       </n-collapse>
     </template>
 
-    <div v-else v-html="html" />
+    <div v-else :class="{ 'ai-answer': answer }" v-html="html" />
   </div>
 </template>
 
@@ -27,6 +27,7 @@
 
   import useLegacyCopy from '@/hooks/useLegacyCopy';
 
+  import '@lib/shared/ai-chat/answer.less';
   import { disposeAiChartBlock, initializeAiCharts, renderAiChartBlock } from './utils/aiChart';
   import type { ReasoningUIPart, TextUIPart } from 'ai';
   import DOMPurify from 'dompurify';
@@ -54,6 +55,7 @@
     part: TextUIPart | ReasoningUIPart;
     index?: number;
     isGenerating?: boolean;
+    answer?: boolean;
   }>();
 
   const { t } = useI18n();
@@ -84,6 +86,7 @@
   const html = computed(() =>
     renderMarkdown(props.part.text, {
       copyText: t('common.copy'),
+      answer: props.answer && !props.isGenerating ? { comparisonScale: t('aiChat.comparisonScale') } : undefined,
     })
   );
 
@@ -165,6 +168,7 @@
 
   onMounted(renderDynamicBlocks);
   onBeforeUnmount(disposeAiCharts);
+  watch(html, disposeAiCharts, { flush: 'pre' });
 
   watch(
     () => html.value,

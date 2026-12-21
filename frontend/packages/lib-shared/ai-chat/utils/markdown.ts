@@ -1,5 +1,6 @@
 import 'highlight.js/styles/github.css';
 import 'katex/dist/katex.min.css';
+import decorateAnswer from './answer';
 import MdKatex from '@vscode/markdown-it-katex';
 import DOMPurify from 'dompurify';
 import hljs from 'highlight.js';
@@ -8,6 +9,7 @@ import type Token from 'markdown-it/lib/token.mjs';
 
 interface RenderMarkdownOptions {
   copyText?: string;
+  answer?: { comparisonScale: string };
 }
 
 type RenderRule = (
@@ -78,7 +80,7 @@ function normalizeLooseMarkdownSyntax(content: string): string {
     const normalizedLine = line
       .replace(/^(\s{0,3}#{1,6})([^\s#])/u, '$1 $2')
       .replace(/^(\s{0,3}>+)([^\s>])/u, '$1 $2')
-      .replace(/^(\s*)([-+])([^\s\-\+\[])/u, '$1$2 $3')
+      .replace(/^(\s*)([-+])([^\s+[-])/u, '$1$2 $3')
       .replace(/^(\s*)(\d{1,3}[.)])([^\s\d])/u, '$1$2 $3')
       .replace(/^(\s*)-\s*\[([xX ])\]([^\s])/u, '$1- [$2] $3');
 
@@ -110,10 +112,7 @@ function normalizeTableSpacing(content: string): string {
     if (/^```/u.test(line)) {
       inFence = !inFence;
       result.push(line);
-      continue;
-    }
-
-    if (!inFence && isTableBlockStart(lines, index)) {
+    } else if (!inFence && isTableBlockStart(lines, index)) {
       if (result.length > 0 && result[result.length - 1].trim()) {
         result.push('');
       }
@@ -128,10 +127,9 @@ function normalizeTableSpacing(content: string): string {
       }
 
       index -= 1;
-      continue;
+    } else {
+      result.push(line);
     }
-
-    result.push(line);
   }
 
   return result.join('\n');
@@ -172,6 +170,11 @@ const markdown: MarkdownIt = new MarkdownIt({
 
 // 支持 $...$ / $$...$$ 公式渲染。
 markdown.use(MdKatex);
+
+// 仅装饰已生成的对话正文。保留原始消息、复制内容和 Markdown 的转义、清洗链路。
+markdown.core.ruler.push('ai_answer', ({ tokens, env }) => {
+  if (env.answer) decorateAnswer(tokens, env.answer.comparisonScale);
+});
 
 const defaultLinkOpen =
   markdown.renderer.rules.link_open ??
@@ -246,7 +249,7 @@ export default function renderMarkdown(content: string, options: RenderMarkdownO
 
   // 复制按钮文字来自 i18n，但按钮 HTML 是 Markdown 渲染出来的，所以这里用占位按钮再统一替换文案。
   const html = markdown
-    .render(normalizedContent)
+    .render(normalizedContent, options)
     .replaceAll(
       '<button class="ai-code-block__copy" type="button" data-ai-code-copy></button>',
       `<button class="ai-code-block__copy" type="button" data-ai-code-copy>${escapeHtml(

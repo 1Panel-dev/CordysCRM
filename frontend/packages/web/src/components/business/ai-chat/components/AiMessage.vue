@@ -99,6 +99,9 @@
             <component
               :is="item.renderer"
               v-else-if="item.renderer"
+              v-bind="
+                item.renderer === AiMarkdownBlock ? { answer: message.metadata?.finishReason === 'completed' } : {}
+              "
               :part="item.part"
               :index="item.index"
               :is-generating="isGenerating"

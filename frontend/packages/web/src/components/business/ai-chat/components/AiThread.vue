@@ -167,7 +167,8 @@
     }
   );
 
-  watch(showThreadLoading, () => {
+  // 生成结束时正文会重新排版，即便消息长度没有变化也要保持原来的跟随状态。
+  watch([showThreadLoading, runtime.state.loading], () => {
     if (!props.autoScroll || !shouldStickToBottom.value) {
       return;
     }

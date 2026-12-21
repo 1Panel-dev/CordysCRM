@@ -1,5 +1,6 @@
 export default {
   'aiChat.welcome': 'What would you like to do?',
+  'aiChat.comparisonScale': 'Bars are relative to the highest value in this column',
   'aiChat.scopeCount': '{count} records referenced',
   'aiChat.promptPlaceholder': 'Ask a question or use {at} to reference a record',
   'aiChat.sendAction': 'Send',

@@ -22,7 +22,7 @@
       <div
         v-else-if="thoughtParts.length || renderableParts.length || showAssistantLoading"
         class="ai-mobile-message__bubble min-w-0 max-w-full"
-        :class="{ 'user-message': isUser }"
+        :class="{ 'user-message': isUser, 'w-full': !isUser }"
       >
         <AiMobileThoughtBlock
           v-if="thoughtParts.length"
@@ -34,7 +34,13 @@
         />
         <template v-for="item in renderableParts" :key="item.key">
           <AiMobileTextBlock v-if="item.part.type === 'text' && isUser" :part="item.part" :mcps="messageMcps" />
-          <AiMobileMarkdownBlock v-else-if="item.part.type === 'text'" :part="item.part" :index="item.index" />
+          <AiMobileMarkdownBlock
+            v-else-if="item.part.type === 'text'"
+            :part="item.part"
+            :index="item.index"
+            :is-generating="isGenerating"
+            :answer="message.metadata?.finishReason === 'completed'"
+          />
           <AiMobileErrorBlock v-else-if="item.part.type === 'data-error'" :part="item.part" />
         </template>
         <AiMobileLoadingBlock v-if="showAssistantLoading" />
