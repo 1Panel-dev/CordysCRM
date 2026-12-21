@@ -86,7 +86,7 @@
             </template>
 
             <template #composer>
-              <div class="mx-auto w-full max-w-[900px] px-[24px] pb-[24px]">
+              <div class="w-full px-[24px] pb-[24px]">
                 <AiComposer
                   class="rounded-[16px] border border-solid border-[var(--text-n8)]"
                   :placeholder="props.placeholder"
