@@ -10,7 +10,8 @@
     <div class="max-h-[60vh] overflow-y-auto px-[16px] pb-[4px] pt-[12px]">
       <div class="mb-[8px] text-[12px] text-[var(--text-n2)]">{{ t('aiChat.confirmWarning') }}</div>
       <div v-for="(item, itemIndex) in confirmItems" :key="`${item.prompt}_${itemIndex}`" class="[&+&]:mt-[12px]">
-        <div v-if="item.prompt" class="mb-[4px] font-semibold text-[var(--text-n1)]">{{ item.prompt }}</div>
+        <AiConfirmDetails v-if="confirm.confirmation && item.prompt" :item="item" />
+        <div v-else-if="item.prompt" class="mb-[4px] font-semibold text-[var(--text-n1)]">{{ item.prompt }}</div>
 
         <van-field
           v-if="item.textInput"
@@ -71,6 +72,7 @@
   import { showFailToast } from 'vant';
 
   import { useAiChatRuntime } from '@lib/shared/ai-chat';
+  import AiConfirmDetails from '@lib/shared/ai-chat/AiConfirmDetails.vue';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import type { AgentChatConfirmData, AgentChatConfirmItem, AgentChatConfirmRequest } from '@lib/shared/models/ai';
 

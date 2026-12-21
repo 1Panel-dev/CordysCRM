@@ -15,7 +15,8 @@
     </n-alert>
 
     <div v-for="(item, itemIndex) in confirmItems" :key="`${item.prompt}_${itemIndex}`">
-      <div v-if="item.prompt" class="mb-[8px] whitespace-pre-wrap font-[600] text-[var(--text-n1)]">
+      <AiConfirmDetails v-if="confirm.confirmation && item.prompt" :item="item" />
+      <div v-else-if="item.prompt" class="mb-[8px] whitespace-pre-wrap font-[600] text-[var(--text-n1)]">
         {{ item.prompt }}
       </div>
 
@@ -81,6 +82,7 @@
   import { NAlert, NCheckbox, NCheckboxGroup, NInput, NRadio, NRadioGroup, useMessage } from 'naive-ui';
 
   import { useAiChatRuntime } from '@lib/shared/ai-chat';
+  import AiConfirmDetails from '@lib/shared/ai-chat/AiConfirmDetails.vue';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import type { AgentChatConfirmData, AgentChatConfirmItem, AgentChatConfirmRequest } from '@lib/shared/models/ai';
 

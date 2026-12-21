@@ -1,0 +1,116 @@
+<template>
+  <div class="ai-confirm-details">
+    <div v-if="title" class="ai-confirm-title">{{ title }}</div>
+    <div v-if="details.text">{{ details.text }}</div>
+    <dl v-if="details.fields.length">
+      <template v-for="(field, index) in details.fields" :key="index">
+        <dt>{{ field.label }}</dt>
+        <dd>
+          <div v-for="(value, valueIndex) in field.values" :key="valueIndex">
+            {{ value.text }}<span v-if="value.id" class="ai-confirm-id">{{ value.id }}</span>
+          </div>
+        </dd>
+      </template>
+    </dl>
+  </div>
+</template>
+
+<script setup lang="ts">
+  import type { AgentChatConfirmItem } from '@lib/shared/models/ai';
+
+  const props = defineProps<{ item: AgentChatConfirmItem }>();
+
+  const title = computed(() => {
+    const name = props.item.title?.trim();
+    return name && !props.item.prompt.trimStart().startsWith(name) ? name : '';
+  });
+
+  function fieldValues(value: string): string[] {
+    if (value.startsWith('[') && value.endsWith(']')) {
+      try {
+        const list: unknown = JSON.parse(value);
+        if (Array.isArray(list) && list.length && list.every((entry) => typeof entry === 'string' && entry.trim())) {
+          return list;
+        }
+      } catch {
+        // 方括号也可能只是普通文本，无法确定是多选值时保留原文。
+      }
+    }
+    return [value];
+  }
+
+  function displayValue(text: string) {
+    const id = text.match(/（\d{12,}）$/u)?.[0];
+    return { text: id ? text.slice(0, -id.length) : text, id };
+  }
+
+  // 仅拆分确认提示中明确标出的字段列表，保留操作对象、字段内换行和原始提交内容。
+  const details = computed(() => {
+    const { prompt } = props.item;
+    const plain = { text: prompt, fields: [] };
+    const header = /^(?:字段|Fields)[ \t]*[:：][ \t]*\r?\n(?=- )/im.exec(prompt);
+    if (!header) return plain;
+
+    const rows = prompt
+      .slice(header.index + header[0].length)
+      .split(/\r?\n(?=- )/)
+      .map((row) => row.match(/^- ([^：:\r\n]+)(?:：|:[ \t]+)([\s\S]*)$/u));
+    if (!rows.every((row) => row !== null)) return plain;
+
+    const fields = rows.map(([, label, value]) => ({ label, values: fieldValues(value).map(displayValue) }));
+    return { text: prompt.slice(0, header.index).trimEnd(), fields };
+  });
+</script>
+
+<style scoped lang="less">
+  .ai-confirm-details {
+    display: grid;
+    gap: 10px;
+    font-size: 14px;
+    line-height: 22px;
+    text-align: left;
+    white-space: pre-wrap;
+    color: var(--text-n1);
+    overflow-wrap: anywhere;
+    container-type: inline-size;
+    .ai-confirm-title {
+      font-weight: 600;
+    }
+    dl {
+      display: grid;
+      margin: 0;
+      padding: 14px 16px;
+      border: 1px solid var(--text-n8);
+      border-radius: 6px;
+      background: var(--text-n9);
+      grid-template-columns: fit-content(32%) minmax(0, 1fr);
+      gap: 10px 20px;
+    }
+    dt {
+      color: var(--text-n2);
+    }
+    dd {
+      margin: 0;
+    }
+    .ai-confirm-id {
+      display: inline-block;
+      max-width: 100%;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-n2);
+    }
+    @container (max-width: 400px) {
+      dl {
+        padding: 12px;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+      }
+      dt {
+        font-size: 12px;
+      }
+      dd + dt {
+        margin-top: 8px;
+      }
+    }
+  }
+</style>

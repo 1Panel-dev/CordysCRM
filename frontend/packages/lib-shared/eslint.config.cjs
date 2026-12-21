@@ -17,6 +17,8 @@ const compatibleConfig = {
 module.exports = defineConfig([
   ...compat.config(compatibleConfig),
   ...pluginVue.configs['flat/recommended'],
+  // Vue 模板与 setup 共享模块作用域，避免继承 Node 的全局函数包装。
+  { files: ['**/*.vue'], languageOptions: { parserOptions: { ecmaFeatures: { globalReturn: false } } } },
   { rules: legacyConfig.rules },
   globalIgnores(['*.json', 'src/**/*.json', '**/dist', '**/postcss.config.js', '**/*.md']),
 ]);
