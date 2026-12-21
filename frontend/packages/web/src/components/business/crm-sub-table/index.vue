@@ -18,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-  import { DataTableCreateSummary, NButton, NDataTable, NImage, NImageGroup, NTooltip, useMessage } from 'naive-ui';
+  import { DataTableCreateSummary, NButton, NDataTable, NImage, NImageGroup, NTooltip } from 'naive-ui';
   import { isEqual } from 'lodash-es';
 
   import { PreviewPictureUrl } from '@lib/shared/api/requrls/system/module';
@@ -82,7 +82,6 @@
   }>();
 
   const { t } = useI18n();
-  const Message = useMessage();
   const userStore = useUserStore();
 
   const data = defineModel<Record<string, any>[]>('value', {
@@ -414,7 +413,7 @@
     );
   });
 
-  function handleDataSourceChange(
+  async function handleDataSourceChange(
     val: any[],
     source: Record<string, any>[],
     field: FormCreateField,
@@ -462,19 +461,9 @@
     const key = field.businessKey || field.id;
     const parents = source.filter((s) => !s.parentId);
     if (isPriceSubTableShowSubField && val.filter((e) => parents.some((p) => p.id === e)).length > 0) {
-      // 价格表子表格特殊处理，需要填充多行
-      const children = source.filter(
-        (s) => s.parentId && data.value.every((r) => r.price_sub !== s.id) && val.includes(s.id) // 过滤已存在的行
-      );
-      if (children.length === 0 && val.length > 0) {
-        Message.warning(t('crm.subTable.repeatAdd'));
-        row[key] = [];
-        row.price_sub = '';
-        isProcessingDataSourceChange.value = false;
-        isProcessingDataSourceChangeMap.value[cellId] = false;
-        return;
-      }
-      if (children.length === 0 || !source.some((s) => s.parentId)) {
+      // 只处理本次勾选的明细，不同行允许引用同一条价格表明细。
+      const children = source.filter((s) => s.parentId && val.includes(s.id));
+      if (children.length === 0) {
         // 没有选中子项或没有选中父项，都表示当前为清空
         row[key] = [];
         row.price_sub = '';
@@ -487,49 +476,17 @@
         return;
       }
       if (children.length > 1) {
-        // 多选行时，新增多行且选中值为子项的父项信息
-        row.price_sub = children[0]?.id;
-        row[key] = [children[0].parentId, row.price_sub]; // 价格表 id 在第一位，因为当前是单选数据源，提交表单时只会保存第一个值
-        applyDataSourceShowFields(field, row[key], row, source, row.price_sub); // 数据源显示字段读取值并显示
-        for (let i = 1; i < children.length; i++) {
-          // 补充新增行
-          addLine();
-        }
-        nextTick(() => {
-          // 等待行添加完成后，给新增的行补充行号和选中价格表数据源
-          isProcessingDataSourceChangeMap.value[cellId] = true;
-          for (let i = rowIndex + 1; i < rowIndex + children.length; i++) {
-            const newRow = data.value[i];
-            newRow.price_sub = children[i - rowIndex]?.id;
-            newRow[key] = [children[i - rowIndex]?.parentId, newRow.price_sub]; // 选中值为父项以及当前行
-            applyDataSourceShowFields(field, newRow[key], newRow, source, newRow.price_sub); // 回显价格表带出的显示字段
-          }
-          nextTick(() => {
-            isProcessingDataSourceChange.value = false;
-            isProcessingDataSourceChangeMap.value[cellId] = false;
-          });
-        });
-      } else {
-        // 单选行只有一个父级
-        row.price_sub = children[0]?.id;
-        row[key] = val
-          .filter((e) => children.some((p) => p.parentId === e))
-          .sort((a, b) => {
-            // 保证父项在前，子项在后
-            if (a === children[0].parentId) {
-              return -1;
-            }
-            if (b === children[0].parentId) {
-              return 1;
-            }
-            return 0;
-          });
-        applyDataSourceShowFields(field, row[key], row, source, row.price_sub);
-        nextTick(() => {
-          isProcessingDataSourceChange.value = false;
-          isProcessingDataSourceChangeMap.value[cellId] = false;
-        });
+        isProcessingDataSourceChange.value = true;
+        data.value.splice(rowIndex + 1, 0, ...children.slice(1).map(() => makeNewRow()));
+        // 等新增行的公式组件挂载后再填值，让默认数量、单价也参与计算。
+        await nextTick();
       }
+      children.forEach((child, index) => {
+        const target = data.value[rowIndex + index];
+        target.price_sub = child.id;
+        target[key] = [child.parentId, child.id];
+        applyDataSourceShowFields(field, target[key], target, source, child.id);
+      });
     } else {
       row[key] = val.filter((e) => parents.some((p) => p.id === e)).length > 0 ? val : [];
       applyDataSourceShowFields(field, val, row, source, row.price_sub);
@@ -537,11 +494,11 @@
         // 清空时把行号也清理
         row.price_sub = '';
       }
-      nextTick(() => {
-        isProcessingDataSourceChange.value = false;
-        isProcessingDataSourceChangeMap.value[cellId] = false;
-      });
     }
+    nextTick(() => {
+      isProcessingDataSourceChange.value = false;
+      isProcessingDataSourceChangeMap.value[cellId] = false;
+    });
     dataSourceOptionsByField.value[key] = mergeUniqueOptions(dataSourceOptionsByField.value[key] || [], source);
     sumInitialOptions = mergeUniqueOptions(
       sumInitialOptions,
