@@ -37,36 +37,16 @@
         @paste="handleEditorPaste"
         @scroll="updateMentionMenuPosition"
       ></div>
-      <div
-        v-if="showMentionMenu"
-        class="crm-comment-mention-input__menu absolute z-[2] w-[200px] overflow-hidden rounded-[var(--border-radius-small)] bg-[var(--text-n10)] py-[4px] shadow-[0_4px_12px_rgb(0_0_0_/_12%)]"
+      <CrmMentionList
+        v-if="mentionQuery !== undefined"
+        ref="mentionList"
+        v-model:include-disabled="includeDisabled"
+        class="absolute z-[2]"
         :style="mentionMenuStyle"
-        @mousedown.prevent
-      >
-        <div class="border-b border-[var(--text-n8)] px-[8px] py-[8px]">
-          <n-checkbox v-model:checked="includeDisabled" @update:checked="handleIncludeDisabledChange">
-            <span class="whitespace-nowrap text-[var(--text-n2)]">{{ t('common.showDisabledUsers') }}</span>
-          </n-checkbox>
-        </div>
-        <n-scrollbar class="max-h-[216px]">
-          <div
-            v-for="(user, index) in userOptions"
-            :key="user.id"
-            :ref="(element) => setMentionOptionRef(element, index)"
-            class="flex h-[32px] w-full items-center justify-between gap-[8px] border-0 bg-transparent px-[12px] text-left hover:bg-[var(--primary-7)]"
-            :class="{ '!bg-[var(--primary-7)]': activeMentionIndex === index }"
-            @click="handleMentionSelect(user)"
-          >
-            <span class="min-w-0 flex-1 truncate whitespace-nowrap">{{ user.name }}</span>
-            <CrmTag v-if="user.enable === false" theme="light" size="small" tooltip-disabled class="shrink-0">
-              {{ t('common.disabled') }}
-            </CrmTag>
-          </div>
-          <div v-if="!loading && userOptions.length === 0" class="px-[12px] py-[8px] text-[var(--text-n4)]">
-            {{ t('common.noData') }}
-          </div>
-        </n-scrollbar>
-      </div>
+        :query="mentionQuery"
+        :load-users="loadUsers"
+        @select="handleMentionSelect"
+      />
     </div>
     <CrmFileList
       v-if="props.enableAttachment && fileList.length"
@@ -93,8 +73,6 @@
 <script setup lang="ts">
   import {
     NButton,
-    NCheckbox,
-    NScrollbar,
     NTooltip,
     NUpload,
     type UploadCustomRequestOptions,
@@ -107,11 +85,13 @@
   import type { FollowCommentUser } from '@lib/shared/models/follow';
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
-  import CrmTag from '@/components/pure/crm-tag/index.vue';
   import CrmFileList from '@/components/business/crm-file-list/index.vue';
   import type { AttachmentInfo } from '@/components/business/crm-form-create/types';
+  import CrmMentionList from '@/components/business/crm-mention-list/index.vue';
+  import type { MentionUser } from '@/components/business/crm-mention-list/types';
+  import useMentionUsers from '@/components/business/crm-mention-list/useMentionUsers';
 
-  import { getUserOptions, uploadTempAttachment } from '@/api/modules';
+  import { uploadTempAttachment } from '@/api/modules';
 
   const { t } = useI18n();
   const message = useMessage();
@@ -141,35 +121,19 @@
     default: '',
   });
 
-  const loading = ref(false);
+  const loadUsers = useMentionUsers();
   const includeDisabled = ref(props.includeDisabled);
-  const rawUserOptions = ref<FollowCommentUser[]>([]);
+  const mentionList = ref<InstanceType<typeof CrmMentionList>>();
+  const mentionQuery = ref<string>();
   const selectedMentionUsers = ref<FollowCommentUser[]>([]);
   const editorRef = ref<HTMLElement>();
-  const showMentionMenu = ref(false);
   const mentionMenuStyle = ref<Record<string, string>>({ left: '36px', top: '56px' });
-  const activeMentionIndex = ref(0);
-  const mentionOptionRefs = ref<HTMLElement[]>([]);
   const fileList = ref<UploadFileInfo[]>([]);
   const temporaryAttachmentIds = ref<Record<string, string>>({});
   const uploadingAttachmentIds = ref(new Set<string>());
   const hasPendingAttachment = computed(
     () => uploadingAttachmentIds.value.size > 0 || fileList.value.some((file) => file.status === 'error')
   );
-  const lastKeyword = ref('');
-  const userRequestId = ref(0);
-  const hasLoadedUsers = ref(false);
-  const loadedIncludeDisabled = ref(false);
-
-  const userOptions = computed(() => {
-    const keyword = lastKeyword.value.trim();
-    return rawUserOptions.value.filter((user) => {
-      if (!includeDisabled.value && user.enable === false) {
-        return false;
-      }
-      return !keyword || user.name?.includes(keyword);
-    });
-  });
 
   const placeholder = computed(() => {
     if (props.replyUserName) {
@@ -296,38 +260,6 @@
     selectedMentionUsers.value = filterMentionUsers(getEditorText(), selectedMentionUsers.value);
   }
 
-  async function loadUsers() {
-    if (hasLoadedUsers.value && (!includeDisabled.value || loadedIncludeDisabled.value)) {
-      return;
-    }
-
-    const currentRequestId = userRequestId.value + 1;
-    userRequestId.value = currentRequestId;
-    const needIncludeDisabled = includeDisabled.value;
-
-    try {
-      loading.value = true;
-      const users = (await getUserOptions({
-        ...(needIncludeDisabled ? { includeDisabled: true } : {}),
-      })) as FollowCommentUser[];
-
-      if (currentRequestId !== userRequestId.value) {
-        return;
-      }
-
-      rawUserOptions.value = users;
-      hasLoadedUsers.value = true;
-      loadedIncludeDisabled.value = needIncludeDisabled;
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.log(error);
-    } finally {
-      if (currentRequestId === userRequestId.value) {
-        loading.value = false;
-      }
-    }
-  }
-
   function getCurrentMentionKeyword() {
     const editor = editorRef.value;
     const selection = window.getSelection();
@@ -362,7 +294,7 @@
     return matched ? matched[1] : undefined;
   }
 
-  function handleMentionSelect(user: FollowCommentUser) {
+  function handleMentionSelect(user: MentionUser) {
     if (!selectedMentionUsers.value.some((item) => item.id === user.id)) {
       selectedMentionUsers.value.push({
         id: user.id,
@@ -382,28 +314,11 @@
       FOLLOW_COMMENT_MAX_LENGTH
     );
     renderEditorValue();
-    showMentionMenu.value = false;
+    mentionQuery.value = undefined;
     nextTick(() => {
       editorRef.value?.focus();
       setCaretAtTextOffset(mentionStart + user.name.length + 2);
     });
-  }
-
-  function setMentionOptionRef(element: unknown, index: number) {
-    if (element instanceof HTMLElement) {
-      mentionOptionRefs.value[index] = element;
-    }
-  }
-
-  function scrollActiveMentionIntoView() {
-    mentionOptionRefs.value[activeMentionIndex.value]?.scrollIntoView({ block: 'nearest' });
-  }
-
-  function changeActiveMention(step: number) {
-    const count = userOptions.value.length;
-    if (!count) return;
-    activeMentionIndex.value = (activeMentionIndex.value + step + count) % count;
-    nextTick(scrollActiveMentionIntoView);
   }
 
   function getMentionUserIds() {
@@ -412,6 +327,7 @@
   }
 
   function handleCancel() {
+    mentionQuery.value = undefined;
     content.value = '';
     editorRef.value?.replaceChildren();
     selectedMentionUsers.value = [];
@@ -484,11 +400,6 @@
     }
   }
 
-  function handleIncludeDisabledChange(value: boolean) {
-    includeDisabled.value = value;
-    loadUsers();
-  }
-
   function getCaretPosition() {
     const selection = window.getSelection();
     if (!selection?.rangeCount || !selection.isCollapsed) return undefined;
@@ -511,10 +422,11 @@
 
   function updateMentionMenuPosition() {
     const editor = editorRef.value;
-    if (!editor) return;
+    const menu = mentionList.value?.$el;
+    if (!editor || !(menu instanceof HTMLElement)) return;
 
     const caretPosition = getCaretPosition();
-    const menuWidth = 200;
+    const menuWidth = menu.offsetWidth;
     const left = Math.max(0, Math.min((caretPosition?.left ?? 36) - editor.scrollLeft, editor.clientWidth - menuWidth));
     const top = (caretPosition?.top ?? 36) - editor.scrollTop + (caretPosition?.height ?? 16) + 4;
 
@@ -527,6 +439,7 @@
   function handleEditorInput() {
     const value = getEditorText();
     if (value.length > FOLLOW_COMMENT_MAX_LENGTH) {
+      mentionQuery.value = undefined;
       content.value = value.slice(0, FOLLOW_COMMENT_MAX_LENGTH);
       renderEditorValue();
       const lastNode = editorRef.value?.lastChild;
@@ -535,20 +448,8 @@
     }
     content.value = value;
     syncMentionUserIds();
-    const keyword = getCurrentMentionKeyword();
-    const openingMentionMenu = keyword !== undefined && !showMentionMenu.value;
-    showMentionMenu.value = keyword !== undefined;
-    if (keyword !== undefined) {
-      if (openingMentionMenu) {
-        activeMentionIndex.value = 0;
-        nextTick(scrollActiveMentionIntoView);
-      }
-      nextTick(updateMentionMenuPosition);
-    }
-    if (keyword !== undefined && (keyword !== lastKeyword.value || !hasLoadedUsers.value)) {
-      lastKeyword.value = keyword;
-      loadUsers();
-    }
+    mentionQuery.value = getCurrentMentionKeyword();
+    if (mentionQuery.value !== undefined) nextTick(updateMentionMenuPosition);
   }
 
   function removeAdjacentMention(event: KeyboardEvent) {
@@ -597,33 +498,20 @@
       setCaretAfter(caretNode);
     }
     handleEditorInput();
-    showMentionMenu.value = false;
+    mentionQuery.value = undefined;
     return true;
   }
 
   function handleEditorKeydown(event: KeyboardEvent) {
-    if (showMentionMenu.value) {
-      if (event.key === 'ArrowDown') {
-        event.preventDefault();
-        changeActiveMention(1);
-        return;
-      }
-      if (event.key === 'ArrowUp') {
-        event.preventDefault();
-        changeActiveMention(-1);
-        return;
-      }
-      if (event.key === 'Enter') {
-        const user = userOptions.value[activeMentionIndex.value];
-        if (user) {
-          event.preventDefault();
-          handleMentionSelect(user);
-        }
-        return;
-      }
+    if (event.isComposing) return;
+    if (mentionQuery.value !== undefined) {
       if (event.key === 'Escape') {
         event.preventDefault();
-        showMentionMenu.value = false;
+        mentionQuery.value = undefined;
+        return;
+      }
+      if (mentionList.value?.onKeyDown(event)) {
+        event.preventDefault();
         return;
       }
     }
@@ -647,7 +535,7 @@
   function handleEditorBlur() {
     syncMentionUserIds();
     window.setTimeout(() => {
-      showMentionMenu.value = false;
+      mentionQuery.value = undefined;
     }, 100);
   }
 
@@ -664,12 +552,6 @@
     if (value !== getEditorText()) {
       renderEditorValue(value);
     }
-  });
-
-  watch(userOptions, () => {
-    activeMentionIndex.value = 0;
-    mentionOptionRefs.value = [];
-    nextTick(scrollActiveMentionIntoView);
   });
 
   watch(
@@ -728,7 +610,6 @@
     border-radius: 4px;
     color: var(--text-n1);
     background: var(--text-n8);
-    box-decoration-break: clone;
     box-decoration-break: clone;
     line-height: 20px;
     word-break: break-all;
