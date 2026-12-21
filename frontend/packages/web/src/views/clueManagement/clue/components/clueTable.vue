@@ -259,47 +259,6 @@
   const isInitFormCreateDrawer = ref(false);
   const formCreateDrawerVisible = ref(false);
 
-  const actionConfig = computed<BatchActionConfig>(() => {
-    return {
-      baseAction: [
-        {
-          label: t('common.exportChecked'),
-          key: 'exportChecked',
-          permission: ['CLUE_MANAGEMENT:EXPORT'],
-        },
-        ...(activeTab.value !== CustomerSearchTypeEnum.CLUE_TRANSITION
-          ? [
-              {
-                label: t('common.batchTransfer'),
-                key: 'batchTransfer',
-                permission: ['CLUE_MANAGEMENT:TRANSFER'],
-              },
-              {
-                label: t('clue.moveIntoCluePool'),
-                key: 'moveIntoCluePool',
-                permission: ['CLUE_MANAGEMENT:RECYCLE'],
-              },
-              {
-                label: t('clue.linkAccount'),
-                key: 'linkAccount',
-                permission: ['CLUE_MANAGEMENT:UPDATE'],
-              },
-              {
-                label: t('common.batchEdit'),
-                key: 'batchEdit',
-                permission: ['CLUE_MANAGEMENT:UPDATE'],
-              },
-              {
-                label: t('common.batchDelete'),
-                key: 'batchDelete',
-                permission: ['CLUE_MANAGEMENT:DELETE'],
-              },
-            ]
-          : []),
-      ],
-    };
-  });
-
   const tableRefreshId = ref(0);
   const tableRemoveRefreshId = ref('');
   const transferFormRef = ref<InstanceType<typeof TransferForm>>();
@@ -351,6 +310,7 @@
   const {
     initApprovalPermission,
     resolveRowOperation,
+    getBatchReviewActions,
     enableApproval,
     showApprovalStatus,
     updateExecute,
@@ -362,6 +322,15 @@
     formType: FormDesignKeyEnum.CLUE,
     dataActionMap: () => clueDataActionMap.value,
     approvalStatusIndependentActionKeys: ['followUp'],
+    specialActionFilter: (row, actionKeys) => {
+      if (
+        activeTab.value === CustomerSearchTypeEnum.CLUE_TRANSITION ||
+        (row.transitionType && ['CUSTOMER', 'OPPORTUNITY'].includes(row.transitionType))
+      ) {
+        return [];
+      }
+      return actionKeys;
+    },
   });
   const batchEditApprovalTip = computed(() =>
     getApprovalActionTip(['CLUE_MANAGEMENT:UPDATE'], 'common.batchEditApprovalTip')
@@ -379,8 +348,54 @@
     getApprovalActionTip(['CLUE_MANAGEMENT:UPDATE'], 'common.batchEditApprovalTip')
   );
 
-  const { reviewByFormResult, reviewByResourceId, revokeByResourceId } = useApprovalResourceAction({
-    formKey: FormDesignKeyEnum.CLUE,
+  const { reviewByFormResult, reviewByResourceId, revokeByResourceId, batchReviewByResourceIds } =
+    useApprovalResourceAction({
+      formKey: FormDesignKeyEnum.CLUE,
+      onBatchReviewSuccess: () => {
+        tableRefreshId.value += 1;
+      },
+    });
+
+  const actionConfig = computed<BatchActionConfig>(() => {
+    return {
+      baseAction: [
+        {
+          label: t('common.exportChecked'),
+          key: 'exportChecked',
+          permission: ['CLUE_MANAGEMENT:EXPORT'],
+        },
+        ...(activeTab.value !== CustomerSearchTypeEnum.CLUE_TRANSITION
+          ? [
+              {
+                label: t('common.batchTransfer'),
+                key: 'batchTransfer',
+                permission: ['CLUE_MANAGEMENT:TRANSFER'],
+              },
+              {
+                label: t('clue.moveIntoCluePool'),
+                key: 'moveIntoCluePool',
+                permission: ['CLUE_MANAGEMENT:RECYCLE'],
+              },
+              {
+                label: t('clue.linkAccount'),
+                key: 'linkAccount',
+                permission: ['CLUE_MANAGEMENT:UPDATE'],
+              },
+              {
+                label: t('common.batchEdit'),
+                key: 'batchEdit',
+                permission: ['CLUE_MANAGEMENT:UPDATE'],
+              },
+              ...getBatchReviewActions(batchReviewByResourceIds),
+              {
+                label: t('common.batchDelete'),
+                key: 'batchDelete',
+                permission: ['CLUE_MANAGEMENT:DELETE'],
+              },
+            ]
+          : []),
+      ],
+    };
   });
 
   // 概览
@@ -676,13 +691,6 @@
           width: currentLocale.value === 'en-US' ? 250 : 200,
           fixed: 'right',
           render: (row: ClueListItem) => {
-            if (
-              activeTab.value === CustomerSearchTypeEnum.CLUE_TRANSITION ||
-              (row.transitionType && ['CUSTOMER', 'OPPORTUNITY'].includes(row.transitionType))
-            ) {
-              return '-';
-            }
-
             const operation = resolveRowOperation(row);
             return operation.groupList.length
               ? h(

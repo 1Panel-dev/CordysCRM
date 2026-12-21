@@ -1,71 +1,71 @@
 import type { CordysAxios } from '@lib/shared/api/http/Axios';
 import {
-  ApprovalPermissionsUrl,
-  AddApprovalProcessUrl,
-  UpdateApprovalProcessUrl,
-  DeleteApprovalProcessUrl,
-  ApprovalProcessDetailUrl,
-  ApprovalFlowFormOptionsUrl,
-  ToggleApprovalProcessUrl,
-  ApprovalProcessPageUrl,
-  GetApprovalConfigDetailUrl,
-  GetResourceApprovingDetailUrl,
-  ReviewResourceUrl,
-  RevokeResourceUrl,
-  GetApprovalResourceDetailUrl,
-  GetApprovalResourceInstancesUrl,
-  GetApprovalResourceInstanceDetailListUrl,
-  GetApprovalCommentListUrl,
   AddApprovalCommentUrl,
-  UpdateApprovalCommentUrl,
-  DeleteApprovalCommentUrl,
-  GetProcessedApprovalTodosUrl,
-  GetPendingApprovalTodosUrl,
-  GetInitiatedApprovalTodosUrl,
-  GetCcApprovalTodosUrl,
-  GetMentionedApprovalTodosUrl,
-  RejectApprovalUrl,
-  GetApprovalResubmitNodesUrl,
-  BackApprovalUrl,
+  AddApprovalProcessUrl,
   AddSignApprovalUrl,
-  GetTodoStatisticUrl,
   AgreeApprovalUrl,
-  RevokeApprovalUrl,
-  BatchRejectApprovalUrl,
+  ApprovalFlowFormOptionsUrl,
+  ApprovalPermissionsUrl,
+  ApprovalProcessDetailUrl,
+  ApprovalProcessPageUrl,
+  BackApprovalUrl,
   BatchApprovalApprovalUrl,
-  TestApprovalWebHookUrl,
+  BatchRejectApprovalUrl,
+  BatchReviewResourceUrl,
+  DeleteApprovalCommentUrl,
+  DeleteApprovalProcessUrl,
+  GetApprovalCommentListUrl,
+  GetApprovalConfigDetailUrl,
+  GetApprovalResourceDetailUrl,
+  GetApprovalResourceInstanceDetailListUrl,
+  GetApprovalResubmitNodesUrl,
+  GetCcApprovalTodosUrl,
   GetCCStatisticUrl,
+  GetInitiatedApprovalTodosUrl,
+  GetMentionedApprovalTodosUrl,
+  GetPendingApprovalTodosUrl,
+  GetProcessedApprovalTodosUrl,
+  GetResourceApprovingDetailUrl,
+  GetTodoStatisticUrl,
+  RejectApprovalUrl,
+  ReviewResourceUrl,
+  RevokeApprovalUrl,
+  RevokeResourceUrl,
+  TestApprovalWebHookUrl,
+  ToggleApprovalProcessUrl,
+  UpdateApprovalCommentUrl,
+  UpdateApprovalProcessUrl,
 } from '@lib/shared/api/requrls/system/process';
-import {
-  AddApprovalProcessParams,
-  ApprovalPermissionsDetail,
-  ApprovalProcessDetail,
-  ApprovalProcessItem,
-  ApprovalWebhookConfig,
-  CommonApprovalActionParams,
-  ReviewResourceResult,
-  UpdateApprovalProcessParams,
-  type ApprovalAddSignParams,
-  type ApprovalBackParams,
-  type ApprovalDetail,
-  type ApprovalOperationParams,
-  type ApprovalRejectParams,
-  type ApprovalResubmitNode,
-  type ApprovalTodoItem,
-  type ApprovalTodoTableParams,
-  type BatchApprovalParams,
-  type BatchRejectApprovalParams,
-  type TodoStatistic,
-} from '@lib/shared/models/system/process';
-import type { CommonList } from '@lib/shared/models/common';
-import type { OptionDTO } from '@lib/shared/models/system/business';
-import type { TableQueryParams } from '@lib/shared/models/common';
+import type { CommonList, TableQueryParams } from '@lib/shared/models/common';
 import type {
   FollowCommentListParams,
   FollowCommentPageResult,
   SaveFollowCommentParams,
   UpdateFollowCommentParams,
 } from '@lib/shared/models/follow';
+import type { OptionDTO } from '@lib/shared/models/system/business';
+import {
+  AddApprovalProcessParams,
+  type ApprovalAddSignParams,
+  type ApprovalBackParams,
+  type ApprovalDetail,
+  type ApprovalOperationParams,
+  ApprovalPermissionsDetail,
+  ApprovalProcessDetail,
+  ApprovalProcessItem,
+  type ApprovalRejectParams,
+  type ApprovalResubmitNode,
+  type ApprovalTodoItem,
+  type ApprovalTodoTableParams,
+  ApprovalWebhookConfig,
+  type BatchApprovalParams,
+  type BatchRejectApprovalParams,
+  type BatchReviewResourceParams,
+  CommonApprovalActionParams,
+  ReviewResourceResult,
+  type TodoStatistic,
+  UpdateApprovalProcessParams,
+} from '@lib/shared/models/system/process';
 
 export default function useProcessApi(CDR: CordysAxios) {
   // 审批流数据权限
@@ -222,6 +222,10 @@ export default function useProcessApi(CDR: CordysAxios) {
     return CDR.post<ReviewResourceResult>({ url: ReviewResourceUrl, data });
   }
 
+  function batchReviewResource(data: BatchReviewResourceParams) {
+    return CDR.post<void>({ url: BatchReviewResourceUrl, data });
+  }
+
   // 撤销
   function revokeResource(data: CommonApprovalActionParams) {
     return CDR.post({ url: RevokeResourceUrl, data });
@@ -244,6 +248,7 @@ export default function useProcessApi(CDR: CordysAxios) {
     getApprovalConfigDetail,
     getResourceApprovingDetail,
     reviewResource,
+    batchReviewResource,
     revokeResource,
     getProcessedApprovalList,
     getPendingApprovalList,

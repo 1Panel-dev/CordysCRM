@@ -332,6 +332,7 @@
   const {
     initApprovalPermission,
     resolveRowOperation,
+    getBatchReviewActions,
     enableApproval,
     showApprovalStatus,
     deleteExecute,
@@ -364,9 +365,11 @@
     }
   );
 
-  const { reviewByFormResult, reviewByResourceId, revokeByResourceId } = useApprovalResourceAction({
-    formKey: FormDesignKeyEnum.OPPORTUNITY_QUOTATION,
-  });
+  const { reviewByFormResult, reviewByResourceId, revokeByResourceId, batchReviewByResourceIds } =
+    useApprovalResourceAction({
+      formKey: FormDesignKeyEnum.OPPORTUNITY_QUOTATION,
+      onBatchReviewSuccess: handleRefresh,
+    });
 
   function handleDelete(row: QuotationItem) {
     openModal({
@@ -594,6 +597,7 @@
           key: 'batchEdit',
           permission: ['OPPORTUNITY_QUOTATION:UPDATE'],
         },
+        ...getBatchReviewActions(batchReviewByResourceIds),
         {
           label: t('common.batchVoid'),
           key: 'voided',

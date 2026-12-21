@@ -353,6 +353,7 @@
   const {
     initApprovalPermission,
     resolveRowOperation,
+    getBatchReviewActions,
     enableApproval,
     showApprovalStatus,
     updateExecute,
@@ -386,9 +387,13 @@
     getApprovalActionTip(['OPPORTUNITY_MANAGEMENT:TRANSFER'], 'common.batchTransferApprovalTip')
   );
 
-  const { reviewByFormResult, reviewByResourceId, revokeByResourceId } = useApprovalResourceAction({
-    formKey: FormDesignKeyEnum.BUSINESS,
-  });
+  const { reviewByFormResult, reviewByResourceId, revokeByResourceId, batchReviewByResourceIds } =
+    useApprovalResourceAction({
+      formKey: FormDesignKeyEnum.BUSINESS,
+      onBatchReviewSuccess: () => {
+        tableRefreshId.value += 1;
+      },
+    });
 
   const actionConfig = computed<BatchActionConfig>(() => {
     if (props.readonly) {
@@ -422,6 +427,7 @@
           key: 'batchTransfer',
           permission: ['OPPORTUNITY_MANAGEMENT:TRANSFER'],
         },
+        ...getBatchReviewActions(batchReviewByResourceIds),
         {
           label: t('common.batchDelete'),
           key: 'batchDelete',

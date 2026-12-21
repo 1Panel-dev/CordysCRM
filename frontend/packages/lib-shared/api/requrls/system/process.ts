@@ -9,6 +9,7 @@ export const ToggleApprovalProcessUrl = '/approval-flow/enable'; // 启用｜禁
 export const ApprovalFlowFormOptionsUrl = '/approval-flow/form/options'; // 审批流表单选项
 export const GetResourceApprovingDetailUrl = '/approval-resource/simple-detail'; // 资源审批状态详情
 export const ReviewResourceUrl = '/approval-resource/push'; // 提审
+export const BatchReviewResourceUrl = '/approval-resource/batch/push'; // 批量提审
 export const RevokeResourceUrl = '/approval-resource/revoke'; // 撤销
 
 // 审批流webHook连接测试

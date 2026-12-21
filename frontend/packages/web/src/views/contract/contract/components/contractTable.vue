@@ -394,6 +394,7 @@
   const {
     initApprovalPermission,
     resolveRowOperation,
+    getBatchReviewActions,
     enableApproval,
     showApprovalStatus,
     deleteExecute,
@@ -422,9 +423,11 @@
     },
   });
 
-  const { reviewByFormResult, reviewByResourceId, revokeByResourceId } = useApprovalResourceAction({
-    formKey: FormDesignKeyEnum.CONTRACT,
-  });
+  const { reviewByFormResult, reviewByResourceId, revokeByResourceId, batchReviewByResourceIds } =
+    useApprovalResourceAction({
+      formKey: FormDesignKeyEnum.CONTRACT,
+      onBatchReviewSuccess: handleRefresh,
+    });
   const batchDeleteApprovalTip = computed(() =>
     getApprovalActionTip(['CONTRACT:DELETE'], 'common.batchDeleteApprovalTip')
   );
@@ -821,6 +824,7 @@
           key: 'batchEdit',
           permission: ['CONTRACT:UPDATE'],
         },
+        ...getBatchReviewActions(batchReviewByResourceIds),
         {
           label: t('common.batchDelete'),
           key: 'batchDelete',

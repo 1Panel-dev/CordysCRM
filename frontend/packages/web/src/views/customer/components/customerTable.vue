@@ -249,46 +249,11 @@
     formCreateDrawerVisible.value = true;
   }
 
-  const actionConfig: BatchActionConfig = {
-    baseAction: [
-      {
-        label: t('common.exportChecked'),
-        key: 'exportChecked',
-        permission: ['CUSTOMER_MANAGEMENT:EXPORT'],
-      },
-      {
-        label: t('common.batchTransfer'),
-        key: 'batchTransfer',
-        permission: ['CUSTOMER_MANAGEMENT:TRANSFER'],
-      },
-      {
-        label: t('customer.moveToOpenSea'),
-        key: 'moveToOpenSea',
-        permission: ['CUSTOMER_MANAGEMENT:RECYCLE'],
-      },
-      {
-        label: t('common.batchEdit'),
-        key: 'batchEdit',
-        permission: ['CUSTOMER_MANAGEMENT:UPDATE'],
-      },
-      {
-        label: t('customer.mergeAccount'),
-        key: 'merge',
-        permission: ['CUSTOMER_MANAGEMENT:MERGE'],
-      },
-      {
-        label: t('common.batchDelete'),
-        key: 'batchDelete',
-        permission: ['CUSTOMER_MANAGEMENT:DELETE'],
-      },
-    ],
-  };
-
+  const isConvertedView = computed(() => ['convertedToCustomer', 'convertedToOpportunity'].includes(activeTab.value));
   const tableRefreshId = ref(0);
   const tableRemoveRefreshId = ref('');
   const transferFormRef = ref<InstanceType<typeof TransferForm>>();
   const transferLoading = ref(false);
-  const tableActionConfig = computed(() => (props.readonly ? undefined : actionConfig));
   const transferForm = ref<any>({
     owner: null,
   });
@@ -337,6 +302,7 @@
   const {
     initApprovalPermission,
     resolveRowOperation,
+    getBatchReviewActions,
     enableApproval,
     showApprovalStatus,
     updateExecute,
@@ -365,9 +331,50 @@
     getApprovalActionTip(['CUSTOMER_MANAGEMENT:RECYCLE'], 'common.batchMoveToOpenSeaApprovalTip')
   );
 
-  const { reviewByFormResult, reviewByResourceId, revokeByResourceId } = useApprovalResourceAction({
-    formKey: FormDesignKeyEnum.CUSTOMER,
-  });
+  const { reviewByFormResult, reviewByResourceId, revokeByResourceId, batchReviewByResourceIds } =
+    useApprovalResourceAction({
+      formKey: FormDesignKeyEnum.CUSTOMER,
+      onBatchReviewSuccess: () => {
+        tableRefreshId.value += 1;
+      },
+    });
+
+  const actionConfig = computed<BatchActionConfig>(() => ({
+    baseAction: [
+      {
+        label: t('common.exportChecked'),
+        key: 'exportChecked',
+        permission: ['CUSTOMER_MANAGEMENT:EXPORT'],
+      },
+      {
+        label: t('common.batchTransfer'),
+        key: 'batchTransfer',
+        permission: ['CUSTOMER_MANAGEMENT:TRANSFER'],
+      },
+      {
+        label: t('customer.moveToOpenSea'),
+        key: 'moveToOpenSea',
+        permission: ['CUSTOMER_MANAGEMENT:RECYCLE'],
+      },
+      {
+        label: t('common.batchEdit'),
+        key: 'batchEdit',
+        permission: ['CUSTOMER_MANAGEMENT:UPDATE'],
+      },
+      {
+        label: t('customer.mergeAccount'),
+        key: 'merge',
+        permission: ['CUSTOMER_MANAGEMENT:MERGE'],
+      },
+      ...(isConvertedView.value ? [] : getBatchReviewActions(batchReviewByResourceIds)),
+      {
+        label: t('common.batchDelete'),
+        key: 'batchDelete',
+        permission: ['CUSTOMER_MANAGEMENT:DELETE'],
+      },
+    ],
+  }));
+  const tableActionConfig = computed(() => (props.readonly ? undefined : actionConfig.value));
 
   // 概览
   const showOverviewDrawer = ref(false);
@@ -605,7 +612,7 @@
           width: currentLocale.value === 'en-US' ? 250 : 200,
           fixed: 'right',
           render: (row: any) => {
-            if (['convertedToCustomer', 'convertedToOpportunity'].includes(activeTab.value)) {
+            if (isConvertedView.value) {
               return '-';
             }
 

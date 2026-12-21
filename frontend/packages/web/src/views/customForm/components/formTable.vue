@@ -228,6 +228,8 @@
   const {
     initApprovalPermission,
     resolveRowOperation,
+    getBatchReviewActions,
+    canReview,
     enableApproval,
     showApprovalStatus,
     deleteExecute,
@@ -246,9 +248,13 @@
     },
     ignoreRolePermissionCheck: true,
   });
-  const { reviewByFormResult, reviewByResourceId, revokeByResourceId } = useApprovalResourceAction({
-    formKey: customFormId,
-  });
+  const { reviewByFormResult, reviewByResourceId, revokeByResourceId, batchReviewByResourceIds } =
+    useApprovalResourceAction({
+      formKey: customFormId,
+      onBatchReviewSuccess: () => {
+        tableRefreshId.value += 1;
+      },
+    });
 
   function clearCustomFormDataActionPermission(actions: ActionsItem[]) {
     return actions.map((action) => ({
@@ -356,6 +362,7 @@
     customFormId,
     disabledSelection: (row: CustomFormPageItem) => {
       return (
+        !canReview(row) &&
         (!row.isAdmin || !hasApprovalScopedPermission(row, [CUSTOM_FORM_DATA_PERMISSIONS.update])) &&
         (!row.isAdmin || !hasApprovalScopedPermission(row, [CUSTOM_FORM_DATA_PERMISSIONS.delete])) &&
         !hasApprovalScopedPermission(row, [CUSTOM_FORM_DATA_PERMISSIONS.export])
@@ -453,6 +460,7 @@
   handleSearchData.value = searchData;
 
   function handleViewChange(viewId: string) {
+    checkedRowKeys.value = [];
     activeViewId.value = viewId;
     // 视图筛选条件由后端按 viewId 拼装，这里只清空前端的临时筛选条件
     setAdvanceFilter({ searchMode: 'AND', conditions: [] });
@@ -523,6 +531,7 @@
             },
           ]
         : []),
+      ...getBatchReviewActions(batchReviewByResourceIds),
       ...(canDeleteCustomFormData.value
         ? [
             {

@@ -214,7 +214,7 @@
   import useViewStore from '@/store/modules/view';
   import { hasAnyPermission } from '@/utils/permission';
 
-  import { BatchActionConfig } from './type';
+  import { BatchActionConfig, BatchActionItem } from './type';
   import type {
     DataTableBaseColumn,
     DataTableFilterState,
@@ -357,6 +357,52 @@
     emit('filterChange', filterList);
   }
   const checkedRowKeys = defineModel<DataTableRowKey[]>('checkedRowKeys', { default: [] });
+
+  function getRowKey(rowData: Record<string, any>) {
+    return props.tableRowKey ? rowData[props.tableRowKey] : rowData.id;
+  }
+
+  function handleClear() {
+    checkedRowKeys.value = [];
+  }
+
+  const selectedRows = ref<InternalRowData[]>([]);
+
+  // 保留跨页勾选的行，当前页优先使用刷新后的数据。
+  function getCheckedRows(keys: DataTableRowKey[], rows: InternalRowData[]) {
+    const checked = new Set(keys);
+    const result = new Map<DataTableRowKey, InternalRowData>();
+    [...selectedRows.value, ...rows].forEach((row) => {
+      if (row && checked.has(getRowKey(row))) {
+        result.set(getRowKey(row), row);
+      }
+    });
+    return Array.from(result.values());
+  }
+
+  function handleCheck(rowKeys: DataTableRowKey[], rows: InternalRowData[]) {
+    selectedRows.value = getCheckedRows(rowKeys, rows);
+    emit('rowKeyChange', rowKeys, selectedRows.value);
+  }
+
+  function updateSelection(keys: DataTableRowKey[]) {
+    checkedRowKeys.value = keys;
+    handleCheck(keys, (attrs.data ?? []) as InternalRowData[]);
+  }
+
+  watch(checkedRowKeys, (keys) => {
+    if (!keys.length) {
+      selectedRows.value = [];
+    }
+  });
+
+  function handleBatchAction(item: BatchActionItem) {
+    if (item.onBatchSelect) {
+      item.onBatchSelect(getCheckedRows(checkedRowKeys.value, (attrs.data ?? []) as InternalRowData[]));
+      return;
+    }
+    emit('batchAction', item);
+  }
 
   const checkFilterMap = ref<Record<string, (string | number)[]>>({});
   const currentColumns = ref<CrmDataTableColumn[]>([]);
@@ -582,7 +628,7 @@
                   } else {
                     selectableRowIds.forEach((id) => currentSelected.delete(id));
                   }
-                  checkedRowKeys.value = Array.from(currentSelected);
+                  updateSelection(Array.from(currentSelected));
                 },
               });
             },
@@ -604,7 +650,7 @@
                   } else {
                     newSelected.delete(row.id);
                   }
-                  checkedRowKeys.value = Array.from(newSelected);
+                  updateSelection(Array.from(newSelected));
                 },
               });
 
@@ -647,10 +693,6 @@
         maxWidth: Math.max(300, minWidth),
       };
     });
-  }
-
-  function getRowKey(rowData: Record<string, any>) {
-    return props.tableRowKey ? rowData[props.tableRowKey] : rowData.id;
   }
 
   const displayAggregateValues = computed<AggregateValues | undefined>(() => {
@@ -853,27 +895,6 @@
         handleSorterChange();
       }
     }, 300);
-  }
-
-  function handleClear() {
-    checkedRowKeys.value = [];
-  }
-
-  const handleBatchAction = (item: ActionsItem) => {
-    emit('batchAction', item);
-  };
-
-  const selectedRows = ref<InternalRowData[]>([]);
-
-  function handleCheck(rowKeys: DataTableRowKey[], rows: InternalRowData[]) {
-    const rowKeySet = new Set(rowKeys);
-    // 去掉被取消选中的项
-    selectedRows.value = selectedRows.value.filter((row) => row && rowKeySet.has(getRowKey(row)));
-    const existingIds = new Set(selectedRows.value.map((row) => row.id));
-    const newRows = rows.filter((row) => row && !existingIds.has(row.id));
-    // 追加新项
-    selectedRows.value = [...selectedRows.value, ...newRows];
-    emit('rowKeyChange', rowKeys, selectedRows.value);
   }
 
   const hasFinished = ref(false);
