@@ -32,6 +32,7 @@ export type RichTextNode =
   | { type: 'bulletList' | 'listItem' | 'taskList'; content?: RichTextNode[] }
   | { type: 'taskItem'; attrs: { checked: boolean }; content?: RichTextNode[] }
   | { type: 'text'; text: string; marks?: RichTextMark[] }
+  | { type: 'mention'; attrs: { id: string; label: string } }
   | { type: 'hardBreak' | 'horizontalRule' }
   // src 保存上传接口返回的 previewUrl，width 是用户设置的显示宽度（像素）。
   | { type: 'image'; attrs: { src: string; alt?: string; width?: number } };

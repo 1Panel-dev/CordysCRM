@@ -4,7 +4,7 @@
     role="group"
     :aria-label="label('toolbar')"
   >
-    <span class="crm-rich-text-group-end inline-flex">
+    <span class="crm-rich-text-group-end inline-flex items-center">
       <n-dropdown :to="expanded ? false : undefined" trigger="click" :options="insertOptions" @select="selectInsert">
         <n-button quaternary size="small" aria-haspopup="menu" @mousedown.prevent>
           <template #icon>
@@ -13,6 +13,7 @@
           {{ label('insert') }}
         </n-button>
       </n-dropdown>
+      <RichTextToolbarButton :inline="expanded" :label="label('mention')" symbol="@" @click="insertMention" />
     </span>
     <template v-for="group in buttonGroups" :key="group[0].id">
       <span
@@ -153,6 +154,7 @@
   import ColorPalette from './colorPalette.vue';
   import RichTextToolbarButton from './toolbarButton.vue';
 
+  import { needsMentionSpace } from './mention';
   import type { ChainedCommands, Editor } from '@tiptap/core';
   import { TextSelection } from '@tiptap/pm/state';
   import { BubbleMenu } from '@tiptap/vue-3/menus';
@@ -178,6 +180,11 @@
 
   function run(command: Command) {
     command(props.editor.chain().focus()).run();
+  }
+
+  function insertMention() {
+    const { $from } = props.editor.state.selection;
+    run((chain) => chain.insertContent(needsMentionSpace($from.nodeBefore?.text) ? ' @' : '@'));
   }
 
   const textActions: ToolbarAction[] = [
