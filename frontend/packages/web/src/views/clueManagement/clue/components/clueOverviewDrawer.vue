@@ -157,6 +157,7 @@
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import type { ActionsItem } from '@/components/pure/crm-more-action/type';
   import CrmTab from '@/components/pure/crm-tab/index.vue';
+  import { useAiDetailContext } from '@/components/business/ai-chat/composables/useAiPageContext';
   import ApprovalFieldEditor from '@/components/business/crm-approval/components/approvalFieldEditor.vue';
   import CrmApprovalDetail from '@/components/business/crm-approval/components/crm-approval-detail.vue';
   import CrmApprovalStatus from '@/components/business/crm-approval/components/crm-approval-status.vue';
@@ -311,6 +312,7 @@
     showApprovalStatus,
     updateExecute,
     deleteExecute,
+    approvalPermissionReady,
     hasApprovalScopedPermission,
   } = useApprovalOperation<Record<string, any>>({
     formType: FormDesignKeyEnum.CLUE,
@@ -457,6 +459,12 @@
   }
 
   const formViewSize = ref<FormViewSize>('large');
+  const setAiRecord = useAiDetailContext(
+    'clue',
+    show,
+    () => sourceId.value,
+    () => approvalPermissionReady.value && hasApprovalScopedPermission(detailInfo.value, ['CLUE_MANAGEMENT:READ'])
+  );
   function handleSaved(res?: any, isUpdateReview?: boolean) {
     if (isUpdateReview) {
       refreshKey.value += 1;
@@ -553,6 +561,7 @@
   ) {
     sourceName.value = _sourceName || '';
     detailInfo.value = detail ?? {};
+    setAiRecord(detail);
     formConfig.value = config;
     formViewSize.value = config?.viewSize || 'large';
   }
@@ -572,6 +581,6 @@
     formId: () => FormDesignKeyEnum.CLUE,
     resourceId: () => props.detail?.id || '',
     active: () => activeTab.value === 'clue',
-    refresh: () => descriptionRef.value?.initFormDescription(),
+    refresh: () => descriptionRef.value?.refreshFormDescription(),
   });
 </script>

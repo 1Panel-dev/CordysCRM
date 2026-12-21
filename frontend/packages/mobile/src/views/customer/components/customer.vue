@@ -11,7 +11,7 @@
       >
       </van-button>
       <van-search
-        v-model="keyword"
+        v-model="searchText"
         shape="round"
         :placeholder="t('customer.searchPlaceholder')"
         class="crm-search"
@@ -70,6 +70,7 @@
 
   import CrmList from '@/components/pure/crm-list/index.vue';
   import CrmListCommonItem from '@/components/pure/crm-list-common-item/index.vue';
+  import { useAiMobileList } from '@/components/business/ai-chat/utils/initialPayload';
 
   import { deleteCustomer, getCustomerList } from '@/api/modules';
   import { clearApprovalConfigCache } from '@/hooks/useApprovalConfigCache';
@@ -84,6 +85,7 @@
   const router = useRouter();
 
   const crmListRef = ref<InstanceType<typeof CrmList>>();
+  const searchText = ref('');
   const keyword = ref('');
   const filterButtons = [
     {
@@ -104,6 +106,7 @@
     },
   ];
   const { tabList, activeFilter } = useHiddenTab(filterButtons, FormDesignKeyEnum.CUSTOMER);
+  useAiMobileList('customer', crmListRef, tabList);
 
   const listParams = computed(() => {
     return {
@@ -250,11 +253,11 @@
   });
 
   async function search() {
-    nextTick(async () => {
-      showLoadingToast(t('common.searching'));
-      await crmListRef.value?.loadList(true);
-      closeToast();
-    });
+    keyword.value = searchText.value;
+    await nextTick();
+    showLoadingToast(t('common.searching'));
+    await crmListRef.value?.loadList(true);
+    closeToast();
   }
 
   function goCreate() {

@@ -42,20 +42,22 @@
   import { useRoute, useRouter } from 'vue-router';
   import { showSuccessToast } from 'vant';
 
+  import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { FOLLOW_COMMENT_OPERATE_PERMISSIONS } from '@lib/shared/method/comment';
 
   import CrmDescription from '@/components/pure/crm-description/index.vue';
   import CrmPageWrapper from '@/components/pure/crm-page-wrapper/index.vue';
+  import { useAiMobileDetail } from '@/components/business/ai-chat/utils/initialPayload';
   import CrmActionButtons from '@/components/business/crm-action-buttons/index.vue';
   import CrmComment from '@/components/business/crm-comment/index.vue';
   import type { MobileCommentResourceType } from '@/components/business/crm-comment/useCommentResource';
 
   import { followPlanApiMap, followRecordApiMap, PlanEnumType, RecordEnumType } from '@/config/follow';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
+  import { hasAnyPermission } from '@/utils/permission';
 
   import { CommonRouteEnum } from '@/enums/routeEnum';
-  import { hasAnyPermission } from '@/utils/permission';
 
   const route = useRoute();
   const router = useRouter();
@@ -74,6 +76,13 @@
     needInitDetail: route.query.needInitDetail === 'Y',
   });
 
+  useAiMobileDetail(isPlan.value ? 'followPlan' : 'followRecord', detail, () => {
+    if ([FormDesignKeyEnum.CLUE_POOL, FormDesignKeyEnum.CUSTOMER_OPEN_SEA].includes(formKey.value)) return false;
+    return Object.prototype.hasOwnProperty.call(
+      isPlan.value ? followPlanApiMap.list : followRecordApiMap.list,
+      formKey.value
+    );
+  });
   const permissionPrefix = computed(() => (isPlan.value ? 'FOLLOW_PLAN' : 'FOLLOW_RECORD'));
   const canManageDetail = computed(() => route.query.readonly?.toString() !== 'true');
   const canEditDetail = computed(() => canManageDetail.value && hasAnyPermission([`${permissionPrefix.value}:UPDATE`]));

@@ -198,6 +198,7 @@
   import CrmTable from '@/components/pure/crm-table/index.vue';
   import { BatchActionConfig } from '@/components/pure/crm-table/type';
   import CrmTableButton from '@/components/pure/crm-table-button/index.vue';
+  import { useAiListContext } from '@/components/business/ai-chat/composables/useAiPageContext';
   import CrmApprovalPopover from '@/components/business/crm-approval/components/crm-approval-popover.vue';
   import renderApprovalConfirmContent from '@/components/business/crm-approval/utils/renderApprovalConfirmContent';
   import CrmBatchEditModal from '@/components/business/crm-batch-edit-modal/index.vue';
@@ -356,6 +357,7 @@
     showApprovalStatus,
     updateExecute,
     deleteExecute,
+    approvalPermissionReady,
     hasApprovalScopedPermission,
     getApprovalActionTip,
   } = useApprovalOperation<OpportunityItem>({
@@ -823,6 +825,16 @@
     listConditions,
     advanceFilter,
   } = useTableRes;
+  useAiListContext(
+    'opportunity',
+    () => !props.detailTabResourceId && props.formKey === FormDesignKeyEnum.BUSINESS && !props.isCustomerTab,
+    () => (activeShowType.value === 'billboard' ? [] : checkedRowKeys.value),
+    useTableRes,
+    {
+      ready: approvalPermissionReady,
+      canRead: (row) => hasApprovalScopedPermission(row, ['OPPORTUNITY_MANAGEMENT:READ']),
+    }
+  );
   const exportParams = computed(() => {
     return {
       ...tableQueryParams.value,
@@ -847,6 +859,7 @@
 
   const crmTableRef = ref<InstanceType<typeof CrmTable>>();
   const billboardRef = ref<InstanceType<typeof billboard>>();
+
   const isAdvancedSearchMode = ref(false);
   const advancedOriginalForm = ref<FilterForm | undefined>();
   function handleAdvSearch(filter: FilterResult, isAdvancedMode: boolean, originalForm?: FilterForm) {
@@ -1111,6 +1124,7 @@
       return;
     }
 
+    checkedRowKeys.value = checkedRowKeys.value.filter((key) => key !== id);
     if (activeShowType.value === 'billboard') {
       billboardRef.value?.refresh();
       getStatistic();

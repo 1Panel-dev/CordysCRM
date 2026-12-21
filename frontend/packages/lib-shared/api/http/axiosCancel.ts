@@ -1,11 +1,16 @@
 import axios from 'axios';
 
 import { isFunction } from '../../method/is';
+import type { CreateAxiosOptions } from './axiosTransform';
 import type { AxiosRequestConfig, Canceler } from 'axios';
 
 let pendingMap = new Map<string, Canceler>();
 
-export const getPendingUrl = (config: AxiosRequestConfig) => [config.method, config.url].join('&');
+export function getPendingUrl(config: CreateAxiosOptions) {
+  const key = [config.method, config.url].join('&');
+  const scope = config.requestOptions?.cancelScope;
+  return scope ? `${scope}&${key}` : key;
+}
 
 export class AxiosCanceler {
   /**

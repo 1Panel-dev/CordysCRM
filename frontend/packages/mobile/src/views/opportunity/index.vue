@@ -12,12 +12,12 @@
       >
       </van-button>
       <van-search
-        v-model="keyword"
+        v-model="searchText"
         shape="round"
         :placeholder="t('opportunity.searchPlaceholder')"
         class="crm-search"
         @search="search"
-        @clear="clear"
+        @clear="search"
       />
     </div>
     <div class="filter-buttons">
@@ -73,6 +73,7 @@
 
   import CrmList from '@/components/pure/crm-list/index.vue';
   import CrmPageHeader from '@/components/pure/crm-page-header/index.vue';
+  import { useAiMobileList } from '@/components/business/ai-chat/utils/initialPayload';
 
   import { deleteOpt, getOpportunityList, getOpportunityStageConfig } from '@/api/modules';
   import { clearApprovalConfigCache } from '@/hooks/useApprovalConfigCache';
@@ -90,6 +91,7 @@
   const router = useRouter();
   const { t } = useI18n();
 
+  const searchText = ref('');
   const keyword = ref('');
   const crmListRef = ref<InstanceType<typeof CrmList>>();
   const stageConfig = ref<OpportunityStageConfig>();
@@ -131,6 +133,7 @@
     },
   ];
   const { tabList, activeFilter } = useHiddenTab(filterButtons, FormDesignKeyEnum.BUSINESS);
+  useAiMobileList('opportunity', crmListRef, tabList);
   const { reviewByResourceId, revokeByResourceId } = useApprovalResourceAction({
     formKey: FormDesignKeyEnum.BUSINESS,
   });
@@ -275,6 +278,8 @@
   const { transformFormData } = await useFormCreateTransform(FormDesignKeyEnum.CUSTOMER);
 
   async function search() {
+    keyword.value = searchText.value;
+    await nextTick();
     showLoadingToast(t('common.searching'));
     await crmListRef.value?.loadList(true);
     closeToast();
@@ -301,12 +306,6 @@
         id,
         name,
       },
-    });
-  }
-
-  function clear() {
-    nextTick(() => {
-      search();
     });
   }
 

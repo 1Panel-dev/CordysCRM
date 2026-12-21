@@ -75,11 +75,12 @@ import type {
 } from '@lib/shared/models/follow';
 import type { ValidateInfo } from '@lib/shared/models/system/org';
 import type { ViewItem, ViewParams } from '@lib/shared/models/view';
+import type { RequestOptions } from '@lib/shared/types/axios';
 
 export default function useFollowApi(CDR: CordysAxios) {
   // 跟进记录列表
-  function getFollowRecordPage(data: CustomerFollowRecordTableParams) {
-    return CDR.post<CommonList<FollowDetailItem>>({ url: GetFollowRecordPageUrl, data });
+  function getFollowRecordPage(data: CustomerFollowRecordTableParams, options?: RequestOptions) {
+    return CDR.post<CommonList<FollowDetailItem>>({ url: GetFollowRecordPageUrl, data }, options);
   }
 
   function getFollowRecordStatistic(data: TableStatisticQuery) {
@@ -101,8 +102,8 @@ export default function useFollowApi(CDR: CordysAxios) {
   }
 
   // 跟进计划列表
-  function getFollowPLanPage(data: CustomerFollowRecordTableParams) {
-    return CDR.post<CommonList<FollowDetailItem>>({ url: GetFollowPlanPageUrl, data });
+  function getFollowPLanPage(data: CustomerFollowRecordTableParams, options?: RequestOptions) {
+    return CDR.post<CommonList<FollowDetailItem>>({ url: GetFollowPlanPageUrl, data }, options);
   }
 
   function getFollowPlanStatistic(data: TableStatisticQuery) {

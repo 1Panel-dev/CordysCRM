@@ -63,6 +63,8 @@ export default function useApprovalOperation<Row extends Record<string, any>>(
   const statusPermissionMap = ref<Map<ProcessStatusEnum, Set<string>>>(new Map());
 
   const enableApproval = ref(false);
+  // 配置成功返回空值也代表已核对权限，加载失败时不允许引用未核对的记录。
+  const approvalPermissionReady = ref(false);
   const showApprovalStatus = ref(false);
   const createExecute = ref(false);
   const updateExecute = ref(false);
@@ -202,6 +204,7 @@ export default function useApprovalOperation<Row extends Record<string, any>>(
 
   async function initApprovalPermission(forceRefresh = false) {
     const requestToken = ++approvalPermissionRequestToken;
+    approvalPermissionReady.value = false;
     try {
       const result = await loadApprovalConfig(unref(options.formType), forceRefresh, unref(options.poolId));
       if (requestToken !== approvalPermissionRequestToken) {
@@ -216,6 +219,7 @@ export default function useApprovalOperation<Row extends Record<string, any>>(
       // 流程关闭后仍会返回历史配置，删除执行时机仅在流程启用时生效。
       deleteExecute.value = Boolean(result?.enable && result?.deleteExecute);
       statusPermissionMap.value = buildStatusPermissionMap(result?.statusPermissions ?? []);
+      approvalPermissionReady.value = true;
     } catch (error) {
       if (requestToken !== approvalPermissionRequestToken) {
         return;
@@ -240,6 +244,7 @@ export default function useApprovalOperation<Row extends Record<string, any>>(
   return {
     approvalConfig,
     enableApproval,
+    approvalPermissionReady,
     showApprovalStatus,
     createExecute,
     updateExecute,

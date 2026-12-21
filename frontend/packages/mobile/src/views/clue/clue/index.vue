@@ -11,7 +11,7 @@
       >
       </van-button>
       <van-search
-        v-model="keyword"
+        v-model="searchText"
         shape="round"
         :placeholder="t('clue.searchPlaceholder')"
         class="crm-search"
@@ -73,6 +73,7 @@
 
   import CrmList from '@/components/pure/crm-list/index.vue';
   import CrmListCommonItem from '@/components/pure/crm-list-common-item/index.vue';
+  import { useAiMobileList } from '@/components/business/ai-chat/utils/initialPayload';
 
   import { deleteClue, getClueList } from '@/api/modules';
   import { clearApprovalConfigCache } from '@/hooks/useApprovalConfigCache';
@@ -87,6 +88,7 @@
   const router = useRouter();
 
   const crmListRef = ref<InstanceType<typeof CrmList>>();
+  const searchText = ref('');
   const keyword = ref('');
   const filterButtons = [
     {
@@ -107,6 +109,7 @@
     },
   ];
   const { tabList, activeFilter } = useHiddenTab(filterButtons, FormDesignKeyEnum.CLUE);
+  useAiMobileList('clue', crmListRef, tabList);
 
   const { transformFormData } = await useFormCreateTransform(FormDesignKeyEnum.CLUE);
   const { reviewByResourceId, revokeByResourceId } = useApprovalResourceAction({
@@ -265,28 +268,20 @@
   });
 
   function search() {
-    nextTick(() => {
-      crmListRef.value?.loadList(true);
-    });
+    keyword.value = searchText.value;
+    nextTick(refreshList);
   }
 
   onActivated(() => {
     initApprovalPermission();
-    search();
+    nextTick(refreshList);
   });
 
   onBeforeMount(() => {
     initApprovalPermission();
   });
 
-  watch(
-    () => activeFilter.value,
-    () => {
-      nextTick(() => {
-        search();
-      });
-    }
-  );
+  watch(activeFilter, () => nextTick(refreshList));
 
   function goCreate() {
     router.push({

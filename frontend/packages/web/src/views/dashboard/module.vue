@@ -24,6 +24,7 @@
   import { useI18n } from '@lib/shared/hooks/useI18n';
 
   import CrmCard from '@/components/pure/crm-card/index.vue';
+  import { useAiDashboardContext } from '@/components/business/ai-chat/composables/useAiPageContext';
 
   import { getDEToken } from '@/api/modules';
   import useOpenNewPage from '@/hooks/useOpenNewPage';
@@ -31,6 +32,7 @@
   import { AppRouteEnum } from '@/enums/routeEnum';
 
   const { t } = useI18n();
+  useAiDashboardContext();
   const { openNewPage } = useOpenNewPage();
 
   const loading = ref(false);

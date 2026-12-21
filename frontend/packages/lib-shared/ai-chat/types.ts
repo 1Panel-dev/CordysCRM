@@ -1,5 +1,4 @@
-import type { AgentChatConfirmData, AgentChatProgressData } from '@lib/shared/models/ai';
-
+import type { AgentChatConfirmData, AgentChatProgressData, AiBusinessContext } from '@lib/shared/models/ai';
 import type { UIMessage, UITools } from 'ai';
 
 export interface AiChatError {
@@ -41,6 +40,7 @@ export interface AiChatModel {
 }
 
 export interface AiChatMeta {
+  context?: AiBusinessContext;
   model?: AiChatModel;
   mcps?: AiChatMcp[];
   attachments?: AiChatAttachment[];
@@ -65,6 +65,7 @@ export type AiChatMessagePart = AiChatMessage['parts'][number];
  * 发送选项。
  */
 export interface AiChatSendOptions {
+  context?: AiBusinessContext;
   model?: AiChatModel;
   mcps?: AiChatMcp[];
 }

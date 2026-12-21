@@ -155,9 +155,10 @@
   import AiMobileTextBlock from '../blocks/AiMobileTextBlock.vue';
   import AiMobileThoughtBlock from '../blocks/AiMobileThoughtBlock.vue';
   import AiMobileAttachmentList from './AiMobileAttachmentList.vue';
-  import useAiModelOptions from '../composables/useAiModelOptions';
 
   import { cancelAgentChatFeedback, dislikeAgentChat, likeAgentChat } from '@/api/modules';
+
+  import useAiModelOptions from '../composables/useAiModelOptions';
 
   const props = defineProps<{
     message: AiChatMessage;
@@ -204,7 +205,13 @@
   const showAssistantLoading = computed(
     () => props.message.role === 'assistant' && props.isGenerating && !hasRenderableAiChatContent(props.message.parts)
   );
-  const showGeneratingStatus = computed(() => props.message.role === 'assistant' && props.isGenerating);
+  const showGeneratingStatus = computed(
+    () =>
+      props.message.role === 'assistant' &&
+      props.isGenerating &&
+      !thoughtParts.value.length &&
+      !showAssistantLoading.value
+  );
   const thoughtStatus = computed<AiChatThoughtStatus>(() => {
     if (props.isGenerating) {
       return 'thinking';

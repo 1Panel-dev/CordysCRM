@@ -65,16 +65,21 @@
     default: [],
   });
   const currentPage = ref(0);
+  const loadedQuery = shallowRef<Record<string, unknown>>();
+  let queryVersion = 0;
 
   const code = ref(0); // 状态码
 
   const originData = ref<any[]>([]);
   async function loadList(refresh = false) {
     if (props.closeInitLoad) return;
+    if (refresh) {
+      queryVersion += 1;
+      loadedQuery.value = undefined;
+      list.value = [];
+    }
+    const version = queryVersion;
     try {
-      if (refresh) {
-        list.value = [];
-      }
       if (!props.loadListApi) {
         list.value = props.transform ? list.value.map((e: any) => props.transform!(e)) : list.value;
         originData.value = cloneDeep(list.value);
@@ -92,12 +97,14 @@
       if (currentPage.value === 1 && !refreshing.value && !props.notShowLoadingToast) {
         showLoadingToast(t('common.loading'));
       }
+      const query = { keyword: props.keyword, ...props.listParams };
       const res = await props.loadListApi({
-        keyword: props.keyword,
-        ...props.listParams,
+        ...query,
         pageSize: 20,
         current: currentPage.value,
       });
+      // 切换筛选条件后，旧请求不能覆盖新列表及其实际查询条件。
+      if (version !== queryVersion) return;
       if (props?.isReturnNativeResponse) {
         code.value = res.data.code;
       }
@@ -113,10 +120,12 @@
       }
       finished.value = props.noPageNation || data.total <= currentPage.value * 20;
       error.value = false;
+      loadedQuery.value = query;
       nextTick(() => {
         originData.value = cloneDeep(list.value);
       });
     } catch (_error: any) {
+      if (version !== queryVersion) return;
       // eslint-disable-next-line no-console
       console.log(_error);
       error.value = true;
@@ -124,9 +133,11 @@
         code.value = _error.code;
       }
     } finally {
-      loading.value = false;
-      refreshing.value = false;
-      closeToast();
+      if (version === queryVersion) {
+        loading.value = false;
+        refreshing.value = false;
+        closeToast();
+      }
     }
   }
 
@@ -160,6 +171,7 @@
   defineExpose({
     loadList,
     filterListByKeyword,
+    loadedQuery,
     code,
   });
 </script>

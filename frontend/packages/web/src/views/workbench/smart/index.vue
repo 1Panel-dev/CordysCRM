@@ -221,6 +221,7 @@
       new CustomEvent('crm-ai-chat-floating-open', {
         detail: {
           content: payload.content,
+          context: payload.options?.context,
           attachments: payload.attachments,
           mcps: payload.options?.mcps ?? [],
         },

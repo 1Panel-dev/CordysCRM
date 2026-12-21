@@ -1,35 +1,8 @@
-import {
-  AgentActionApproveConfirmUrl,
-  AgentActionApproveIgnoreUrl,
-  AgentActionApprovePageUrl,
-  AgentActionSuggestionIgnoreUrl,
-  AgentActionSuggestionPageUrl,
-  AgentActionSuggestionSubmitUrl,
-  AgentChatCancelUrl,
-  AgentChatConfirmUrl,
-  AgentChatReconnectUrl,
-  AgentChatStatusUrl,
-  AgentChatStreamUrl,
-  AgentChatUrl,
-  AgentConversationDeleteUrl,
-  AgentConversationDetailUrl,
-  AgentChatFileUploadUrl,
-  AgentConversationPageUrl,
-  AgentConversationRenameUrl,
-  AgentModelOptionsUrl,
-  AgentMcpConfigDeleteUrl,
-  AgentMcpConfigImportUrl,
-  AgentMcpConfigListUrl,
-  SmartAiSummaryRegenerateUrl,
-  SmartAiSummaryUrl,
-  SmartDataOverviewRegenerateUrl,
-  SmartDataOverviewUrl,
-} from '../requrls/ai';
 import { useI18n } from '../../hooks/useI18n';
 import { getToken } from '../../method/auth';
-import type { CordysAxios } from '../http/Axios';
-import type { CommonList, TableQueryParams } from '../../models/common';
 import type {
+  AgentActionApproveItem,
+  AgentActionSuggestionItem,
   AgentChatCancelParams,
   AgentChatConfirmData,
   AgentChatConfirmRequest,
@@ -44,12 +17,39 @@ import type {
   AgentChatStreamOptions,
   AgentChatStreamParams,
   AgentConversationQueryRequest,
-  AgentModelOption,
   AgentMcpConfigItem,
-  AgentActionApproveItem,
-  AgentActionSuggestionItem,
+  AgentModelOption,
   SmartFocusParams,
 } from '../../models/ai';
+import type { CommonList, TableQueryParams } from '../../models/common';
+import type { CordysAxios } from '../http/Axios';
+import {
+  AgentActionApproveConfirmUrl,
+  AgentActionApproveIgnoreUrl,
+  AgentActionApprovePageUrl,
+  AgentActionSuggestionIgnoreUrl,
+  AgentActionSuggestionPageUrl,
+  AgentActionSuggestionSubmitUrl,
+  AgentChatCancelUrl,
+  AgentChatConfirmUrl,
+  AgentChatFileUploadUrl,
+  AgentChatReconnectUrl,
+  AgentChatStatusUrl,
+  AgentChatStreamUrl,
+  AgentChatUrl,
+  AgentConversationDeleteUrl,
+  AgentConversationDetailUrl,
+  AgentConversationPageUrl,
+  AgentConversationRenameUrl,
+  AgentMcpConfigDeleteUrl,
+  AgentMcpConfigImportUrl,
+  AgentMcpConfigListUrl,
+  AgentModelOptionsUrl,
+  SmartAiSummaryRegenerateUrl,
+  SmartAiSummaryUrl,
+  SmartDataOverviewRegenerateUrl,
+  SmartDataOverviewUrl,
+} from '../requrls/ai';
 
 interface SseBlock {
   event: string;
@@ -252,6 +252,8 @@ async function* readAgentStream(
   }
 
   while (true) {
+    // 逐块解码 SSE，须先处理上一块的缓冲区才能判断是否继续读取。
+    // eslint-disable-next-line no-await-in-loop
     const result = await reader.read();
     buffer = (buffer + decoder.decode(result.value || new Uint8Array(), { stream: !result.done })).replace(
       /\r\n/g,
@@ -368,10 +370,13 @@ export default function useAiApi(CDR: CordysAxios) {
   }
 
   async function confirmAgentChat(dialogId: string, request: AgentChatConfirmRequest) {
-    await CDR.post({
+    const result = await CDR.post<{ success: boolean; errorMessage?: string }>({
       url: `${AgentChatConfirmUrl}/${dialogId}`,
       data: request,
     });
+    if (result?.success === false) {
+      throw new Error(result.errorMessage || useI18n().t('common.operationFailed'));
+    }
   }
 
   function likeAgentChat(runId: string) {

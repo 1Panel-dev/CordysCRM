@@ -1,5 +1,5 @@
 <template>
-  <div class="px-[12px] pb-[12px]">
+  <div class="ai-mobile-composer shrink-0 px-[12px]" :style="{ marginBottom: keyboardInset + 'px' }">
     <div v-if="isEditing" class="mb-[8px] rounded-[8px] bg-[var(--primary-7)] px-[12px] py-[8px] text-[var(--text-n2)]">
       <div class="flex items-center justify-between">
         <span>{{ t('aiChat.editingMessage') }}</span>
@@ -13,7 +13,58 @@
       </div>
     </div>
 
-    <div class="overflow-hidden rounded-[30px] bg-[var(--text-n10)] shadow-[0_4px_10px_-1px_#6467671A]">
+    <template v-if="!isEditing">
+      <div v-if="pageContext || references.length" class="mb-[8px] flex max-h-[96px] flex-wrap gap-[6px] overflow-auto">
+        <van-button v-if="omitPage && pageContext" size="mini" @click="omitPage = false">{{
+          t('aiChat.restorePage')
+        }}</van-button>
+        <van-tag
+          v-else-if="pageContext"
+          closeable
+          color="var(--primary-7)"
+          text-color="var(--primary-0)"
+          size="large"
+          @close="omitPage = true"
+        >
+          <span class="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{{ describePage(pageContext) }}</span>
+        </van-tag>
+        <van-tag
+          v-for="(item, index) in references"
+          :key="item.type + ':' + item.id"
+          plain
+          closeable
+          size="large"
+          @close="removeReference(index)"
+        >
+          <span class="min-w-0 whitespace-normal [overflow-wrap:anywhere]">
+            {{ t('aiChat.entity.' + item.type) }} · {{ referenceLabel(item, references) }}
+          </span>
+        </van-tag>
+        <div
+          v-if="detail"
+          class="w-full whitespace-pre-wrap text-[12px] text-[var(--text-n2)] [overflow-wrap:anywhere]"
+        >
+          {{ detail }}
+        </div>
+      </div>
+      <div v-if="showQuickPrompts" class="mb-[8px] flex gap-[6px] overflow-x-auto">
+        <van-button
+          v-for="key in suggestions"
+          :key="key"
+          class="shrink-0 whitespace-nowrap !border-[var(--primary-5)] !text-[var(--primary-0)]"
+          round
+          size="small"
+          :aria-label="t('aiChat.' + key)"
+          @click="applyPrompt(key)"
+        >
+          {{ t('aiChat.short.' + key) }}
+        </van-button>
+      </div>
+      <AiMobileReferencePicker v-if="showPicker" v-model:show="showPicker" />
+    </template>
+    <div
+      class="overflow-hidden rounded-[20px] border border-solid border-[var(--text-n7)] bg-[var(--text-n10)] focus-within:border-[var(--primary-8)]"
+    >
       <div v-if="!isEditing && attachments.length" class="border-b border-[var(--text-n8)] p-[12px]">
         <AiMobileAttachmentList
           :attachments="attachments"
@@ -23,7 +74,7 @@
           @remove="removeAttachment"
         />
       </div>
-      <div class="flex items-center gap-[8px] p-[16px]">
+      <div class="flex items-end gap-[4px] p-[8px]">
         <input
           ref="imageInputRef"
           type="file"
@@ -49,38 +100,60 @@
           @select="handleAttachmentSelect"
         >
           <template #reference>
-            <CrmIcon name="iconicon_link1" width="24px" height="24px" color="var(--text-n1)" />
+            <button
+              type="button"
+              class="flex h-[36px] w-[32px] items-center justify-center"
+              :aria-label="t('aiChat.attach')"
+            >
+              <CrmIcon name="iconicon_link1" width="22px" height="22px" color="var(--text-n2)" />
+            </button>
           </template>
         </van-popover>
+        <button
+          v-if="!isEditing"
+          type="button"
+          class="h-[36px] w-[32px] shrink-0 text-[20px] font-medium text-[var(--text-n2)]"
+          :aria-label="t('aiChat.reference')"
+          @click="showPicker = true"
+          >@</button
+        >
         <van-field
           ref="composerFieldRef"
           v-model="composerValue"
-          :autosize="{ maxHeight: 140 }"
+          :autosize="{ maxHeight: keyboardInset ? 96 : 140 }"
           type="textarea"
+          enterkeyhint="send"
           rows="1"
           :border="false"
-          :placeholder="props.placeholder || t('aiChat.inputPlaceholder')"
-          class="flex-1 !bg-transparent !p-0"
-          @keypress.enter.prevent="handleSubmit"
+          :placeholder="
+            props.placeholder || (isEditing ? t('aiChat.inputPlaceholder') : t('aiChat.promptPlaceholder', { at: '@' }))
+          "
+          class="min-w-0 flex-1 !bg-transparent !px-[4px] !py-[6px] !text-[16px]"
+          @beforeinput="handleReferenceInput"
+          @focus="handleFocus"
+          @blur="keyboardInset = 0"
+          @keydown.enter="handleEnter"
         />
         <van-button
           v-if="runtime.state.canStop.value"
           class="ai-mobile-composer__button"
+          :aria-label="t('aiChat.stopAction')"
           round
           size="mini"
           @click="runtime.stop"
         >
-          <span class="block h-[8px] w-[8px] rounded-[2px] bg-[var(--text-n10)]" />
+          <span class="block h-[12px] w-[12px] rounded-[3px] bg-[var(--text-n10)]" />
         </van-button>
         <van-button
           v-else
           class="ai-mobile-composer__button"
           :disabled="!canSubmit"
+          :aria-label="t('aiChat.sendAction')"
           round
           size="mini"
           @click="handleSubmit"
         >
-          <CrmIcon name="iconicon_send" width="16px" height="16px" color="var(--text-n10)" />
+          <CrmIcon name="iconicon_send" width="18px" height="18px" color="var(--text-n10)" />
         </van-button>
       </div>
     </div>
@@ -89,7 +162,8 @@
 
 <script setup lang="ts">
   import { computed, nextTick, ref, watch } from 'vue';
-  import { type PopoverAction, showFailToast } from 'vant';
+  import { useEventListener } from '@vueuse/core';
+  import { type FieldInstance, type PopoverAction, showFailToast } from 'vant';
 
   import type {
     AgentChatAttachmentValidationError,
@@ -102,14 +176,17 @@
     agentChatAttachmentLimits,
     agentChatImageMimeTypes,
     getAgentChatFileKind,
+    useAiBusiness,
     useAiChatRuntime,
     validateAgentChatFiles,
   } from '@lib/shared/ai-chat';
+  import { referenceLabel } from '@lib/shared/ai-chat/composables/useAiReferenceSearch';
   import { PreviewPictureUrl } from '@lib/shared/api/requrls/system/module';
   import { useI18n } from '@lib/shared/hooks/useI18n';
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import AiMobileAttachmentList from './AiMobileAttachmentList.vue';
+  import AiMobileReferencePicker from './AiMobileReferencePicker.vue';
 
   import { uploadAgentChatFile } from '@/api/modules';
 
@@ -133,22 +210,38 @@
   const { t } = useI18n();
   const runtime = useAiChatRuntime();
 
-  const composerFieldRef = ref<{ focus: () => void }>();
+  const {
+    pageContext,
+    references,
+    context,
+    omitPage,
+    describePage,
+    pageDetail,
+    suggestions,
+    usePrompt,
+    showQuickPrompts,
+    removeReference,
+  } = useAiBusiness(runtime);
+  const detail = computed(() => pageDetail(context.value));
+  const showPicker = ref(false);
+  let restoreFocus = false;
+  const composerFieldRef = ref<FieldInstance>();
+  const textarea = ref<HTMLTextAreaElement>();
+  const keyboardInset = ref(0);
   const imageInputRef = ref<HTMLInputElement | null>(null);
   const fileInputRef = ref<HTMLInputElement | null>(null);
-  const inputValue = ref(runtime.state.input.value);
   const showAttachmentPopover = ref(false);
   const agentChatImageAccept = agentChatImageMimeTypes.join(',');
 
   const isEditing = computed(() => Boolean(runtime.state.editingMessageId.value));
   const attachments = computed(() => runtime.state.attachments.value);
   const composerValue = computed({
-    get: () => (isEditing.value ? runtime.state.editingContent.value : inputValue.value),
+    get: () => (isEditing.value ? runtime.state.editingContent.value : runtime.state.input.value),
     set: (value: string) => {
       if (isEditing.value) {
         runtime.setEditingContent(value);
       } else {
-        inputValue.value = value;
+        runtime.setInput(value);
       }
     },
   });
@@ -158,9 +251,7 @@
   const canSubmit = computed(() =>
     isEditing.value
       ? runtime.state.canSubmitEdit.value
-      : !runtime.state.loading.value &&
-        !hasUnavailableAttachment.value &&
-        (inputValue.value.trim().length > 0 || attachments.value.length > 0)
+      : runtime.state.canSubmit.value && !hasUnavailableAttachment.value
   );
   const attachmentActions = computed<PopoverAction[]>(() => [
     { text: t('aiChat.uploadImage'), key: 'image' },
@@ -308,16 +399,13 @@
   }
 
   async function handleSubmit(): Promise<void> {
+    if (!canSubmit.value) return;
     const content = composerValue.value.trim();
     const submitPayload: AiComposerSubmitPayload = {
       content,
       attachments: [...attachments.value],
-      options: { model: props.model ?? undefined },
+      options: { model: props.model ?? undefined, context: context.value },
     };
-
-    if ((!content && !attachments.value.length) || runtime.state.loading.value) {
-      return;
-    }
 
     if (isEditing.value) {
       await runtime.submitEditMessage();
@@ -328,33 +416,90 @@
     }
   }
 
-  watch(inputValue, (value) => {
-    runtime.setInput(value);
-  });
+  function handleEnter(event: KeyboardEvent) {
+    if (event.shiftKey || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    if (!event.repeat) handleSubmit();
+  }
 
-  watch(runtime.state.input, (value) => {
-    if (value !== inputValue.value) {
-      inputValue.value = value;
-    }
-  });
+  // 在浏览器修改文本之前拦截单次输入，保留光标两侧的草稿和邮箱中的 @。
+  function handleReferenceInput(event: InputEvent) {
+    if (isEditing.value || event.isComposing || !event.cancelable || event.inputType !== 'insertText') return;
+    if (event.data !== '@' && event.data !== '＠') return;
+    const { target } = event;
+    if (!(target instanceof HTMLTextAreaElement)) return;
+    if (/[a-zA-Z0-9._+-]$/.test(target.value.slice(0, target.selectionStart))) return;
+    event.preventDefault();
+    showPicker.value = true;
+  }
+
+  function updateKeyboardInset() {
+    const viewport = window.visualViewport;
+    if (!viewport || textarea.value !== document.activeElement) return;
+    const overlap = window.innerHeight - viewport.height - viewport.offsetTop;
+    keyboardInset.value = overlap > 80 ? Math.round(overlap) : 0;
+  }
+
+  function handleFocus(event: Event) {
+    if (event.target instanceof HTMLTextAreaElement) textarea.value = event.target;
+    updateKeyboardInset();
+  }
+
+  if (window.visualViewport) {
+    useEventListener(window.visualViewport, 'resize', updateKeyboardInset);
+    useEventListener(window.visualViewport, 'scroll', updateKeyboardInset);
+  }
+
+  function focusAtEnd() {
+    // 移动端软键盘需要在用户操作回调内同步聚焦，待表单渲染后再定位光标。
+    composerFieldRef.value?.focus();
+    nextTick(() => {
+      const input = textarea.value;
+      if (!input || input !== document.activeElement) return;
+      input.setSelectionRange(input.value.length, input.value.length);
+      input.scrollTop = input.scrollHeight;
+    });
+  }
+
+  function applyPrompt(key: string) {
+    usePrompt(key);
+    focusAtEnd();
+  }
+
+  defineExpose({ applyPrompt });
 
   watch(
-    isEditing,
-    async (value) => {
-      if (!value) {
-        return;
-      }
-
-      await nextTick();
-      composerFieldRef.value?.focus();
+    references,
+    () => {
+      if (showPicker.value) restoreFocus = true;
     },
-    { flush: 'post' }
+    { flush: 'sync' }
   );
+  watch(
+    showPicker,
+    (visible) => {
+      if (visible) {
+        restoreFocus = textarea.value === document.activeElement;
+        composerFieldRef.value?.blur();
+      } else if (restoreFocus) {
+        composerFieldRef.value?.focus();
+      }
+    },
+    { flush: 'sync' }
+  );
+  watch(isEditing, (editing) => {
+    if (editing) focusAtEnd();
+  });
 </script>
 
 <style scoped lang="less">
+  .ai-mobile-composer {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
   .ai-mobile-composer__button {
-    width: 24px;
+    flex: none;
+    width: 36px;
+    height: 36px;
     border: 0;
     color: var(--text-n10);
     background: var(--primary-8);

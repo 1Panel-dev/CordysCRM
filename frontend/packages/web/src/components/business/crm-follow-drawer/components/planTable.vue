@@ -237,6 +237,7 @@
   import { BatchActionConfig } from '@/components/pure/crm-table/type';
   import CrmTableButton from '@/components/pure/crm-table-button/index.vue';
   import CrmTag from '@/components/pure/crm-tag/index.vue';
+  import { useAiListContext } from '@/components/business/ai-chat/composables/useAiPageContext';
   import { descriptionList } from '@/components/business/crm-follow-detail/config';
   import FollowRecord from '@/components/business/crm-follow-detail/followRecord.vue';
   import StatusTagSelect from '@/components/business/crm-follow-detail/statusTagSelect.vue';
@@ -446,6 +447,7 @@
       onPositiveClick: async () => {
         try {
           await deleteFollowPlan(id);
+          checkedRowKeys.value = checkedRowKeys.value.filter((key) => key !== id);
           Message.success(t('common.deleteSuccess'));
           tableRefreshId.value += 1;
           if (showDetailDrawer.value) {
@@ -689,6 +691,12 @@
   let useTableResultAsTimelineFirstPage = false;
   let hasTableLoadedOnce = false;
   const activeShowType = ref<'table' | 'timeline'>();
+  useAiListContext(
+    'followPlan',
+    () => !props.detailTabResourceId,
+    () => (activeShowType.value === 'timeline' ? [] : checkedRowKeys.value),
+    useTableRes
+  );
 
   function syncTimelineWithTableResult() {
     timelineRequestId += 1;

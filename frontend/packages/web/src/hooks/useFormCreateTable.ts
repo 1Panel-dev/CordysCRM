@@ -94,6 +94,13 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
   const { t } = useI18n();
   const userStore = useUserStore();
   const { getFilterListConfig, customFieldsFilterConfig } = useFormCreateAdvanceFilter();
+  // 首次 await 前绑定组件作用域，切换页面后不再响应关联更新。
+  const relatedDataDirty = ref(false);
+  useRelatedDataListener((formId) => {
+    const currentFormId = props.formKey === FormDesignKeyEnum.CUSTOM_FORM ? props.customFormId?.value : props.formKey;
+    if (formId === currentFormId) relatedDataDirty.value = true;
+  });
+
   const { internalColumnMap, staticColumns, reasonOptions, noSorterType } = await useFormCreateSystemColumns(props);
   const loading = ref(false);
   const showPagination = props.showPagination ?? true;
@@ -675,11 +682,6 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
     useTableRes.propsRes.value.aggregateFields = fields;
   });
 
-  const relatedDataDirty = ref(false);
-  useRelatedDataListener((formId) => {
-    const currentFormId = props.formKey === FormDesignKeyEnum.CUSTOM_FORM ? props.customFormId?.value : props.formKey;
-    if (formId === currentFormId) relatedDataDirty.value = true;
-  });
   watch([relatedDataDirty, () => useTableRes.propsRes.value.loading], ([dirty, tableLoading]) => {
     if (dirty && !tableLoading) {
       relatedDataDirty.value = false;

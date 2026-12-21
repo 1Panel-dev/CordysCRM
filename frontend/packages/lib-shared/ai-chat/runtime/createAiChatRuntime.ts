@@ -1,11 +1,10 @@
 import { computed, markRaw, ref, shallowRef, watch } from 'vue';
 
-import type { AgentChatConfirmData, AgentChatConfirmRequest } from '@lib/shared/models/ai';
-
 import type { AiChatAttachment, AiChatMessage, AiChatMeta, AiChatSendOptions, AiChatSubmitPayload } from '../types';
-import type { AiChatRuntime, CreateAiChatRuntimeOptions } from './types';
 import { getAiChatMessageText } from '../utils/message';
+import type { AiChatRuntime, CreateAiChatRuntimeOptions } from './types';
 import { Chat } from '@ai-sdk/vue';
+import type { AgentChatConfirmData, AgentChatConfirmRequest, AiPageContext, AiReference } from '@lib/shared/models/ai';
 import type { ChatTransport, FileUIPart } from 'ai';
 
 function createDefaultAiChatId(): string {
@@ -16,6 +15,7 @@ function createDefaultAiChatId(): string {
 // Transport 会从 metadata 中读取这些信息并转换成后端参数。
 function toMessageMetadata(payload: AiChatSubmitPayload): AiChatMeta {
   return {
+    context: payload.options?.context,
     model: payload.options?.model,
     mcps: payload.options?.mcps,
     attachments: payload.attachments,
@@ -44,6 +44,9 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
   const attachments = ref<AiChatAttachment[]>([...(options.initialAttachments ?? [])]);
   const selectedMcps = ref([...(options.initialSelectedMcps ?? [])]);
   const transport = shallowRef<ChatTransport<AiChatMessage> | undefined>(options.transport);
+  const references = ref<AiReference[]>([]);
+  const pageContext = ref<AiPageContext>();
+  const omitPage = ref(false);
   const currentConfirm = ref<AgentChatConfirmData>();
   const editingMessageId = ref('');
   const editingContent = ref('');
@@ -143,21 +146,21 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
   }
 
   function getRetryMetadata(messageId?: string): AiChatMeta | undefined {
-    const messages = chat.value.messages;
-    const targetIndex = messageId ? messages.findIndex((message) => message.id === messageId) : messages.length - 1;
+    const { messages: history } = chat.value;
+    const targetIndex = messageId ? history.findIndex((message) => message.id === messageId) : history.length - 1;
 
     if (targetIndex < 0) {
       return undefined;
     }
 
-    const targetMessage = messages[targetIndex];
+    const targetMessage = history[targetIndex];
 
     if (targetMessage.role === 'user') {
       return targetMessage.metadata;
     }
 
     for (let index = targetIndex - 1; index >= 0; index -= 1) {
-      const message = messages[index];
+      const message = history[index];
 
       if (message.role === 'user') {
         return message.metadata;
@@ -167,15 +170,18 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
     return undefined;
   }
 
-  function reset(nextMessages: AiChatMessage[] = []): void {
+  function reset(nextMessages: AiChatMessage[] = [], { keepDraft = false } = {}): void {
     chat.value.stop();
     chat.value.messages = nextMessages;
     chat.value.clearError();
     currentConfirm.value = undefined;
+    cancelEditMessage();
+    // 刷新历史只替换消息，保留该会话实时更新的草稿、引用和附件上传状态。
+    if (keepDraft) return;
     input.value = '';
     attachments.value = [];
     selectedMcps.value = [];
-    cancelEditMessage();
+    references.value = [];
   }
 
   function clear(): void {
@@ -199,6 +205,7 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
     input.value = '';
     attachments.value = [];
     selectedMcps.value = [];
+    references.value = [];
     currentConfirm.value = undefined;
 
     await chat.value.sendMessage(
@@ -216,7 +223,7 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
     );
   }
 
-   function markLatestAssistantStopped(): void {
+  function markLatestAssistantStopped(): void {
     const latestAssistantMessage = [...chat.value.messages].reverse().find((message) => message.role === 'assistant');
 
     if (!latestAssistantMessage) {
@@ -258,7 +265,7 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
     let stopWatch: (() => void) | undefined;
     const timeout = window.setTimeout(() => {
       stopWatch?.();
-      void chat.value.stop();
+      chat.value.stop();
     }, 15000);
 
     function onStatusChange(): void {
@@ -268,11 +275,7 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
       }
     }
 
-    stopWatch = watch(
-      status,
-      onStatusChange,
-      { flush: 'sync' }
-    );
+    stopWatch = watch(status, onStatusChange, { flush: 'sync' });
     onStatusChange();
   }
 
@@ -309,7 +312,11 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
     });
   }
 
-  async function edit(messageId: string, content: string, options: AiChatSubmitPayload['options'] = {}): Promise<void> {
+  async function edit(
+    messageId: string,
+    content: string,
+    editOptions: AiChatSubmitPayload['options'] = {}
+  ): Promise<void> {
     if (loading.value) {
       return;
     }
@@ -322,8 +329,8 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
 
     const metadata: AiChatMeta = {
       ...targetMessage.metadata,
-      model: options.model ?? targetMessage.metadata?.model,
-      mcps: options.mcps ?? targetMessage.metadata?.mcps,
+      model: editOptions.model ?? targetMessage.metadata?.model,
+      mcps: editOptions.mcps ?? targetMessage.metadata?.mcps,
     };
 
     await chat.value.sendMessage(
@@ -370,6 +377,9 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
       input,
       attachments,
       selectedMcps,
+      references,
+      pageContext,
+      omitPage,
       status,
       loading,
       streaming,

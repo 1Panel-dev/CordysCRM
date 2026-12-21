@@ -1,25 +1,33 @@
 <template>
   <div class="relative h-full">
     <div ref="threadRef" class="h-full overflow-y-auto px-[12px] pb-[14px]" @scroll="handleScroll">
-      <div
+      <section
         v-if="messages.length === 0"
-        class="flex h-full flex-col items-center justify-center px-[24px] text-[var(--text-n1)]"
+        class="mx-auto flex min-h-full max-w-[480px] flex-col justify-center px-[4px] py-[16px] text-[var(--text-n1)]"
       >
-        <div class="mb-[32px] text-[24px] font-[600]">
-          {{ t('aiChat.emptyTitle') }}
-        </div>
-        <div class="grid w-full grid-cols-1 gap-[12px]">
-          <div
-            v-for="item in emptySuggestionList"
-            :key="item.label"
-            class="flex min-h-[58px] items-center gap-[8px] rounded-[4px] border border-solid border-[var(--text-n8)] bg-[var(--text-n10)] px-[16px] text-[16px] font-[600] active:bg-[var(--text-n9)]"
-            @click="handleSuggestionClick(item.label)"
+        <header class="mb-[20px] flex items-center gap-[10px]">
+          <CrmIcon name="iconicon_crmbot" width="32px" height="32px" color="var(--primary-8)" />
+          <h2 class="text-[21px] font-semibold leading-[30px]">{{ t('aiChat.welcome') }}</h2>
+        </header>
+        <div class="flex flex-col gap-[8px]">
+          <button
+            v-for="(key, index) in suggestions"
+            :key="key"
+            type="button"
+            class="flex w-full items-center gap-[12px] rounded-[12px] border border-solid border-[var(--text-n8)] bg-[var(--text-n10)] px-[12px] py-[10px] text-left active:bg-[var(--primary-7)]"
+            @click="emit('prompt', key)"
           >
-            <CrmIcon :name="item.icon" width="24px" height="24px" class="shrink-0" />
-            <span>{{ item.label }}</span>
-          </div>
+            <CrmIcon :name="icons[index]" width="24px" height="24px" class="shrink-0" />
+            <span class="flex min-w-0 flex-1 flex-col gap-[2px]">
+              <strong class="text-[15px] font-semibold leading-[20px]">{{ t('aiChat.short.' + key) }}</strong>
+              <span class="text-[13px] leading-[19px] text-[var(--text-n2)] [overflow-wrap:anywhere]">{{
+                t('aiChat.' + key)
+              }}</span>
+            </span>
+            <van-icon name="arrow" size="14" color="var(--text-n4)" />
+          </button>
         </div>
-      </div>
+      </section>
 
       <template v-else>
         <AiMobileMessage
@@ -55,8 +63,9 @@
 
 <script setup lang="ts">
   import { computed, nextTick, onMounted, ref, watch } from 'vue';
+  import { useResizeObserver } from '@vueuse/core';
 
-  import { useAiChatRuntime } from '@lib/shared/ai-chat';
+  import { useAiBusiness, useAiChatRuntime } from '@lib/shared/ai-chat';
   import { useI18n } from '@lib/shared/hooks/useI18n';
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
@@ -72,6 +81,7 @@
     }
   );
 
+  const emit = defineEmits<{ (e: 'prompt', key: string): void }>();
   const runtime = useAiChatRuntime();
   const { t } = useI18n();
   const threadRef = ref<HTMLElement | null>(null);
@@ -79,24 +89,8 @@
   const messages = computed(() => runtime.state.messages.value);
   const latestMessage = computed(() => messages.value.at(-1));
   const latestMessageId = computed(() => latestMessage.value?.id);
-  const emptySuggestionList = [
-    {
-      icon: 'icon-ai',
-      label: t('aiChat.emptyCustomerLookup'),
-    },
-    {
-      icon: 'icon-ai3',
-      label: t('aiChat.emptySalesBrief'),
-    },
-    {
-      icon: 'icon-ai2',
-      label: t('aiChat.emptyReceivablesSummary'),
-    },
-    {
-      icon: 'icon-ai4',
-      label: t('aiChat.emptyOpportunityStats'),
-    },
-  ];
+  const { suggestions } = useAiBusiness(runtime);
+  const icons = ['icon-ai', 'icon-ai3', 'icon-ai2', 'icon-ai4'];
   const showThreadLoading = computed(() => {
     const lastMessage = messages.value.at(-1);
 
@@ -123,10 +117,6 @@
     shouldStickToBottom.value = isNearBottom();
   }
 
-  function handleSuggestionClick(label: string): void {
-    runtime.setInput(label);
-  }
-
   async function scrollToBottom(): Promise<void> {
     await nextTick();
 
@@ -139,6 +129,11 @@
     el.scrollTop = el.scrollHeight;
     shouldStickToBottom.value = true;
   }
+
+  // 输入区换行或软键盘改变可用高度时，只跟随已经停在底部的对话。
+  useResizeObserver(threadRef, () => {
+    if (messages.value.length && shouldStickToBottom.value) scrollToBottom();
+  });
 
   watch(
     () => JSON.stringify(messages.value.map((message) => [message.id, message.parts.length, message.parts.at(-1)])),

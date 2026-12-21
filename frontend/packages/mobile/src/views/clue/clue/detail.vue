@@ -117,6 +117,7 @@
 
   import CrmDescription from '@/components/pure/crm-description/index.vue';
   import CrmPageWrapper from '@/components/pure/crm-page-wrapper/index.vue';
+  import { useAiMobileDetail } from '@/components/business/ai-chat/utils/initialPayload';
   import ApprovalStatus from '@/components/business/crm-approval/crm-approval-status.vue';
   import CrmApprovalLine from '@/components/business/crm-approval/crm-approval-line.vue';
   import CrmApprovalRecordActions from '@/components/business/crm-approval/crm-approval-record-actions.vue';
@@ -209,12 +210,23 @@
     await initApprovalDetail();
     approvalHistoryRefreshKey.value += 1;
   };
-  const { resolveRowActions, hasApprovalScopedPermission, initApprovalPermission, deleteExecute, showApprovalStatus } =
-    useApprovalOperation({
-      formType: FormDesignKeyEnum.CLUE,
-      onReview: (row) => reviewByResourceId(row.id, { onSuccess: refreshDetail }),
-      onRevoke: (row) => revokeByResourceId(row.id, { onSuccess: refreshDetail }),
-    });
+  const {
+    resolveRowActions,
+    hasApprovalScopedPermission,
+    approvalPermissionReady,
+    initApprovalPermission,
+    deleteExecute,
+    showApprovalStatus,
+  } = useApprovalOperation({
+    formType: FormDesignKeyEnum.CLUE,
+    onReview: (row) => reviewByResourceId(row.id, { onSuccess: refreshDetail }),
+    onRevoke: (row) => revokeByResourceId(row.id, { onSuccess: refreshDetail }),
+  });
+  useAiMobileDetail(
+    'clue',
+    detail,
+    () => approvalPermissionReady.value && hasApprovalScopedPermission(detail.value, ['CLUE_MANAGEMENT:READ'])
+  );
   onBeforeMount(async () => {
     initApprovalPermission();
     await initFormConfig();

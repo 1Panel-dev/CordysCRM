@@ -179,6 +179,7 @@
   import CrmTable from '@/components/pure/crm-table/index.vue';
   import { BatchActionConfig } from '@/components/pure/crm-table/type';
   import CrmTableButton from '@/components/pure/crm-table-button/index.vue';
+  import { useAiListContext } from '@/components/business/ai-chat/composables/useAiPageContext';
   import CrmApprovalPopover from '@/components/business/crm-approval/components/crm-approval-popover.vue';
   import renderApprovalConfirmContent from '@/components/business/crm-approval/utils/renderApprovalConfirmContent';
   import CrmBatchEditModal from '@/components/business/crm-batch-edit-modal/index.vue';
@@ -354,6 +355,7 @@
     showApprovalStatus,
     updateExecute,
     deleteExecute,
+    approvalPermissionReady,
     hasApprovalScopedPermission,
     getApprovalActionTip,
   } = useApprovalOperation<ClueListItem>({
@@ -752,6 +754,16 @@
   });
   const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
     useTableRes;
+  useAiListContext(
+    'clue',
+    () => !props.detailTabResourceId && props.tableFormKey === FormDesignKeyEnum.CLUE,
+    checkedRowKeys,
+    useTableRes,
+    {
+      ready: approvalPermissionReady,
+      canRead: (row) => hasApprovalScopedPermission(row, ['CLUE_MANAGEMENT:READ']),
+    }
+  );
 
   const canAggregate = computed(() => props.tableFormKey === FormDesignKeyEnum.CLUE && !props.detailTabResourceId);
   const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
@@ -881,6 +893,7 @@
       return;
     }
 
+    checkedRowKeys.value = checkedRowKeys.value.filter((key) => key !== id);
     propsRes.value.data = propsRes.value.data.filter((item) => item.id !== id);
     propsRes.value.crmPagination = {
       ...propsRes.value.crmPagination,

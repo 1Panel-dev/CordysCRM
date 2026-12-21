@@ -128,6 +128,7 @@
   import CrmChart from '@/components/pure/crm-chart/index.vue';
   import { ChartTypeEnum } from '@/components/pure/crm-chart/type';
   import CrmDrawer from '@/components/pure/crm-drawer/index.vue';
+  import { describeAiChart, useAiDashboardContext } from '@/components/business/ai-chat/composables/useAiPageContext';
   import { multipleValueTypeList } from '@/components/business/crm-form-create/config';
 
   import {
@@ -276,6 +277,12 @@
   let chartCategoryMap: Record<string, any> = {};
   const generatedChartType = ref<ChartTypeEnum>(chartType.value);
 
+  const chartSummary = ref('');
+  useAiDashboardContext(
+    () => chartSummary.value,
+    () => show.value
+  );
+
   async function generateChart() {
     filterContentRef.value?.formRef?.validate(async (errors) => {
       if (errors) {
@@ -284,6 +291,18 @@
       try {
         loading.value = true;
         const filterResult = getParams();
+        // 引用已生成图表所用的条件，不把尚未应用的控件值或整份图表数据发给助手。
+        const summary = describeAiChart(
+          props.type,
+          activeView.value,
+          t(dataIndicator.value === 'COUNT' ? 'crmViewSelect.chartNameCount' : 'crmViewSelect.chartName', {
+            group: groupByName.value,
+            indicator: dataIndicatorName.value,
+            aggregation: aggregationMethodName.value,
+          }),
+          filterResult,
+          [...props.configList, ...(props.customList ?? [])]
+        );
         const res = await generateChartApiMap[props.type]({
           filterCondition: filterResult,
           poolId: props.poolId,
@@ -299,6 +318,7 @@
             },
           },
         });
+        chartSummary.value = summary;
         chartCategoryMap = {};
         xData.value = [];
         seriesData.value = [];
@@ -400,6 +420,7 @@
   watch(
     () => show.value,
     (newVal) => {
+      chartSummary.value = '';
       if (newVal) {
         formModel.value = cloneDeep(props.advancedOriginalForm || defaultFormModel);
         activeView.value = props.defaultViewId || '';

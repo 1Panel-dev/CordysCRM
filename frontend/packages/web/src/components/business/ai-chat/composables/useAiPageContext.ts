@@ -1,0 +1,229 @@
+import {
+  canReference as hasReferenceAccess,
+  toAiReference,
+} from '@lib/shared/ai-chat/composables/useAiReferenceSearch';
+import { useI18n } from '@lib/shared/hooks/useI18n';
+import type { AiEntityType, AiPageContext, AiReference } from '@lib/shared/models/ai';
+import type { TableQueryParams } from '@lib/shared/models/common';
+
+import { operatorOptionsMap } from '@/components/pure/crm-advance-filter';
+import type { ConditionsItem, FilterResult } from '@/components/pure/crm-advance-filter/type';
+import type { CrmDataTableColumn } from '@/components/pure/crm-table/type';
+
+import useAppStore from '@/store/modules/app';
+import useViewStore from '@/store/modules/view';
+import { hasPermission } from '@/utils/permission';
+
+export function canReference(type: AiEntityType) {
+  return hasReferenceAccess(type, hasPermission, useAppStore().moduleConfigList);
+}
+
+// 按页面挂载、抽屉打开顺序登记。接口返回只更新内容，避免慢请求将底层抽屉重新置顶。
+const sources = shallowReactive(new Map<symbol, () => AiPageContext | undefined>());
+
+function useContextSource(active: () => boolean, read: () => AiPageContext | undefined) {
+  const key = Symbol('aiPageContext');
+  const mounted = ref(false);
+  onMounted(() => {
+    mounted.value = true;
+  });
+  onActivated(() => {
+    mounted.value = true;
+  });
+  onDeactivated(() => {
+    mounted.value = false;
+  });
+  watch(
+    () => mounted.value && active(),
+    (enabled) => {
+      if (enabled) sources.set(key, read);
+      else sources.delete(key);
+    },
+    { flush: 'sync' }
+  );
+  onScopeDispose(() => sources.delete(key));
+}
+
+export function useAiPageContext() {
+  return computed(() => Array.from(sources.values()).at(-1)?.());
+}
+
+export function useAiDetailContext(
+  type: MaybeRefOrGetter<AiEntityType>,
+  show: Ref<boolean>,
+  sourceId: () => string,
+  canRead?: () => boolean
+) {
+  const record = shallowRef<AiReference>();
+  watch(
+    [show, sourceId, () => toValue(type)],
+    () => {
+      record.value = undefined;
+    },
+    { flush: 'sync' }
+  );
+  useContextSource(
+    () => show.value,
+    () => {
+      const page = toValue(type);
+      return canReference(page) && canRead?.() !== false ? { page, record: record.value } : undefined;
+    }
+  );
+  return (detail?: Record<string, unknown>) => {
+    if (!detail?.id) {
+      record.value = undefined;
+    } else if (show.value && String(detail.id) === sourceId()) {
+      record.value = detail.hasPermission === false ? undefined : toAiReference(toValue(type), detail);
+    }
+  };
+}
+
+const operators = new Map(
+  Object.values(operatorOptionsMap)
+    .flat()
+    .map(({ value, label }) => [value, label])
+);
+
+function describeFilters(
+  query: TableQueryParams,
+  columns: Pick<CrmDataTableColumn, 'title' | 'fieldId' | 'key' | 'filterOptions'>[]
+) {
+  const { t } = useI18n();
+  const describe = ({ name, operator, value }: ConditionsItem) => {
+    const column = columns.find((item) => item.key === name || item.fieldId === name);
+    const title = typeof column?.title === 'string' ? column.title : name;
+    const label = operator && operators.get(operator);
+    const values: unknown[] = Array.isArray(value) ? value : [value];
+    const text = values
+      .filter((item) => ['string', 'boolean', 'number'].includes(typeof item))
+      .map((item) => column?.filterOptions?.find((option) => option.value === item)?.label ?? item);
+    return [title, label ? t(label) : operator, text.join(', ')].filter(Boolean).join(' ');
+  };
+  const combined: FilterResult = query.combineSearch ?? {};
+  const filters: ConditionsItem[] = query.filters ?? [];
+  return [
+    query.keyword && t('aiContext.keyword', { keyword: query.keyword }),
+    ...filters.map(describe),
+    combined.conditions?.map(describe).join(combined.searchMode === 'OR' ? ' OR ' : ' AND '),
+  ];
+}
+
+const MAX_SELECTED = 50;
+
+interface AiContextTable<Row> {
+  propsRes: Ref<{ columns: CrmDataTableColumn[]; data: Row[]; loading?: boolean }>;
+  listConditions: Readonly<Ref<TableQueryParams>>;
+  tableQueryParams: Readonly<Ref<TableQueryParams>>;
+}
+
+export function useAiListContext<Row extends Record<string, unknown>>(
+  page: AiEntityType,
+  active: () => boolean,
+  checked: MaybeRefOrGetter<(string | number)[]>,
+  { propsRes: table, listConditions: conditions, tableQueryParams }: AiContextTable<Row>,
+  approval?: { ready: Ref<boolean>; canRead: (row: Row) => boolean }
+) {
+  const { t } = useI18n();
+  const views = useViewStore();
+  const selected = shallowRef<AiReference[]>([]);
+  type Selection = { pageNumber: number; record: AiReference };
+  let previous = new Map<string, Selection>();
+
+  // 新搜索、筛选和单行刷新都会更新 listConditions，普通翻页则保持不变。
+  // 等 useTable 以新条件发出请求并完成加载后，再读取表格，防止旧结果套用新筛选。
+  const queryCurrent = ref(true);
+  watch(
+    conditions,
+    () => {
+      previous.clear();
+      queryCurrent.value = false;
+    },
+    { deep: true, flush: 'sync' }
+  );
+  watch(
+    tableQueryParams,
+    ({ sort, pageSize }, last) => {
+      if (sort !== last.sort || pageSize !== last.pageSize) previous.clear();
+      queryCurrent.value = true;
+    },
+    { flush: 'sync' }
+  );
+
+  // 只缓存同一次查询下其他页的勾选引用。当前页刷新后消失的记录不可继续引用。
+  watchEffect(() => {
+    const enabled = active() && canReference(page) && approval?.ready.value !== false;
+    if (!enabled) previous.clear();
+    if (!enabled || !queryCurrent.value || table.value.loading) {
+      selected.value = [];
+      return;
+    }
+    const ids = toValue(checked).slice(0, MAX_SELECTED).map(String);
+    const current = new Map<string, Selection>();
+    if (ids.length) {
+      const pageNumber = tableQueryParams.value.current ?? 1;
+      const selectedIds = new Set(ids);
+      const rows = new Map(
+        table.value.data.filter((row) => selectedIds.has(String(row.id))).map((row) => [String(row.id), row])
+      );
+      ids.forEach((id) => {
+        const row = rows.get(id);
+        if (row) {
+          if (row.hasPermission === false || approval?.canRead(row) === false) return;
+          const record = toAiReference(page, row);
+          if (record) current.set(id, { pageNumber, record });
+        } else {
+          const cached = previous.get(id);
+          if (cached && cached.pageNumber !== pageNumber) current.set(id, cached);
+        }
+      });
+    }
+    previous = current;
+    selected.value = Array.from(current.values(), (item) => item.record);
+  });
+
+  useContextSource(active, () => {
+    if (!canReference(page)) return undefined;
+    const query = conditions.value;
+    const view = [...(views.internalViews[page] ?? []), ...(views.customViews[page] ?? [])].find(
+      ({ id }) => id === query.viewId
+    );
+    const selectedKeys = toValue(checked);
+    const filters = [
+      selectedKeys.length > MAX_SELECTED && t('aiContext.limited', { count: selectedKeys.length, limit: MAX_SELECTED }),
+      selected.value.length < Math.min(selectedKeys.length, MAX_SELECTED) &&
+        t('aiContext.incomplete', { count: selected.value.length }),
+      query.viewId && query.viewId !== 'ALL' && (view?.name || t('aiContext.view', { name: query.viewId })),
+      ...describeFilters(query, table.value.columns),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return {
+      page,
+      selected: selected.value.length ? selected.value : undefined,
+      filters: filters.length > 1000 ? `${filters.slice(0, 999)}…` : filters || undefined,
+    };
+  });
+}
+
+export function useAiDashboardContext(
+  title?: () => string | undefined,
+  active: () => boolean = () => hasPermission('DASHBOARD:READ')
+) {
+  useContextSource(active, () => ({ page: 'dashboard', filters: title?.()?.slice(0, 1000) || undefined }));
+}
+
+export function describeAiChart(
+  page: string,
+  viewId: string,
+  metric: string,
+  filters: FilterResult,
+  fields: { dataIndex?: string | null; title?: string }[]
+) {
+  const { t } = useI18n();
+  const views = useViewStore();
+  const view = [...(views.internalViews[page] ?? []), ...(views.customViews[page] ?? [])].find(
+    ({ id }) => id === viewId
+  );
+  const columns = fields.map(({ dataIndex, title }) => ({ key: dataIndex ?? undefined, title }));
+  return [view?.name, metric, ...describeFilters({ combineSearch: filters }, columns)].filter(Boolean).join(' · ');
+}

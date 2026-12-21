@@ -1,4 +1,18 @@
+import business from '@lib/shared/ai-chat/locale/zh-CN';
+
 export default {
+  ...business,
+  'aiChat.removeScope': '移除当前页面',
+  'aiChat.removeRecord': '移除引用 {name}',
+  'aiChat.pickerSearch': '搜索{type}',
+  'aiChat.pickerCreated': '创建于 {time}',
+  'aiChat.pickerNoMatch': '没有匹配的记录，换个关键词试试',
+  'aiChat.pickerEmpty': '暂无可引用的{type}',
+  'aiChat.pickerClearSearch': '清空搜索',
+  'aiChat.pickerCount': '已选 {count} / {limit}',
+  'aiChat.pickerFull': '已达上限，移除后可继续选择',
+  'aiChat.pickerDone': '完成',
+  'aiChat.pickerKeys': '↑ ↓ 移动　Enter 选择或取消　Ctrl / ⌘ + Enter 完成',
   'aiChat.newConversation': '新建对话',
   'aiChat.noConversation': '暂无对话',
   'aiChat.emptyTitle': '你能做什么',

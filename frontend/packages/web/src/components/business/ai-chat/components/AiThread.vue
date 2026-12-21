@@ -3,10 +3,10 @@
     <n-scrollbar ref="threadScrollbarRef" class="h-full" content-class="min-h-full flex" @scroll="updateStickToBottom">
       <div
         ref="threadContentRef"
-        class="w-full p-[24px]"
+        class="mx-auto w-full max-w-[900px] p-[24px]"
         :class="{ 'flex items-center justify-center': messages.length === 0 }"
       >
-        <div v-if="messages.length === 0">
+        <div v-if="messages.length === 0" class="w-full min-w-0 max-w-[624px]">
           <slot name="empty">
             <n-empty :description="props.emptyText" />
           </slot>

@@ -1,4 +1,18 @@
+import business from '@lib/shared/ai-chat/locale/en-US';
+
 export default {
+  ...business,
+  'aiChat.removeScope': 'Remove current page',
+  'aiChat.removeRecord': 'Remove reference to {name}',
+  'aiChat.pickerSearch': 'Search {type}',
+  'aiChat.pickerCreated': 'Created {time}',
+  'aiChat.pickerNoMatch': 'No matches. Try another keyword.',
+  'aiChat.pickerEmpty': 'No records available for {type}',
+  'aiChat.pickerClearSearch': 'Clear search',
+  'aiChat.pickerCount': '{count} / {limit} selected',
+  'aiChat.pickerFull': 'Remove one to select another',
+  'aiChat.pickerDone': 'Done',
+  'aiChat.pickerKeys': '↑ ↓ Move · Enter Toggle · Ctrl / ⌘ + Enter Done',
   'aiChat.newConversation': 'New conversation',
   'aiChat.noConversation': 'No conversations',
   'aiChat.emptyTitle': 'What can I do?',

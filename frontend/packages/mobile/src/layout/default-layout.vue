@@ -40,6 +40,9 @@
       v-if="showAiFloatingBubble"
       v-model:offset="aiFloatingOffset"
       axis="xy"
+      :gap="bubbleGap"
+      :style="{ width: bubbleSize + 'px', height: bubbleSize + 'px' }"
+      :aria-label="t('aiChat.newEntry')"
       class="ai-floating-bubble"
       @click="handleAiFloatingClick"
     >
@@ -55,17 +58,20 @@
 
 <script setup lang="ts">
   import { useRouter } from 'vue-router';
+  import { useWindowSize } from '@vueuse/core';
 
+  import { canReference } from '@lib/shared/ai-chat/composables/useAiReferenceSearch';
   import { ModuleConfigEnum } from '@lib/shared/enums/moduleEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { listenerRouteChange } from '@lib/shared/method/route-listener';
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
+  import { setAiMobileChatInitialPayload, useAiMobilePage } from '@/components/business/ai-chat/utils/initialPayload';
 
   import useAppStore from '@/store/modules/app';
   import useLicenseStore from '@/store/modules/setting/license';
   import showNoLicenseDialog from '@/utils/license';
-  import { hasAnyPermission } from '@/utils/permission';
+  import { hasAnyPermission, hasPermission } from '@/utils/permission';
 
   import { AppRouteEnum, WorkbenchRouteEnum } from '@/enums/routeEnum';
 
@@ -73,6 +79,7 @@
   const router = useRouter();
   const appStore = useAppStore();
   const licenseStore = useLicenseStore();
+  const getAiMobilePage = useAiMobilePage();
 
   function isIOS(): boolean {
     return /iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -106,7 +113,23 @@
     appStore.setManualBack(false);
   });
   const active = ref<string>(AppRouteEnum.WORKBENCH_INDEX);
-  const aiFloatingOffset = ref({ x: window.innerWidth - 64, y: window.innerHeight - 154 });
+  const { width, height } = useWindowSize();
+  const bubbleGap = 16;
+  const bubbleSize = 48;
+  const aiFloatingOffset = ref({ x: width.value - bubbleSize - bubbleGap, y: height.value - bubbleSize - 106 });
+
+  // Vant 拖动时会限制边界，但横竖屏切换不会修正已设置的 offset。
+  function fitOffset(offset: number, previous: number, current: number) {
+    const anchored = offset + bubbleSize / 2 > previous / 2 ? offset + current - previous : offset;
+    return Math.max(bubbleGap, Math.min(anchored, current - bubbleSize - bubbleGap));
+  }
+
+  watch([width, height], ([x, y], [oldX, oldY]) => {
+    aiFloatingOffset.value = {
+      x: fitOffset(aiFloatingOffset.value.x, oldX, x),
+      y: fitOffset(aiFloatingOffset.value.y, oldY, y),
+    };
+  });
   const menuList = [
     {
       name: AppRouteEnum.WORKBENCH,
@@ -164,6 +187,9 @@
       return;
     }
 
+    const page = getAiMobilePage(router.currentRoute.value);
+    const pageContext = page && canReference(page.page, hasPermission, appStore.moduleConfigList) ? page : undefined;
+    setAiMobileChatInitialPayload({ content: '', pageContext });
     router.push({ name: WorkbenchRouteEnum.WORKBENCH_AI_CHAT });
   }
 
@@ -233,8 +259,6 @@
     transition: none;
   }
   .ai-floating-bubble {
-    width: 48px;
-    height: 48px;
     background: var(--text-n10);
     box-shadow: 0 6px 35px 6px #6467671a;
   }

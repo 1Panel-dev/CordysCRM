@@ -139,6 +139,7 @@
 
   import CrmDescription from '@/components/pure/crm-description/index.vue';
   import CrmPageWrapper from '@/components/pure/crm-page-wrapper/index.vue';
+  import { useAiMobileDetail } from '@/components/business/ai-chat/utils/initialPayload';
   import ApprovalStatus from '@/components/business/crm-approval/crm-approval-status.vue';
   import CrmApprovalLine from '@/components/business/crm-approval/crm-approval-line.vue';
   import CrmApprovalRecordActions from '@/components/business/crm-approval/crm-approval-record-actions.vue';
@@ -237,6 +238,7 @@
   const {
     resolveRowActions,
     hasApprovalScopedPermission,
+    approvalPermissionReady,
     initApprovalPermission,
     updateExecute,
     deleteExecute,
@@ -247,6 +249,11 @@
     onRevoke: (row) => revokeByResourceId(row.id, { onSuccess: refreshDetail }),
   });
 
+  useAiMobileDetail(
+    'opportunity',
+    detail,
+    () => approvalPermissionReady.value && hasApprovalScopedPermission(detail.value, ['OPPORTUNITY_MANAGEMENT:READ'])
+  );
   const initialSourceName = computed(() => {
     const { customerName, customerId, name } = detail.value;
 
