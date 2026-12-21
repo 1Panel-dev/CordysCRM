@@ -276,30 +276,6 @@
   const showEditModal = ref(false);
   const showExportModal = ref(false);
   const isExportAll = ref(false);
-  const actionConfig = computed(() => {
-    return {
-      baseAction: props.readonly
-        ? []
-        : [
-            {
-              label: t('common.exportChecked'),
-              key: 'exportChecked',
-              permission: ['ORDER:EXPORT'],
-            },
-            {
-              label: t('common.batchEdit'),
-              key: 'batchEdit',
-              permission: ['ORDER:UPDATE'],
-            },
-            {
-              label: t('common.batchDelete'),
-              key: 'batchDelete',
-              permission: ['ORDER:DELETE'],
-            },
-          ],
-    };
-  });
-
   const { initFormConfig: initEditFormConfig, fieldList: editFieldList } = useFormCreateApi({
     formKey: ref(FormDesignKeyEnum.ORDER),
   });
@@ -388,6 +364,7 @@
   const {
     initApprovalPermission,
     resolveRowOperation,
+    getBatchReviewActions,
     enableApproval,
     showApprovalStatus,
     deleteExecute,
@@ -401,8 +378,35 @@
     },
   });
 
-  const { reviewByFormResult, reviewByResourceId, revokeByResourceId } = useApprovalResourceAction({
-    formKey: FormDesignKeyEnum.ORDER,
+  const { reviewByFormResult, reviewByResourceId, revokeByResourceId, batchReviewByResourceIds } =
+    useApprovalResourceAction({
+      formKey: FormDesignKeyEnum.ORDER,
+      onBatchReviewSuccess: handleRefresh,
+    });
+
+  const actionConfig = computed(() => {
+    return {
+      baseAction: props.readonly
+        ? []
+        : [
+            {
+              label: t('common.exportChecked'),
+              key: 'exportChecked',
+              permission: ['ORDER:EXPORT'],
+            },
+            {
+              label: t('common.batchEdit'),
+              key: 'batchEdit',
+              permission: ['ORDER:UPDATE'],
+            },
+            ...getBatchReviewActions(batchReviewByResourceIds),
+            {
+              label: t('common.batchDelete'),
+              key: 'batchDelete',
+              permission: ['ORDER:DELETE'],
+            },
+          ],
+    };
   });
 
   const exportApprovalTip = computed(() => getApprovalActionTip(['ORDER:EXPORT'], 'common.exportApprovalTip'));

@@ -248,36 +248,6 @@
   const checkedRowKeys = ref<DataTableRowKey[]>([]);
   const showOverviewDrawer = ref(false);
 
-  const actionConfig: BatchActionConfig = {
-    baseAction: [
-      {
-        label: t('common.exportChecked'),
-        key: 'exportChecked',
-        permission: ['CLUE_MANAGEMENT_POOL:EXPORT'],
-      },
-      {
-        label: t('common.batchClaim'),
-        key: 'batchClaim',
-        permission: ['CLUE_MANAGEMENT_POOL:PICK'],
-      },
-      {
-        label: t('common.batchDistribute'),
-        key: 'batchDistribute',
-        permission: ['CLUE_MANAGEMENT_POOL:ASSIGN'],
-      },
-      {
-        label: t('common.batchEdit'),
-        key: 'batchEdit',
-        permission: ['CLUE_MANAGEMENT_POOL:UPDATE'],
-      },
-      {
-        label: t('common.batchDelete'),
-        key: 'batchDelete',
-        permission: ['CLUE_MANAGEMENT_POOL:DELETE'],
-      },
-    ],
-  };
-
   const tableRefreshId = ref(0);
   const tableRemoveRefreshSignal = ref({ id: '', key: 0, reload: false });
   const activeTab = ref();
@@ -291,6 +261,7 @@
   const {
     initApprovalPermission,
     resolveRowActions,
+    getBatchReviewActions,
     enableApproval,
     showApprovalStatus,
     deleteExecute,
@@ -320,9 +291,43 @@
       : ''
   );
 
-  const { reviewByResourceId, revokeByResourceId } = useApprovalResourceAction({
+  const { reviewByResourceId, revokeByResourceId, batchReviewByResourceIds } = useApprovalResourceAction({
     formKey: FormDesignKeyEnum.CLUE,
+    onBatchReviewSuccess: () => {
+      tableRefreshId.value += 1;
+    },
   });
+
+  const actionConfig = computed<BatchActionConfig>(() => ({
+    baseAction: [
+      {
+        label: t('common.exportChecked'),
+        key: 'exportChecked',
+        permission: ['CLUE_MANAGEMENT_POOL:EXPORT'],
+      },
+      {
+        label: t('common.batchClaim'),
+        key: 'batchClaim',
+        permission: ['CLUE_MANAGEMENT_POOL:PICK'],
+      },
+      {
+        label: t('common.batchDistribute'),
+        key: 'batchDistribute',
+        permission: ['CLUE_MANAGEMENT_POOL:ASSIGN'],
+      },
+      {
+        label: t('common.batchEdit'),
+        key: 'batchEdit',
+        permission: ['CLUE_MANAGEMENT_POOL:UPDATE'],
+      },
+      ...getBatchReviewActions(batchReviewByResourceIds),
+      {
+        label: t('common.batchDelete'),
+        key: 'batchDelete',
+        permission: ['CLUE_MANAGEMENT_POOL:DELETE'],
+      },
+    ],
+  }));
 
   function hasPoolApprovalPermission(row: CluePoolListItem, rolePermissions: string[], approvalPermissions: string[]) {
     return hasAnyPermission(rolePermissions) && hasApprovalScopedPermission(row, approvalPermissions);

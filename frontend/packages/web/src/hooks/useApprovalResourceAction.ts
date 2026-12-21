@@ -3,7 +3,7 @@ import { useMessage } from 'naive-ui';
 
 import { useI18n } from '@lib/shared/hooks/useI18n';
 
-import { reviewResource, revokeResource } from '@/api/modules';
+import { batchReviewResource, reviewResource, revokeResource } from '@/api/modules';
 import { clearApprovalConfigCache } from '@/hooks/useApprovalConfigCache';
 import useModal from '@/hooks/useModal';
 
@@ -15,6 +15,7 @@ interface ApprovalResourceActionHandlers {
 interface UseApprovalResourceActionOptions {
   formKey: MaybeRef<string>;
   preventDuplicateByResourceId?: boolean;
+  onBatchReviewSuccess?: () => void;
 }
 
 export default function useApprovalResourceAction(options: UseApprovalResourceActionOptions) {
@@ -55,6 +56,29 @@ export default function useApprovalResourceAction(options: UseApprovalResourceAc
       reviewPendingResourceIds.delete(resourceId);
       reviewLoading.value = false;
     }
+  }
+
+  function batchReviewByResourceIds(resourceIds: string[]) {
+    if (!resourceIds.length) {
+      Message.warning(t('common.noReviewableData'));
+      return;
+    }
+
+    const formKey = unref(options.formKey);
+    openModal({
+      type: 'warning',
+      title: t('common.batchReviewTitle', { count: resourceIds.length }),
+      content: t('common.batchReviewContent'),
+      positiveText: t('common.confirmReview'),
+      positiveButtonProps: { type: 'primary', size: 'medium' },
+      negativeText: t('common.cancel'),
+      onPositiveClick: async () => {
+        await batchReviewResource({ formKey, resourceIds });
+        clearApprovalConfigCache(formKey);
+        Message.success(t('common.reviewSuccess'));
+        options.onBatchReviewSuccess?.();
+      },
+    });
   }
 
   async function submitRevoke(resourceId: string, callback?: ApprovalResourceActionHandlers) {
@@ -110,6 +134,7 @@ export default function useApprovalResourceAction(options: UseApprovalResourceAc
     revokeLoading,
     reviewByFormResult,
     reviewByResourceId,
+    batchReviewByResourceIds,
     revokeByResourceId,
   };
 }

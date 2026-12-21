@@ -250,36 +250,6 @@
     });
   }
 
-  const actionConfig: BatchActionConfig = {
-    baseAction: [
-      {
-        label: t('common.exportChecked'),
-        key: 'exportChecked',
-        permission: ['CUSTOMER_MANAGEMENT_POOL:EXPORT'],
-      },
-      {
-        label: t('common.batchClaim'),
-        key: 'batchClaim',
-        permission: ['CUSTOMER_MANAGEMENT_POOL:PICK'],
-      },
-      {
-        label: t('common.batchDistribute'),
-        key: 'batchDistribute',
-        permission: ['CUSTOMER_MANAGEMENT_POOL:ASSIGN'],
-      },
-      {
-        label: t('common.batchEdit'),
-        key: 'batchEdit',
-        permission: ['CUSTOMER_MANAGEMENT_POOL:UPDATE'],
-      },
-      {
-        label: t('common.batchDelete'),
-        key: 'batchDelete',
-        permission: ['CUSTOMER_MANAGEMENT_POOL:DELETE'],
-      },
-    ],
-  };
-
   const tableRefreshId = ref(0);
   const tableRemoveRefreshSignal = ref({ id: '', key: 0, reload: false });
 
@@ -290,6 +260,7 @@
   const {
     initApprovalPermission,
     resolveRowActions,
+    getBatchReviewActions,
     enableApproval,
     showApprovalStatus,
     deleteExecute,
@@ -319,9 +290,43 @@
       : ''
   );
 
-  const { reviewByResourceId, revokeByResourceId } = useApprovalResourceAction({
+  const { reviewByResourceId, revokeByResourceId, batchReviewByResourceIds } = useApprovalResourceAction({
     formKey: FormDesignKeyEnum.CUSTOMER,
+    onBatchReviewSuccess: () => {
+      tableRefreshId.value += 1;
+    },
   });
+
+  const actionConfig = computed<BatchActionConfig>(() => ({
+    baseAction: [
+      {
+        label: t('common.exportChecked'),
+        key: 'exportChecked',
+        permission: ['CUSTOMER_MANAGEMENT_POOL:EXPORT'],
+      },
+      {
+        label: t('common.batchClaim'),
+        key: 'batchClaim',
+        permission: ['CUSTOMER_MANAGEMENT_POOL:PICK'],
+      },
+      {
+        label: t('common.batchDistribute'),
+        key: 'batchDistribute',
+        permission: ['CUSTOMER_MANAGEMENT_POOL:ASSIGN'],
+      },
+      {
+        label: t('common.batchEdit'),
+        key: 'batchEdit',
+        permission: ['CUSTOMER_MANAGEMENT_POOL:UPDATE'],
+      },
+      ...getBatchReviewActions(batchReviewByResourceIds),
+      {
+        label: t('common.batchDelete'),
+        key: 'batchDelete',
+        permission: ['CUSTOMER_MANAGEMENT_POOL:DELETE'],
+      },
+    ],
+  }));
 
   function hasOpenSeaApprovalPermission(
     row: Record<string, any>,

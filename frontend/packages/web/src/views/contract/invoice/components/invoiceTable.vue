@@ -233,21 +233,6 @@
     checkedRowKeys.value = [];
   }
 
-  const actionConfig: BatchActionConfig = {
-    baseAction: [
-      {
-        label: t('common.exportChecked'),
-        key: 'exportChecked',
-        permission: ['CONTRACT_INVOICE:EXPORT'],
-      },
-      {
-        label: t('common.batchDelete'),
-        key: 'batchDelete',
-        permission: ['CONTRACT_INVOICE:DELETE'],
-      },
-    ],
-  };
-
   const invoiceDataActionMap = {
     edit: {
       label: t('common.edit'),
@@ -264,6 +249,7 @@
   const {
     initApprovalPermission,
     resolveRowOperation,
+    getBatchReviewActions,
     enableApproval,
     showApprovalStatus,
     deleteExecute,
@@ -277,9 +263,30 @@
     },
   });
 
-  const { reviewByFormResult, reviewByResourceId, revokeByResourceId } = useApprovalResourceAction({
-    formKey: FormDesignKeyEnum.INVOICE,
-  });
+  const { reviewByFormResult, reviewByResourceId, revokeByResourceId, batchReviewByResourceIds } =
+    useApprovalResourceAction({
+      formKey: FormDesignKeyEnum.INVOICE,
+      onBatchReviewSuccess: () => {
+        tableRefreshId.value += 1;
+      },
+    });
+
+  const actionConfig = computed<BatchActionConfig>(() => ({
+    baseAction: [
+      {
+        label: t('common.exportChecked'),
+        key: 'exportChecked',
+        permission: ['CONTRACT_INVOICE:EXPORT'],
+      },
+      ...getBatchReviewActions(batchReviewByResourceIds),
+      {
+        label: t('common.batchDelete'),
+        key: 'batchDelete',
+        permission: ['CONTRACT_INVOICE:DELETE'],
+      },
+    ],
+  }));
+
   const batchDeleteApprovalTip = computed(() =>
     getApprovalActionTip(['CONTRACT_INVOICE:DELETE'], 'common.batchDeleteApprovalTip')
   );

@@ -6,6 +6,7 @@ import { useI18n } from '@lib/shared/hooks/useI18n';
 import { ApprovalProcessDetail, StatusPermissions } from '@lib/shared/models/system/process';
 
 import type { ActionsItem } from '@/components/pure/crm-more-action/type';
+import type { BatchActionItem } from '@/components/pure/crm-table/type';
 
 import { processStatusOptions } from '@/config/process';
 import { loadApprovalConfig } from '@/hooks/useApprovalConfigCache';
@@ -137,15 +138,7 @@ export default function useApprovalOperation<Row extends Record<string, any>>(
   }
 
   function canShowReviewAction(row: Row) {
-    if (!isApplicant(row)) {
-      return false;
-    }
-
-    if (updateExecute.value) {
-      return createExecute.value && !row.approved;
-    }
-
-    return createExecute.value;
+    return createExecute.value && !row.approved && isApplicant(row);
   }
 
   function createApprovalActions(row: Row): ActionsItem[] {
@@ -157,12 +150,12 @@ export default function useApprovalOperation<Row extends Record<string, any>>(
     }
 
     const reviewActionState = getReviewActionState();
-    const canReview = canShowReviewAction(row);
+    const showReview = canShowReviewAction(row);
 
     switch (approvalStatus) {
       case ProcessStatusEnum.PENDING:
         // 返回提审
-        return canReview
+        return showReview
           ? [
               {
                 label: t('common.review'),
@@ -173,7 +166,7 @@ export default function useApprovalOperation<Row extends Record<string, any>>(
           : [];
       case ProcessStatusEnum.UNAPPROVED:
       case ProcessStatusEnum.REVOKED:
-        return canReview
+        return showReview
           ? [
               {
                 label: t('common.resubmit'),
@@ -385,6 +378,27 @@ export default function useApprovalOperation<Row extends Record<string, any>>(
     return applySpecialActionFilter(row, actions);
   }
 
+  function canReview(row: Row) {
+    return resolveRowActions(row).some((action) => action.key === 'review' && !action.disabled);
+  }
+
+  function getBatchReviewActions(submit: (resourceIds: string[]) => void): BatchActionItem[] {
+    if (!enableApproval.value || !createExecute.value) {
+      return [];
+    }
+
+    return [
+      {
+        key: 'batchReview',
+        label: t('common.batchReview'),
+        onBatchSelect: (rows) => {
+          const ids = rows.filter((row) => row.id && canReview(row as Row)).map((row) => String(row.id));
+          submit(ids);
+        },
+      },
+    ];
+  }
+
   function resolveRowOperation(row: Row) {
     return splitActions(resolveRowActions(row));
   }
@@ -442,6 +456,8 @@ export default function useApprovalOperation<Row extends Record<string, any>>(
     initApprovalPermission,
     resolveRowActions,
     resolveRowOperation,
+    canReview,
+    getBatchReviewActions,
     hasApprovalScopedPermission,
     getAllowedStatuses,
     getApprovalActionTip,

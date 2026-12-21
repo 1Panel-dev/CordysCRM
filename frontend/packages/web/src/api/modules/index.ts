@@ -1005,6 +1005,7 @@ export const {
   getApprovalConfigDetail,
   getResourceApprovingDetail,
   reviewResource,
+  batchReviewResource,
   revokeResource,
   getProcessedApprovalList,
   getPendingApprovalList,

@@ -11,6 +11,7 @@ import type { FormCreateField } from '@/components/business/crm-form-create/type
 import type { CrmPaginationProps } from '../crm-pagination/index.vue';
 import type { DataTableColumnKey, DataTableProps, DataTableRowData, DataTableRowKey, PaginationProps } from 'naive-ui';
 import type {
+  InternalRowData,
   RenderFilterMenu,
   TableBaseColumn,
   TableColumnGroup,
@@ -99,7 +100,11 @@ export interface TableStorageConfigItem {
   aggregateFields?: AggregateFieldConfig[];
 }
 
+export type BatchActionItem = ActionsItem & {
+  onBatchSelect?: (rows: InternalRowData[]) => void;
+};
+
 export interface BatchActionConfig {
-  baseAction: ActionsItem[];
-  moreAction?: ActionsItem[];
+  baseAction: BatchActionItem[];
+  moreAction?: BatchActionItem[];
 }
