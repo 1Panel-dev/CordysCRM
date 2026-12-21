@@ -19,6 +19,9 @@ public class ApprovalNodeApprover {
     @Schema(description = "审批类型：MANUAL/AUTO_PASS/AUTO_REJECT")
     private String approvalType;
 
+    @Schema(description = "自动通过或自动拒绝时的审批意见")
+    private String autoApprovalComment;
+
     @NotBlank
     @Schema(description = "多人审批方式：ALL/ANY/SEQUENTIAL")
     private String multiApproverMode;

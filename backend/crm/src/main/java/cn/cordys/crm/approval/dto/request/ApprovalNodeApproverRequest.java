@@ -11,6 +11,7 @@ import cn.cordys.crm.approval.dto.ApprovalPostConfigDTO;
 import cn.cordys.crm.approval.dto.FieldPermissionDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -25,6 +26,10 @@ public class ApprovalNodeApproverRequest extends ApprovalNodeRequest {
     @EnumValue(enumClass = ApprovalTypeEnum.class)
     @Schema(description = "审批类型：MANUAL/AUTO_PASS/AUTO_REJECT")
     private String approvalType = EmptyApproverActionEnum.AUTO_PASS.name();
+
+    @Size(max = 300)
+    @Schema(description = "自动通过或自动拒绝时的审批意见，留空使用对应的默认意见")
+    private String autoApprovalComment;
 
     @NotBlank
     @EnumValue(enumClass = MultiApproverModeEnum.class)

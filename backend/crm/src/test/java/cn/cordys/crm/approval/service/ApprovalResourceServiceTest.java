@@ -18,6 +18,7 @@ import cn.cordys.crm.approval.constants.ExecuteTimingEnum;
 import cn.cordys.crm.approval.domain.ApprovalFlow;
 import cn.cordys.crm.approval.domain.ApprovalFlowVersion;
 import cn.cordys.crm.approval.domain.ApprovalInstance;
+import cn.cordys.crm.approval.domain.ApprovalRecord;
 import cn.cordys.crm.approval.domain.ApprovalTask;
 import cn.cordys.crm.approval.dto.ApprovalPushParam;
 import cn.cordys.crm.approval.dto.ApprovalResourceBaseParam;
@@ -141,6 +142,25 @@ class ApprovalResourceServiceTest {
         ReflectionTestUtils.setField(service, "customFormDataService", customFormDataService);
         ReflectionTestUtils.setField(service, "customFormDataMapper", customFormDataMapper);
         ReflectionTestUtils.setField(service, "approvalResourceQueryService", resourceQueryService);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void resourceDetailIncludesAutomaticRejectionComment() {
+        ApprovalInstance instance = new ApprovalInstance();
+        instance.setId("instance-1");
+        instance.setCurrentNodeId("node-1");
+        instance.setApprovalStatus(ApprovalStatus.UNAPPROVED.name());
+        when(extTaskMapper.selectLatestInstanceByResourceId("resource-1")).thenReturn(instance);
+        BaseMapper<ApprovalRecord> records = mock(BaseMapper.class);
+        ReflectionTestUtils.setField(service, "approvalRecordMapper", records);
+        ApprovalRecord record = new ApprovalRecord();
+        record.setResult(ApprovalStatus.AUTO_UNAPPROVED.name());
+        record.setComment("资料不完整\n请补充附件");
+        when(records.selectListByLambda(any())).thenReturn(List.of(record));
+
+        assertEquals(record.getComment(), service.resourceDetail("resource-1").getApproveUserList().getFirst()
+                .getApproveReason());
     }
 
     @Test
