@@ -156,7 +156,11 @@
 
   function handleDataSourceConfirm() {
     const newRows = selectedRows.value;
-    if (rows.value.length !== newRows.length || rows.value.some((item, index) => item.id !== newRows[index].id)) {
+    // 价格表选项由子表各行共享，确认时只比较当前单元格的选中值。
+    const changed = props.hideChildTag
+      ? value.value.length !== selectedKeys.value.length || selectedKeys.value.some((key) => !value.value.includes(key))
+      : rows.value.length !== newRows.length || rows.value.some((item, index) => item.id !== newRows[index].id);
+    if (changed) {
       rows.value = cloneDeep(newRows);
       value.value = newRows.map((e) => e.id) as RowKey[];
       nextTick(() => {
