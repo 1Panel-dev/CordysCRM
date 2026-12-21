@@ -219,6 +219,7 @@
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import type { ActionsItem } from '@/components/pure/crm-more-action/type';
   import CrmTab from '@/components/pure/crm-tab/index.vue';
+  import { useAiDetailContext } from '@/components/business/ai-chat/composables/useAiPageContext';
   import ApprovalFieldEditor from '@/components/business/crm-approval/components/approvalFieldEditor.vue';
   import CrmApprovalDetail from '@/components/business/crm-approval/components/crm-approval-detail.vue';
   import CrmApprovalStatus from '@/components/business/crm-approval/components/crm-approval-status.vue';
@@ -383,6 +384,7 @@
     showApprovalStatus,
     updateExecute,
     deleteExecute,
+    approvalPermissionReady,
     hasApprovalScopedPermission,
   } = useApprovalOperation<ContractItem>({
     formType: FormDesignKeyEnum.CONTRACT,
@@ -434,9 +436,16 @@
   const stageConfig = ref<OpportunityStageConfig>();
   const currentStatus = ref<string>(stageConfig.value?.stageConfigList[0]?.id || '');
   const formViewSize = ref<FormViewSize>('large');
+  const setAiRecord = useAiDetailContext(
+    'contract',
+    visible,
+    () => props.sourceId,
+    () => approvalPermissionReady.value && hasApprovalScopedPermission(detailInfo.value, ['CONTRACT:READ'])
+  );
   function handleInit(type?: CollaborationType, name?: string, detail?: Record<string, any>, config?: FormConfig) {
     title.value = name || '';
     detailInfo.value = detail ?? {};
+    setAiRecord(detail);
     formViewSize.value = config?.viewSize || 'large';
     if (detail) {
       currentStatus.value = detail.stage;
@@ -659,6 +668,6 @@
     formId: () => FormDesignKeyEnum.CONTRACT,
     resourceId: () => props.sourceId || '',
     active: () => activeTab.value === 'contract',
-    refresh: () => formDescriptionRef.value?.initFormDescription(),
+    refresh: () => formDescriptionRef.value?.refreshFormDescription(),
   });
 </script>

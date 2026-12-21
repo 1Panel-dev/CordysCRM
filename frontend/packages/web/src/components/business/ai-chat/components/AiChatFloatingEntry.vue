@@ -1,17 +1,20 @@
 <template>
-  <div
-    class="ai-chat-floating-entry large-box-shadow n-btn-outline-primary fixed z-[1000] flex h-[48px] w-[48px] cursor-pointer items-center justify-center rounded-full bg-[var(--text-n10)]"
+  <button
+    v-show="!showChatDrawer"
+    type="button"
+    :aria-label="t('aiChat.newEntry')"
+    class="ai-chat-floating-entry large-box-shadow n-btn-outline-primary fixed z-[2100] flex h-[48px] w-[48px] cursor-pointer items-center justify-center rounded-full bg-[var(--text-n10)]"
     :style="floatingStyle"
     @pointerdown="handlePointerDown"
     @click="handleFloatingClick"
   >
     <CrmIcon type="iconicon_crmbot" :size="40" color="linear-gradient(180deg, #00A6AB 0%, #3370FF 70.19%)" />
-  </div>
+  </button>
 
   <CrmDrawer
     v-model:show="showChatDrawer"
     title="CORDYS AI"
-    :width="1200"
+    :width="drawerWidth"
     :footer="false"
     no-padding
     body-content-class="h-full"
@@ -47,6 +50,8 @@
 
   import type { AiChatAttachment, AiChatMcp } from '@lib/shared/ai-chat';
   import { useAgentChatWorkbench } from '@lib/shared/ai-chat';
+  import { useI18n } from '@lib/shared/hooks/useI18n';
+  import type { AiBusinessContext } from '@lib/shared/models/ai';
 
   import CrmDrawer from '@/components/pure/crm-drawer/index.vue';
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
@@ -73,6 +78,7 @@
 
   interface AiChatFloatingOpenPayload {
     content?: string;
+    context?: AiBusinessContext;
     attachments?: AiChatAttachment[];
     mcps?: AiChatMcp[];
   }
@@ -82,7 +88,7 @@
     bottom: number;
   }
 
-  const FLOATING_SIZE = 40;
+  const FLOATING_SIZE = 48;
   const DEFAULT_GAP = 24;
   const DRAG_THRESHOLD = 4;
   const STORAGE_KEY = 'crm_ai_chat_floating_entry_position';
@@ -90,6 +96,8 @@
   const licenseStore = useLicenseStore();
   const { openModal } = useModal();
   const showChatDrawer = ref(false);
+  const drawerWidth = ref(Math.min(window.innerWidth, 1200));
+  const { t } = useI18n();
   const aiChatRef = ref<InstanceType<typeof AiChat>>();
   const position = ref<FloatingPosition>({ right: DEFAULT_GAP, bottom: DEFAULT_GAP });
   const isDragging = ref(false);
@@ -216,6 +224,7 @@
       content: payload.content ?? '',
       attachments: payload.attachments,
       options: {
+        context: payload.context,
         model: selectedModel.value ?? undefined,
         mcps: selectedMcps,
       },
@@ -302,6 +311,7 @@
   }
 
   function handleResize(): void {
+    drawerWidth.value = Math.min(window.innerWidth, 1200);
     position.value = normalizePosition();
     savePosition();
   }

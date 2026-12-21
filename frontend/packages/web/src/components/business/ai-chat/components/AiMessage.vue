@@ -14,7 +14,7 @@
     </div>
 
     <div
-      class="flex min-w-0 max-w-[calc(100%-96px)] flex-col overflow-hidden"
+      class="flex min-w-0 max-w-[calc(100%-48px)] flex-col overflow-hidden"
       :class="{
         'w-full': !isUser || isEditing,
         'items-end': isUser && !isEditing,
@@ -25,6 +25,11 @@
         {{ roleText }}
       </div>
 
+      <AiContext
+        v-if="isUser && message.metadata?.context"
+        :context="message.metadata.context"
+        class="mb-[6px] justify-end"
+      />
       <template v-if="isEditing">
         <div class="ai-chat-message__bubble">
           <div class="ai-chat-message__edit rounded-[4px] bg-[var(--text-n9)] p-[16px]">
@@ -101,7 +106,10 @@
             <div v-else class="ai-chat-block">{{ item.part.type }}</div>
           </template>
           <AiLoadingBlock v-if="showAssistantLoading" />
-          <div v-if="showGeneratingStatus" class="mt-[8px] flex items-center gap-[4px] text-[var(--text-n4)]">
+          <div
+            v-if="showGeneratingStatus && !thoughtParts.length && !showAssistantLoading"
+            class="mt-[8px] flex items-center gap-[4px] text-[var(--text-n4)]"
+          >
             <span>{{ t('aiChat.generating') }}</span>
             <CrmIcon type="iconicon_loading" :size="16" color="var(--text-n4)" class="animate-spin" />
           </div>
@@ -217,6 +225,7 @@
   import AiThoughtBlock from '../blocks/AiThoughtBlock.vue';
   import AiAttachmentList from './AiAttachmentList.vue';
   import AiComposer from './AiComposer.vue';
+  import AiContext from './AiContext.vue';
 
   import { cancelAgentChatFeedback, dislikeAgentChat, likeAgentChat } from '@/api/modules';
   import useLegacyCopy from '@/hooks/useLegacyCopy';
@@ -622,9 +631,9 @@
   }
   .ai-chat-message--user {
     .ai-chat-message__bubble {
-      padding: 8px 16px;
-      border-radius: 4px;
-      background: var(--text-n9);
+      padding: 10px 16px;
+      border-radius: 14px 4px 14px 14px;
+      background: var(--primary-7);
     }
   }
   .ai-chat-message__feedback--active {

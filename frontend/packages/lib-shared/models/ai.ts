@@ -1,6 +1,26 @@
 import type { CommonList, TableQueryParams } from './common';
 
+export type AiEntityType = 'customer' | 'contact' | 'opportunity' | 'contract' | 'clue' | 'followRecord' | 'followPlan';
+
+export interface AiReference {
+  type: AiEntityType;
+  id: string;
+  name: string;
+}
+
+export interface AiPageContext {
+  page: string;
+  record?: AiReference;
+  selected?: AiReference[];
+  filters?: string;
+}
+
+export interface AiBusinessContext extends Partial<AiPageContext> {
+  references?: AiReference[];
+}
+
 export interface AgentChatStreamParams {
+  context?: AiBusinessContext;
   message: string;
   conversationId?: string;
   /** 请求级幂等键（本轮唯一）。用于未产生 runId 前定位取消与保存兜底。 */

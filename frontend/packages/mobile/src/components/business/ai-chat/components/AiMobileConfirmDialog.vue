@@ -68,6 +68,7 @@
 
 <script setup lang="ts">
   import { computed, ref, watch } from 'vue';
+  import { showFailToast } from 'vant';
 
   import { useAiChatRuntime } from '@lib/shared/ai-chat';
   import { useI18n } from '@lib/shared/hooks/useI18n';
@@ -126,8 +127,10 @@
       return false;
     }
 
-    const outcome: AgentChatConfirmRequest['outcome'] =
-      action !== 'confirm' ? 'CANCELLED' : props.confirm.confirmation ? 'CONFIRMED' : 'ANSWERED';
+    let outcome: AgentChatConfirmRequest['outcome'] = 'CANCELLED';
+    if (action === 'confirm') {
+      outcome = props.confirm.confirmation ? 'CONFIRMED' : 'ANSWERED';
+    }
     const answers =
       outcome === 'ANSWERED'
         ? confirmItems.value.reduce<Record<string, string>>((result, item, itemIndex) => {
@@ -142,13 +145,18 @@
         : {};
 
     if (outcome === 'ANSWERED' && Object.keys(answers).length === 0) {
-      return true;
+      showFailToast(t('common.pleaseSelect'));
+      return false;
     }
 
     try {
       submitting.value = true;
       await runtime.confirm(props.confirm, { outcome, answers });
       return true;
+    } catch (error) {
+      showFailToast((error instanceof Error && error.message) || t('common.operationFailed'));
+      // Vant 需要收到 false 才能保留表单并解除按钮的加载状态。
+      return false;
     } finally {
       submitting.value = false;
     }

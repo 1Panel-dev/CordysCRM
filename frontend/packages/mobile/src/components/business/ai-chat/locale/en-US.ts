@@ -1,4 +1,15 @@
+import business from '@lib/shared/ai-chat/locale/en-US';
+
 export default {
+  ...business,
+  'aiChat.pickerSearch': 'Search {type}',
+  'aiChat.pickerCreated': 'Created {time}',
+  'aiChat.pickerNoMatch': 'No matches. Try another keyword.',
+  'aiChat.pickerEmpty': 'No records available for {type}',
+  'aiChat.pickerClearSearch': 'Clear search',
+  'aiChat.pickerCount': '{count} / {limit} selected',
+  'aiChat.pickerFull': 'Remove one to select another',
+  'aiChat.pickerDone': 'Done',
   'aiChat.inputPlaceholder': 'Enter a command or question',
   'aiChat.model': 'Model',
   'aiChat.personalModel': 'Personal',

@@ -54,6 +54,7 @@
   import CrmCard from '@/components/pure/crm-card/index.vue';
   import CrmSplitPanel from '@/components/pure/crm-split-panel/index.vue';
   import { CrmTreeNodeData } from '@/components/pure/crm-tree/type';
+  import { useAiDashboardContext } from '@/components/business/ai-chat/composables/useAiPageContext';
   import addDashboardModal from './components/addDashboardModal.vue';
   import dashboard from './components/dashboard.vue';
   import dashboardTable from './components/table.vue';
@@ -69,6 +70,7 @@
   const folderTreeRef = ref<InstanceType<typeof tree>>();
   const selectedKeys = ref<Array<string>>([]);
   const activeNode = ref<CrmTreeNodeData>();
+  useAiDashboardContext(() => activeNode.value?.name);
   const offspringIds = ref<Array<string>>([]);
   const activeDashboardId = ref<string | undefined>('');
 

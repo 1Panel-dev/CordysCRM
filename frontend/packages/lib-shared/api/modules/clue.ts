@@ -130,6 +130,7 @@ import type {
 import type { CluePoolItem, FormDesignConfigDetailParams } from '@lib/shared/models/system/module';
 import { ValidateInfo } from '@lib/shared/models/system/org';
 import type { ViewItem, ViewParams } from '@lib/shared/models/view';
+import type { RequestOptions } from '@lib/shared/types/axios';
 
 export default function useProductApi(CDR: CordysAxios) {
   // 添加线索
@@ -148,8 +149,8 @@ export default function useProductApi(CDR: CordysAxios) {
   }
 
   // 获取线索列表
-  function getClueList(data: CustomerTableParams) {
-    return CDR.post<CommonList<ClueListItem>>({ url: GetClueListUrl, data });
+  function getClueList(data: CustomerTableParams, options?: RequestOptions) {
+    return CDR.post<CommonList<ClueListItem>>({ url: GetClueListUrl, data }, options);
   }
 
   function getClueStatistic(data: TableStatisticQuery) {

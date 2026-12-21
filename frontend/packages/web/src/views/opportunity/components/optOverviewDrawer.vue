@@ -194,6 +194,7 @@
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import type { ActionsItem } from '@/components/pure/crm-more-action/type';
   import CrmTab from '@/components/pure/crm-tab/index.vue';
+  import { useAiDetailContext } from '@/components/business/ai-chat/composables/useAiPageContext';
   import ApprovalFieldEditor from '@/components/business/crm-approval/components/approvalFieldEditor.vue';
   import CrmApprovalDetail from '@/components/business/crm-approval/components/crm-approval-detail.vue';
   import CrmApprovalStatus from '@/components/business/crm-approval/components/crm-approval-status.vue';
@@ -320,6 +321,7 @@
     showApprovalStatus,
     updateExecute,
     deleteExecute,
+    approvalPermissionReady,
     hasApprovalScopedPermission,
   } = useApprovalOperation<Record<string, any>>({
     formType: FormDesignKeyEnum.BUSINESS,
@@ -581,6 +583,13 @@
   }
 
   const formViewSize = ref<FormViewSize>('large');
+  const setAiRecord = useAiDetailContext(
+    'opportunity',
+    showOptOverviewDrawer,
+    () => sourceId.value,
+    () =>
+      approvalPermissionReady.value && hasApprovalScopedPermission(detailInfo.value, ['OPPORTUNITY_MANAGEMENT:READ'])
+  );
   function handleDescriptionInit(
     _collaborationType?: CollaborationType,
     _sourceName?: string,
@@ -589,6 +598,7 @@
   ) {
     formConfig.value = config;
     detailInfo.value = detail ?? {};
+    setAiRecord(detail);
     if (detail) {
       const { customerName, customerId, name, stage, failureReason } = detail;
       // 商机阶段
@@ -623,6 +633,6 @@
     formId: () => FormDesignKeyEnum.BUSINESS,
     resourceId: () => props.detail?.id || '',
     active: () => activeTab.value === 'opportunity',
-    refresh: () => formDescriptionRef.value?.initFormDescription(),
+    refresh: () => formDescriptionRef.value?.refreshFormDescription(),
   });
 </script>

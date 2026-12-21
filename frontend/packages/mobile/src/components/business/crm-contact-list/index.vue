@@ -11,7 +11,7 @@
       >
       </van-button>
       <van-search
-        v-model="keyword"
+        v-model="searchText"
         shape="round"
         :placeholder="t('customer.searchContactPlaceholder')"
         class="crm-search"
@@ -119,6 +119,7 @@
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import CrmList from '@/components/pure/crm-list/index.vue';
   import CrmTextButton from '@/components/pure/crm-text-button/index.vue';
+  import { useAiMobileList } from '@/components/business/ai-chat/utils/initialPayload';
   import CrmAvatar from '@/components/business/crm-avatar/index.vue';
 
   import {
@@ -162,10 +163,6 @@
     [FormDesignKeyEnum.BUSINESS_CONTACT]: getOpportunityContactList,
   };
 
-  const { transformFormData } = await useFormCreateTransform(
-    props.sourceId ? FormDesignKeyEnum.CUSTOMER_CONTACT : FormDesignKeyEnum.CONTACT
-  );
-
   const filterButtons = [
     {
       name: CustomerSearchTypeEnum.ALL,
@@ -187,7 +184,15 @@
   );
 
   const crmListRef = ref<InstanceType<typeof CrmList>>();
+  const searchText = ref('');
   const keyword = ref('');
+  if (props.formKey === FormDesignKeyEnum.CONTACT && !props.sourceId) {
+    useAiMobileList('contact', crmListRef, tabList);
+  }
+  const { transformFormData } = await useFormCreateTransform(
+    props.sourceId ? FormDesignKeyEnum.CUSTOMER_CONTACT : FormDesignKeyEnum.CONTACT
+  );
+
   const listParams = computed(() => {
     return {
       viewId: activeFilter.value,
@@ -276,6 +281,7 @@
   }
 
   function searchList() {
+    keyword.value = searchText.value;
     nextTick(() => {
       if (props.sourceId) {
         crmListRef.value?.filterListByKeyword(['name', 'phone']);

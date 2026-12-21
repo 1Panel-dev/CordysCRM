@@ -16,12 +16,12 @@
 
     <AiChatProvider v-if="runtime" :key="activeRuntimeKey" :runtime="runtime">
       <main class="mt-[90px] min-h-0 flex-1 overflow-hidden">
-        <AiMobileThread :scroll-to-bottom-key="activeHistoryId" />
+        <AiMobileThread :scroll-to-bottom-key="activeHistoryId" @prompt="composer?.applyPrompt($event)" />
       </main>
 
-      <AiMobileConfirmDialog v-if="pendingConfirm" :confirm="pendingConfirm" />
+      <AiMobileConfirmDialog v-if="pendingConfirm" :key="pendingConfirm.dialogId" :confirm="pendingConfirm" />
 
-      <AiMobileComposer :model="selectedModel" />
+      <AiMobileComposer ref="composer" :model="selectedModel" />
 
       <AiMobileHistoryDrawer
         v-model:show="showHistory"
@@ -62,11 +62,11 @@
     cancelAgentChat,
     confirmAgentChat,
     deleteAgentConversation,
+    getAgentChatStatus,
     getAgentConversationDetail,
     getAgentConversationPage,
-    getAgentChatStatus,
-    renameAgentConversation,
     reconnectAgentChat,
+    renameAgentConversation,
     streamAgentChat,
   } from '@/api/modules';
 
@@ -76,6 +76,7 @@
   const { selectedModel, loadModelOptions } = useAiModelOptions();
 
   const showHistory = ref(false);
+  const composer = ref<InstanceType<typeof AiMobileComposer>>();
   const {
     runtime,
     activeHistoryId,
@@ -128,31 +129,35 @@
     renameHistoryConversation(conversationId, title).finally(done);
   }
 
+  const initialPayload = consumeAiMobileChatInitialPayload();
+  watch(
+    runtime,
+    (active) => {
+      if (active && !activeHistoryId.value) active.state.pageContext.value = initialPayload?.pageContext;
+    },
+    { flush: 'sync' }
+  );
+
   let initialPromptSubmitted = false;
   async function submitInitialPrompt() {
     if (initialPromptSubmitted) {
       return;
     }
 
-    const initialPayload = consumeAiMobileChatInitialPayload();
     const prompt = String(route.query.prompt ?? '').trim(); // 从 URL 里取 prompt
 
-    if (!initialPayload && !prompt) {
+    if (!initialPayload?.content && !initialPayload?.attachments?.length && !prompt) {
       return;
     }
 
     initialPromptSubmitted = true;
     const chatRuntime = runtime.value ?? createConversation();
 
-    if (initialPayload) {
-      await chatRuntime.submit({
-        ...initialPayload,
-        options: { model: selectedModel.value ?? undefined },
-      });
-      return;
-    }
-
-    await chatRuntime.submit({ content: prompt, options: { model: selectedModel.value ?? undefined } });
+    await chatRuntime.submit({
+      content: initialPayload?.content || prompt,
+      attachments: initialPayload?.attachments,
+      options: { model: selectedModel.value ?? undefined, context: initialPayload?.pageContext },
+    });
   }
 
   onMounted(async () => {

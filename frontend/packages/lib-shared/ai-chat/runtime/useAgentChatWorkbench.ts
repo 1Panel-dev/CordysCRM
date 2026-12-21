@@ -4,6 +4,7 @@ import type {
   AgentChatConfirmData,
   AgentChatConfirmRequest,
   AgentChatStreamEvent,
+  AiBusinessContext,
   AgentConversationDetail,
   AgentConversationItem,
   AgentConversationPageResult,
@@ -12,13 +13,14 @@ import type {
 import createAgentChatTransport from './createAgentChatTransport';
 import createAiChatRuntime from './createAiChatRuntime';
 import type { AiChatRuntime } from './types';
-import type { AiChatAttachment, AiChatMcp, AiChatMessage } from '../types';
+import type { AiChatAttachment, AiChatMessage } from '../types';
 import { toAiChatMessage } from '../utils/conversation';
 import { getAiChatMessageText } from '../utils/message';
 
 interface AgentChatWorkbenchApis {
   streamAgentChat: (
     data: {
+      context?: AiBusinessContext;
       message: string;
       requestId: string;
       conversationId?: string;
@@ -60,12 +62,6 @@ interface UseAgentChatWorkbenchOptions {
   historyPageSize?: number;
   apis: AgentChatWorkbenchApis;
   onError?: (error: Error) => void;
-}
-
-interface ConversationDraft {
-  input: string;
-  attachments: AiChatAttachment[];
-  selectedMcps: AiChatMcp[];
 }
 
 type ConversationStreamStatus =
@@ -150,52 +146,10 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
   const runtimeEntries = new Map<string, ConversationRuntimeEntry>();
   // Map 本身不是响应式的，用版本号通知 computed 重新收集 runtimeEntries。
   const runtimeEntryVersion = ref(0);
-  // 切换会话时保留未发送的输入、附件和 MCP 选择。
-  const conversationDrafts = new Map<string, ConversationDraft>();
   let newConversationIndex = 0;
   let runningStatusPollTimer: number | undefined;
   let runningStatusPolling = false;
   let historyRefreshTimer: number | undefined;
-
-  const NEW_CONVERSATION_DRAFT_KEY = '__new__';
-  function getCurrentDraftKey(): string {
-    return activeHistoryId.value || NEW_CONVERSATION_DRAFT_KEY;
-  }
-
-  function hasDraft(draft: ConversationDraft): boolean {
-    return Boolean(draft.input.trim() || draft.attachments.length || draft.selectedMcps.length);
-  }
-
-  function saveCurrentDraft(): void {
-    if (!runtime.value) {
-      return;
-    }
-
-    const draft: ConversationDraft = {
-      input: runtime.value.state.input.value,
-      attachments: [...runtime.value.state.attachments.value],
-      selectedMcps: [...runtime.value.state.selectedMcps.value],
-    };
-    const draftKey = getCurrentDraftKey();
-
-    if (hasDraft(draft)) {
-      conversationDrafts.set(draftKey, draft);
-    } else {
-      conversationDrafts.delete(draftKey);
-    }
-  }
-
-  function restoreDraft(draftKey: string): void {
-    const draft = conversationDrafts.get(draftKey);
-
-    runtime.value?.setInput(draft?.input ?? '');
-    runtime.value?.setAttachments(draft?.attachments ?? []);
-    runtime.value?.setSelectedMcps(draft?.selectedMcps ?? []);
-  }
-
-  function clearDraft(draftKey = getCurrentDraftKey()): void {
-    conversationDrafts.delete(draftKey);
-  }
 
   function getUniqueRuntimeEntries(): ConversationRuntimeEntry[] {
     return Array.from(new Set(runtimeEntries.values()));
@@ -504,19 +458,21 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
     }
   }
 
+  async function loadHistoryConversationIntoEntry(entry: ConversationRuntimeEntry): Promise<void> {
+    abortEntryReconnect(entry);
+    const { requestId } = entry.streamSession;
+    const detail = await options.apis.getAgentConversationDetail(entry.conversationId);
+    // 等待历史返回期间可能已经发送下一轮，旧结果不能中断新请求。
+    if (entry.streamSession.requestId !== requestId) return;
+    const messages = (detail.messages ?? []).map(toAiChatMessage);
+
+    entry.runtime.reset(messages, { keepDraft: true });
+    entry.streamSession.status = 'done';
+    entry.streamSession.lastSequence = 0;
+    touchRuntimeEntries();
+  }
+
   function createRuntime(entry: ConversationRuntimeEntry, initialMessages: AiChatMessage[] = []): AiChatRuntime {
-    async function loadConversationDetailToRuntime(): Promise<void> {
-      if (!entry.conversationId) {
-        return;
-      }
-
-      const detail = await options.apis.getAgentConversationDetail(entry.conversationId);
-      const messages = (detail.messages ?? []).map(toAiChatMessage);
-
-      entry.runtime.reset(messages);
-      restoreDraft(entry.conversationId);
-    }
-
     return createAiChatRuntime({
       initialMessages,
       transport: createAgentChatTransport({
@@ -546,6 +502,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
 
           return options.apis.streamAgentChat(
             {
+              context: context.metadata?.mcps?.length ? undefined : context.metadata?.context,
               message: context.content,
               requestId: entry.streamSession.requestId,
               conversationId: entry.conversationId || undefined,
@@ -610,9 +567,8 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
         },
         async onReconnectFinished() {
           entry.streamSession.status = 'done';
-          abortEntryReconnect(entry);
           touchRuntimeEntries();
-          await loadConversationDetailToRuntime();
+          await loadHistoryConversationIntoEntry(entry);
           scheduleHistoryRefresh();
         },
       }),
@@ -665,8 +621,6 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
           return;
         }
 
-        clearDraft(conversationId);
-        clearDraft(NEW_CONVERSATION_DRAFT_KEY);
         // 生成结束后刷新历史，拿后端最终标题和排序，同时移除本地临时补位。
         scheduleHistoryRefresh();
       },
@@ -677,15 +631,9 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
   function createConversation(initialMessages: AiChatMessage[] = []): AiChatRuntime {
     void disconnectEntryStream(activeEntry.value);
 
-    if (getCurrentDraftKey() === NEW_CONVERSATION_DRAFT_KEY) {
-      clearDraft(NEW_CONVERSATION_DRAFT_KEY);
-    } else {
-      saveCurrentDraft();
-    }
-
     const entry = shallowReactive<ConversationRuntimeEntry>({
       // 新会话还没有后端 id，用前端临时 key 区分多次新建。
-      key: `${NEW_CONVERSATION_DRAFT_KEY}_${newConversationIndex}`,
+      key: `__new__${newConversationIndex}`,
       conversationId: '',
       sessionId: '',
       streamSession: createStreamSession('idle'),
@@ -711,21 +659,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
     await loadHistory({ reset: true, keyword });
   }
 
-  async function loadHistoryConversationIntoEntry(entry: ConversationRuntimeEntry): Promise<void> {
-    abortEntryReconnect(entry);
-    const detail = await options.apis.getAgentConversationDetail(entry.conversationId);
-    const messages = (detail.messages ?? []).map(toAiChatMessage);
-
-    entry.runtime.reset(messages);
-    entry.streamSession.status = 'done';
-    entry.streamSession.lastSequence = 0;
-    touchRuntimeEntries();
-    restoreDraft(entry.conversationId);
-  }
-
   async function openHistoryConversation(conversationId: string): Promise<AiChatRuntime> {
-    saveCurrentDraft();
-
     const cachedEntry = runtimeEntries.get(conversationId);
 
     if (cachedEntry) {
@@ -755,7 +689,6 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
       entry.runtime = createRuntime(entry, messages);
       cacheRuntimeEntry(entry);
       setActiveEntry(entry);
-      restoreDraft(conversationId);
 
       return entry.runtime;
     } catch (error) {
@@ -768,7 +701,6 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
   async function deleteHistoryConversation(conversationId: string): Promise<void> {
     try {
       await options.apis.deleteAgentConversation(conversationId);
-      conversationDrafts.delete(conversationId);
       historyItems.value = historyItems.value.filter((item) => item.id !== conversationId);
       const deletedEntry = runtimeEntries.get(conversationId);
 

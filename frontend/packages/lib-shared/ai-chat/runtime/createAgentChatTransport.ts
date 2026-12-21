@@ -1,6 +1,5 @@
-import type { AgentChatStreamEvent } from '@lib/shared/models/ai';
-
 import type { AiChatMessage, AiChatMeta } from '../types';
+import type { AgentChatStreamEvent } from '@lib/shared/models/ai';
 import type { ChatTransport, UIMessageChunk } from 'ai';
 
 type MarkdownDeltaKind = 'text' | 'reasoning';
@@ -222,17 +221,13 @@ function createReadableAgentUiStream(
       }
 
       async function consume(): Promise<void> {
-        const iterator = events[Symbol.asyncIterator]();
-        let result = await iterator.next();
-
-        while (!result.done) {
+        // SSE 必须按序消费，提前结束时由异步迭代器释放底层连接。
+        // eslint-disable-next-line no-restricted-syntax
+        for await (const event of events) {
           if (!isStreamActive()) {
-            await iterator.return?.();
             controller.close();
             return;
           }
-
-          const event = result.value;
 
           options.onEvent?.(event);
 
@@ -282,9 +277,6 @@ function createReadableAgentUiStream(
             });
             return;
           }
-
-          // eslint-disable-next-line no-await-in-loop
-          result = await iterator.next();
         }
 
         if (!isStreamActive()) {
@@ -304,9 +296,7 @@ function createReadableAgentUiStream(
   });
 }
 
-async function readFirstEvent(
-  events: AsyncIterable<AgentChatStreamEvent>
-): Promise<{
+async function readFirstEvent(events: AsyncIterable<AgentChatStreamEvent>): Promise<{
   first?: AgentChatStreamEvent;
   rest: AsyncIterable<AgentChatStreamEvent>;
   close: () => Promise<void>;
@@ -314,18 +304,9 @@ async function readFirstEvent(
   const iterator = events[Symbol.asyncIterator]();
   const result = await iterator.next();
 
-  async function* readRest(): AsyncIterable<AgentChatStreamEvent> {
-    let next = await iterator.next();
-
-    while (!next.done) {
-      yield next.value;
-      next = await iterator.next();
-    }
-  }
-
   return {
     first: result.done ? undefined : result.value,
-    rest: readRest(),
+    rest: { [Symbol.asyncIterator]: () => iterator },
     async close() {
       await iterator.return?.();
     },
@@ -363,9 +344,8 @@ export default function createAgentChatTransport(options: AgentChatTransportOpti
         return null;
       }
 
-      options.onEvent?.(first);
-
       if (first.type === 'reconnect') {
+        options.onEvent?.(first);
         if (first.reconnect?.finished) {
           await options.onReconnectFinished?.();
           await close();

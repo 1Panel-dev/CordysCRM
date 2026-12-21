@@ -1,5 +1,5 @@
 <template>
-  <div class="flex h-[calc(100vh-174px)] flex-col">
+  <div ref="listRoot" class="flex h-[calc(100vh-174px)] flex-col">
     <div class="filter-buttons follow-view flex gap-[8px] py-[8px]">
       <van-button
         v-for="item of tabList"
@@ -45,6 +45,7 @@
 
 <script setup lang="ts">
   import { ref } from 'vue';
+  import { useElementVisibility } from '@vueuse/core';
   import { closeToast, showLoadingToast, showSuccessToast } from 'vant';
 
   import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
@@ -53,6 +54,7 @@
   import { FollowDetailItem } from '@lib/shared/models/customer';
 
   import CrmList from '@/components/pure/crm-list/index.vue';
+  import { useAiMobileList } from '@/components/business/ai-chat/utils/initialPayload';
   import listItem from '@/components/business/crm-follow-list/components/listItem.vue';
   import useFollowApi from '@/components/business/crm-follow-list/useFollowApi';
 
@@ -89,6 +91,8 @@
   ];
 
   const { tabList, activeFilter } = useHiddenTab(filterRecordButtons, FormDesignKeyEnum.FOLLOW_RECORD);
+  const listRoot = ref<HTMLElement>();
+  useAiMobileList('followRecord', crmListRef, tabList, useElementVisibility(listRoot));
 
   const listParams = computed(() => {
     return {

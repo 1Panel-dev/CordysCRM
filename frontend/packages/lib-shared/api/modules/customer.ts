@@ -211,6 +211,7 @@ import type { OrderItem } from '@lib/shared/models/order';
 import type { CluePoolItem, FormDesignConfigDetailParams, OpportunityItem } from '@lib/shared/models/system/module';
 import { ValidateInfo } from '@lib/shared/models/system/org';
 import type { ViewItem, ViewParams } from '@lib/shared/models/view';
+import type { RequestOptions } from '@lib/shared/types/axios';
 
 export default function useProductApi(CDR: CordysAxios) {
   // 添加客户
@@ -224,8 +225,8 @@ export default function useProductApi(CDR: CordysAxios) {
   }
 
   // 获取客户列表
-  function getCustomerList(data: CustomerTableParams) {
-    return CDR.post<CommonList<CustomerListItem>>({ url: GetCustomerListUrl, data });
+  function getCustomerList(data: CustomerTableParams, options?: RequestOptions) {
+    return CDR.post<CommonList<CustomerListItem>>({ url: GetCustomerListUrl, data }, options);
   }
 
   function getCustomerStatistic(data: TableStatisticQuery) {
@@ -370,8 +371,8 @@ export default function useProductApi(CDR: CordysAxios) {
   }
 
   // 获取客户联系人列表
-  function getCustomerContactList(data: CustomerContractTableParams) {
-    return CDR.post<CommonList<CustomerContractListItem>>({ url: GetCustomerContactListUrl, data });
+  function getCustomerContactList(data: CustomerContractTableParams, options?: RequestOptions) {
+    return CDR.post<CommonList<CustomerContractListItem>>({ url: GetCustomerContactListUrl, data }, options);
   }
 
   function getCustomerContactStatistic(data: TableStatisticQuery) {

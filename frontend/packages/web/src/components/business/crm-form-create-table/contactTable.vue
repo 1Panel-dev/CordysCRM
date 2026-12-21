@@ -199,6 +199,7 @@
   import CrmTable from '@/components/pure/crm-table/index.vue';
   import { BatchActionConfig } from '@/components/pure/crm-table/type';
   import CrmTableButton from '@/components/pure/crm-table-button/index.vue';
+  import { useAiListContext } from '@/components/business/ai-chat/composables/useAiPageContext';
   import BatchOperationResultModal from '@/components/business/crm-batch-edit-modal/components/batchOperationResultModal.vue';
   import CrmBatchEditModal from '@/components/business/crm-batch-edit-modal/index.vue';
   import CrmFormCreateDrawer from '@/components/business/crm-form-create-drawer/index.vue';
@@ -522,6 +523,12 @@
   const filterConfigList = computed(() => getModuleFilterConfigList('contact'));
 
   const checkedRowKeys = ref<DataTableRowKey[]>([]);
+  useAiListContext(
+    'contact',
+    () => !props.detailTabResourceId && props.formKey === FormDesignKeyEnum.CONTACT,
+    checkedRowKeys,
+    useTableRes
+  );
 
   const exportColumns = computed<ExportTableColumnItem[]>(() =>
     getExportColumns(propsRes.value.columns, customFieldsFilterConfig.value as FilterFormItem[], fieldList.value, true)
@@ -684,6 +691,7 @@
   }
 
   function removeItemFromList(id: string) {
+    checkedRowKeys.value = checkedRowKeys.value.filter((key) => key !== id);
     propsRes.value.data = propsRes.value.data.filter((item) => item.id !== id);
     propsRes.value.crmPagination = {
       ...propsRes.value.crmPagination,

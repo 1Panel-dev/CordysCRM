@@ -1,7 +1,6 @@
-import type { AgentChatConfirmData, AgentChatConfirmRequest } from '@lib/shared/models/ai';
-
 import type { AiChatAttachment, AiChatMcp, AiChatMessage, AiChatSendOptions, AiChatSubmitPayload } from '../types';
 import type { Chat } from '@ai-sdk/vue';
+import type { AgentChatConfirmData, AgentChatConfirmRequest, AiPageContext, AiReference } from '@lib/shared/models/ai';
 import type { ChatStatus, ChatTransport } from 'ai';
 import type { ComputedRef, Ref, ShallowRef } from 'vue';
 
@@ -14,6 +13,9 @@ export interface AiChatRuntimeState {
    * Composer 草稿状态，不放进 AI SDK Chat，只有 submit 时才转成 user message。
    */
   input: Ref<string>;
+  references: Ref<AiReference[]>;
+  pageContext: Ref<AiPageContext | undefined>;
+  omitPage: Ref<boolean>;
   attachments: Ref<AiChatAttachment[]>;
   selectedMcps: Ref<AiChatMcp[]>;
   status: ComputedRef<ChatStatus>;
@@ -80,7 +82,7 @@ export interface AiChatRuntime {
   confirm: (data: AgentChatConfirmData, request: AgentChatConfirmRequest) => Promise<void>;
   appendMessage: (message: AiChatMessage) => void;
   updateMessage: (messageId: string, patch: (message: AiChatMessage) => AiChatMessage) => void;
-  reset: (messages?: AiChatMessage[]) => void;
+  reset: (messages?: AiChatMessage[], options?: { keepDraft?: boolean }) => void;
   clear: () => void;
 }
 

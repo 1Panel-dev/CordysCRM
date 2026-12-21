@@ -174,5 +174,9 @@
     formDescriptionRef.value?.initFormDescription();
   }
 
-  defineExpose({ handleFormChange, initFormDescription });
+  function refreshFormDescription() {
+    if (!isEditing.value) return formDescriptionRef.value?.refreshFormDescription();
+  }
+
+  defineExpose({ handleFormChange, initFormDescription, refreshFormDescription });
 </script>

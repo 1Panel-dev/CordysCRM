@@ -181,6 +181,7 @@
   import CrmDescription from '@/components/pure/crm-description/index.vue';
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import CrmPageWrapper from '@/components/pure/crm-page-wrapper/index.vue';
+  import { useAiMobileDetail } from '@/components/business/ai-chat/utils/initialPayload';
   import CrmAvatar from '@/components/business/crm-avatar/index.vue';
   import ApprovalStatus from '@/components/business/crm-approval/crm-approval-status.vue';
   import CrmApprovalLine from '@/components/business/crm-approval/crm-approval-line.vue';
@@ -248,13 +249,24 @@
     await initApprovalDetail();
     approvalHistoryRefreshKey.value += 1;
   };
-  const { resolveRowActions, hasApprovalScopedPermission, initApprovalPermission, deleteExecute, showApprovalStatus } =
-    useApprovalOperation({
-      formType: FormDesignKeyEnum.CUSTOMER,
-      onReview: (row) => reviewByResourceId(row.id, { onSuccess: refreshDetail }),
-      onRevoke: (row) => revokeByResourceId(row.id, { onSuccess: refreshDetail }),
-    });
+  const {
+    resolveRowActions,
+    hasApprovalScopedPermission,
+    approvalPermissionReady,
+    initApprovalPermission,
+    deleteExecute,
+    showApprovalStatus,
+  } = useApprovalOperation({
+    formType: FormDesignKeyEnum.CUSTOMER,
+    onReview: (row) => reviewByResourceId(row.id, { onSuccess: refreshDetail }),
+    onRevoke: (row) => revokeByResourceId(row.id, { onSuccess: refreshDetail }),
+  });
 
+  useAiMobileDetail(
+    'customer',
+    detail,
+    () => approvalPermissionReady.value && hasApprovalScopedPermission(detail.value, ['CUSTOMER_MANAGEMENT:READ'])
+  );
   const activeTab = ref('info');
   const tabList = computed(() => {
     const fullTabList = [

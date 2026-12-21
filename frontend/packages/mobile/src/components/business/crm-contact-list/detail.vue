@@ -51,6 +51,7 @@
 
   import CrmDescription from '@/components/pure/crm-description/index.vue';
   import CrmPageWrapper from '@/components/pure/crm-page-wrapper/index.vue';
+  import { useAiMobileDetail } from '@/components/business/ai-chat/utils/initialPayload';
   import CrmChangeRecord from '@/components/business/crm-change-record/index.vue';
 
   import { deleteCustomerContact } from '@/api/modules';
@@ -65,11 +66,12 @@
 
   const sourceId = computed(() => route.query.id?.toString() || '');
   const activeTab = ref('info');
-  const { descriptions, formConfig, initFormConfig, initFormDescription, removeAttachment } = useFormCreateApi({
+  const { detail, descriptions, formConfig, initFormConfig, initFormDescription, removeAttachment } = useFormCreateApi({
     formKey: FormDesignKeyEnum.CUSTOMER_CONTACT,
     sourceId,
     needInitDetail: true,
   });
+  useAiMobileDetail('contact', detail);
   const changeRecordTab = computed(() =>
     formConfig.value.detailTabs?.find((tab) => tab.internalKey === 'CHANGE_LOG' && tab.enable)
   );

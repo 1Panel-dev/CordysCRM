@@ -66,6 +66,7 @@
   import CrmCard from '@/components/pure/crm-card/index.vue';
   import CrmDrawer from '@/components/pure/crm-drawer/index.vue';
   import CrmTab from '@/components/pure/crm-tab/index.vue';
+  import { useAiDetailContext } from '@/components/business/ai-chat/composables/useAiPageContext';
   import CrmChangeRecord from '@/components/business/crm-change-record/index.vue';
   import CrmFormDescription from '@/components/business/crm-form-description/index.vue';
   import CrmTabSetting from '@/components/business/crm-tab-setting/index.vue';
@@ -96,9 +97,11 @@
   const title = ref('');
   const formConfig = ref<FormConfig>();
   const formViewSize = ref<FormViewSize>('large');
+  const setAiRecord = useAiDetailContext('contact', visible, () => props.sourceId);
 
   function handleInit(type?: CollaborationType, name?: string, _detail?: Record<string, any>, config?: FormConfig) {
     title.value = name || '';
+    setAiRecord(_detail);
     formConfig.value = config;
     formViewSize.value = config?.viewSize || 'large';
   }
@@ -144,6 +147,6 @@
     formId: () => FormDesignKeyEnum.CONTACT,
     resourceId: () => props.sourceId || '',
     active: () => activeTab.value === 'contact',
-    refresh: () => formDescriptionRef.value?.initFormDescription(),
+    refresh: () => formDescriptionRef.value?.refreshFormDescription(),
   });
 </script>

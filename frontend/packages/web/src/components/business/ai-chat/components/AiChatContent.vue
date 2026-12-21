@@ -11,7 +11,7 @@
       </slot>
     </div>
 
-    <AiConfirmModal v-if="pendingConfirm" :confirm="pendingConfirm" />
+    <AiConfirmModal v-if="pendingConfirm" :key="pendingConfirm.dialogId" :confirm="pendingConfirm" />
 
     <!-- 输入区 -->
     <div>

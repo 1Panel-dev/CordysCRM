@@ -1,0 +1,97 @@
+import { computed } from 'vue';
+
+import { useI18n } from '../../hooks/useI18n';
+import type { AiBusinessContext } from '../../models/ai';
+import type { AiChatRuntime } from '../runtime/types';
+import { useAiChatRuntime } from '../runtime/useAiChatRuntime';
+
+export default function useAiBusiness(runtime: AiChatRuntime = useAiChatRuntime()) {
+  const { t } = useI18n();
+  const { pageContext, omitPage, references, selectedMcps } = runtime.state;
+  const context = computed<AiBusinessContext | undefined>(() => {
+    if (selectedMcps.value.length) return undefined;
+    const page = omitPage.value ? undefined : pageContext.value;
+    if (!references.value.length) return page;
+    return { ...page, references: references.value };
+  });
+
+  function isShortFilter(data?: AiBusinessContext) {
+    return data?.filters && !data.record && !data.selected?.length && data.filters.length <= 16;
+  }
+
+  function describePage(data?: AiBusinessContext) {
+    if (!data?.page) return '';
+    const label = t(`aiChat.entity.${data.page}`);
+    if (data.record) return `${label} · ${data.record.name}`;
+    if (data.selected?.length) return `${label} · ${t('aiChat.selected', { count: data.selected.length })}`;
+    if (isShortFilter(data)) return `${label} · ${data.filters}`;
+    return data.filters ? `${label} · ${t('aiChat.filtered')}` : label;
+  }
+
+  function pageDetail(data?: AiBusinessContext) {
+    return [isShortFilter(data) ? '' : data?.filters, data?.selected?.map((item) => item.name).join(', ')]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  const focusLabel = computed(() => {
+    const data = context.value;
+    const refs = data?.references;
+    if (refs?.length) return refs.length === 1 ? refs[0].name : t('aiChat.scopeCount', { count: refs.length });
+    return describePage(data);
+  });
+
+  const suggestions = computed(() => {
+    const data = context.value;
+    const entity = data?.references?.[0]?.type ?? data?.page;
+    const targets = data?.references?.length ? data.references : data?.selected;
+    const scoped = data?.record || targets?.length;
+    if (targets && targets.length > 1) {
+      if (targets.some((item) => item.type !== entity))
+        return ['connections', 'summarizeProgress', 'pending', 'nextSteps'];
+      if (entity === 'contract') return ['payments', 'due', 'terms', 'nextSteps'];
+      if (entity === 'opportunity') return ['compare', 'risks', 'stage', 'nextSteps'];
+      return ['priority', 'compare', 'pending', 'nextSteps'];
+    }
+    if (!entity) return ['emptyCustomerLookup', 'emptySalesBrief', 'emptyReceivablesSummary', 'emptyOpportunityStats'];
+    if (entity === 'dashboard') return ['reportSummary', 'reportTrend', 'emptySalesBrief', 'emptyReceivablesSummary'];
+    if (entity === 'contract') return ['payments', 'terms', 'due', 'reminder'];
+    if (entity === 'followRecord') return ['summarizeProgress', 'pending', 'talk', 'plan'];
+    if (entity === 'followPlan') return ['pending', 'priority', 'talk', 'nextSteps'];
+    if (entity === 'opportunity') return ['risks', 'stage', 'pending', 'plan'];
+    if (scoped && (entity === 'customer' || entity === 'clue')) return ['summarizeProgress', 'talk', 'record', 'plan'];
+    return [scoped ? 'summarizeProgress' : 'priority', entity === 'contact' ? 'contacts' : 'pending', 'talk', 'plan'];
+  });
+
+  const showQuickPrompts = computed(() =>
+    Boolean(
+      context.value && runtime.state.messages.value.length && !runtime.state.loading.value && !runtime.state.input.value
+    )
+  );
+
+  function usePrompt(key: string) {
+    const draft = runtime.state.input.value.trimEnd();
+    const prompt = t(`aiChat.${key}`);
+    // 只替换尚未编辑的快捷提问。用户自己写的内容原样保留。
+    if (!draft || suggestions.value.some((item) => draft === t(`aiChat.${item}`))) runtime.setInput(prompt);
+    else if (!draft.split('\n').includes(prompt)) runtime.setInput(`${draft}\n${prompt}`);
+  }
+
+  function removeReference(index: number) {
+    references.value = references.value.filter((_, i) => i !== index);
+  }
+
+  return {
+    context,
+    references,
+    pageContext,
+    omitPage,
+    focusLabel,
+    suggestions,
+    usePrompt,
+    removeReference,
+    showQuickPrompts,
+    describePage,
+    pageDetail,
+  };
+}

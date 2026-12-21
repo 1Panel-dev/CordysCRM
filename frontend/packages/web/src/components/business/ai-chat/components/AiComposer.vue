@@ -1,12 +1,44 @@
 <template>
   <div
     class="ai-chat-composer relative flex items-start gap-[12px] bg-[var(--text-n10)] p-[16px]"
+    :class="{ 'z-10': showPicker }"
     @dragenter="handleComposerDragEnter"
     @dragover="handleComposerDragOver"
     @dragleave="handleComposerDragLeave"
     @drop="handleComposerDrop"
   >
     <div class="flex min-w-0 flex-1 flex-col gap-[6px]" :class="{ 'mb-[28px]': props.showFooter }">
+      <template v-if="props.showFooter">
+        <div v-if="runtime.state.selectedMcps.value.length" class="text-[12px] text-[var(--text-n4)]">
+          {{ t('aiChat.external') }}
+        </div>
+        <div v-else-if="pageContext || references.length" class="flex flex-wrap items-center gap-[6px]">
+          <n-button v-if="omitPage && pageContext" text size="tiny" @click="omitPage = false">
+            <CrmIcon type="iconicon_link" :size="14" class="mr-[4px]" />
+            {{ t('aiChat.restorePage') }}
+          </n-button>
+          <AiContext
+            v-if="context"
+            :context="context"
+            removable
+            @remove-page="omitPage = true"
+            @remove-reference="removeReference"
+          />
+        </div>
+        <div v-if="showQuickPrompts" class="flex flex-wrap gap-[6px] pb-[4px]">
+          <n-button
+            v-for="key in suggestions"
+            :key="key"
+            size="tiny"
+            round
+            :title="t('aiChat.' + key)"
+            @click="usePrompt(key)"
+          >
+            {{ t('aiChat.short.' + key) }}
+          </n-button>
+        </div>
+        <AiReferencePicker v-if="showPicker" v-model:show="showPicker" :below="props.submitMode === 'emit'" />
+      </template>
       <AiAttachmentList
         v-if="props.showAttachments && attachments.length"
         :attachments="attachments"
@@ -20,7 +52,10 @@
         ref="editorRef"
         class="ai-chat-composer__input min-w-0 flex-1"
         contenteditable="true"
-        :data-placeholder="props.placeholder || t('aiChat.inputPlaceholder')"
+        role="textbox"
+        aria-multiline="true"
+        :aria-label="placeholder"
+        :data-placeholder="placeholder"
         @compositionend="handleCompositionEnd"
         @compositionstart="handleCompositionStart"
         @input="syncEditorValue"
@@ -49,7 +84,24 @@
           class="hidden"
           @change="handleMcpImportChange"
         />
-        <n-button text class="ai-chat-tool-button" @click="openFileSelector">
+        <n-button
+          text
+          class="ai-reference-trigger ai-chat-tool-button mr-[8px] text-[18px]"
+          :aria-expanded="showPicker"
+          :title="t('aiChat.reference')"
+          :aria-label="t('aiChat.reference')"
+          :disabled="Boolean(runtime.state.selectedMcps.value.length)"
+          @mousedown.prevent
+          @click="showPicker = !showPicker"
+          >@</n-button
+        >
+        <n-button
+          text
+          class="ai-chat-tool-button"
+          :title="t('aiChat.attach')"
+          :aria-label="t('aiChat.attach')"
+          @click="openFileSelector"
+        >
           <CrmIcon type="iconicon_link1" :size="16" />
         </n-button>
         <n-divider vertical class="!mx-[12px]" />
@@ -79,7 +131,9 @@
           <template #trigger>
             <n-button class="ai-chat-model-button" :class="{ 'ai-chat-model-button--active': modelPopoverShow }" text>
               <CrmIcon type="iconicon_star1" :size="16" />
-              <span class="max-w-[160px] truncate leading-[20px]">{{ selectedModel?.name || t('log.model') }}</span>
+              <span class="max-w-[min(120px,20vw)] truncate leading-[20px]">{{
+                selectedModel?.name || t('log.model')
+              }}</span>
               <CrmIcon
                 :type="modelPopoverShow ? 'iconicon_chevron_up' : 'iconicon_chevron_down'"
                 :size="16"
@@ -133,7 +187,15 @@
         </n-popover>
       </div>
 
-      <n-button v-if="canStop" circle size="small" type="primary" @click="runtime.stop()">
+      <n-button
+        v-if="canStop"
+        circle
+        size="small"
+        type="primary"
+        :title="t('aiChat.stopAction')"
+        :aria-label="t('aiChat.stopAction')"
+        @click="runtime.stop()"
+      >
         <template #icon>
           <span class="block h-[8px] w-[8px] rounded-[2px] bg-[var(--text-n10)]" />
         </template>
@@ -145,6 +207,8 @@
         type="primary"
         :loading="isLoading"
         :disabled="!canSubmit"
+        :title="t('aiChat.sendAction')"
+        :aria-label="t('aiChat.sendAction')"
         @click="handleSubmit"
       >
         <template #icon>
@@ -189,6 +253,7 @@
     agentChatAttachmentLimits,
     getAgentChatFileKind,
     getMatchedMcp,
+    useAiBusiness,
     useAiChatRuntime,
     validateAgentChatFiles,
   } from '@lib/shared/ai-chat';
@@ -198,11 +263,14 @@
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import AiAttachmentList from './AiAttachmentList.vue';
+  import AiContext from './AiContext.vue';
+  import AiReferencePicker from './AiReferencePicker.vue';
 
   import { deleteAgentMcpConfig, importAgentMcpConfig, uploadAgentChatFile } from '@/api/modules';
   import useModal from '@/hooks/useModal';
 
   import useAiModelOptions from '../composables/useAiModelOptions';
+  import { useAiPageContext } from '../composables/useAiPageContext';
 
   const props = withDefaults(
     defineProps<{
@@ -239,7 +307,27 @@
   const runtime = useAiChatRuntime();
   const { modelOptions, selectedModel, loading: modelOptionsLoading, selectModel } = useAiModelOptions();
 
+  const showPicker = ref(false);
   const editorRef = ref<HTMLElement | null>(null);
+  const { context, references, pageContext, omitPage, removeReference, usePrompt, suggestions, showQuickPrompts } =
+    useAiBusiness(runtime);
+  if (props.syncRuntime && props.showFooter) {
+    watch(
+      useAiPageContext(),
+      (value) => {
+        pageContext.value = value;
+      },
+      { immediate: true }
+    );
+  }
+
+  const placeholder = computed(
+    () =>
+      props.placeholder ||
+      (props.showFooter && !runtime.state.selectedMcps.value.length
+        ? t('aiChat.promptPlaceholder', { at: '@' })
+        : t('aiChat.inputPlaceholder'))
+  );
   const inputValue = ref(props.initialContent || runtime.state.input.value);
 
   const attachments = computed(() => runtime.state.attachments.value);
@@ -298,6 +386,7 @@
     const range = document.createRange();
     if (editor) {
       range.selectNodeContents(editor);
+      if (editor.lastChild instanceof HTMLBRElement) range.setEndBefore(editor.lastChild);
       range.collapse(false);
     }
     return range;
@@ -309,11 +398,36 @@
     const range = document.createRange();
     const selection = window.getSelection();
 
-    range.setStartAfter(node);
+    if (node instanceof HTMLBRElement) range.setStartBefore(node);
+    else range.setStartAfter(node);
     range.collapse(true);
     selection?.removeAllRanges();
     selection?.addRange(range);
   }
+
+  // @ 弹窗抢走焦点前保存选区。返回时恢复插入点，草稿被重排时退回到文本末尾。
+  let beforePicker: Range | undefined;
+  watch(
+    showPicker,
+    (visible) => {
+      if (visible) {
+        beforePicker = getEditorRange().cloneRange();
+        return;
+      }
+      nextTick(() => {
+        const editor = editorRef.value;
+        if (!editor) return;
+        editor.focus();
+        const selection = window.getSelection();
+        if (selection && beforePicker && editor.contains(beforePicker.startContainer)) {
+          selection.removeAllRanges();
+          selection.addRange(beforePicker);
+        } else if (editor.lastChild) setCaretAfter(editor.lastChild);
+        beforePicker = undefined;
+      });
+    },
+    { flush: 'sync' }
+  );
 
   function createMcpNode(mcp: AiChatMcp): HTMLElement {
     const node = document.createElement('span');
@@ -383,6 +497,7 @@
       content: inputValue.value,
       attachments: [...submitAttachments.value],
       options: {
+        context: props.syncRuntime ? context.value : undefined,
         model: model ?? undefined,
         mcps: getEditorMcps(),
       },
@@ -395,7 +510,21 @@
     emit('change', getSubmitPayload(model));
   }
 
+  // 末尾空行需要真实的光标落点，否则 Chrome 在 @ 选择区关闭后会把输入放回上一行。
+  // br 仅用于定位，textContent 中的换行仍只来自文本节点。
+  function syncTrailingBreak(): void {
+    const editor = editorRef.value;
+    if (!editor) return;
+    const last = editor.lastChild;
+    if (editor.textContent?.endsWith('\n')) {
+      if (!(last instanceof HTMLBRElement)) editor.appendChild(document.createElement('br'));
+    } else if (last instanceof HTMLBRElement) {
+      last.remove();
+    }
+  }
+
   function syncEditorValue(): void {
+    syncTrailingBreak();
     // contenteditable 负责展示富文本，runtime 仍只接收文本内容和选中的 MCP 列表。
     inputValue.value = getEditorText();
     if (props.syncRuntime) {
@@ -665,6 +794,7 @@
     }
 
     appendText(editorElement);
+    syncTrailingBreak();
   }
 
   watch(inputValue, (value) => {
@@ -681,6 +811,15 @@
       inputValue.value = value;
       renderEditorValue(value, runtime.state.selectedMcps.value);
       runtime.setSelectedMcps(getEditorMcps());
+      if (value && props.showFooter && !isLoading.value) {
+        nextTick(() => {
+          const editor = editorRef.value;
+          if (!editor?.lastChild) return;
+          editor.focus();
+          setCaretAfter(editor.lastChild);
+          editor.scrollTop = editor.scrollHeight;
+        });
+      }
     }
   });
 
@@ -1011,7 +1150,22 @@
       return;
     }
 
-    if (event.key !== 'Enter' || event.shiftKey || event.metaKey || event.ctrlKey) {
+    if ((event.key === '@' || event.key === '＠') && props.showFooter && !runtime.state.selectedMcps.value.length) {
+      const preceding = getRangeSideText(getEditorRange(), 'before');
+      // 邮箱中的 @ 仍作为普通文本输入。
+      if (!preceding || !/[a-zA-Z0-9._+-]$/.test(preceding)) {
+        event.preventDefault();
+        showPicker.value = true;
+        return;
+      }
+    }
+
+    if (event.key === 'Enter' && event.shiftKey) {
+      event.preventDefault();
+      insertPlainText('\n');
+      return;
+    }
+    if (event.key !== 'Enter' || event.metaKey || event.ctrlKey) {
       return;
     }
 
@@ -1034,7 +1188,7 @@
 
 <style scoped lang="scss">
   .ai-chat-composer {
-    box-shadow: 0 4px 15px 2px #6467671a;
+    box-shadow: 0 3px 14px color-mix(in srgb, var(--text-n1) 7%, transparent);
     transition: border-color 0.2s ease;
     &:focus-within {
       border-color: var(--primary-8) !important;

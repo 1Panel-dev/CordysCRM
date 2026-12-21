@@ -94,6 +94,7 @@
   import CrmCard from '@/components/pure/crm-card/index.vue';
   import CrmDrawer from '@/components/pure/crm-drawer/index.vue';
   import CrmTag from '@/components/pure/crm-tag/index.vue';
+  import { useAiDetailContext } from '@/components/business/ai-chat/composables/useAiPageContext';
   import CrmComment from '@/components/business/crm-comment/index.vue';
   import StatusTagSelect from '@/components/business/crm-follow-detail/statusTagSelect.vue';
   import CrmFormDescription from '@/components/business/crm-form-description/index.vue';
@@ -146,6 +147,7 @@
   const commentInitialCount = ref<number>();
   const detailRefreshKey = ref(0);
   const formViewSize = ref<FormViewSize>('large');
+  const setAiRecord = useAiDetailContext(commentResourceType, showDrawer, () => props.sourceId);
 
   watch(
     () => [showDrawer.value, props.sourceId, props.formKey, props.refreshKey],
@@ -171,6 +173,7 @@
     if (typeof detail?.commentCount === 'number') {
       commentInitialCount.value = detail.commentCount;
     }
+    setAiRecord(detail);
     emit('detailInit', detail);
   }
 

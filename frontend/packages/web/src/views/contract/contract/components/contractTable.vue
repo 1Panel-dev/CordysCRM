@@ -196,6 +196,7 @@
   import CrmNameTooltip from '@/components/pure/crm-name-tooltip/index.vue';
   import CrmTable from '@/components/pure/crm-table/index.vue';
   import CrmTableButton from '@/components/pure/crm-table-button/index.vue';
+  import { useAiListContext } from '@/components/business/ai-chat/composables/useAiPageContext';
   import CrmApprovalPopover from '@/components/business/crm-approval/components/crm-approval-popover.vue';
   import renderApprovalConfirmContent from '@/components/business/crm-approval/utils/renderApprovalConfirmContent';
   import batchOperationResultModal from '@/components/business/crm-batch-edit-modal/components/batchOperationResultModal.vue';
@@ -396,6 +397,7 @@
     enableApproval,
     showApprovalStatus,
     deleteExecute,
+    approvalPermissionReady,
     hasApprovalScopedPermission,
     getApprovalActionTip,
   } = useApprovalOperation<ContractItem>({
@@ -757,6 +759,16 @@
     setLoadListParams,
     setAdvanceFilter,
   } = useTableRes;
+  useAiListContext(
+    'contract',
+    () => !props.detailTabResourceId && !props.customerId,
+    () => (activeShowType.value === 'billboard' ? [] : checkedRowKeys.value),
+    useTableRes,
+    {
+      ready: approvalPermissionReady,
+      canRead: (row) => hasApprovalScopedPermission(row, ['CONTRACT:READ']),
+    }
+  );
   const billboardRef = ref<InstanceType<typeof billboard>>();
 
   function handleFlowSuccess() {
@@ -918,6 +930,7 @@
       searchData();
       return;
     }
+    checkedRowKeys.value = checkedRowKeys.value.filter((key) => key !== id);
     if (activeShowType.value === 'billboard') {
       billboardRef.value?.refresh();
       getStatistic();

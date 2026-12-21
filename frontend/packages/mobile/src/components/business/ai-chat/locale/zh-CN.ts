@@ -1,4 +1,15 @@
+import business from '@lib/shared/ai-chat/locale/zh-CN';
+
 export default {
+  ...business,
+  'aiChat.pickerSearch': '搜索{type}',
+  'aiChat.pickerCreated': '创建于 {time}',
+  'aiChat.pickerNoMatch': '没有匹配的记录，换个关键词试试',
+  'aiChat.pickerEmpty': '暂无可引用的{type}',
+  'aiChat.pickerClearSearch': '清空搜索',
+  'aiChat.pickerCount': '已选 {count} / {limit}',
+  'aiChat.pickerFull': '已达上限，移除后可继续选择',
+  'aiChat.pickerDone': '完成',
   'aiChat.inputPlaceholder': '输入指令或提问',
   'aiChat.model': '模型',
   'aiChat.personalModel': '个人模型',

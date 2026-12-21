@@ -78,7 +78,7 @@
 
 <script setup lang="ts">
   import { computed, ref, watch } from 'vue';
-  import { NAlert, NCheckbox, NCheckboxGroup, NInput, NRadio, NRadioGroup } from 'naive-ui';
+  import { NAlert, NCheckbox, NCheckboxGroup, NInput, NRadio, NRadioGroup, useMessage } from 'naive-ui';
 
   import { useAiChatRuntime } from '@lib/shared/ai-chat';
   import { useI18n } from '@lib/shared/hooks/useI18n';
@@ -91,6 +91,7 @@
   }>();
 
   const { t } = useI18n();
+  const Message = useMessage();
   const runtime = useAiChatRuntime();
 
   const showModal = ref(true);
@@ -159,8 +160,7 @@
       closeHandled.value = true;
       showModal.value = false;
     } catch (error) {
-      // eslint-disable-next-line no-console
-      console.log(error);
+      Message.error((error instanceof Error && error.message) || t('common.operationFailed'));
       showModal.value = true;
     } finally {
       submitting.value = false;
