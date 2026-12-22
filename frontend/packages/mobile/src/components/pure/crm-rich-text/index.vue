@@ -1,5 +1,7 @@
 <template>
-  <div class="crm-rich-text"><RichTextContent /></div>
+  <div class="crm-rich-text">
+    <slot><RichTextContent /></slot>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -109,14 +111,20 @@
     :deep(ol) {
       list-style: decimal;
     }
-    :deep(.task-list) {
+    :deep(.task-list),
+    :deep(ul[data-type='taskList']) {
       padding-inline-start: 0;
       list-style: none;
     }
-    :deep(.task-list > li) {
+    :deep(.task-list > li),
+    :deep(ul[data-type='taskList'] > li) {
       display: flex;
       align-items: baseline;
       gap: 8px;
+    }
+    :deep(ul[data-type='taskList'] > li > div) {
+      flex: 1;
+      min-width: 0;
     }
     :deep(h1),
     :deep(h2),

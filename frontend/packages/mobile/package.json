@@ -16,6 +16,9 @@
     "lint:styles": "stylelint 'src/**/*.{vue,html,css,scss,less}' --fix"
   },
   "dependencies": {
+    "@tiptap/core": "3.35.2",
+    "@tiptap/pm": "3.35.2",
+    "@tiptap/vue-3": "3.35.2",
     "ai": "5.0.218",
     "nprogress": "^0.2.0",
     "typescript": "5.9",
