@@ -65,9 +65,9 @@ export default {
   'contract.businessTitle.deleteContent': '删除后，数据无法恢复，请谨慎操作！',
   'contract.businessTitle.deleteInvoiceContent': '公司名称存在开票记录，禁止删除！',
   'contract.approved': '已通过',
-  'contract.deleteInvoiceUnderReviewContent': '发票提审，删除不影响合同已开票金额，请谨慎操作！',
-  'contract.deleteInvoiceApprovedContent': '发票审核已通过，删除后，合同已开票金额将减去本次申请开票金额，请谨慎操作！',
-  'contract.deleteInvoiceRejectedContent': '发票审核未通过，删除不影响合同已开票金额，请谨慎操作！',
-  'contract.deleteInvoiceRevokedContent': '发票审核已撤销，删除不影响合同已开票金额，请谨慎操作！',
+  'contract.deleteInvoiceUnderReviewContent': '发票正在审批中。删除后无法恢复。',
+  'contract.deleteInvoiceApprovedContent': '发票已通过审批。删除后无法恢复。',
+  'contract.deleteInvoiceRejectedContent': '发票未通过审批。删除后无法恢复。',
+  'contract.deleteInvoiceRevokedContent': '发票审批已撤销。删除后无法恢复。',
   'contract.deleteInvoiceNoneContent': '删除后无法恢复，请谨慎操作！',
 };

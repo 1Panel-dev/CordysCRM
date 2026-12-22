@@ -19,14 +19,8 @@ public class ContractInvoice extends BaseModel {
     @Schema(description = "发票名称")
     private String name;
 
-    @Schema(description = "合同id")
-    private String contractId;
-
     @Schema(description = "负责人")
     private String owner;
-
-    @Schema(description = "开票金额")
-    private BigDecimal amount;
 
     @Schema(description = "发票类型")
     private String invoiceType;

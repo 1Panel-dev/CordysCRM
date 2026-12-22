@@ -3039,6 +3039,11 @@ public class ModuleFormService {
             FormProp formProp = StringUtils.isBlank(formBlob.getProp())
                     ? new FormProp()
                     : JSON.parseObject(formBlob.getProp(), FormProp.class);
+            // 先转换旧合同标签，避免下面的通用解析将其作为失效内置标签丢弃。
+            // 客户的 CUSTOMER_INVOICE 已退出枚举，由通用解析移除，用户自行添加的关联不受影响。
+            if (FormKey.CONTRACT.getKey().equals(moduleForm.getFormKey())) {
+                migrateContractInvoiceTab(formProp, moduleForm.getOrganizationId());
+            }
             // 解析会翻译默认名称，初始化写回时保留原值，避免国际化键被固定为当前语言。
             Map<String, String> internalTabNames = new HashMap<>();
             if (CollectionUtils.isNotEmpty(formProp.getDetailTabs())) {
@@ -3056,6 +3061,40 @@ public class ModuleFormService {
             formBlob.setProp(JSON.toJSONString(formProp));
             moduleFormBlobMapper.updateById(formBlob);
         }
+    }
+
+    /**
+     * 仅在升级或首次初始化时设置默认关联。此后普通标签可以改名、禁用或删除。
+     */
+    private void migrateContractInvoiceTab(FormProp prop, String orgId) {
+        List<FormDetailTab> tabs = prop.getDetailTabs() == null
+                ? new ArrayList<>() : new ArrayList<>(prop.getDetailTabs());
+        FormDetailTab invoice = tabs.stream().filter(Objects::nonNull)
+                .filter(tab -> "CONTRACT_INVOICE".equals(tab.getInternalKey())).findFirst().orElse(null);
+        // 仅从未配置标签的表单需要默认关联，已保存的空列表也应尊重用户的删除操作。
+        if (invoice == null && prop.getDetailTabs() != null) {
+            return;
+        }
+        if (invoice == null) {
+            invoice = new FormDetailTab();
+            invoice.setEnable(true);
+            tabs.add(invoice);
+        }
+        invoice.setRelatedForm(new OptionDTO(FormKey.INVOICE.getKey(), Translator.get(FormKey.INVOICE.getKey())));
+        DetailTabResolveContext context = loadDetailTabResolveContext(FormKey.CONTRACT.getKey(), orgId, tabs);
+        ModuleForm form = context.formMap().get(FormKey.INVOICE.getKey());
+        ModuleField field = form == null ? null : context.internalKeyFieldMap()
+                .getOrDefault(form.getId(), Map.of()).get("invoiceContract");
+        if (field == null) {
+            tabs.remove(invoice);
+        } else {
+            invoice.setInternalKey(null);
+            invoice.setRelatedField(new OptionDTO(field.getId(), field.getName()));
+            if (StringUtils.isBlank(invoice.getName()) || FormKey.INVOICE.getKey().equals(invoice.getName())) {
+                invoice.setName(invoice.getRelatedForm().getName());
+            }
+        }
+        prop.setDetailTabs(tabs);
     }
 
     /**

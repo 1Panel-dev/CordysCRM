@@ -100,7 +100,6 @@ public class ContractInvoiceExportService extends BaseExportService {
     public LinkedHashMap<String, Object> getSystemFieldMap(ContractInvoiceListResponse data,
             List<FieldExportMeta> exportMetas, Locale locale) {
         LinkedHashMap<String, Object> systemFieldMap = new LinkedHashMap<>();
-        systemFieldMap.put("contractId", data.getContractName());
         systemFieldMap.put("id", data.getId());
         systemFieldMap.put("owner", data.getOwnerName());
         systemFieldMap.put("name", data.getName());
@@ -108,7 +107,6 @@ public class ContractInvoiceExportService extends BaseExportService {
 
         Map<String, FieldExportMeta> metaMap = exportMetas.stream()
                 .collect(Collectors.toMap(FieldExportMeta::getBusinessKey, Function.identity(), (a, b) -> a));
-        resolveAndPutTimeField(systemFieldMap, metaMap, "amount", data.getAmount());
         FieldExportMeta taxRate = metaMap.values().stream().filter(
                 meta -> Strings.CI.equals(meta.getBusinessKey(), BusinessModuleField.INVOICE_TAX_RATE.getBusinessKey()))
                 .findFirst().orElse(null);

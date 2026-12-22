@@ -185,7 +185,8 @@ public class RelatedResourcePermissionService {
         case CONTACT, OPPORTUNITY, CONTRACT, ORDER, FOLLOW_RECORD, FOLLOW_PLAN ->
             customerIds.add(value(table, "customer_id", resourceId));
         case INVOICE, CONTRACT_PAYMENT_PLAN, CONTRACT_PAYMENT_RECORD -> {
-            String contractId = value(table, "contract_id", resourceId);
+            String contractId = form == FormKey.INVOICE ? invoiceContractId(resourceId, orgId)
+                    : value(table, "contract_id", resourceId);
             if (StringUtils.isNotBlank(contractId) && orgId.equals(value("contract", "organization_id", contractId))) {
                 customerIds.add(value("contract", "customer_id", contractId));
             }
@@ -367,14 +368,31 @@ public class RelatedResourcePermissionService {
                     value(table, CaseFormatUtils.camelToUnderscore(field.getBusinessKey()), resourceId), formKey,
                     userId, orgId);
         }
-        if (tab == InternalDetailTab.CUSTOMER_PAYMENT_PLAN || tab == InternalDetailTab.CUSTOMER_PAYMENT_RECORD
-                || tab == InternalDetailTab.CUSTOMER_INVOICE) {
+        if (tab == InternalDetailTab.CUSTOMER_PAYMENT_PLAN || tab == InternalDetailTab.CUSTOMER_PAYMENT_RECORD) {
             String contractId = value(table, "contract_id", resourceId);
             return StringUtils.isNotBlank(contractId) && orgId.equals(value("contract", "organization_id", contractId))
                     && hasParentReadPermission(FormKey.CUSTOMER.getKey(), value("contract", "customer_id", contractId),
                             formKey, userId, orgId);
         }
         return false;
+    }
+
+    /**
+     * 客户隔离仍通过发票的合同追溯客户，标签的显示状态不影响隔离规则。
+     */
+    private String invoiceContractId(String resourceId, String orgId) {
+        ModuleFormConfigDTO config = moduleFormCacheService.getConfig(FormKey.INVOICE.getKey(), orgId);
+        if (config == null || config.getFields() == null) {
+            return null;
+        }
+        for (BaseField field : config.getFields()) {
+            if ("invoiceContract".equals(field.getInternalKey()) && field instanceof DatasourceField source
+                    && FormKey.CONTRACT.getKey().equalsIgnoreCase(source.getDataSourceType())) {
+                return extStatisticMapper.selectFieldValue("contract_invoice_field", "contract_invoice_field_blob",
+                        field.getId(), resourceId, false);
+            }
+        }
+        return null;
     }
 
     private boolean hasFieldRelation(String parentForm, String fieldId, String formKey, String resourceId,

@@ -1256,7 +1256,7 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
     }
     if (props.formKey.value === FormDesignKeyEnum.INVOICE && props.sourceId?.value) {
       // 合同下创建发票，自动带入合同信息
-      if (field.businessKey === 'contractId') {
+      if (field.internalKey === 'invoiceContract' && !field.resourceFieldId) {
         specialInitialOptions.value = [
           {
             id: props.sourceId?.value,

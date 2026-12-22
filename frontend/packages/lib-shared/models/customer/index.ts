@@ -403,12 +403,6 @@ export interface MergeAccountParams {
   ownerId: string | null;
 }
 
-export interface CustomerInvoiceStatistic {
-  contractAmount: number;
-  uninvoicedAmount: number;
-  invoicedAmount: number;
-}
-
 export interface CustomerInvoiceItem {
   id: string;
   createUser: string;

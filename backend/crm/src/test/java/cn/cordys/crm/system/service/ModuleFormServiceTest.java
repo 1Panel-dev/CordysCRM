@@ -21,6 +21,7 @@ import cn.cordys.crm.system.dto.request.ModuleFormSaveRequest;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.mapper.ExtModuleFieldMapper;
 import cn.cordys.mybatis.BaseMapper;
+import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -88,6 +89,92 @@ class ModuleFormServiceTest {
         }
         new Translator().setMessageSource(previousMessageSource);
         LocaleContextHolder.setLocaleContext(previousLocaleContext);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void migratesInvoiceTabsOnceUsingTheOrganizationsContractField() {
+        ModuleFormService service = new ModuleFormService();
+        BaseMapper<ModuleForm> forms = mock(BaseMapper.class);
+        BaseMapper<ModuleFormBlob> blobs = mock(BaseMapper.class);
+        BaseMapper<ModuleField> fields = mock(BaseMapper.class);
+        BaseMapper<ModuleFieldBlob> props = mock(BaseMapper.class);
+        ReflectionTestUtils.setField(service, "moduleFormMapper", forms);
+        ReflectionTestUtils.setField(service, "moduleFormBlobMapper", blobs);
+        ReflectionTestUtils.setField(service, "moduleFieldMapper", fields);
+        ReflectionTestUtils.setField(service, "moduleFieldBlobMapper", props);
+
+        ModuleForm contract = invoiceTabForm(FormKey.CONTRACT);
+        ModuleForm customer = invoiceTabForm(FormKey.CUSTOMER);
+        ModuleForm invoice = invoiceTabForm(FormKey.INVOICE);
+        ModuleFormBlob contractBlob = new ModuleFormBlob();
+        contractBlob.setId(contract.getId());
+        contractBlob.setProp("""
+                {"detailTabs":[{"name":"我的发票","enable":false,"internalKey":"CONTRACT_INVOICE",
+                    "relatedForm":{"id":"invoice"},"relatedField":{"id":"outdated"}}]}
+                """);
+        ModuleFormBlob customerBlob = new ModuleFormBlob();
+        customerBlob.setId(customer.getId());
+        customerBlob.setProp("""
+                {"detailTabs":[{"name":"发票","enable":true,"internalKey":"CUSTOMER_INVOICE"}]}
+                """);
+        when(forms.selectListByLambda(any())).thenAnswer(
+                invocation -> invocation.getArgument(0, LambdaQueryWrapper.class).getParams().containsValue("org")
+                        ? List.of(invoice)
+                        : List.of(contract, customer));
+        when(blobs.selectByIds(List.of(contract.getId(), customer.getId())))
+                .thenReturn(List.of(contractBlob, customerBlob));
+        ModuleField contractField = new ModuleField();
+        contractField.setId("org-field");
+        contractField.setFormId(invoice.getId());
+        contractField.setInternalKey("invoiceContract");
+        contractField.setName("合同");
+        ModuleFieldBlob fieldBlob = new ModuleFieldBlob();
+        fieldBlob.setId(contractField.getId());
+        fieldBlob.setProp("""
+                {"type":"DATA_SOURCE","dataSourceType":"CONTRACT"}
+                """);
+        when(fields.selectListByLambda(any())).thenReturn(List.of(contractField));
+        when(props.selectListByLambda(any())).thenReturn(List.of(fieldBlob));
+
+        service.initInternalDetailTabs();
+        String migratedContract = contractBlob.getProp();
+        String migratedCustomer = customerBlob.getProp();
+        service.initInternalDetailTabs();
+        assertEquals(migratedContract, contractBlob.getProp());
+        assertEquals(migratedCustomer, customerBlob.getProp());
+
+        FormProp prop = JSON.parseObject(contractBlob.getProp(), FormProp.class);
+        var tab = prop.getDetailTabs().getFirst();
+        assertNull(tab.getInternalKey());
+        assertEquals("我的发票", tab.getName());
+        assertEquals(false, tab.getEnable());
+        assertEquals("invoice", tab.getRelatedForm().getIdAsString());
+        assertEquals("org-field", tab.getRelatedField().getIdAsString());
+        assertTrue(JSON.parseObject(customerBlob.getProp(), FormProp.class).getDetailTabs().stream()
+                .noneMatch(item -> "CUSTOMER_INVOICE".equals(item.getInternalKey())
+                        || item.getRelatedForm() != null && "invoice".equals(item.getRelatedForm().getIdAsString())));
+
+        prop.setDetailTabs(List.of());
+        contractBlob.setProp(JSON.toJSONString(prop));
+        service.initInternalDetailTabs();
+        assertTrue(JSON.parseObject(contractBlob.getProp(), FormProp.class).getDetailTabs().stream()
+                .noneMatch(item -> item.getRelatedForm() != null && "invoice".equals(item.getRelatedForm().getIdAsString())));
+
+        contractBlob.setProp("{}");
+        service.initInternalDetailTabs();
+        service.initInternalDetailTabs();
+        assertEquals(1, JSON.parseObject(contractBlob.getProp(), FormProp.class).getDetailTabs().stream()
+                .filter(item -> item.getRelatedField() != null && "org-field".equals(item.getRelatedField().getIdAsString()))
+                .count());
+    }
+
+    private ModuleForm invoiceTabForm(FormKey key) {
+        ModuleForm form = new ModuleForm();
+        form.setOrganizationId("org");
+        form.setFormKey(key.getKey());
+        form.setId("org-" + key.getKey());
+        return form;
     }
 
     @ParameterizedTest

@@ -125,19 +125,6 @@
             />
           </Suspense>
         </div>
-        <div v-if="activeTab === 'invoice'" class="h-full px-[24px] pt-[24px]">
-          <Suspense>
-            <InvoiceTable
-              :sourceId="props.sourceId"
-              :sourceName="title"
-              :readonly="props.readonly"
-              is-contract-tab
-              :parent-resource-id="props.sourceId"
-              :parent-form-id="FormDesignKeyEnum.CONTRACT"
-              @open-business-title-drawer="showBusinessTitleDetail"
-            />
-          </Suspense>
-        </div>
         <div v-if="activeTab === 'order'" class="h-full px-[24px] pt-[24px]">
           <Suspense>
             <OrderTable
@@ -166,7 +153,13 @@
         <template v-for="item in customDetailTabTableList" :key="String(item.tab.name)">
           <div v-if="activeTab === item.tab.name" class="h-full px-[24px] pt-[24px]">
             <Suspense>
-              <component :is="item.table.component" v-bind="item.table.props" :readonly="props.readonly" hideBoard />
+              <component
+                :is="item.table.component"
+                v-bind="item.table.props"
+                :readonly="props.readonly"
+                hideBoard
+                @open-business-title-drawer="showBusinessTitleDetail"
+              />
             </Suspense>
           </div>
         </template>
@@ -231,7 +224,6 @@
   import CrmWorkflowCard from '@/components/business/crm-workflow-card/index.vue';
   import PaymentTable from '@/views/contract/contractPaymentPlan/components/paymentTable.vue';
   import PaymentRecordTable from '@/views/contract/contractPaymentRecord/components/paymentTable.vue';
-  import InvoiceTable from '@/views/contract/invoice/components/invoiceTable.vue';
   import OptOverviewDrawer from '@/views/opportunity/components/optOverviewDrawer.vue';
   import QuotationDetailDrawer from '@/views/opportunity/components/quotation/detail.vue';
   import OrderTable from '@/views/order/order/components/orderTable.vue';
@@ -300,13 +292,6 @@
       internalKey: 'CONTRACT_PAYMENT_RECORD',
     },
     {
-      name: 'invoice',
-      tab: t('module.invoice'),
-      enable: true,
-      permission: ['CONTRACT_INVOICE:READ'],
-      internalKey: 'CONTRACT_INVOICE',
-    },
-    {
       name: 'order',
       tab: t('module.order'),
       enable: true,
@@ -333,6 +318,9 @@
   const customDetailTabTableList = computed(() =>
     customDetailTabList.value.flatMap((tab) => {
       const table = getDetailTabTable(tab.detailTab, props.sourceId, FormDesignKeyEnum.CONTRACT);
+      if (table && tab.detailTab?.relatedForm?.id === FormDesignKeyEnum.INVOICE) {
+        table.props.sourceName = title.value;
+      }
       return table ? [{ tab, table }] : [];
     })
   );

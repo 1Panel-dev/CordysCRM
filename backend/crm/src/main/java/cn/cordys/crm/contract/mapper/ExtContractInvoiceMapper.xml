@@ -5,12 +5,12 @@
     <select id="list" resultType="cn.cordys.crm.contract.dto.response.ContractInvoiceListResponse">
         SELECT
         ci.id,
-        ci.contract_id,
+        ic.field_value AS contractId,
         c.`name` AS contractName,
         c.`amount` AS contractAmount,
         ci.approved,
         ci.name,
-        ci.amount,
+        CAST(ia.field_value AS DECIMAL(20, 10)) AS amount,
         ci.invoice_type,
         ci.tax_rate,
         ci.`owner`,
@@ -37,10 +37,31 @@
         </include>
     </select>
 
+    <!-- 内置字段的 ID 按组织生成。只关联发票本身的值，排除子表单元格。 -->
+    <sql id="invoiceContractField">
+        LEFT JOIN sys_module_form invoice_form
+            ON invoice_form.organization_id = ci.organization_id AND invoice_form.form_key = 'invoice'
+        LEFT JOIN sys_module_field contract_def
+            ON contract_def.form_id = invoice_form.id AND contract_def.internal_key = 'invoiceContract'
+        LEFT JOIN contract_invoice_field ic
+            ON ic.resource_id = ci.id AND ic.field_id = contract_def.id
+            AND ic.ref_sub_id IS NULL AND ic.row_id IS NULL
+    </sql>
+
+    <sql id="invoiceContract">
+        <include refid="invoiceContractField"/>
+        LEFT JOIN sys_module_field amount_def
+            ON amount_def.form_id = invoice_form.id AND amount_def.internal_key = 'invoiceAmount'
+        LEFT JOIN contract_invoice_field ia
+            ON ia.resource_id = ci.id AND ia.field_id = amount_def.id
+            AND ia.ref_sub_id IS NULL AND ia.row_id IS NULL
+        LEFT JOIN contract c ON c.id = ic.field_value AND c.organization_id = ci.organization_id
+    </sql>
+
     <sql id="listScope">
         FROM
         contract_invoice ci
-        LEFT JOIN contract c ON ci.contract_id = c.id
+        <include refid="invoiceContract"/>
         <include refid="fieldConditionJoin">
             <property name="conditions" value="request.filters"/>
             <property name="tablePrefix" value="filter"/>
@@ -80,7 +101,7 @@
         </include>
 
         <if test="${list} and request.contractId != null and request.contractId != ''">
-            and ci.contract_id = #{request.contractId}
+            and ic.field_value = #{request.contractId}
         </if>
 
         <choose>
@@ -125,10 +146,10 @@
     <select id="getListByIds" resultType="cn.cordys.crm.contract.dto.response.ContractInvoiceListResponse">
         SELECT
         ci.id,
-        ci.contract_id,
+        ic.field_value AS contractId,
         c.`name` AS contractName,
         ci.name,
-        ci.amount,
+        CAST(ia.field_value AS DECIMAL(20, 10)) AS amount,
         ci.invoice_type,
         ci.tax_rate,
         ci.`owner`,
@@ -140,7 +161,7 @@
         ci.update_time
         FROM
         contract_invoice ci
-        LEFT JOIN contract c ON ci.contract_id = c.id
+        <include refid="invoiceContract"/>
 
         <if test="dataPermission != null and dataPermission.deptIds.size() > 0">
             join sys_organization_user on ci.owner = sys_organization_user.user_id
@@ -268,7 +289,7 @@
                     <when test="condition.name == 'amount'">
                         <include refid="cn.cordys.common.mapper.CommonMapper.condition">
                             <property name="condition" value="condition"/>
-                            <property name="column" value="ci.amount"/>
+                            <property name="column" value="CAST(ia.field_value AS DECIMAL(20, 10))"/>
                         </include>
                     </when>
                     <when test="condition.name == 'owner'">
@@ -402,7 +423,7 @@
                         ci.`owner` ${sortType},  ci.id ASC
                     </when>
                     <when test="${sort}.name == 'amount'">
-                        ci.`amount` ${sortType},  ci.id ASC
+                        CAST(ia.field_value AS DECIMAL(20, 10)) ${sortType},  ci.id ASC
                     </when>
                     <when test="${sort}.name == 'invoice_type'">
                         ci.`invoice_type` ${sortType},  ci.id ASC
@@ -448,27 +469,6 @@
         </choose>
     </sql>
 
-    <select id="getDetail" resultType="cn.cordys.crm.contract.dto.response.ContractInvoiceGetResponse">
-        SELECT
-            ci.id,
-            ci.contract_id,
-            c.`name` AS contractName,
-            ci.name,
-            ci.amount,
-            ci.invoice_type,
-            ci.tax_rate,
-            ci.`owner`,
-            ci.business_title_id,
-            ci.create_user,
-            ci.create_time,
-            ci.update_user,
-            ci.update_time
-        FROM
-            contract_invoice ci
-                LEFT JOIN contract c ON ci.contract_id = c.id
-        where ci.id = #{id}
-    </select>
-
     <select id="selectByStatusAndIds" resultType="java.lang.String">
         select id from contract_invoice
         where id in
@@ -478,79 +478,12 @@
         and approval_status = #{approvalStatus}
     </select>
 
-    <select id="calculateCustomerInvoiceAmount" resultType="java.math.BigDecimal">
-        select
-            IFNULL(SUM(ci.amount), 0) as totalAmount
-        from
-            contract_invoice ci
-        left join contract c on ci.contract_id = c.id
-        <if test="dataPermission != null and dataPermission.deptIds.size() > 0">
-            join sys_organization_user sou on ci.owner = sou.user_id
-            and (
-                sou.department_id in
-                <foreach collection="dataPermission.deptIds" item="deptId" open="(" close=")" separator=",">
-                    #{deptId}
-                </foreach>
-                <if test="dataPermission.viewId != 'DEPARTMENT'">
-                    or sou.user_id = #{userId}
-                </if>
-            )
-        </if>
-        where
-            c.customer_id = #{customerId}
-            and ci.organization_id = #{orgId}
-        <include refid="cn.cordys.crm.customer.mapper.ExtCustomerMapper.isolatedBusinessRead">
-            <property name="ownerColumn" value="ci.owner"/>
-            <property name="customerColumn" value="c.customer_id"/>
-            <property name="userParameter" value="userId"/>
-            <property name="orgParameter" value="orgId"/>
-        </include>
-        <if test="dataPermission != null and dataPermission.self">
-            and ci.owner = #{userId}
-        </if>
-        <if test="dataPermission != null and dataPermission.invisible">
-            AND 0
-        </if>
-        <if test="approved">
-            and ci.approval_status = 'APPROVED'
-        </if>
-    </select>
-
-    <select id="calculateContractInvoiceAmount" resultType="java.math.BigDecimal">
-        select
-            IFNULL(SUM(amount), 0) as totalAmount
-        from
-            contract_invoice
-        where
-            contract_id = #{contractId}
-            and organization_id = #{orgId}
-        <if test="approved">
-            and approval_status = 'APPROVED'
-        </if>
-    </select>
-
-    <select id="calculateContractInvoiceValidAmount" resultType="java.math.BigDecimal">
-        select
-            IFNULL(SUM(amount), 0) as totalAmount
-        from
-            contract_invoice
-        where
-            contract_id = #{contractId}
-        and organization_id = #{orgId}
-        and (approval_status = 'APPROVED' or approval_status = 'APPROVING')
-        <if test="excludeId != null and excludeId != ''">
-            and id != #{excludeId}
-        </if>
-    </select>
-
     <select id="hasContractInvoice" resultType="java.lang.Boolean">
-        select
-            CASE WHEN COUNT(1) > 0 THEN TRUE ELSE FALSE END
-        from
-            contract_invoice
-        where
-            contract_id = #{contractId}
-        limit 1;
+        SELECT EXISTS (
+            SELECT 1 FROM contract_invoice ci
+            <include refid="invoiceContractField"/>
+            WHERE ic.field_value = #{contractId}
+        )
     </select>
 
     <update id="updateStatus">
@@ -572,14 +505,8 @@
             <if test="contractInvoice.name != null and contractInvoice.name != ''">
                 name = #{contractInvoice.name},
             </if>
-            <if test="contractInvoice.contractId != null and contractInvoice.contractId != ''">
-                contract_id = #{contractInvoice.contractId},
-            </if>
             <if test="contractInvoice.owner != null and contractInvoice.owner != ''">
                 owner = #{contractInvoice.owner},
-            </if>
-            <if test="contractInvoice.amount != null">
-                amount = #{contractInvoice.amount},
             </if>
             <if test="contractInvoice.invoiceType != null and contractInvoice.invoiceType != ''">
                 invoice_type = #{contractInvoice.invoiceType},
@@ -624,6 +551,7 @@
             <property name="mainTableAlias" value="ci"/>
         </include>
         from contract_invoice ci
+        <include refid="invoiceContract"/>
         <include refid="cn.cordys.common.mapper.CommonMapper.statisticRelationJoin">
             <property name="mainTableAlias" value="ci"/>
             <property name="valueFieldTable" value="contract_invoice_field"/>
@@ -651,6 +579,7 @@
     <select id="selectStatisticHostDataIds" resultType="java.lang.String">
         select ci.id
         from contract_invoice ci
+        <include refid="invoiceContract"/>
         <include refid="fieldConditionJoin">
             <property name="conditions" value="request.scopeCondition.conditions"/>
             <property name="tablePrefix" value="combine"/>

@@ -104,7 +104,6 @@ public class ListStatisticService {
                     case OPPORTUNITY_POSSIBLE -> "possible";
                     case PRODUCT_PRICE -> "price";
                     case CONTRACT_PAYMENT_RECORD_AMOUNT -> "record_amount";
-                    case INVOICE_AMOUNT -> "amount";
                     case INVOICE_TAX_RATE -> "tax_rate";
                     default -> throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED);
                 };

@@ -17,7 +17,6 @@ import {
   getAccountPaymentRecordStatistic,
   getAccountPaymentStatistic,
   getCustomerInvoiceList,
-  getCustomerInvoiceStatistic,
 } from '@/api/modules';
 
 export type TimelineType =
@@ -56,20 +55,7 @@ export default function useContractTimeline(formKey: TimelineType, sourceId: str
         label: t('contract.paymentRecord.pendingPayment'),
       },
     ],
-    [FormDesignKeyEnum.INVOICE]: [
-      {
-        key: 'contractAmount',
-        label: t('invoice.contractAmount'),
-      },
-      {
-        key: 'uninvoicedAmount',
-        label: t('invoice.uninvoicedAmount'),
-      },
-      {
-        key: 'invoicedAmount',
-        label: t('invoice.invoicedAmount'),
-      },
-    ],
+    [FormDesignKeyEnum.INVOICE]: [],
   };
 
   const descriptionListMap: Record<TimelineType, Description[]> = {
@@ -130,11 +116,10 @@ export default function useContractTimeline(formKey: TimelineType, sourceId: str
     [FormDesignKeyEnum.INVOICE]: getCustomerInvoiceList,
   };
 
-  const statisticApiMap: Record<TimelineType, any> = {
+  const statisticApiMap: Partial<Record<TimelineType, any>> = {
     [FormDesignKeyEnum.CONTRACT]: getAccountContractStatistic,
     [FormDesignKeyEnum.CONTRACT_PAYMENT]: getAccountPaymentStatistic,
     [FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD]: getAccountPaymentRecordStatistic,
-    [FormDesignKeyEnum.INVOICE]: getCustomerInvoiceStatistic,
   };
 
   const data = ref<ContractItem[]>([]);
@@ -216,8 +201,10 @@ export default function useContractTimeline(formKey: TimelineType, sourceId: str
 
   const statisticInfo = ref<Record<string, any>>();
   async function getStatistic() {
+    const fetchStatistic = statisticApiMap[formKey];
+    if (!fetchStatistic) return;
     try {
-      const res = await statisticApiMap[formKey](sourceId);
+      const res = await fetchStatistic(sourceId);
       statisticInfo.value = Object.entries(res).map((item) => {
         return {
           key: item[0],

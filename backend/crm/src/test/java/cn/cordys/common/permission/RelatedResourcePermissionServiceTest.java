@@ -110,6 +110,26 @@ class RelatedResourcePermissionServiceTest {
     }
 
     @Test
+    void 移除客户发票标签后仍通过合同字段隔离发票() {
+        DatasourceField contract = new DatasourceField();
+        contract.setId("local-field");
+        contract.setInternalKey("invoiceContract");
+        contract.setDataSourceType("CONTRACT");
+        ModuleFormConfigDTO config = new ModuleFormConfigDTO();
+        config.setFields(List.of(contract));
+        when(forms.getConfig(FormKey.INVOICE.getKey(), ORG)).thenReturn(config);
+        when(fields.selectBusinessFieldValue("contract_invoice", "organization_id", BUSINESS)).thenReturn(ORG);
+        when(fields.selectBusinessFieldValue("contract_invoice", "owner", BUSINESS)).thenReturn(BEFORE);
+        when(fields.selectFieldValue("contract_invoice_field", "contract_invoice_field_blob",
+                "local-field", BUSINESS, false)).thenReturn("contract");
+        when(fields.selectBusinessFieldValue("contract", "organization_id", "contract")).thenReturn(ORG);
+        when(fields.selectBusinessFieldValue("contract", "customer_id", "contract")).thenReturn(CUSTOMER);
+
+        assertTrue(service.isIsolatedData(FormKey.INVOICE.getKey(), BUSINESS, MEMBER, ORG));
+        assertFalse(service.isIsolatedData(FormKey.INVOICE.getKey(), BUSINESS, BEFORE, ORG));
+    }
+
+    @Test
     void 全部角色查看权限保留完整范围() {
         DeptDataPermissionDTO role = new DeptDataPermissionDTO();
         role.setAll(true);

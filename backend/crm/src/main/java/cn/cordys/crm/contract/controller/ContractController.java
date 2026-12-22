@@ -33,7 +33,6 @@ import cn.cordys.crm.contract.dto.response.ContractListResponse;
 import cn.cordys.crm.contract.dto.response.ContractPaymentPlanListResponse;
 import cn.cordys.crm.contract.dto.response.ContractPaymentRecordResponse;
 import cn.cordys.crm.contract.dto.response.ContractStatisticResponse;
-import cn.cordys.crm.contract.dto.response.CustomerInvoiceStatisticResponse;
 import cn.cordys.crm.contract.service.ContractExportService;
 import cn.cordys.crm.contract.service.ContractInvoiceService;
 import cn.cordys.crm.contract.service.ContractPaymentPlanService;
@@ -69,7 +68,6 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 @Tag(name = "合同")
@@ -301,22 +299,6 @@ public class ContractController {
                 OrganizationContext.getOrganizationId(), request.getViewId(), PermissionConstants.ORDER_READ);
         return orderService.list(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId(),
                 deptDataPermission, false);
-    }
-
-    @GetMapping("/invoice/statistic/{contractId}")
-    @RequiresPermissions({ PermissionConstants.CONTRACT_READ, PermissionConstants.CONTRACT_INVOICE_READ })
-    @Operation(summary = "合同详情-发票列表统计")
-    public CustomerInvoiceStatisticResponse calculateCustomerInvoiceStatistic(@PathVariable String contractId) {
-        BigDecimal invoiceAmount = contractInvoiceService.calculateContractInvoiceAmount(contractId,
-                SessionUtils.getUserId(),
-                OrganizationContext.getOrganizationId());
-
-        CustomerInvoiceStatisticResponse response = new CustomerInvoiceStatisticResponse();
-        Contract contract = contractService.selectByPrimaryKey(contractId);
-        response.setContractAmount(contract == null ? BigDecimal.ZERO : contract.getAmount());
-        response.setInvoicedAmount(invoiceAmount);
-        response.setUninvoicedAmount(response.getContractAmount().subtract(invoiceAmount));
-        return response;
     }
 
     @PostMapping("/statistic")

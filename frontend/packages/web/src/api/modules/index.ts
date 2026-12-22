@@ -530,7 +530,6 @@ export const {
   getCustomerInvoiceList,
   getCustomerOrderList,
   getCustomerOrderStatistic,
-  getCustomerInvoiceStatistic,
 } = customerApi;
 
 export const {
