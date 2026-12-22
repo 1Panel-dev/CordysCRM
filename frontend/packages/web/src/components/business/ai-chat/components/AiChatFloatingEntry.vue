@@ -1,15 +1,17 @@
 <template>
-  <button
-    v-show="!showChatDrawer"
-    type="button"
-    :aria-label="t('aiChat.newEntry')"
-    class="ai-chat-floating-entry large-box-shadow n-btn-outline-primary fixed z-[2100] flex h-[48px] w-[48px] cursor-pointer items-center justify-center rounded-full bg-[var(--text-n10)]"
-    :style="floatingStyle"
-    @pointerdown="handlePointerDown"
-    @click="handleFloatingClick"
-  >
-    <CrmIcon type="iconicon_crmbot" :size="40" color="linear-gradient(180deg, #00A6AB 0%, #3370FF 70.19%)" />
-  </button>
+  <Teleport to="body">
+    <button
+      v-show="!showChatDrawer"
+      type="button"
+      :aria-label="t('aiChat.newEntry')"
+      class="ai-chat-floating-entry large-box-shadow n-btn-outline-primary fixed z-[9999] flex h-[48px] w-[48px] cursor-pointer items-center justify-center rounded-full bg-[var(--text-n10)]"
+      :style="floatingStyle"
+      @pointerdown="handlePointerDown"
+      @click="handleFloatingClick"
+    >
+      <CrmIcon type="iconicon_crmbot" :size="40" color="linear-gradient(180deg, #00A6AB 0%, #3370FF 70.19%)" />
+    </button>
+  </Teleport>
 
   <CrmDrawer
     v-model:show="showChatDrawer"
