@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
  */
 
 @Getter
-public enum FormKey {
+public enum FormKey implements ValueEnum<String> {
 
     /**
      * 线索
@@ -75,6 +75,11 @@ public enum FormKey {
 
     FormKey(String key) {
         this.key = key;
+    }
+
+    @Override
+    public String getValue() {
+        return key;
     }
 
     public static List<String> allKeys() {
