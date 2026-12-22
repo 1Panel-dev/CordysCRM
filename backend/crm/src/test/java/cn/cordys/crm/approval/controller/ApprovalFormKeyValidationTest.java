@@ -45,11 +45,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class ApprovalFormKeyValidationTest {
+
+    private static final String STATUS_PERMISSION_SETTING = "/approval-flow/status-permission/setting/{formType}";
 
     private final ApprovalResourceController resources = new ApprovalResourceController();
     private final ApprovalFlowService flowService = mock(ApprovalFlowService.class);
@@ -149,11 +152,36 @@ class ApprovalFormKeyValidationTest {
     }
 
     @Test
+    void validatesStatusPermissionFormTypeBeforeCallingService() throws Exception {
+        CustomForm other = new CustomForm();
+        other.setOrganizationId("org-2");
+        when(customFormMapper.selectByPrimaryKey("other-form")).thenReturn(other);
+        for (String key : List.of("product", "contact", "CONTRACT", "unknown", "customForm", "other-form")) {
+            mvc.perform(get(STATUS_PERMISSION_SETTING, key))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(100400))
+                    .andExpect(jsonPath("$.messageDetail.formType").value("非法的表单标识"));
+        }
+        mvc.perform(get(STATUS_PERMISSION_SETTING, " "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.messageDetail.formType").exists());
+        verifyNoInteractions(flowService);
+
+        CustomForm own = new CustomForm();
+        own.setOrganizationId("org-1");
+        when(customFormMapper.selectByPrimaryKey("custom-a")).thenReturn(own);
+        mvc.perform(get(STATUS_PERMISSION_SETTING, "custom-a")).andExpect(status().isOk());
+        verify(flowService).getStatusPermissionsByFormType("custom-a", "org-1");
+    }
+
+    @Test
     void acceptsStandardFormsWithoutQueryingCustomForms() throws Exception {
         for (String key : List.of("clue", "customer", "opportunity", "quotation", "contract", "invoice", "order")) {
             mvc.perform(post("/approval-resource/push").content("""
                     {"resourceId":"r1","formKey":"%s"}
                     """.formatted(key))).andExpect(status().isOk());
+            mvc.perform(get(STATUS_PERMISSION_SETTING, key)).andExpect(status().isOk());
+            verify(flowService).getStatusPermissionsByFormType(key, "org-1");
         }
         verifyNoInteractions(customFormMapper);
     }
@@ -190,6 +218,9 @@ class ApprovalFormKeyValidationTest {
         mvc.perform(post("/approval-resource/push").content("""
                 {"resourceId":"r1","formKey":"custom-a"}
                 """)).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(100403));
-        verifyNoInteractions(resourceService, customFormMapper);
+        mvc.perform(get(STATUS_PERMISSION_SETTING, "custom-a"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(100403));
+        verifyNoInteractions(resourceService, flowService, customFormMapper);
     }
 }
