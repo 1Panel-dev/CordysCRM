@@ -7,18 +7,35 @@ import { createSvgIconsPlugin } from 'vite-plugin-svg-icons';
 import vueSetupExtend from 'vite-plugin-vue-setup-extend';
 import svgLoader from 'vite-svg-loader';
 
+// 没有 name 属性的组件无需让插件再编译一次 <script setup>。
+const setupExtend = vueSetupExtend();
+if (typeof setupExtend.transform === 'function') {
+  setupExtend.transform = {
+    filter: { id: /\.vue$/, code: /\sname\s*=/ },
+    handler: setupExtend.transform,
+  };
+}
+
+const svgIcons = createSvgIconsPlugin({
+  iconDirs: [resolve(process.cwd(), 'src/assets/svg'), resolve(process.cwd(), 'public/images')],
+  symbolId: 'icon-[name]',
+});
+
+// 插件每次 load 都会扫描图标目录，只对它提供的两个虚拟模块执行。
+if (typeof svgIcons.load === 'function') {
+  svgIcons.load = {
+    filter: { id: /virtual:svg-icons-(?:register|names)$/ },
+    handler: svgIcons.load,
+  };
+}
+
 export default defineConfig({
   plugins: [
     vue(),
     vueJsx(),
-    vueSetupExtend(),
+    setupExtend,
     svgLoader({ svgoConfig: {} }),
-    createSvgIconsPlugin({
-      // 指定需要缓存的图标文件夹
-      iconDirs: [resolve(process.cwd(), 'src/assets/svg'), resolve(process.cwd(), 'public/images')], // 与本地储存地址一致
-      // 指定symbolId格式
-      symbolId: 'icon-[name]',
-    }),
+    svgIcons,
     AutoImport({
       include: [
         /\.[tj]sx?$/, // .ts, .tsx, .js, .jsx

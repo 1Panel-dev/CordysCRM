@@ -2,11 +2,10 @@ FROM --platform=${BUILDPLATFORM} node:22-slim AS frontend
 
 WORKDIR /frontend
 COPY frontend /frontend
-# 镜像内由 Spring Boot 动态 gzip 压缩，不保留前端预压缩副本。
+# Web 类型检查在 2 GB 堆上限下会耗尽内存。镜像由 Spring Boot 动态压缩，跳过生成 gzip 副本。
 RUN npm install -g pnpm@10.4.1 && \
     pnpm install && \
-    pnpm run build && \
-    find packages/web/dist packages/mobile/dist -type f -name '*.gz' -delete
+    NODE_OPTIONS=--max-old-space-size=4096 CORDYS_SKIP_GZIP=true pnpm run build
 
 
 FROM node:24-alpine AS cockpit-runtime

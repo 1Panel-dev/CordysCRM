@@ -8,7 +8,7 @@ export default mergeConfig(
   {
     mode: 'production',
     plugins: [
-      configCompressPlugin('gzip'),
+      process.env.CORDYS_SKIP_GZIP !== 'true' && configCompressPlugin('gzip'),
       configVisualizerPlugin(),
       // 兼容性配置，配合package.json中的browserslist使用
       legacy({
@@ -16,6 +16,7 @@ export default mergeConfig(
       }),
     ],
     build: {
+      reportCompressedSize: false,
       rollupOptions: {
         output: {
           manualChunks: {
