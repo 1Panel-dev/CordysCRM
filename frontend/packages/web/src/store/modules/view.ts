@@ -20,6 +20,7 @@ import {
 import { getOpportunityStageConfig } from '@/api/modules';
 import { TabType } from '@/hooks/useHiddenTab';
 import useLocalForage from '@/hooks/useLocalForage';
+import useAppStore from '@/store/modules/app';
 import useUserStore from '@/store/modules/user';
 
 type ViewType = TabType | FormDesignKeyEnum.CUSTOM_FORM;
@@ -31,13 +32,14 @@ function getViewApiArgs(type: ViewType, customFormId?: string, ...args: unknown[
 // 视图
 const useViewStore = defineStore('view', {
   state: () => ({
-    // 列表和跟进抽屉可同时挂载，按业务类型和自定义表单 ID 隔离视图。
+    // 自定义表单的可选视图和上次选择随组织、用户和表单隔离。
     customViews: {} as Record<string, ViewItem[]>,
     internalViews: {} as Record<string, ViewItem[]>,
   }),
   actions: {
     getViewKey(type: ViewType, customFormId?: string) {
-      return type === FormDesignKeyEnum.CUSTOM_FORM ? `custom-form-${customFormId}` : type;
+      if (type !== FormDesignKeyEnum.CUSTOM_FORM) return type;
+      return `custom-form-${useAppStore().orgId}-${useUserStore().userInfo.id}-${customFormId}`;
     },
 
     async getInternalViews(key: string): Promise<ViewItem[]> {
@@ -187,8 +189,9 @@ const useViewStore = defineStore('view', {
 
     async loadCustomViews(type: ViewType, customFormId?: string) {
       try {
+        const key = this.getViewKey(type, customFormId);
         const views = await viewApiMap.list[type](...getViewApiArgs(type, customFormId));
-        this.customViews[this.getViewKey(type, customFormId)] =
+        this.customViews[key] =
           type === FormDesignKeyEnum.CUSTOM_FORM
             ? (views as CustomFormUserViewItem[]).map((item) => ({
                 ...item,

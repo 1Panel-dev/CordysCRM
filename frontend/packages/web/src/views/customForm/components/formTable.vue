@@ -54,6 +54,7 @@
     <template #view>
       <CrmViewSelect
         v-if="!props.detailTabResourceId"
+        ref="viewSelectRef"
         :key="props.formKey"
         v-model:active-tab="activeViewId"
         :type="FormDesignKeyEnum.CUSTOM_FORM"
@@ -177,6 +178,7 @@
   const { openModal } = useModal();
 
   const crmTableRef = ref<InstanceType<typeof CrmTable>>();
+  const viewSelectRef = ref<InstanceType<typeof CrmViewSelect>>();
   const keyword = ref('');
   const activeViewId = ref('');
   const isAdvancedSearchMode = ref(false);
@@ -665,22 +667,26 @@
     }
   );
 
-  watch(
-    () => tableRefreshId.value,
-    () => {
-      checkedRowKeys.value = [];
-      searchData();
-    }
-  );
+  watch(tableRefreshId, () => {
+    checkedRowKeys.value = [];
+    searchData();
+  });
+
+  function refreshPermissions() {
+    checkedRowKeys.value = [];
+    viewSelectRef.value?.loadViews();
+  }
 
   async function init(val: string, refreshConfig = true) {
     checkedRowKeys.value = [];
     keyword.value = '';
-    activeViewId.value = '';
     propsRes.value.tableKey = currentTableKey.value;
     await initApprovalPermission(true);
     if (refreshConfig) {
       await initFormConfig(props.readonly, operationColumn.value);
+    } else if (!props.detailTabResourceId) {
+      // 等待 CrmViewSelect 选好有权访问的视图，避免先用空 viewId 查询全部数据。
+      return;
     }
     tableAdvanceFilterRef.value?.clearFilter();
     setLoadListParams({ customFormId: val });
@@ -699,6 +705,7 @@
 
   defineExpose({
     init,
+    refreshPermissions,
   });
 </script>
 

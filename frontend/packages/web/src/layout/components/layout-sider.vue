@@ -21,14 +21,15 @@
       </div>
       <n-scrollbar content-style="min-height: 500px;height: 100%;width: 100%">
         <n-menu
-          v-model:value="menuValue"
           v-model:expanded-keys="expandedKeys"
+          :value="selectedMenuKey"
           :root-indent="24"
           :indent="appStore.getMenuIconStatus ? 38 : 8"
           :collapsed-width="appStore.collapsedWidth"
           :icon-size="18"
           :collapsed-icon-size="28"
           :options="menuOptions"
+          :dropdown-props="{ menuProps: getDropdownMenuProps }"
           :render-label="renderLabel"
           :expand-icon="renderExpandMenuIcon"
           accordion
@@ -101,6 +102,9 @@
   import CrmPopConfirm from '@/components/pure/crm-pop-confirm/index.vue';
   import CrmSvg from '@/components/pure/crm-svg/index.vue';
   import CrmAvatar from '@/components/business/crm-avatar/index.vue';
+  import CustomFormMenuHeader from '@/views/customForm/components/customFormMenuHeader.vue';
+  import CustomFormMenuItem from '@/views/customForm/components/customFormMenuItem.vue';
+  import CustomFormMenuTitle from '@/views/customForm/components/customFormMenuTitle.vue';
   import personalExportDrawer from '@/views/system/business/components/personalExportDrawer.vue';
 
   import useMenuTree from '@/hooks/useMenuTree';
@@ -110,7 +114,7 @@
   import useAppStore from '@/store/modules/app';
   import useLicenseStore from '@/store/modules/setting/license';
   import useUserStore from '@/store/modules/user';
-  import { getFirstRouterNameByCurrentRoute, hasAnyPermission } from '@/utils/permission';
+  import { getFirstRouterNameByCurrentRoute } from '@/utils/permission';
 
   import {
     AppRouteEnum,
@@ -122,6 +126,7 @@
     WorkbenchRouteEnum,
   } from '@/enums/routeEnum';
 
+  import useCustomFormMenu from '@/views/customForm/useCustomFormMenu';
   import { MenuGroupOption, MenuOption } from 'naive-ui/es/menu/src/interface';
 
   const emit = defineEmits<{
@@ -139,6 +144,7 @@
   const collapsed = ref(appStore.getMenuCollapsed);
   const menuValue = ref<string>(AppRouteEnum.SYSTEM_ORG);
   const expandedKeys = ref<string[]>([]);
+  const { forms, activeForm, loadFailed, loading, menuOpen, loadFormList, reset, selectForm } = useCustomFormMenu();
   const personalMenuValue = ref<string>('');
   const personalTab = ref(PersonalEnum.INFO);
   const visitedKey = 'doNotShowPersonalExportAgain';
@@ -208,6 +214,8 @@
   ]);
 
   function renderLabel(option: MenuOption | MenuGroupOption) {
+    if (typeof option.label === 'function') return option.label();
+    if (option.key === AppRouteEnum.CUSTOM_FORM && !collapsed.value) return h(CustomFormMenuTitle);
     return h(
       NTooltip,
       {
@@ -256,6 +264,18 @@
     );
 
   async function menuChange(key: string, item: MenuOption) {
+    if (typeof item.customFormId === 'string') {
+      if (activeForm.value?.id !== item.customFormId) {
+        await selectForm(item.customFormId);
+      } else if (!loading.value) {
+        await loadFormList();
+      }
+      return;
+    }
+    if (key === 'custom-form-retry') {
+      await loadFormList();
+      return;
+    }
     const routeItem = item as unknown as AppRouteRecordRaw;
     let name: string | symbol = key;
     if (routeItem.name === WorkbenchRouteEnum.WORKBENCH) {
@@ -303,6 +323,57 @@
 
   const { menuTree } = useMenuTree();
 
+  const formScope = computed(() => {
+    const visible = menuTree.value?.some((item) => item?.name === AppRouteEnum.CUSTOM_FORM);
+    const userId = userStore.userInfo.id;
+    return visible && appStore.orgId && userId ? `${appStore.orgId}-${userId}` : '';
+  });
+  const onFormPage = computed(() => route.name === AppRouteEnum.CUSTOM_FORM_INDEX);
+  watch(
+    [formScope, menuOpen, onFormPage],
+    ([scope, open, onPage], [oldScope, wasOpen, wasOnPage]) => {
+      if (scope !== oldScope || (!open && !onPage)) reset(scope);
+      if (!scope || (!open && !onPage) || loading.value) return;
+      // 停留在表单页时重新展开菜单，也要重新确认当前用户可见的表单。
+      if (scope !== oldScope || (open && !wasOpen) || (onPage && !wasOnPage)) loadFormList();
+    },
+    { immediate: true }
+  );
+
+  function formMenuKey(id: string) {
+    return `custom-form-${id}`;
+  }
+
+  const formMenuGroup = computed<MenuGroupOption>(() => {
+    const children: MenuOption[] = forms.value.map((form) => ({
+      key: formMenuKey(form.id),
+      customFormId: form.id,
+      label: () => h(CustomFormMenuItem, { form, collapsed: collapsed.value }),
+    }));
+    if (!children.length) {
+      let emptyText = 'common.noData';
+      if (loading.value) emptyText = 'message.loadingDefaultTip';
+      if (loadFailed.value) emptyText = 'common.retry';
+      children.push({
+        key: 'custom-form-retry',
+        label: t(emptyText),
+        disabled: !loadFailed.value,
+      });
+    }
+    return {
+      type: 'group',
+      key: AppRouteEnum.CUSTOM_FORM_INDEX,
+      label: () => h(CustomFormMenuHeader, { collapsed: collapsed.value }),
+      children,
+    };
+  });
+
+  const selectedMenuKey = computed(() => (activeForm.value ? formMenuKey(activeForm.value.id) : menuValue.value));
+
+  function getDropdownMenuProps(_: MenuOption | undefined, options: MenuOption[]) {
+    return options[0]?.key === AppRouteEnum.CUSTOM_FORM_INDEX ? { style: 'max-height: 70vh; overflow-y: auto' } : {};
+  }
+
   function getMenuIcon(e: AppRouteRecordRaw) {
     if (appStore.getMenuIconStatus) {
       return e?.meta?.icon ? renderIcon(e.meta.icon) : null;
@@ -313,7 +384,7 @@
       : null;
   }
 
-  const menuOptions = computed<MenuOption[]>(() => {
+  const routeMenuOptions = computed<MenuOption[]>(() => {
     return mapTree(menuTree.value, (e: any) => {
       const menuChildren = mapTree(e.children);
       return e.meta.isTopMenu
@@ -328,10 +399,19 @@
     }) as unknown as MenuOption[];
   });
 
+  const menuOptions = computed(() =>
+    routeMenuOptions.value.map((option) =>
+      option.key === AppRouteEnum.CUSTOM_FORM ? { ...option, children: [formMenuGroup.value] } : option
+    )
+  );
+
   function setMenuValue(_route: RouteLocationNormalizedGeneric) {
     const hideChildrenRoute = [..._route.matched].reverse().find((item) => item.meta?.hideChildrenInMenu && item.name);
 
-    if (_route.meta.isTopMenu) {
+    if (_route.name === AppRouteEnum.CUSTOM_FORM_INDEX) {
+      menuValue.value = AppRouteEnum.CUSTOM_FORM;
+      expandedKeys.value = [AppRouteEnum.CUSTOM_FORM];
+    } else if (_route.meta.isTopMenu) {
       const parentMenuRoute = _route.matched[_route.matched.length - 2];
       menuValue.value = parentMenuRoute?.name as (typeof AppRouteEnum)[keyof typeof AppRouteEnum];
       expandedKeys.value = _route.matched
@@ -391,6 +471,26 @@
 <style lang="less">
   .crm-layout-sider {
     font-weight: 500;
+    .n-menu-item-content:has(.custom-form-add) {
+      padding-right: 12px;
+      .custom-form-add {
+        opacity: 0;
+        pointer-events: none;
+      }
+      &:hover,
+      &:focus-within {
+        .custom-form-add {
+          opacity: 1;
+          pointer-events: auto;
+        }
+      }
+    }
+    .n-menu-item-group-title:has(.custom-form-menu-header) {
+      display: none;
+      & + div .n-menu-item-content {
+        padding-left: 42px !important;
+      }
+    }
     .n-scrollbar-content {
       @apply h-full;
     }

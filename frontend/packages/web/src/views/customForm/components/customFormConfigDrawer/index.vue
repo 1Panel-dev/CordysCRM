@@ -60,6 +60,7 @@
       v-if="visible && activeTab === 'memberPermission'"
       :source-id="currentSourceId"
       :creator="customFormCreator"
+      @admins-changed="emit('adminsChanged')"
     />
   </CrmProcessDrawer>
 </template>
@@ -100,6 +101,7 @@
 
   const emit = defineEmits<{
     (e: 'saved', id: string): void;
+    (e: 'adminsChanged'): void;
   }>();
 
   const visible = defineModel<boolean>('visible', {
@@ -363,7 +365,7 @@
 
     try {
       loading.value = true;
-      const detail = await getCustomFormDetail(currentSourceId.value);
+      const detail = await getCustomFormDetail(currentSourceId.value, { cancelScope: 'custom-form-design' });
       customFormName.value = detail.name;
       customFormNameDraft.value = detail.name;
       customFormEnable.value = detail.enable;

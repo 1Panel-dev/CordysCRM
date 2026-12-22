@@ -67,6 +67,7 @@ import type { SelectedUsersItem } from '@lib/shared/models/system/module';
 import { ValidateInfo } from '@lib/shared/models/system/org';
 import type { DeptUserTreeNode } from '@lib/shared/models/system/role';
 import type { ViewParams } from '@lib/shared/models/view';
+import type { RequestOptions } from '@lib/shared/types/axios';
 
 export default function useCustomFormApi(CDR: CordysAxios) {
   function addCustomForm(data: CustomFormSaveRequest) {
@@ -77,8 +78,8 @@ export default function useCustomFormApi(CDR: CordysAxios) {
     return CDR.post({ url: UpdateCustomFormUrl, data });
   }
 
-  function getCustomFormDetail(id?: string) {
-    return CDR.get<CustomFormDetail>({ url: `${GetCustomFormUrl}/${id}` });
+  function getCustomFormDetail(id?: string, options?: RequestOptions) {
+    return CDR.get<CustomFormDetail>({ url: `${GetCustomFormUrl}/${id}` }, options);
   }
 
   function getCustomFormAdmins(customFormId: string) {
@@ -126,8 +127,8 @@ export default function useCustomFormApi(CDR: CordysAxios) {
     return CDR.get({ url: `${DisableCustomFormUrl}/${id}` });
   }
 
-  function getCustomFormList() {
-    return CDR.get<CustomFormItem[]>({ url: GetCustomFormListUrl });
+  function getCustomFormList(options?: RequestOptions) {
+    return CDR.get<CustomFormItem[]>({ url: GetCustomFormListUrl }, options);
   }
 
   function getCustomFormDataDetail(id: string, approvalTaskId?: string, commentMentionId?: string) {

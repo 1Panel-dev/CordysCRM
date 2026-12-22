@@ -216,20 +216,21 @@
 
   const { tabList, initTab } = useHiddenTab(props.type, props.customFormId);
 
-  onMounted(async () => {
+  async function loadViews() {
     await initTab();
     await viewStore.loadInternalViews(viewType.value, tabList.value as TabPaneProps[], props.customFormId);
     await viewStore.loadCustomViews(viewType.value, props.customFormId);
-    nextTick(async () => {
-      // 如果上一次的值存在则取上一次，不存在就取固定视图的第一个
-      const lastTab = await viewStore.getActiveView(viewKey.value);
-      if (lastTab && sortData.value.find((item) => item.id === lastTab)) {
-        activeTab.value = lastTab;
-      } else {
-        activeTab.value = tags.value[0]?.id;
-      }
-    });
-  });
+    await nextTick();
+    const lastTab = await viewStore.getActiveView(viewKey.value);
+    const nextTab = lastTab && sortData.value.some((item) => item.id === lastTab) ? lastTab : tags.value[0]?.id;
+    const changed = nextTab !== activeTab.value;
+    activeTab.value = nextTab;
+    // 自定义表单在视图确定后才查询数据，视图未变时不会触发下方的 viewChange。
+    if (props.customFormId && (!changed || !nextTab)) emit('refreshTableData');
+  }
+
+  onMounted(loadViews);
+  defineExpose({ loadViews });
 
   watch(
     () => activeTab.value,
