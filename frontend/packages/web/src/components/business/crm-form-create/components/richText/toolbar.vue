@@ -148,6 +148,7 @@
   import { type DropdownOption, NButton, NDropdown, NInput, NModal, NSpace, NTooltip, useMessage } from 'naive-ui';
 
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import { changeIndent } from '@lib/shared/hooks/useRichTextContent';
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import ColorPalette from './colorPalette.vue';
@@ -217,23 +218,6 @@
     },
   ];
 
-  function changeIndent(chain: ChainedCommands, delta: number) {
-    const item = props.editor.isActive('taskItem') ? 'taskItem' : 'listItem';
-    if (props.editor.isActive(item)) {
-      return delta > 0 ? chain.sinkListItem(item) : chain.liftListItem(item);
-    }
-    return chain.command(({ tr, state }) => {
-      const { from, to } = state.selection;
-      state.doc.nodesBetween(from, to, (node, pos) => {
-        if (node.type.name === 'heading' || node.type.name === 'paragraph') {
-          const indent = Math.max(0, Math.min(8, (Number(node.attrs.indent) || 0) + delta));
-          tr.setNodeMarkup(pos, undefined, { ...node.attrs, indent });
-        }
-      });
-      return true;
-    });
-  }
-
   const buttonGroups: ToolbarAction[][] = [
     [
       {
@@ -272,12 +256,12 @@
       {
         id: 'indent',
         icon: 'iconicon_arrow_right',
-        command: (chain) => changeIndent(chain, 1),
+        command: (chain) => changeIndent(props.editor, chain, 1),
       },
       {
         id: 'outdent',
         icon: 'iconicon_arrow_left',
-        command: (chain) => changeIndent(chain, -1),
+        command: (chain) => changeIndent(props.editor, chain, -1),
       },
     ],
   ];

@@ -64,7 +64,7 @@
     getFieldItemId,
     specialBusinessKeyMap,
   } from '@lib/shared/method/formCreate';
-  import { createRichTextFromPlainText } from '@lib/shared/method/richText';
+  import { createRichTextFromPlainText, getRichTextFormId } from '@lib/shared/method/richText';
 
   import CrmPageWrapper from '@/components/pure/crm-page-wrapper/index.vue';
   import ChangeDescriptionPopup from '@/components/business/crm-approval/changeDescriptionPopup.vue';
@@ -207,7 +207,18 @@
 
   function getItemExtraProps(item: FormCreateField) {
     const extraProps: Record<string, any> = {};
-    if (item.type === FieldTypeEnum.RICH_TEXT) extraProps.approvalTaskId = lastPageParams?.approvalTaskId;
+    if (item.type === FieldTypeEnum.RICH_TEXT) {
+      const formId = getRichTextFormId(formKey.value, route.query.customFormId?.toString());
+      extraProps.approvalTaskId = lastPageParams?.approvalTaskId;
+      if (formId) {
+        extraProps.uploadParams = {
+          formId,
+          fieldId: item.id,
+          resourceId: isEdit.value ? route.query.id : undefined,
+          approvalTaskId: lastPageParams?.approvalTaskId,
+        };
+      }
+    }
 
     if (
       [

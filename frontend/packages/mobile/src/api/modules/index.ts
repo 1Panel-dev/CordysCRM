@@ -401,6 +401,7 @@ export const {
   uploadTempFile,
   previewPicture,
   previewRichTextImage,
+  uploadRichTextImage,
   downloadPicture,
   getReasonConfig,
   getSearchConfig,
