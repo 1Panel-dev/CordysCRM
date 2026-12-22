@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.HashMap;
@@ -75,6 +76,29 @@ public class RestControllerExceptionHandler {
             String errorMessage = error.getDefaultMessage();
             errors.put(fieldName, errorMessage);
         });
+        return validationError(errors);
+    }
+
+    /**
+     * 方法入参校验与请求体校验使用相同的错误格式，返回值校验失败仍按服务端异常处理。
+     */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ResultHolder> handleMethodValidationException(HandlerMethodValidationException ex) {
+        if (ex.isForReturnValue()) {
+            return ResponseEntity.internalServerError().body(serverError(ex));
+        }
+        Map<String, String> errors = new HashMap<>();
+        for (var result : ex.getParameterValidationResults()) {
+            String parameterName = result.getMethodParameter().getParameter().getName();
+            for (var error : result.getResolvableErrors()) {
+                String name = error instanceof FieldError fieldError ? fieldError.getField() : parameterName;
+                errors.put(name, error.getDefaultMessage());
+            }
+        }
+        return ResponseEntity.badRequest().body(validationError(errors));
+    }
+
+    private ResultHolder validationError(Map<String, String> errors) {
         return ResultHolder.error(CrmHttpResultCode.VALIDATE_FAILED.getCode(),
                 CrmHttpResultCode.VALIDATE_FAILED.getMessage(), errors);
     }

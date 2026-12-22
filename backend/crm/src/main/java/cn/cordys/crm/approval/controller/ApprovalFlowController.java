@@ -4,7 +4,9 @@ import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.pager.Pager;
 import cn.cordys.common.utils.ConditionFilterUtils;
+import cn.cordys.common.validation.ValidFormKey;
 import cn.cordys.context.OrganizationContext;
+import cn.cordys.crm.approval.constants.ApprovalFormTypeEnum;
 import cn.cordys.crm.approval.dto.WebHookConfig;
 import cn.cordys.crm.approval.dto.request.ApprovalFlowAddRequest;
 import cn.cordys.crm.approval.dto.request.ApprovalFlowPageRequest;
@@ -18,6 +20,7 @@ import cn.cordys.security.SessionUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import jakarta.validation.constraints.NotBlank;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -87,7 +90,8 @@ public class ApprovalFlowController {
     @GetMapping("/status-permission/setting/{formType}")
     @Operation(summary = "根据表单类型获取审批流状态权限配置")
     @RequiresPermissions(PermissionConstants.PROCESS_SETTING_READ)
-    public StatusPermissionSettingResponse getStatusPermissionSetting(@PathVariable("formType") String formType) {
+    public StatusPermissionSettingResponse getStatusPermissionSetting(
+            @PathVariable("formType") @NotBlank @ValidFormKey(enumClass = ApprovalFormTypeEnum.class) String formType) {
         return approvalFlowService.getStatusPermissionsByFormType(formType, OrganizationContext.getOrganizationId());
     }
 

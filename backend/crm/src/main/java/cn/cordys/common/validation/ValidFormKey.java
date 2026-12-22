@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 /**
  * 校验标准表单标识或当前组织的自定义表单 ID。必填字段需搭配 {@code @NotBlank}。
  */
-@Target(ElementType.FIELD)
+@Target({ ElementType.FIELD, ElementType.PARAMETER })
 @Retention(RetentionPolicy.RUNTIME)
 @Constraint(validatedBy = ValidFormKey.Validator.class)
 public @interface ValidFormKey {
