@@ -281,23 +281,6 @@
             />
           </Suspense>
         </div>
-        <div v-if="activeTab === 'invoice'" class="h-full px-[24px] pt-[24px]">
-          <Suspense>
-            <InvoiceTable
-              :key="String(detailReadonly)"
-              :table-key="TableKeyEnum.CUSTOMER_DETAIL_INVOICE"
-              :customer-id="props.sourceId"
-              :readonly="detailReadonly"
-              :hide-create="collaborationReadonly"
-              :independent-detail="!props.readonly"
-              :parent-resource-id="props.sourceId"
-              :parent-form-id="FormDesignKeyEnum.CUSTOMER"
-              @open-contract-drawer="handleOpenContractDrawer"
-              @open-business-title-drawer="handleOpenBusinessTitleDrawer"
-              @open-customer-drawer="handleOpenRelatedCustomerDrawer"
-            />
-          </Suspense>
-        </div>
         <div v-if="activeTab === 'order'" class="h-full px-[24px] pt-[24px]">
           <Suspense>
             <OrderTable
@@ -338,6 +321,7 @@
                 :readonly="detailReadonly"
                 :hide-create="collaborationReadonly"
                 hideBoard
+                @open-business-title-drawer="handleOpenBusinessTitleDrawer"
               />
             </Suspense>
           </div>
@@ -412,7 +396,6 @@
   import ContractDetailDrawer from '@/views/contract/contract/components/detail.vue';
   import PaymentTable from '@/views/contract/contractPaymentPlan/components/paymentTable.vue';
   import PaymentRecordTable from '@/views/contract/contractPaymentRecord/components/paymentTable.vue';
-  import InvoiceTable from '@/views/contract/invoice/components/invoiceTable.vue';
   import opportunityTable from '@/views/opportunity/components/opportunityTable.vue';
   import OrderTable from '@/views/order/order/components/orderTable.vue';
 
@@ -651,13 +634,6 @@
         enable: true,
         permission: ['CONTRACT_PAYMENT_RECORD:READ'],
         internalKey: 'CUSTOMER_PAYMENT_RECORD',
-      },
-      {
-        name: 'invoice',
-        tab: t('module.invoice'),
-        enable: true,
-        permission: ['CONTRACT_INVOICE:READ'],
-        internalKey: 'CUSTOMER_INVOICE',
       },
       {
         name: 'order',

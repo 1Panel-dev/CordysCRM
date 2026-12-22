@@ -33,7 +33,6 @@ import cn.cordys.crm.contract.dto.response.ContractListResponse;
 import cn.cordys.crm.contract.dto.response.ContractPaymentPlanListResponse;
 import cn.cordys.crm.contract.dto.response.ContractPaymentRecordResponse;
 import cn.cordys.crm.contract.dto.response.CustomerContractStatisticResponse;
-import cn.cordys.crm.contract.dto.response.CustomerInvoiceStatisticResponse;
 import cn.cordys.crm.contract.dto.response.CustomerPaymentRecordStatisticResponse;
 import cn.cordys.crm.contract.service.ContractInvoiceService;
 import cn.cordys.crm.contract.service.ContractPaymentPlanService;
@@ -93,7 +92,6 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -520,25 +518,5 @@ public class CustomerController {
     private <T> PagerWithOption<List<T>> relatedPage(String customerId, String permission,
             Function<DeptDataPermissionDTO, PagerWithOption<List<T>>> query) {
         return query.apply(getRelatedDataPermission(customerId, InternalUserView.ALL.name(), permission));
-    }
-
-    @GetMapping("/invoice/statistic/{accountId}")
-    @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_READ, resourceId = "{#accountId}", formType = FormKeyConstants.CUSTOMER)
-    @Operation(summary = "客户详情-发票列表统计")
-    public CustomerInvoiceStatisticResponse calculateCustomerInvoiceStatistic(@PathVariable String accountId) {
-        DeptDataPermissionDTO invoicePermission = getRelatedDataPermission(accountId, null,
-                PermissionConstants.CONTRACT_INVOICE_READ);
-        DeptDataPermissionDTO contractPermission = getRelatedDataPermission(accountId, null,
-                PermissionConstants.CONTRACT_READ);
-        BigDecimal invoiceAmount = contractInvoiceService.calculateCustomerInvoiceAmount(accountId,
-                SessionUtils.getUserId(),
-                OrganizationContext.getOrganizationId(), invoicePermission);
-
-        CustomerInvoiceStatisticResponse response = new CustomerInvoiceStatisticResponse();
-        response.setContractAmount(contractService.calculateContractStatisticByCustomerId(accountId,
-                SessionUtils.getUserId(), OrganizationContext.getOrganizationId(), contractPermission).getTotalAmount());
-        response.setInvoicedAmount(invoiceAmount);
-        response.setUninvoicedAmount(response.getContractAmount().subtract(invoiceAmount));
-        return response;
     }
 }

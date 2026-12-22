@@ -240,9 +240,8 @@ export interface ContractInvoiceItem {
 }
 export interface SaveContractInvoiceParams {
   name: string;
-  contractId: string;
+  moduleFields: ModuleField[];
   owner: string;
-  amount: number;
   invoiceType: string;
   taxRate: number;
   businessTitleId: string;

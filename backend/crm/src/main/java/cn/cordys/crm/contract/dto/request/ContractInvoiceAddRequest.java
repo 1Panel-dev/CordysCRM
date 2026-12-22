@@ -22,15 +22,8 @@ public class ContractInvoiceAddRequest {
 
     @Size(max = 32)
     @NotBlank
-    @Schema(description = "合同id", requiredMode = Schema.RequiredMode.REQUIRED)
-    private String contractId;
-
-    @Size(max = 32)
-    @NotBlank
     @Schema(description = "负责人", requiredMode = Schema.RequiredMode.REQUIRED)
     private String owner;
-
-    private BigDecimal amount;
 
     @Size(max = 50)
     private String invoiceType;

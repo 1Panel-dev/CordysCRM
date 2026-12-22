@@ -63,7 +63,6 @@ class CustomerBusinessTabSqlTest {
                 new Object[] { ExtOrderMapper.class, "list", "so" },
                 new Object[] { ExtContractMapper.class, "calculateContractStatisticByCustomerId", "ct" },
                 new Object[] { ExtContractPaymentRecordMapper.class, "sumCustomerRecordAmount", "cpr" },
-                new Object[] { ExtContractInvoiceMapper.class, "calculateCustomerInvoiceAmount", "ci" },
                 new Object[] { ExtOrderMapper.class, "searchStatistic", "so" })
                 .flatMap(query -> Stream.of("FULL", "SELF", "ROLE")
                         .map(scope -> Arguments.of(query[0], query[1], query[2], scope)));

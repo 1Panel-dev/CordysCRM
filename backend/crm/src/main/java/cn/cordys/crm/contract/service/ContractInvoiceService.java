@@ -50,7 +50,6 @@ import cn.cordys.crm.approval.service.ApprovalResourceService;
 import cn.cordys.crm.approval.service.ApprovalTodoService;
 import cn.cordys.crm.contract.constants.BusinessTitleConstants;
 import cn.cordys.crm.contract.domain.BusinessTitle;
-import cn.cordys.crm.contract.domain.Contract;
 import cn.cordys.crm.contract.domain.ContractInvoice;
 import cn.cordys.crm.contract.domain.ContractInvoiceField;
 import cn.cordys.crm.contract.domain.ContractInvoiceFieldBlob;
@@ -61,7 +60,6 @@ import cn.cordys.crm.contract.dto.request.ContractInvoiceUpdateRequest;
 import cn.cordys.crm.contract.dto.response.ContractInvoiceGetResponse;
 import cn.cordys.crm.contract.dto.response.ContractInvoiceListResponse;
 import cn.cordys.crm.contract.mapper.ExtContractInvoiceMapper;
-import cn.cordys.crm.system.constants.DictModule;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.constants.SheetKey;
@@ -76,7 +74,6 @@ import cn.cordys.crm.system.excel.listener.CustomFieldCheckEventListener;
 import cn.cordys.crm.system.excel.listener.CustomFieldImportEventListener;
 import cn.cordys.crm.system.excel.listener.CustomFieldMergeCellEventListener;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
-import cn.cordys.crm.system.service.DictService;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.ModuleFormService;
@@ -106,7 +103,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -150,15 +146,11 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
     @Resource
     private PermissionCache permissionCache;
     @Resource
-    private BaseMapper<Contract> contractMapper;
-    @Resource
     private LogService logService;
     @Resource
     private CommonNoticeSendService commonNoticeSendService;
     @Resource
     private BusinessTitleService businessTitleService;
-    @Resource
-    private DictService dictService;
     @Resource
     private ApprovalFlowService approvalFlowService;
     @Resource
@@ -210,7 +202,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
     }
 
     /**
-     * 新建合同
+     * 新建发票
      */
     @OperationLog(module = LogModule.CONTRACT_INVOICE, type = LogType.ADD)
     @HitApproval(formKey = FormKey.INVOICE, executeType = ExecuteTimingEnum.CREATE, resourceId = "#{request.id}", operatorId = "{#operatorId}")
@@ -219,15 +211,6 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         ModuleFormConfigDTO moduleFormConfigDTO = request.getModuleFormConfigDTO();
         if (moduleFormConfigDTO == null) {
             throw new GenericException(Translator.get("invoice.form.config.required"));
-        }
-
-        Contract contract = contractMapper.selectByPrimaryKey(request.getContractId());
-        BigDecimal contractInvoiceValidAmount = extContractInvoiceMapper
-                .calculateContractInvoiceValidAmount(request.getContractId(), operatorId, orgId, null);
-        if (request.getAmount() != null && contract != null
-                && request.getAmount().compareTo(contract.getAmount().subtract(contractInvoiceValidAmount)) > 0) {
-            // 校验发票金额
-            throw new GenericException(Translator.get("invoice.amount.exceed"));
         }
 
         ModuleFormConfigDTO saveModuleFormConfigDTO = JSON.parseObject(JSON.toJSONString(moduleFormConfigDTO),
@@ -275,7 +258,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
     }
 
     /**
-     * 保存合同快照
+     * 保存发票快照
      */
     private void syncBusinessSnapshot(String orgId, ContractInvoiceSnapshot snapshot) {
         richTextImageService.syncBusinessSnapshot(orgId, snapshot.getInvoiceId(), snapshot.getId(),
@@ -305,7 +288,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
     }
 
     /**
-     * 编辑合同
+     * 编辑发票
      */
     @OperationLog(module = LogModule.CONTRACT_INVOICE, type = LogType.UPDATE, resourceId = "{#request.id}")
     @HitApproval(formKey = FormKey.INVOICE, executeType = ExecuteTimingEnum.UPDATE, resourceId = "{#request.id}", operatorId = "{#userId}", comment = "{#request.comment}")
@@ -315,17 +298,6 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         ModuleFormConfigDTO moduleFormConfigDTO = request.getModuleFormConfigDTO();
         if (moduleFormConfigDTO == null) {
             throw new GenericException(Translator.get("invoice.form.config.required"));
-        }
-
-        String contractId = request.getContractId() == null ? originContractInvoice.getContractId()
-                : request.getContractId();
-        Contract contract = contractMapper.selectByPrimaryKey(contractId);
-        BigDecimal contractInvoiceValidAmount = extContractInvoiceMapper
-                .calculateContractInvoiceValidAmount(request.getContractId(), userId, orgId, request.getId());
-        if (request.getAmount() != null && contract != null
-                && request.getAmount().compareTo(contract.getAmount().subtract(contractInvoiceValidAmount)) > 0) {
-            // 校验发票金额
-            throw new GenericException(Translator.get("invoice.amount.exceed"));
         }
 
         ModuleFormConfigDTO saveModuleFormConfigDTO = JSON.parseObject(JSON.toJSONString(moduleFormConfigDTO),
@@ -345,6 +317,8 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
             // 改成别的关联对象时, 变更前那条宿主的统计值会偏大, 而改完就再也查不出它了
             StatisticHostScope statisticScope = statisticFieldService.captureRelatedHosts(
                     FormKey.INVOICE.getKey(), List.of(request.getId()), orgId);
+            List<BaseModuleFieldValue> snapshotFields = moduleFields == null
+                    ? new ArrayList<>(originFields) : moduleFields;
             updateFields(moduleFields, invoice, orgId, userId);
             invoiceMapper.update(invoice);
             // 统计字段: 改前改后关联到的宿主记录都要重算(关联没动时这两批是同一批, 去重后只算一次)
@@ -356,8 +330,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
             if (CollectionUtils.isNotEmpty(invoiceSnapshots)) {
                 ContractInvoiceSnapshot first = invoiceSnapshots.getFirst();
                 if (first != null) {
-                    ContractInvoiceGetResponse response = JSON.parseObject(first.getInvoiceValue(),
-                            ContractInvoiceGetResponse.class);
+                    ContractInvoiceGetResponse response = InvoiceSnapshotReader.detail(first);
                     List<BaseModuleFieldValue> originModuleFields = response.getModuleFields();
                     if (CollectionUtils.isNotEmpty(originModuleFields)) {
                         originFields.addAll(originModuleFields);
@@ -366,7 +339,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
             }
             deleteBusinessSnapshots(delWrapper);
             //保存快照
-            List<BaseModuleFieldValue> resolveFieldValues = moduleFormService.resolveSnapshotFields(moduleFields,
+            List<BaseModuleFieldValue> resolveFieldValues = moduleFormService.resolveSnapshotFields(snapshotFields,
                     moduleFormConfigDTO, invoiceFieldService, invoice.getId());
             // get 方法需要使用orgId
             invoice.setOrganizationId(orgId);
@@ -466,13 +439,6 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
                 ContractInvoiceGetResponse::getOwner, ContractInvoiceGetResponse::getOwnerName);
         optionMap.put(BusinessModuleField.INVOICE_OWNER.getBusinessKey(), ownerFieldOption);
 
-        Contract contract = contractMapper.selectByPrimaryKey(contractInvoice.getContractId());
-        if (contract != null) {
-            contractInvoiceGetResponse.setContractName(contract.getName());
-            optionMap.put(BusinessModuleField.INVOICE_CONTRACT_ID.getBusinessKey(),
-                    Collections.singletonList(new OptionDTO(contract.getId(), contract.getName())));
-        }
-
         BusinessTitle businessTitle = businessTitleService.selectById(contractInvoiceGetResponse.getBusinessTitleId());
         if (businessTitle != null) {
             contractInvoiceGetResponse.setBusinessTitleName(businessTitle.getName());
@@ -535,8 +501,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         ContractInvoiceSnapshot snapshot = snapshotBaseMapper.selectListByLambda(wrapper).stream().findFirst()
                 .orElse(null);
         if (snapshot != null) {
-            ContractInvoiceGetResponse getResponse = JSON.parseObject(snapshot.getInvoiceValue(),
-                    ContractInvoiceGetResponse.class);
+            ContractInvoiceGetResponse getResponse = InvoiceSnapshotReader.detail(snapshot);
             if (Strings.CI.equals(getResponse.getApprovalStatus(), ApprovalStatus.APPROVING.name())) {
                 Map<String, Boolean> firstNodeApproved = baseService
                         .getApprovingResourceFirstNodeApproved(List.of(getResponse.getId()), orgId);
@@ -618,7 +583,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         ContractInvoiceSnapshot snapshot = snapshotBaseMapper.selectListByLambda(wrapper).stream().findFirst()
                 .orElse(null);
         if (snapshot != null) {
-            return JSON.parseObject(snapshot.getInvoiceProp(), ModuleFormConfigDTO.class);
+            return InvoiceSnapshotReader.form(snapshot);
         } else {
             return moduleFormCacheService.getBusinessFormConfig(FormKey.INVOICE.getKey(), orgId);
         }
@@ -685,7 +650,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         ContractInvoiceSnapshot snapshot = snapshotBaseMapper.selectListByLambda(wrapper).stream().findFirst()
                 .orElse(null);
         if (snapshot != null) {
-            return JSON.parseObject(snapshot.getInvoiceValue(), ContractInvoiceGetResponse.class);
+            return InvoiceSnapshotReader.detail(snapshot);
         }
         return null;
     }
@@ -757,25 +722,6 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
                 userId, orgId, true, true, invoice, null, null, null));
     }
 
-    public BigDecimal calculateCustomerInvoiceAmount(String customerId, String userId, String orgId,
-            DeptDataPermissionDTO dataPermission) {
-        if (dictService.isDictConfigEnable(DictModule.INVOICE_APPROVAL.name(), orgId)) {
-            return extContractInvoiceMapper.calculateCustomerInvoiceAmount(customerId, userId, orgId, true,
-                    dataPermission);
-        } else {
-            return extContractInvoiceMapper.calculateCustomerInvoiceAmount(customerId, userId, orgId, false,
-                    dataPermission);
-        }
-    }
-
-    public BigDecimal calculateContractInvoiceAmount(String contractId, String userId, String orgId) {
-        if (dictService.isDictConfigEnable(DictModule.INVOICE_APPROVAL.name(), orgId)) {
-            return extContractInvoiceMapper.calculateContractInvoiceAmount(contractId, userId, orgId, true);
-        } else {
-            return extContractInvoiceMapper.calculateContractInvoiceAmount(contractId, userId, orgId, false);
-        }
-    }
-
     public ModuleFormConfigDTO getBusinessFormConfig(String organizationId) {
         ModuleFormConfigDTO businessFormConfig = moduleFormCacheService.getBusinessFormConfig(FormKey.INVOICE.getKey(),
                 organizationId);
@@ -803,8 +749,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         snapshotCriteria.setInvoiceId(param.getResourceId());
         ContractInvoiceSnapshot snapshot = snapshotBaseMapper.selectOne(snapshotCriteria);
         if (snapshot != null) {
-            ContractInvoiceGetResponse response = JSON.parseObject(snapshot.getInvoiceValue(),
-                    ContractInvoiceGetResponse.class);
+            ContractInvoiceGetResponse response = InvoiceSnapshotReader.detail(snapshot);
             response.setApprovalStatus(param.getApprovalStatus());
             snapshot.setInvoiceValue(JSON.toJSONString(response));
             snapshotBaseMapper.update(snapshot);
@@ -831,9 +776,10 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         ContractInvoiceSnapshot snapshotCriteria = new ContractInvoiceSnapshot();
         snapshotCriteria.setInvoiceId(postFieldParam.getResourceId());
         ContractInvoiceSnapshot snapshot = snapshotBaseMapper.selectOne(snapshotCriteria);
-        ContractInvoiceGetResponse response = new ContractInvoiceGetResponse();
-        if (snapshot != null) {
-            response = JSON.parseObject(snapshot.getInvoiceValue(), ContractInvoiceGetResponse.class);
+        ContractInvoiceGetResponse response = snapshot == null ? new ContractInvoiceGetResponse()
+                : InvoiceSnapshotReader.detail(snapshot);
+        if (snapshot == null) {
+            response.setModuleFields(new ArrayList<>(originFields));
         }
         for (ResourceApprovalFieldUpdateParam fieldUpdateParam : postFieldParam.getFields()) {
             if (!fieldConfigMap.containsKey(fieldUpdateParam.getFieldId())
@@ -996,7 +942,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
     @Override
     public void revertToSnapshot(String resourceId, String userId, String orgId, String snapshotData) {
         try {
-            ContractInvoiceUpdateRequest request = JSON.parseObject(snapshotData, ContractInvoiceUpdateRequest.class);
+            ContractInvoiceUpdateRequest request = InvoiceSnapshotReader.revert(snapshotData);
             if (request == null) {
                 return;
             }

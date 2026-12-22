@@ -19,10 +19,8 @@ import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.contract.dto.response.CustomerPaymentRecordStatisticResponse;
 import cn.cordys.crm.contract.dto.response.CustomerContractStatisticResponse;
-import cn.cordys.crm.contract.dto.response.CustomerInvoiceStatisticResponse;
 import cn.cordys.crm.contract.mapper.ExtContractMapper;
 import cn.cordys.crm.contract.mapper.ExtContractPaymentRecordMapper;
-import cn.cordys.crm.contract.service.ContractInvoiceService;
 import cn.cordys.crm.contract.service.ContractPaymentRecordService;
 import cn.cordys.crm.contract.service.ContractService;
 import cn.cordys.crm.customer.dto.request.CustomerContractPaymentRecordStatisticRequest;
@@ -274,32 +272,6 @@ class CustomerBusinessTabPermissionTest {
         var cache = mock(ModuleFormCacheService.class);
         when(cache.getConfig(form.getKey(), "org-a")).thenReturn(config);
         return new ListStatisticService(cache);
-    }
-
-    @Test
-    void customerInvoiceStatisticPassesInvoiceAndContractVisibilityScopes() {
-        ContractInvoiceService invoices = mock(ContractInvoiceService.class);
-        ContractService contracts = mock(ContractService.class);
-        ReflectionTestUtils.setField(controller, "contractInvoiceService", invoices);
-        ReflectionTestUtils.setField(controller, "contractService", contracts);
-        DeptDataPermissionDTO scope = new DeptDataPermissionDTO();
-        scope.setSelf(true);
-        when(related.getCustomerTabDataPermission("customer-a", "user-a", "org-a")).thenReturn(scope);
-        when(invoices.calculateCustomerInvoiceAmount("customer-a", "user-a", "org-a", scope))
-                .thenReturn(BigDecimal.TEN);
-        CustomerContractStatisticResponse total = new CustomerContractStatisticResponse();
-        total.setTotalAmount(BigDecimal.valueOf(100));
-        when(contracts.calculateContractStatisticByCustomerId("customer-a", "user-a", "org-a", scope))
-                .thenReturn(total);
-
-        CustomerInvoiceStatisticResponse response = controller.calculateCustomerInvoiceStatistic("customer-a");
-
-        assertEquals(BigDecimal.TEN, response.getInvoicedAmount());
-        assertEquals(BigDecimal.valueOf(90), response.getUninvoicedAmount());
-        verify(permissions).checkPermission(PermissionConstants.CONTRACT_INVOICE_READ);
-        verify(permissions).checkPermission(PermissionConstants.CONTRACT_READ);
-        verify(dataScope).getDeptDataPermission("user-a", "org-a", "ALL", PermissionConstants.CONTRACT_INVOICE_READ);
-        verify(dataScope).getDeptDataPermission("user-a", "org-a", "ALL", PermissionConstants.CONTRACT_READ);
     }
 
     @Test

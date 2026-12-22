@@ -52,13 +52,13 @@ class ContractListStatisticSqlTest {
     void invoicesAggregateBusinessAndCustomFieldsWithinTheListScope() throws Exception {
         var scope = new DeptDataPermissionDTO();
         scope.setSelf(true);
-        var fields = List.of(new Column("amount", "amount", Set.of(Method.SUM)),
+        var fields = List.of(new Column("amount-id", null, Set.of(Method.SUM)),
                 new Column("taxRate", "tax_rate", Set.of(Method.AVG)),
                 new Column("quantity-id", null, Set.of(Method.MIN, Method.MAX)));
         assertColumnMapping(FormKey.INVOICE, fields, numberField("amount-id", "invoiceAmount"),
                 numberField("tax-id", "invoiceTaxRate"), numberField("quantity-id", "invoiceQuantity"));
         String sql = aggregateSql(ExtContractInvoiceMapper.class, scope, fields);
-        assertTrue(sql.contains("ci.amount as v0") && sql.contains("ci.tax_rate as v1"));
+        assertTrue(!sql.contains("ci.amount") && sql.contains("ci.tax_rate as v1"));
         assertTrue(sql.contains("from contract_invoice_field f") && sql.contains("f.resource_id = ci.id"));
         assertTrue(sql.contains("min(v2) as v2_min") && sql.contains("max(v2) as v2_max"));
         assertTrue(sql.contains("ci.owner = ?") && sql.contains("ci.name like"));

@@ -34,7 +34,6 @@ public enum InternalDetailTab {
             FormKey.CONTRACT_PAYMENT_PLAN.getKey(), null),
     CUSTOMER_PAYMENT_RECORD(FormKey.CUSTOMER.getKey(), FormKey.CONTRACT_PAYMENT_RECORD.getKey(),
             FormKey.CONTRACT_PAYMENT_RECORD.getKey(), null),
-    CUSTOMER_INVOICE(FormKey.CUSTOMER.getKey(), FormKey.INVOICE.getKey(), FormKey.INVOICE.getKey(), null),
     CUSTOMER_ORDER(FormKey.CUSTOMER.getKey(), FormKey.ORDER.getKey(), FormKey.ORDER.getKey(), "orderCustomer"),
 
     CLUE_FOLLOW_RECORD(FormKey.CLUE.getKey(), FormKey.FOLLOW_RECORD.getKey(), FormKey.FOLLOW_RECORD.getKey(),
@@ -56,7 +55,6 @@ public enum InternalDetailTab {
             FormKey.CONTRACT_PAYMENT_PLAN.getKey(), "contractPaymentPlanContract"),
     CONTRACT_PAYMENT_RECORD(FormKey.CONTRACT.getKey(), FormKey.CONTRACT_PAYMENT_RECORD.getKey(),
             FormKey.CONTRACT_PAYMENT_RECORD.getKey(), "contractPaymentRecordContract"),
-    CONTRACT_INVOICE(FormKey.CONTRACT.getKey(), FormKey.INVOICE.getKey(), FormKey.INVOICE.getKey(), "invoiceContract"),
     CONTRACT_ORDER(FormKey.CONTRACT.getKey(), FormKey.ORDER.getKey(), FormKey.ORDER.getKey(), "orderContract");
 
     /** 标签所属的详情表单。 */

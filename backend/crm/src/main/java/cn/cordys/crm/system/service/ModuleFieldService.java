@@ -211,11 +211,7 @@ public class ModuleFieldService {
     }
 
     public void modifyInvoiceShowFields() {
-        LambdaQueryWrapper<ModuleField> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(ModuleField::getInternalKey, BusinessModuleField.INVOICE_CONTRACT_ID.getKey());
-        ModuleField example = new ModuleField();
-        example.setInternalKey(BusinessModuleField.INVOICE_CONTRACT_ID.getKey());
-        ModuleField contractField = moduleFieldMapper.selectOne(example);
+        ModuleField contractField = selectFieldByInternalKey("invoiceContract");
         if (contractField != null) {
             ModuleFieldBlob contractFieldBlob = moduleFieldBlobMapper.selectByPrimaryKey(contractField.getId());
             String prop = contractFieldBlob.getProp();

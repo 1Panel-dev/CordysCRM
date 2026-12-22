@@ -61,7 +61,6 @@ import {
   GetAccountContractListUrl,
   GetAccountContractStatisticUrl,
   GetAccountInvoiceListUrl,
-  GetAccountInvoiceStatisticUrl,
   GetAccountOrderListUrl,
   GetAccountOrderStatisticUrl,
   GetAccountPaymentListUrl,
@@ -173,7 +172,6 @@ import type {
   CustomerFollowRecordTableParams,
   CustomerInvoiceItem,
   CustomerInvoicePageQueryParams,
-  CustomerInvoiceStatistic,
   CustomerListItem,
   CustomerOpenSeaListItem,
   CustomerOpportunityTableParams,
@@ -402,11 +400,6 @@ export default function useProductApi(CDR: CordysAxios) {
   // 获取客户的发票记录
   function getCustomerInvoiceList(data: CustomerInvoicePageQueryParams) {
     return CDR.post<CommonList<CustomerInvoiceItem>>({ url: GetAccountInvoiceListUrl, data });
-  }
-
-  // 获取客户发票统计
-  function getCustomerInvoiceStatistic(id: string) {
-    return CDR.get<CustomerInvoiceStatistic[]>({ url: `${GetAccountInvoiceStatisticUrl}/${id}` });
   }
 
   // 获取客户的订单
@@ -1035,6 +1028,5 @@ export default function useProductApi(CDR: CordysAxios) {
     getCustomerInvoiceList,
     getCustomerOrderList,
     getCustomerOrderStatistic,
-    getCustomerInvoiceStatistic,
   };
 }

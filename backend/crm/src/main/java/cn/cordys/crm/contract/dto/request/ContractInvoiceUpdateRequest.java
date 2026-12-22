@@ -25,18 +25,12 @@ public class ContractInvoiceUpdateRequest {
     @Schema(description = "发票名称")
     private String name;
 
-    @Schema(description = "合同id")
-    private String contractId;
-
     /**
      * min = 1, 避免传空字符串，置空负责人
      */
     @Size(min = 1, max = 32)
     @Schema(description = "负责人")
     private String owner;
-
-    @Schema(description = "开票金额")
-    private BigDecimal amount;
 
     @Schema(description = "发票类型")
     private String invoiceType;

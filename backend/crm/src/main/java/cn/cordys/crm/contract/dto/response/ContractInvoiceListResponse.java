@@ -14,6 +14,13 @@ import java.util.List;
 @Data
 public class ContractInvoiceListResponse extends ContractInvoice {
 
+    // 客户时间轴沿用的展示值，由查询从自定义字段表投影。
+    @Schema(description = "合同ID")
+    private String contractId;
+
+    @Schema(description = "开票金额")
+    private BigDecimal amount;
+
     @Schema(description = "合同名称")
     private String contractName;
 

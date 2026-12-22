@@ -67,13 +67,9 @@ export default {
   'contract.businessTitle.deleteInvoiceContent':
     'The company name has an invoice record and is prohibited from being deleted!',
   'contract.approved': 'Approved',
-  'contract.deleteInvoiceUnderReviewContent':
-    'Invoice under review, deleting does not affect the invoiced amount of the contract, please proceed with caution!',
-  'contract.deleteInvoiceApprovedContent':
-    'Invoice approved, deleting will reduce the invoiced amount of the contract by the amount of this application, please proceed with caution!',
-  'contract.deleteInvoiceRejectedContent':
-    'Invoice not approved, deleting does not affect the invoiced amount of the contract, please proceed with caution!',
-  'contract.deleteInvoiceRevokedContent':
-    'Invoice revoked, deleting does not affect the invoiced amount of the contract, please proceed with caution!',
+  'contract.deleteInvoiceUnderReviewContent': 'This invoice is under review. Deletion cannot be undone.',
+  'contract.deleteInvoiceApprovedContent': 'This invoice has been approved. Deletion cannot be undone.',
+  'contract.deleteInvoiceRejectedContent': 'This invoice was rejected. Deletion cannot be undone.',
+  'contract.deleteInvoiceRevokedContent': 'Approval for this invoice was revoked. Deletion cannot be undone.',
   'contract.deleteInvoiceNoneContent': 'Cannot recover after deletion, please careful operation!',
 };

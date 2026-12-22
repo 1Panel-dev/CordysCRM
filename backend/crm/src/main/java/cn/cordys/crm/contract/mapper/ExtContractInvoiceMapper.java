@@ -5,11 +5,9 @@ import cn.cordys.common.statistic.ListStatisticMapper;
 import cn.cordys.common.statistic.StatisticSqlMapper;
 import cn.cordys.crm.contract.domain.ContractInvoice;
 import cn.cordys.crm.contract.dto.request.ContractInvoicePageRequest;
-import cn.cordys.crm.contract.dto.response.ContractInvoiceGetResponse;
 import cn.cordys.crm.contract.dto.response.ContractInvoiceListResponse;
 import org.apache.ibatis.annotations.Param;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 public interface ExtContractInvoiceMapper extends StatisticSqlMapper, ListStatisticMapper {
@@ -24,8 +22,6 @@ public interface ExtContractInvoiceMapper extends StatisticSqlMapper, ListStatis
             @Param("userId") String userId, @Param("dataPermission") DeptDataPermissionDTO deptDataPermission,
             @Param("selectedIds") List<String> selectedIds);
 
-    ContractInvoiceGetResponse getDetail(@Param("id") String id);
-
     List<ContractInvoiceListResponse> getListByIds(@Param("ids") List<String> ids, @Param("userId") String userId,
             @Param("orgId") String orgId, @Param("dataPermission") DeptDataPermissionDTO deptDataPermission);
 
@@ -33,17 +29,6 @@ public interface ExtContractInvoiceMapper extends StatisticSqlMapper, ListStatis
 
     void updateStatus(@Param("id") String id, @Param("approvalStatus") String approvalStatus,
             @Param("userId") String userId, @Param("updateTime") long updateTime);
-
-    BigDecimal calculateCustomerInvoiceAmount(@Param("customerId") String customerId, @Param("userId") String userId,
-            @Param("orgId") String orgId, @Param("approved") boolean approved,
-            @Param("dataPermission") DeptDataPermissionDTO dataPermission);
-
-    BigDecimal calculateContractInvoiceAmount(@Param("contractId") String contractId, @Param("userId") String userId,
-            @Param("orgId") String orgId, @Param("approved") boolean approved);
-
-    BigDecimal calculateContractInvoiceValidAmount(@Param("contractId") String contractId,
-            @Param("userId") String userId,
-            @Param("orgId") String orgId, @Param("excludeId") String excludeId);
 
     Boolean hasContractInvoice(@Param("contractId") String contractId);
 
