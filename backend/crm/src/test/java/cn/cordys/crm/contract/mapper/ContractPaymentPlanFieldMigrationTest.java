@@ -40,6 +40,7 @@ class ContractPaymentPlanFieldMigrationTest {
             }
             jdbc.execute("""
                     ALTER TABLE ppmig_contract_payment_plan
+                        ADD COLUMN contract_id VARCHAR(32),
                         ADD COLUMN plan_amount DECIMAL(20, 10),
                         ADD COLUMN plan_end_time BIGINT,
                         ADD INDEX idx_plan_end_time (plan_end_time)

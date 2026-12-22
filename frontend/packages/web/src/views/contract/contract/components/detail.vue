@@ -96,20 +96,6 @@
             </template>
           </CrmApprovalDetail>
         </div>
-        <div v-if="activeTab === 'payment'" class="h-full px-[24px] pt-[24px]">
-          <Suspense>
-            <PaymentTable
-              :table-key="TableKeyEnum.CONTRACT_DETAIL_PAYMENT_PLAN"
-              :form-key="FormDesignKeyEnum.CONTRACT_CONTRACT_PAYMENT"
-              :sourceId="props.sourceId"
-              :sourceName="title"
-              :readonly="props.readonly"
-              isContractTab
-              :parent-resource-id="props.sourceId"
-              :parent-form-id="FormDesignKeyEnum.CONTRACT"
-            />
-          </Suspense>
-        </div>
         <div v-if="activeTab === 'order'" class="h-full px-[24px] pt-[24px]">
           <Suspense>
             <OrderTable
@@ -183,7 +169,6 @@
   import { ContractStatusEnum } from '@lib/shared/enums/contractEnum';
   import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { ProcessStatusEnum } from '@lib/shared/enums/process';
-  import { TableKeyEnum } from '@lib/shared/enums/tableEnum';
   import { useChangeRecordFilters } from '@lib/shared/hooks/useChangeRecords';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { characterLimit } from '@lib/shared/method';
@@ -207,7 +192,6 @@
   import CrmTabSetting from '@/components/business/crm-tab-setting/index.vue';
   import type { TabContentItem } from '@/components/business/crm-tab-setting/type';
   import CrmWorkflowCard from '@/components/business/crm-workflow-card/index.vue';
-  import PaymentTable from '@/views/contract/contractPaymentPlan/components/paymentTable.vue';
   import OptOverviewDrawer from '@/views/opportunity/components/optOverviewDrawer.vue';
   import QuotationDetailDrawer from '@/views/opportunity/components/quotation/detail.vue';
   import OrderTable from '@/views/order/order/components/orderTable.vue';
@@ -262,13 +246,6 @@
 
   const staticTabList: TabContentItem[] = [
     {
-      name: 'payment',
-      tab: t('module.paymentPlan'),
-      enable: true,
-      permission: ['CONTRACT_PAYMENT_PLAN:READ'],
-      internalKey: 'CONTRACT_PAYMENT_PLAN',
-    },
-    {
       name: 'order',
       tab: t('module.order'),
       enable: true,
@@ -298,7 +275,9 @@
       const relatedForm = tab.detailTab?.relatedForm?.id;
       if (
         table &&
-        (relatedForm === FormDesignKeyEnum.INVOICE || relatedForm === FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD)
+        (relatedForm === FormDesignKeyEnum.INVOICE ||
+          relatedForm === FormDesignKeyEnum.CONTRACT_PAYMENT ||
+          relatedForm === FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD)
       ) {
         table.props.sourceName = title.value;
       }

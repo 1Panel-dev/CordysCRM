@@ -282,10 +282,16 @@ class CustomerBusinessTabSqlTest {
     void paymentPlanListFiltersByContractWhenProvided() {
         ContractDetailPaymentPlanPageRequest detailRequest = new ContractDetailPaymentPlanPageRequest();
         detailRequest.setContractId("contract-a");
-        assertTrue(querySql(ExtContractPaymentPlanMapper.class, "list", detailRequest)
-                .contains("cpp.contract_id=?"));
+        String sql = querySql(ExtContractPaymentPlanMapper.class, "list", detailRequest);
+        assertTrue(sql.contains("plan_form.organization_id=cpp.organization_id"));
+        assertTrue(sql.contains("contract_def.internal_key='contractpaymentplancontract'"));
+        assertTrue(sql.contains("pc.field_id=contract_def.id"));
+        assertTrue(sql.contains("pc.ref_sub_idisnullandpc.row_idisnull"));
+        assertTrue(sql.contains("c.id=pc.field_valueandc.organization_id=cpp.organization_id"));
+        assertTrue(sql.contains("pc.field_value=?"));
+        assertFalse(sql.contains("cpp.contract_id"));
         assertFalse(querySql(ExtContractPaymentPlanMapper.class, "list", new ContractPaymentPlanPageRequest())
-                .contains("cpp.contract_id=?"));
+                .contains("pc.field_value=?"));
     }
 
     private String querySql(Class<?> mapper, String statement, Object request) {

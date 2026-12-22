@@ -238,8 +238,6 @@ public enum BusinessModuleField {
     /**
      * 合同
      */
-    CONTRACT_PAYMENT_PLAN_CONTRACT("contractPaymentPlanContract", "contractId",
-            Set.of("rules.required", "dataSourceType", "mobile", "readable"), FormKey.CONTRACT_PAYMENT_PLAN.getKey()),
     /**
      * 回款计划名称
      */

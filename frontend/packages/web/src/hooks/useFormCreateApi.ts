@@ -1100,11 +1100,8 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
         };
       }
     }
-    if (
-      [FormDesignKeyEnum.CONTRACT_PAYMENT, FormDesignKeyEnum.ORDER].includes(props.formKey.value) &&
-      props.sourceId?.value
-    ) {
-      // 合同详情下创建计划，自动带入合同信息
+    if (props.formKey.value === FormDesignKeyEnum.ORDER && props.sourceId?.value) {
+      // 合同详情下创建订单，自动带入合同信息
       if (field.businessKey === 'contractId') {
         specialInitialOptions.value = [
           {
@@ -1252,10 +1249,12 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
         };
       }
     }
-    // 从合同创建发票或回款记录时，仅预填表单自身的内置合同字段。
+    // 从合同创建回款计划、回款记录或发票时，仅预填表单自身的内置合同字段。
     if (props.sourceId?.value && !field.resourceFieldId) {
       if (
         (props.formKey.value === FormDesignKeyEnum.INVOICE && field.internalKey === 'invoiceContract') ||
+        (props.formKey.value === FormDesignKeyEnum.CONTRACT_PAYMENT &&
+          field.internalKey === 'contractPaymentPlanContract') ||
         (props.formKey.value === FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD &&
           field.internalKey === 'contractPaymentRecordContract')
       ) {

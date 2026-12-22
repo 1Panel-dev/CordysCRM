@@ -25,8 +25,8 @@ public class ContractPaymentPlanLogService extends BaseModuleLogService {
             if (Strings.CS.equals(differ.getColumn(),
                     BusinessModuleField.CONTRACT_PAYMENT_PLAN_OWNER.getBusinessKey())) {
                 setUserFieldName(differ);
-            } else if (Strings.CS.equals(differ.getColumn(),
-                    BusinessModuleField.CONTRACT_PAYMENT_PLAN_CONTRACT.getBusinessKey())) {
+            } else if (Strings.CS.equals(differ.getColumn(), "contractId")) {
+                // 历史日志仍以原业务键记录合同。
                 setContractFieldName(differ);
             } else if (Strings.CS.equals(differ.getColumn(), "planStatus")) {
                 setPlanStatusFieldName(differ);

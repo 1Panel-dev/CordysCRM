@@ -348,8 +348,6 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
             !field.resourceFieldId &&
             (field.businessKey === 'customerId' ||
               ([
-                FormDesignKeyEnum.CONTRACT_PAYMENT,
-                FormDesignKeyEnum.CONTRACT_CONTRACT_PAYMENT,
                 FormDesignKeyEnum.INVOICE,
                 FormDesignKeyEnum.CONTRACT_INVOICE,
                 FormDesignKeyEnum.ORDER,

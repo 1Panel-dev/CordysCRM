@@ -65,7 +65,6 @@ import {
   GetAccountOrderStatisticUrl,
   GetAccountPaymentListUrl,
   GetAccountPaymentRecordListUrl,
-  GetAccountPaymentStatisticUrl,
   GetAccountPoolViewDetailUrl,
   GetAccountPoolViewListUrl,
   GetAdvancedCustomerContactListUrl,
@@ -870,10 +869,6 @@ export default function useProductApi(CDR: CordysAxios) {
     return CDR.post<CommonList<PaymentPlanItem>>({ url: GetAccountPaymentListUrl, data });
   }
 
-  function getAccountPaymentStatistic(id: string) {
-    return CDR.get({ url: `${GetAccountPaymentStatisticUrl}/${id}` });
-  }
-
   function getAccountPaymentRecord(data: TableQueryParams) {
     return CDR.post<CommonList<PaymentRecordItem>>({ url: GetAccountPaymentRecordListUrl, data });
   }
@@ -1009,7 +1004,6 @@ export default function useProductApi(CDR: CordysAxios) {
     getAccountContractStatistic,
     getCustomerContractStatistic,
     getAccountPayment,
-    getAccountPaymentStatistic,
     getAccountPaymentRecord,
     getCustomerInvoiceList,
     getCustomerOrderList,

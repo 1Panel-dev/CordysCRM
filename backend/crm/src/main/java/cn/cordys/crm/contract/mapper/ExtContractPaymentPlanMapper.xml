@@ -4,7 +4,7 @@
 <mapper namespace="cn.cordys.crm.contract.mapper.ExtContractPaymentPlanMapper">
     <select id="list" resultType="cn.cordys.crm.contract.dto.response.ContractPaymentPlanListResponse">
         select cpp.id, cpp.name, cpp.owner, cpp.create_time, cpp.update_time, cpp.create_user, cpp.update_user,
-        cpp.plan_status, cpp.contract_id,
+        cpp.plan_status,
         c.name as contract_name
         <include refid="listScope">
             <property name="list" value="true"/>
@@ -23,9 +23,25 @@
         </include>
     </select>
 
+    <!-- 旧视图和统计条件仍可能使用 contractId，按当前组织的内置字段解析。 -->
+    <sql id="planContractField">
+        LEFT JOIN sys_module_form plan_form
+            ON plan_form.organization_id = cpp.organization_id AND plan_form.form_key = 'contractPaymentPlan'
+        LEFT JOIN sys_module_field contract_def
+            ON contract_def.form_id = plan_form.id AND contract_def.internal_key = 'contractPaymentPlanContract'
+        LEFT JOIN contract_payment_plan_field pc
+            ON pc.resource_id = cpp.id AND pc.field_id = contract_def.id
+            AND pc.ref_sub_id IS NULL AND pc.row_id IS NULL
+    </sql>
+
+    <sql id="planContract">
+        <include refid="planContractField"/>
+        LEFT JOIN contract c ON c.id = pc.field_value AND c.organization_id = cpp.organization_id
+    </sql>
+
     <sql id="listScope">
         from contract_payment_plan cpp
-        left join contract c on c.id = cpp.contract_id
+        <include refid="planContract"/>
 
         <include refid="fieldConditionJoin">
             <property name="conditions" value="request.filters"/>
@@ -75,7 +91,7 @@
         </if>
 
         <if test="${list} and request.contractId != null and request.contractId != ''">
-            and cpp.contract_id = #{request.contractId}
+            and pc.field_value = #{request.contractId}
         </if>
 
         <choose>
@@ -110,10 +126,10 @@
 
     <select id="getListByIds" resultType="cn.cordys.crm.contract.dto.response.ContractPaymentPlanListResponse">
         select cpp.id, cpp.owner, cpp.create_time, cpp.update_time, cpp.create_user, cpp.update_user,
-        cpp.plan_status, cpp.contract_id,
+        cpp.plan_status,
         c.name as contract_name, cpp.name
         from contract_payment_plan cpp
-        join contract c on c.id = cpp.contract_id
+        <include refid="planContract"/>
 
         <if test="dataPermission != null and dataPermission.deptIds.size() > 0">
             join sys_organization_user sou on cpp.owner = sou.user_id
@@ -147,8 +163,11 @@
                 order by
                 <choose>
                     <when test="${sort}.name in
-                        {'name', 'owner', 'create_time', 'update_time', 'contract_id', 'plan_status', 'create_user', 'update_user'}">
+                        {'name', 'owner', 'create_time', 'update_time', 'plan_status', 'create_user', 'update_user'}">
                         cpp.${sortName} ${sortType}, cpp.id ASC
+                    </when>
+                    <when test="${sort}.name == 'contract_id'">
+                        pc.field_value ${sortType}, cpp.id ASC
                     </when>
                     <when test="${sort}.name == 'department_id'">
                         sou_sort.${sortName} ${sortType}, cpp.id ASC
@@ -342,7 +361,7 @@
                     <when test="condition.name == 'contractId'">
                         <include refid="cn.cordys.common.mapper.CommonMapper.dataSourceCondition">
                             <property name="condition" value="condition"/>
-                            <property name="column" value="cpp.contract_id"/>
+                            <property name="column" value="pc.field_value"/>
                         </include>
                     </when>
                     <when test="condition.name == 'departmentId'">
@@ -372,9 +391,6 @@
             <if test="request.fieldName == 'owner'">
                 owner = #{request.fieldValue},
             </if>
-            <if test="request.fieldName == 'contractId'">
-                contract_id = #{request.fieldValue},
-            </if>
             update_time = #{request.updateTime},
             update_user = #{request.updateUser}
         </set>
@@ -389,9 +405,6 @@
         <set>
             <if test="contractPaymentPlan.name != null and contractPaymentPlan.name != ''">
                 name = #{contractPaymentPlan.name},
-            </if>
-            <if test="contractPaymentPlan.contractId != null and contractPaymentPlan.contractId != ''">
-                contract_id = #{contractPaymentPlan.contractId},
             </if>
             <if test="contractPaymentPlan.owner != null and contractPaymentPlan.owner != ''">
                 owner = #{contractPaymentPlan.owner},
@@ -430,6 +443,7 @@
             <property name="mainTableAlias" value="cpp"/>
         </include>
         from contract_payment_plan cpp
+        <include refid="planContractField"/>
         <include refid="cn.cordys.common.mapper.CommonMapper.statisticRelationJoin">
             <property name="mainTableAlias" value="cpp"/>
             <property name="valueFieldTable" value="contract_payment_plan_field"/>
@@ -457,6 +471,7 @@
     <select id="selectStatisticHostDataIds" resultType="java.lang.String">
         select cpp.id
         from contract_payment_plan cpp
+        <include refid="planContractField"/>
         <include refid="fieldConditionJoin">
             <property name="conditions" value="request.scopeCondition.conditions"/>
             <property name="tablePrefix" value="combine"/>

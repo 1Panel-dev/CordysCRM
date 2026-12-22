@@ -2,6 +2,7 @@ package cn.cordys.crm.contract;
 
 import cn.cordys.common.constants.InternalUser;
 import cn.cordys.common.constants.PermissionConstants;
+import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.pager.Pager;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.crm.base.BaseTest;
@@ -12,6 +13,7 @@ import cn.cordys.crm.contract.dto.request.ContractPaymentPlanPageRequest;
 import cn.cordys.crm.contract.dto.request.ContractPaymentPlanUpdateRequest;
 import cn.cordys.crm.contract.dto.response.ContractPaymentPlanGetResponse;
 import cn.cordys.crm.contract.dto.response.ContractPaymentPlanListResponse;
+import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.mybatis.BaseMapper;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Assertions;
@@ -73,7 +75,11 @@ class ContractPaymentPlanControllerTests extends BaseTest {
         request.setName("test");
         request.setOwner(InternalUser.ADMIN.getValue());
         request.setPlanStatus(ContractPaymentPlanStatus.PENDING.name());
-        request.setContractId("test");
+        ModuleFormConfigDTO config = getResultData(requestGetWithOkAndReturn("module/form"), ModuleFormConfigDTO.class);
+        var contract = config.getFields().stream()
+                .filter(field -> "contractPaymentPlanContract".equals(field.getInternalKey())).findFirst().orElseThrow();
+        Assertions.assertNull(contract.getBusinessKey());
+        request.setModuleFields(List.of(new BaseModuleFieldValue(contract.getId(), "test-contract")));
         MvcResult mvcResult = this.requestPostWithOkAndReturn(DEFAULT_ADD, request);
         ContractPaymentPlan resultData = getResultData(mvcResult, ContractPaymentPlan.class);
         ContractPaymentPlan contractPaymentPlan = contractPaymentPlanMapper.selectByPrimaryKey(resultData.getId());
@@ -120,6 +126,8 @@ class ContractPaymentPlanControllerTests extends BaseTest {
                 .selectByPrimaryKey(addContractPaymentPlan.getId());
         ContractPaymentPlan responseContractPaymentPlan = BeanUtils.copyBean(new ContractPaymentPlan(), getResponse);
         Assertions.assertEquals(responseContractPaymentPlan, contractPaymentPlan);
+        Assertions.assertTrue(getResponse.getModuleFields().stream()
+                .anyMatch(field -> "test-contract".equals(field.getFieldValue())));
 
         // 校验权限
         requestGetPermissionTest(PermissionConstants.CONTRACT_PAYMENT_PLAN_READ, DEFAULT_GET,

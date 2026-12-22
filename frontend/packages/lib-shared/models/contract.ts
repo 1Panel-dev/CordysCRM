@@ -63,7 +63,6 @@ export interface PaymentPlanItem {
   updateUser: string;
   createTime: number;
   updateTime: number;
-  contractId: string;
   owner: string;
   planStatus: string;
   planAmount: number;
@@ -85,7 +84,7 @@ export interface PaymentPlanDetail extends PaymentPlanItem {
 
 // 添加回款计划参数
 export interface SavePaymentPlanParams {
-  contractId?: string;
+  moduleFields?: ModuleField[];
   owner?: string;
   planStatus: string;
   planAmount?: number;
