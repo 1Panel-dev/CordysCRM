@@ -7,6 +7,9 @@ import cn.cordys.common.util.Translator;
 import cn.cordys.common.validation.ValidFormKey;
 import cn.cordys.config.I18nConfig;
 import cn.cordys.context.OrganizationContext;
+import cn.cordys.crm.approval.domain.ApprovalFlow;
+import cn.cordys.crm.approval.dto.ApprovalResourceState;
+import cn.cordys.crm.approval.mapper.ExtApprovalInstanceMapper;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
 import cn.cordys.crm.approval.service.ApprovalResourceService;
 import cn.cordys.crm.form.domain.CustomForm;
@@ -48,6 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class ApprovalFormKeyValidationTest {
 
+    private final ApprovalResourceController resources = new ApprovalResourceController();
     private final ApprovalFlowService flowService = mock(ApprovalFlowService.class);
     private final ApprovalResourceService resourceService = mock(ApprovalResourceService.class);
     @SuppressWarnings("unchecked")
@@ -78,7 +82,6 @@ class ApprovalFormKeyValidationTest {
         context.register(I18nConfig.class);
         context.refresh();
 
-        ApprovalResourceController resources = new ApprovalResourceController();
         ReflectionTestUtils.setField(resources, "approvalResourceService", resourceService);
         ApprovalFlowController flows = new ApprovalFlowController();
         ReflectionTestUtils.setField(flows, "approvalFlowService", flowService);
@@ -153,6 +156,32 @@ class ApprovalFormKeyValidationTest {
                     """.formatted(key))).andExpect(status().isOk());
         }
         verifyNoInteractions(customFormMapper);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            /approval-resource/push       | {"formKey":"order","resourceId":"r1"}
+            /approval-resource/batch/push | {"formKey":"order","resourceIds":["r1","r2"]}
+            """)
+    void pushReturnsForbiddenForUnrelatedUser(String path, String body) throws Exception {
+        ApprovalResourceService service = new ApprovalResourceService();
+        ExtApprovalInstanceMapper mapper = mock(ExtApprovalInstanceMapper.class);
+        ReflectionTestUtils.setField(service, "extApprovalInstanceMapper", mapper);
+        ReflectionTestUtils.setField(service, "approvalFlowService", flowService);
+        ReflectionTestUtils.setField(resources, "approvalResourceService", service);
+        ApprovalFlow flow = new ApprovalFlow();
+        flow.setCreateExecute(true);
+        when(flowService.getEnabledFlow("order", "org-1")).thenReturn(flow);
+        ApprovalResourceState order = new ApprovalResourceState();
+        order.setCreateUser("user-2");
+        order.setOwner("user-3");
+        order.setApprovalStatus("PENDING");
+        when(mapper.selectResourceForUpdate("sales_order", "r1", "org-1", "order")).thenReturn(order);
+
+        mvc.perform(post(path).content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(100403))
+                .andExpect(jsonPath("$.messageDetail").value("没有操作权限"));
     }
 
     @Test

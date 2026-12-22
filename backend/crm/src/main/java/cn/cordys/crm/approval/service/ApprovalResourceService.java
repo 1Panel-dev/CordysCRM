@@ -617,7 +617,7 @@ public class ApprovalResourceService {
         }
         ApprovalResourceState state = lockResource(param, orgId);
         if (!userId.equals(state.getCreateUser()) && !userId.equals(state.getOwner())) {
-            throw new GenericException(Translator.get("no.operation.permission"));
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN, Translator.get("no.operation.permission"));
         }
         if (ApprovalStatus.APPROVING.name().equals(state.getApprovalStatus())) {
             return new ApprovalPushResponse();
