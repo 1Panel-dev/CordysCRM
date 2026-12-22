@@ -1,5 +1,5 @@
 import { ColumnTypeEnum } from '@lib/shared/enums/commonEnum';
-import { FieldTypeEnum, type FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
+import { FieldTypeEnum } from '@lib/shared/enums/formDesignEnum';
 import { ExportTableColumnItem } from '@lib/shared/models/common';
 
 import { FilterFormItem } from '@/components/pure/crm-advance-filter/type';
@@ -27,7 +27,7 @@ export function getExportColumns(
   fieldList?: FormCreateField[],
   supportShowFields?: boolean
 ): ExportTableColumnItem[] {
-  const result = allColumns
+  const tableColumns = allColumns
     .filter(
       (item: any) =>
         item.key !== 'operation' &&
@@ -44,15 +44,33 @@ export function getExportColumns(
         columnType: getColumnType(e, customFieldsFilterConfig, supportShowFields),
       };
     });
-  const subCol = fieldList?.filter((i) => [FieldTypeEnum.SUB_PRODUCT, FieldTypeEnum.SUB_PRICE].includes(i.type));
-  subCol?.forEach((j) => {
-    result.push({
-      key: j.businessKey ?? j.id,
-      title: j.name,
-      columnType: ColumnTypeEnum.CUSTOM,
-    });
+  if (!fieldList?.length) {
+    return tableColumns;
+  }
+
+  // 按表单设计顺序复用可导出的列，补充不生成列表列的多行文本和子表。
+  const columnsByKey = new Map(tableColumns.map((column) => [column.key, column]));
+  const formColumns = new Map<string, ExportTableColumnItem>();
+  fieldList.forEach((field) => {
+    const key = field.resourceFieldId ? field.id : field.businessKey || field.id;
+    const column = columnsByKey.get(key);
+    if (column) {
+      if (column.columnType === ColumnTypeEnum.CUSTOM) {
+        formColumns.set(key, column);
+      }
+      return;
+    }
+    if (
+      field.readable &&
+      (!field.resourceFieldId || (supportShowFields && field.type === FieldTypeEnum.TEXTAREA)) &&
+      [FieldTypeEnum.TEXTAREA, FieldTypeEnum.SUB_PRODUCT, FieldTypeEnum.SUB_PRICE].includes(field.type)
+    ) {
+      formColumns.set(key, { key, title: field.name, columnType: ColumnTypeEnum.CUSTOM });
+    }
   });
-  return result;
+
+  // 系统字段、显示字段及未匹配的表单列保留原有顺序。
+  return [...formColumns.values(), ...tableColumns.filter((column) => !formColumns.has(column.key))];
 }
 
 /**
