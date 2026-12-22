@@ -90,7 +90,7 @@ public class DataInitService {
             initOneTime(contractInvoiceService::handleOldApprovalData, "handler.contract.invoice.approval.status");
             initOneTime(opportunityQuotationService::handleOldApprovalData, "handler.quotation.approval.status");
             initOneTime(orderService::handleOldApprovalData, "handler.order.approval.status");
-            // 重新执行一次标签初始化，将合同下的发票、回款记录转为普通关联，移除客户下的对应内置标签。
+            // 重新执行一次标签初始化，将合同下的回款计划、回款记录和发票转为普通关联，移除客户下的对应内置标签。
             initOneTime(moduleFormService::initInternalDetailTabs, "init.form.detail.tabs");
             initOneTime(moduleFormService::initChangeLogTabs, "init.change.log.detail.tab");
             initOneTime(messageNotificationService::modifyMessageNotification, "modify.message.notification");

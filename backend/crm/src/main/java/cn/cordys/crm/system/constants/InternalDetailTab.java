@@ -30,8 +30,6 @@ public enum InternalDetailTab {
     CUSTOMER_COLLABORATION(FormKey.CUSTOMER.getKey(), "module.form.detail_tab.collaboration", null, null),
     CUSTOMER_CONTRACT(FormKey.CUSTOMER.getKey(), FormKey.CONTRACT.getKey(), FormKey.CONTRACT.getKey(),
             "contractCustomer"),
-    CUSTOMER_PAYMENT_PLAN(FormKey.CUSTOMER.getKey(), FormKey.CONTRACT_PAYMENT_PLAN.getKey(),
-            FormKey.CONTRACT_PAYMENT_PLAN.getKey(), null),
     CUSTOMER_ORDER(FormKey.CUSTOMER.getKey(), FormKey.ORDER.getKey(), FormKey.ORDER.getKey(), "orderCustomer"),
 
     CLUE_FOLLOW_RECORD(FormKey.CLUE.getKey(), FormKey.FOLLOW_RECORD.getKey(), FormKey.FOLLOW_RECORD.getKey(),
@@ -49,8 +47,6 @@ public enum InternalDetailTab {
     OPPORTUNITY_QUOTATION(FormKey.OPPORTUNITY.getKey(), FormKey.QUOTATION.getKey(), FormKey.QUOTATION.getKey(),
             "quotationOpportunity"),
 
-    CONTRACT_PAYMENT_PLAN(FormKey.CONTRACT.getKey(), FormKey.CONTRACT_PAYMENT_PLAN.getKey(),
-            FormKey.CONTRACT_PAYMENT_PLAN.getKey(), "contractPaymentPlanContract"),
     CONTRACT_ORDER(FormKey.CONTRACT.getKey(), FormKey.ORDER.getKey(), FormKey.ORDER.getKey(), "orderContract");
 
     /** 标签所属的详情表单。 */

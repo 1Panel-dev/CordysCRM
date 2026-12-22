@@ -111,6 +111,7 @@ class RelatedResourcePermissionServiceTest {
 
     @ParameterizedTest
     @CsvSource({ "INVOICE, invoiceContract, contract_invoice",
+            "CONTRACT_PAYMENT_PLAN, contractPaymentPlanContract, contract_payment_plan",
             "CONTRACT_PAYMENT_RECORD, contractPaymentRecordContract, contract_payment_record" })
     void 移除客户内置标签后仍通过合同字段隔离数据(FormKey form, String internalKey, String table) {
         DatasourceField contract = new DatasourceField();

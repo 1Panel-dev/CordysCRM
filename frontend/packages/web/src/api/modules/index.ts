@@ -524,7 +524,6 @@ export const {
   getAccountContractStatistic,
   getCustomerContractStatistic,
   getAccountPayment,
-  getAccountPaymentStatistic,
   getAccountPaymentRecord,
   getCustomerInvoiceList,
   getCustomerOrderList,

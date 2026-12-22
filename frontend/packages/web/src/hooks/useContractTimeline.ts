@@ -14,7 +14,6 @@ import {
   getAccountContractStatistic,
   getAccountPayment,
   getAccountPaymentRecord,
-  getAccountPaymentStatistic,
   getCustomerInvoiceList,
 } from '@/api/modules';
 
@@ -34,12 +33,7 @@ export default function useContractTimeline(formKey: TimelineType, sourceId: str
         label: t('contract.customerContractAmount'),
       },
     ],
-    [FormDesignKeyEnum.CONTRACT_PAYMENT]: [
-      {
-        key: 'totalPlanAmount',
-        label: t('contract.customerPaymentAmount'),
-      },
-    ],
+    [FormDesignKeyEnum.CONTRACT_PAYMENT]: [],
     [FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD]: [],
     [FormDesignKeyEnum.INVOICE]: [],
   };
@@ -104,7 +98,6 @@ export default function useContractTimeline(formKey: TimelineType, sourceId: str
 
   const statisticApiMap: Partial<Record<TimelineType, any>> = {
     [FormDesignKeyEnum.CONTRACT]: getAccountContractStatistic,
-    [FormDesignKeyEnum.CONTRACT_PAYMENT]: getAccountPaymentStatistic,
   };
 
   const data = ref<ContractItem[]>([]);

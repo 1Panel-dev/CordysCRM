@@ -24,9 +24,6 @@ public class ContractPaymentPlanUpdateRequest {
     @Size(max = 32)
     private String id;
 
-    @Schema(description = "合同ID")
-    private String contractId;
-
     /**
      * min = 1, 避免传空字符串，置空负责人
      */

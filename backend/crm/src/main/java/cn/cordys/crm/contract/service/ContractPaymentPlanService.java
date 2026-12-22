@@ -33,7 +33,6 @@ import cn.cordys.common.uid.utils.EnumUtils;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.contract.constants.ContractPaymentPlanStatus;
-import cn.cordys.crm.contract.domain.Contract;
 import cn.cordys.crm.contract.domain.ContractPaymentPlan;
 import cn.cordys.crm.contract.domain.ContractPaymentPlanField;
 import cn.cordys.crm.contract.domain.ContractPaymentPlanFieldBlob;
@@ -103,8 +102,6 @@ import java.util.stream.Stream;
 @Slf4j
 public class ContractPaymentPlanService {
     @Resource
-    private BaseMapper<Contract> contractMapper;
-    @Resource
     private BaseMapper<ContractPaymentPlan> contractPaymentPlanMapper;
     @Resource
     private StatisticFieldService statisticFieldService;
@@ -168,11 +165,6 @@ public class ContractPaymentPlanService {
         List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(list,
                 ContractPaymentPlanListResponse::getOwner, ContractPaymentPlanListResponse::getOwnerName);
         optionMap.put(BusinessModuleField.CONTRACT_PAYMENT_PLAN_OWNER.getBusinessKey(), ownerFieldOption);
-
-        // 合同
-        List<OptionDTO> contractFieldOption = moduleFormService.getBusinessFieldOption(list,
-                ContractPaymentPlanListResponse::getContractId, ContractPaymentPlanListResponse::getContractName);
-        optionMap.put(BusinessModuleField.CONTRACT_PAYMENT_PLAN_CONTRACT.getBusinessKey(), contractFieldOption);
 
         return optionMap;
     }
@@ -241,7 +233,6 @@ public class ContractPaymentPlanService {
         ContractPaymentPlanGetResponse contractPaymentPlanGetResponse = BeanUtils
                 .copyBean(new ContractPaymentPlanGetResponse(), contractPaymentPlan);
         contractPaymentPlanGetResponse = baseService.setCreateUpdateOwnerUserName(contractPaymentPlanGetResponse);
-        Contract contract = contractMapper.selectByPrimaryKey(contractPaymentPlanGetResponse.getContractId());
         // 获取模块字段
         List<BaseModuleFieldValue> contractPaymentPlanFields = contractPaymentPlanFieldService
                 .getModuleFieldValuesByResourceId(id);
@@ -260,15 +251,6 @@ public class ContractPaymentPlanService {
         List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(contractPaymentPlanGetResponse,
                 ContractPaymentPlanGetResponse::getOwner, ContractPaymentPlanGetResponse::getOwnerName);
         optionMap.put(BusinessModuleField.CUSTOMER_OWNER.getBusinessKey(), ownerFieldOption);
-
-        if (contract != null) {
-            contractPaymentPlanGetResponse.setContractName(contract.getName());
-            // 合同
-            List<OptionDTO> contractFieldOption = moduleFormService.getBusinessFieldOption(
-                    contractPaymentPlanGetResponse,
-                    ContractPaymentPlanGetResponse::getContractId, ContractPaymentPlanGetResponse::getContractName);
-            optionMap.put(BusinessModuleField.CONTRACT_PAYMENT_PLAN_CONTRACT.getBusinessKey(), contractFieldOption);
-        }
 
         contractPaymentPlanGetResponse.setOptionMap(optionMap);
         contractPaymentPlanGetResponse.setModuleFields(contractPaymentPlanFields);
@@ -431,12 +413,6 @@ public class ContractPaymentPlanService {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
         BaseField field = contractPaymentPlanFieldService.getAndCheckBatchUpdateField(request, orgId);
-        if (BusinessModuleField.CONTRACT_PAYMENT_PLAN_CONTRACT.getBusinessKey().equals(field.getBusinessKey())) {
-            Contract contract = contractMapper.selectByPrimaryKey((String) request.getFieldValue());
-            if (contract == null || !orgId.equals(contract.getOrganizationId())) {
-                throw new GenericException(Translator.get("contract.not.exist"));
-            }
-        }
 
         // 关联字段覆盖前保留原宿主，写入后同时刷新新旧宿主的统计值。
         StatisticHostScope statisticScope = statisticFieldService.captureRelatedHostsForFieldChange(
@@ -482,9 +458,6 @@ public class ContractPaymentPlanService {
     @OperationLog(module = LogModule.CONTRACT_PAYMENT, type = LogType.DELETE, resourceId = "{#id}")
     public void delete(String id, String userId, String orgId) {
         ContractPaymentPlan originContractPaymentPlan = contractPaymentPlanMapper.selectByPrimaryKey(id);
-        Contract contract = contractMapper.selectByPrimaryKey(originContractPaymentPlan.getContractId());
-
-        String resourceName = contract == null ? originContractPaymentPlan.getContractId() : contract.getName();
 
         // 删除会同时毁掉关联字段的值, 所以「这条回款计划关联了谁」只能删前先捕; 重算又要等删完才准。
         StatisticHostScope statisticScope = statisticFieldService.captureRelatedHosts(
@@ -495,7 +468,7 @@ public class ContractPaymentPlanService {
         statisticFieldService.refreshAfterRelatedDelete(statisticScope);
 
         // 设置操作对象
-        OperationLogContext.setResourceName(resourceName);
+        OperationLogContext.setResourceName(StringUtils.defaultIfBlank(originContractPaymentPlan.getName(), id));
 
         // 消息通知
         commonNoticeSendService.sendNoticeByConfig(NotificationConstants.Module.CONTRACT,
@@ -519,21 +492,9 @@ public class ContractPaymentPlanService {
         contractPaymentPlanMapper.deleteByIds(planIds);
         statisticFieldService.refreshAfterRelatedDelete(statisticScope);
 
-        List<String> contractIds = plans.stream()
-                .map(ContractPaymentPlan::getContractId)
-                .filter(StringUtils::isNotBlank)
-                .distinct()
-                .toList();
-        Map<String, String> contractNameMap = contractIds.isEmpty()
-                ? Map.of()
-                : contractMapper.selectByIds(contractIds).stream()
-                        .collect(Collectors.toMap(Contract::getId, Contract::getName));
         List<LogDTO> logs = plans.stream()
                 .map(plan -> {
-                    String contractId = plan.getContractId();
-                    String resourceName = StringUtils.isBlank(contractId)
-                            ? plan.getId()
-                            : contractNameMap.getOrDefault(contractId, contractId);
+                    String resourceName = StringUtils.defaultIfBlank(plan.getName(), plan.getId());
                     LogDTO logDTO = new LogDTO(orgId, plan.getId(), userId, LogType.DELETE,
                             LogModule.CONTRACT_PAYMENT, resourceName);
                     logDTO.setOriginalValue(plan);

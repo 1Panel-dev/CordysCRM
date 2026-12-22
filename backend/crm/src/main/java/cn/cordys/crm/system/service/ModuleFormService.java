@@ -3040,7 +3040,7 @@ public class ModuleFormService {
                     ? new FormProp()
                     : JSON.parseObject(formBlob.getProp(), FormProp.class);
             // 先转换旧合同标签，避免下面的通用解析将其作为失效内置标签丢弃。
-            // 客户的发票、回款记录内置标签已退出枚举，由通用解析移除，用户自行添加的关联不受影响。
+            // 客户的回款计划、回款记录和发票内置标签已退出枚举，由通用解析移除，用户自行添加的关联不受影响。
             if (FormKey.CONTRACT.getKey().equals(moduleForm.getFormKey())) {
                 migrateContractRelatedTabs(formProp, moduleForm.getOrganizationId());
             }
@@ -3069,16 +3069,19 @@ public class ModuleFormService {
     private void migrateContractRelatedTabs(FormProp prop, String orgId) {
         boolean defaults = prop.getDetailTabs() == null;
         List<FormDetailTab> tabs = defaults ? new ArrayList<>() : new ArrayList<>(prop.getDetailTabs());
-        // 两个默认关联共享首次初始化标记，已保存的空列表表示用户主动删除。
+        // 默认关联共享首次初始化标记，已保存的空列表表示用户主动删除。
+        FormDetailTab plan = prepareContractTab(tabs, defaults, "CONTRACT_PAYMENT_PLAN",
+                FormKey.CONTRACT_PAYMENT_PLAN);
         FormDetailTab record = prepareContractTab(tabs, defaults, "CONTRACT_PAYMENT_RECORD",
                 FormKey.CONTRACT_PAYMENT_RECORD);
         FormDetailTab invoice = prepareContractTab(tabs, defaults, "CONTRACT_INVOICE", FormKey.INVOICE);
-        if (record == null && invoice == null) {
+        if (plan == null && record == null && invoice == null) {
             return;
         }
         DetailTabResolveContext context = loadDetailTabResolveContext(FormKey.CONTRACT.getKey(), orgId, tabs);
-        convertContractTab(record, "contractPaymentRecordContract", context);
-        convertContractTab(invoice, "invoiceContract", context);
+        convertContractTab(plan, context);
+        convertContractTab(record, context);
+        convertContractTab(invoice, context);
         prop.setDetailTabs(tabs);
     }
 
@@ -3097,14 +3100,14 @@ public class ModuleFormService {
         return tab;
     }
 
-    private void convertContractTab(FormDetailTab tab, String fieldKey, DetailTabResolveContext context) {
+    private void convertContractTab(FormDetailTab tab, DetailTabResolveContext context) {
         if (tab == null) {
             return;
         }
         String formKey = tab.getRelatedForm().getIdAsString();
         ModuleForm form = context.formMap().get(formKey);
         ModuleField field = form == null ? null : context.internalKeyFieldMap()
-                .getOrDefault(form.getId(), Map.of()).get(fieldKey);
+                .getOrDefault(form.getId(), Map.of()).get(formKey + "Contract");
         if (field == null) {
             // 交给随后的通用解析移除失效关联。
             return;

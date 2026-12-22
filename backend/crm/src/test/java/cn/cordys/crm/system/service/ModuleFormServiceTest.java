@@ -108,22 +108,25 @@ class ModuleFormServiceTest {
         ModuleForm customer = relatedTabForm(FormKey.CUSTOMER);
         ModuleForm invoice = relatedTabForm(FormKey.INVOICE);
         ModuleForm record = relatedTabForm(FormKey.CONTRACT_PAYMENT_RECORD);
+        ModuleForm plan = relatedTabForm(FormKey.CONTRACT_PAYMENT_PLAN);
         ModuleFormBlob contractBlob = new ModuleFormBlob();
         contractBlob.setId(contract.getId());
         contractBlob.setProp("""
                 {"detailTabs":[{"name":"我的发票","enable":false,"internalKey":"CONTRACT_INVOICE",
                     "relatedForm":{"id":"invoice"},"relatedField":{"id":"outdated"}},
-                    {"name":"回款流水","enable":true,"internalKey":"CONTRACT_PAYMENT_RECORD"}]}
+                    {"name":"回款流水","enable":true,"internalKey":"CONTRACT_PAYMENT_RECORD"},
+                    {"name":"分期回款","enable":false,"internalKey":"CONTRACT_PAYMENT_PLAN"}]}
                 """);
         ModuleFormBlob customerBlob = new ModuleFormBlob();
         customerBlob.setId(customer.getId());
         customerBlob.setProp("""
                 {"detailTabs":[{"name":"发票","enable":true,"internalKey":"CUSTOMER_INVOICE"},
-                    {"name":"收款","enable":false,"internalKey":"CUSTOMER_PAYMENT_RECORD"}]}
+                    {"name":"收款","enable":false,"internalKey":"CUSTOMER_PAYMENT_RECORD"},
+                    {"name":"计划","enable":true,"internalKey":"CUSTOMER_PAYMENT_PLAN"}]}
                 """);
         when(forms.selectListByLambda(any())).thenAnswer(
                 invocation -> invocation.getArgument(0, LambdaQueryWrapper.class).getParams().containsValue("org")
-                        ? List.of(invoice, record)
+                        ? List.of(invoice, record, plan)
                         : List.of(contract, customer));
         when(blobs.selectByIds(List.of(contract.getId(), customer.getId())))
                 .thenReturn(List.of(contractBlob, customerBlob));
@@ -145,8 +148,16 @@ class ModuleFormServiceTest {
         ModuleFieldBlob recordFieldBlob = new ModuleFieldBlob();
         recordFieldBlob.setId(recordField.getId());
         recordFieldBlob.setProp(fieldBlob.getProp());
-        when(fields.selectListByLambda(any())).thenReturn(List.of(contractField, recordField));
-        when(props.selectListByLambda(any())).thenReturn(List.of(fieldBlob, recordFieldBlob));
+        ModuleField planField = new ModuleField();
+        planField.setId("plan-field");
+        planField.setFormId(plan.getId());
+        planField.setInternalKey("contractPaymentPlanContract");
+        planField.setName("合同名称");
+        ModuleFieldBlob planFieldBlob = new ModuleFieldBlob();
+        planFieldBlob.setId(planField.getId());
+        planFieldBlob.setProp(fieldBlob.getProp());
+        when(fields.selectListByLambda(any())).thenReturn(List.of(contractField, recordField, planField));
+        when(props.selectListByLambda(any())).thenReturn(List.of(fieldBlob, recordFieldBlob, planFieldBlob));
 
         service.initInternalDetailTabs();
         String migratedContract = contractBlob.getProp();
@@ -168,29 +179,34 @@ class ModuleFormServiceTest {
         assertTrue(paymentTab.getEnable());
         assertEquals("contractPaymentRecord", paymentTab.getRelatedForm().getIdAsString());
         assertEquals("record-field", paymentTab.getRelatedField().getIdAsString());
+        var planTab = prop.getDetailTabs().get(2);
+        assertNull(planTab.getInternalKey());
+        assertEquals("分期回款", planTab.getName());
+        assertEquals(false, planTab.getEnable());
+        assertEquals("contractPaymentPlan", planTab.getRelatedForm().getIdAsString());
+        assertEquals("plan-field", planTab.getRelatedField().getIdAsString());
         assertTrue(JSON.parseObject(customerBlob.getProp(), FormProp.class).getDetailTabs().stream()
                 .noneMatch(item -> "CUSTOMER_INVOICE".equals(item.getInternalKey())
                         || "CUSTOMER_PAYMENT_RECORD".equals(item.getInternalKey())
-                        || item.getRelatedForm() != null && List.of("invoice", "contractPaymentRecord")
+                        || "CUSTOMER_PAYMENT_PLAN".equals(item.getInternalKey())
+                        || item.getRelatedForm() != null && List.of("invoice", "contractPaymentRecord", "contractPaymentPlan")
                                 .contains(item.getRelatedForm().getIdAsString())));
 
         prop.setDetailTabs(List.of());
         contractBlob.setProp(JSON.toJSONString(prop));
         service.initInternalDetailTabs();
         assertTrue(JSON.parseObject(contractBlob.getProp(), FormProp.class).getDetailTabs().stream()
-                .noneMatch(item -> item.getRelatedForm() != null && List.of("invoice", "contractPaymentRecord")
+                .noneMatch(item -> item.getRelatedForm() != null && List.of("invoice", "contractPaymentRecord", "contractPaymentPlan")
                                 .contains(item.getRelatedForm().getIdAsString())));
 
         contractBlob.setProp("{}");
         service.initInternalDetailTabs();
         service.initInternalDetailTabs();
-        assertEquals(1, JSON.parseObject(contractBlob.getProp(), FormProp.class).getDetailTabs().stream()
-                .filter(item -> item.getRelatedField() != null
-                        && "record-field".equals(item.getRelatedField().getIdAsString()))
-                .count());
-        assertEquals(1, JSON.parseObject(contractBlob.getProp(), FormProp.class).getDetailTabs().stream()
-                .filter(item -> item.getRelatedField() != null && "org-field".equals(item.getRelatedField().getIdAsString()))
-                .count());
+        var defaultTabs = JSON.parseObject(contractBlob.getProp(), FormProp.class).getDetailTabs();
+        for (String fieldId : List.of("plan-field", "record-field", "org-field")) {
+            assertEquals(1, defaultTabs.stream().filter(item -> item.getRelatedField() != null
+                    && fieldId.equals(item.getRelatedField().getIdAsString())).count());
+        }
     }
 
     private ModuleForm relatedTabForm(FormKey key) {
@@ -456,11 +472,12 @@ class ModuleFormServiceTest {
         }
 
         var customFields = fields.stream().filter(field -> field.getBusinessKey() == null).toList();
-        assertEquals(List.of("contractPaymentPlanPlanAmount", "contractPaymentPlanPlanEndTime"),
+        assertEquals(List.of("contractPaymentPlanContract", "contractPaymentPlanPlanAmount",
+                        "contractPaymentPlanPlanEndTime"),
                 customFields.stream().map(BaseField::getInternalKey).toList());
         for (BaseField field : customFields) {
             assertNull(field.getDisabledProps());
-            assertTrue(field.getRules().isEmpty());
+            assertEquals("contractPaymentPlanContract".equals(field.getInternalKey()), !field.getRules().isEmpty());
         }
         fields.removeAll(customFields);
         assertDoesNotThrow(() -> service.preCheckForFieldSave(formKey, fields, "org"));
