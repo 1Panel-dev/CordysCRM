@@ -438,8 +438,6 @@ public class ApprovalFlowService {
      */
     @OperationLog(module = LogModule.APPROVAL_FLOW, type = LogType.ADD, resourceName = "{#request.name}")
     public ApprovalFlowDetailResponse add(ApprovalFlowAddRequest request, String userId, String organizationId) {
-        // 校验表单类型：标准枚举值或合法的自定义表单ID
-        validateFormType(request.getFormType(), organizationId);
         // 检查该表单类型是否已存在审批流（每个表单类型只能创建一个）
         ApprovalFlow existFlow = selectApprovalFlowByFormType(request.getFormType(), organizationId);
         if (existFlow != null) {
@@ -495,29 +493,6 @@ public class ApprovalFlowService {
             return null;
         }
         return existFlows.getFirst();
-    }
-
-    /**
-     * 校验审批流表单类型：标准可审批表单类型(clue/customer/opportunity/quotation/contract/invoice/order)直接放行；
-     * 非标准值视为自定义表单ID，需校验同组织下存在对应自定义表单。
-     */
-    private void validateFormType(String formType, String organizationId) {
-        if (StringUtils.isBlank(formType)) {
-            throw new GenericException(Translator.get("module.form.illegal"));
-        }
-        for (ApprovalFormTypeEnum type : new ApprovalFormTypeEnum[] {
-                ApprovalFormTypeEnum.CLUE, ApprovalFormTypeEnum.CUSTOMER,
-                ApprovalFormTypeEnum.OPPORTUNITY, ApprovalFormTypeEnum.QUOTATION,
-                ApprovalFormTypeEnum.CONTRACT, ApprovalFormTypeEnum.INVOICE, ApprovalFormTypeEnum.ORDER }) {
-            if (type.getValue().equals(formType)) {
-                return;
-            }
-        }
-        // 非标准值：视为自定义表单ID，校验存在性
-        CustomForm customForm = customFormMapper.selectByPrimaryKey(formType);
-        if (customForm == null || !organizationId.equals(customForm.getOrganizationId())) {
-            throw new GenericException(Translator.get("module.form.illegal"));
-        }
     }
 
     /**

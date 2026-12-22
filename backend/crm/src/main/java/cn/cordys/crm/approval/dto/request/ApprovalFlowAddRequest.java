@@ -1,6 +1,8 @@
 package cn.cordys.crm.approval.dto.request;
 
 import cn.cordys.common.constants.EnumValue;
+import cn.cordys.common.validation.ValidFormKey;
+import cn.cordys.crm.approval.constants.ApprovalFormTypeEnum;
 import cn.cordys.crm.approval.constants.ApprovalResubmitModeEnum;
 import cn.cordys.crm.approval.constants.DuplicateApproverRuleEnum;
 import cn.cordys.crm.approval.dto.StatusPermissionDTO;
@@ -23,7 +25,8 @@ public class ApprovalFlowAddRequest {
     private String name;
 
     @NotBlank(message = "表单类型不能为空")
-    @Schema(description = "表单类型：quotation/contract/invoice/order，或自定义表单ID")
+    @ValidFormKey(enumClass = ApprovalFormTypeEnum.class)
+    @Schema(description = "标准审批表单标识或当前组织的自定义表单 ID", example = "contract")
     private String formType;
 
     @Schema(description = "新建时执行")

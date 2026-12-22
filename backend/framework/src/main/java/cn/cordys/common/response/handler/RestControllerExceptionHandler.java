@@ -7,6 +7,7 @@ import cn.cordys.common.util.ServiceUtils;
 import cn.cordys.common.util.Translator;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.ValidationException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.shiro.UnavailableSecurityManagerException;
@@ -139,6 +140,11 @@ public class RestControllerExceptionHandler {
      */
     @ExceptionHandler({ Exception.class })
     public ResponseEntity<ResultHolder> handleException(Exception e) {
+        // 校验器读取组织上下文时，Hibernate Validator 会包装原有的权限异常。
+        if (e instanceof ValidationException && e.getCause() instanceof GenericException cause
+                && cause.getErrorCode() == CrmHttpResultCode.FORBIDDEN) {
+            return handlerGenericException(cause);
+        }
         return ResponseEntity.internalServerError().body(serverError(e));
     }
 

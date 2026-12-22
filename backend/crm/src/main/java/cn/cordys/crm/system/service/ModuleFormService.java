@@ -588,7 +588,7 @@ public class ModuleFormService {
     }
 
     /** 自定义表单以表单 ID 作为 formKey，查询前必须限制在当前组织。 */
-    private boolean isCustomFormInOrganization(String formId, String organizationId) {
+    public boolean isCustomFormInOrganization(String formId, String organizationId) {
         CustomForm form = customFormMapper.selectByPrimaryKey(formId);
         return form != null && Strings.CS.equals(form.getOrganizationId(), organizationId);
     }
