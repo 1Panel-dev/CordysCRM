@@ -9,7 +9,7 @@
     >
       <n-form-item path="approvalType" :label="t('process.process.flow.approvalType')">
         <n-select
-          v-model:value="nodeConfig.approvalType"
+          :value="nodeConfig.approvalType"
           :disabled="props.readonly"
           :options="approvalTypeOptions"
           :placeholder="t('common.pleaseSelect')"
@@ -323,6 +323,22 @@
           />
         </div>
       </n-form-item>
+
+      <n-form-item
+        v-if="nodeConfig.approvalType !== ApprovalTypeEnum.MANUAL"
+        path="autoApprovalComment"
+        :label="t('process.process.approvalOpinion')"
+      >
+        <n-input
+          v-model:value="nodeConfig.autoApprovalComment"
+          type="textarea"
+          :disabled="props.readonly"
+          :maxlength="300"
+          :rows="4"
+          :placeholder="t('process.process.approvalOpinionPlaceholder')"
+          show-count
+        />
+      </n-form-item>
     </n-form>
   </n-scrollbar>
 </template>
@@ -366,6 +382,7 @@
     approverTypeOptions,
     departmentLevelOptions,
     resolveApprovalActionNodeDescription,
+    resolveAutoApprovalComment,
   } from '@/config/process';
 
   import { canClearInvalidState, clearInvalidState, unlockInvalidClearState } from '../../flow/validation';
@@ -655,10 +672,12 @@
   }
 
   function handleApprovalTypeUpdate(type: ApprovalTypeEnum) {
-    if (props.readonly) {
+    if (props.readonly || type === nodeConfig.value.approvalType) {
       return;
     }
 
+    nodeConfig.value.approvalType = type;
+    nodeConfig.value.autoApprovalComment = resolveAutoApprovalComment(type);
     nodeConfig.value.description = resolveApprovalActionNodeDescription(type, nodeConfig.value.approverType);
     clearCurrentNodeInvalid();
   }

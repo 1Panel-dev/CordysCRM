@@ -51,10 +51,8 @@ export function resolveApprovalActionNodeDescriptionItems(
 
 // 创建审批动作节点
 export function createApprovalActionNode(approvalType: ApprovalTypeEnum = ApprovalTypeEnum.MANUAL): ApprovalActionNode {
-  const defaults = resolveApprovalActionNodeDefaults(approvalType);
   return createActionNode<ApprovalActionNode>({
-    name: defaults.name,
-    description: defaults.description,
+    ...resolveApprovalActionNodeDefaults(approvalType),
     descriptionItems: [],
     actionType: 'approval',
     approvalType,

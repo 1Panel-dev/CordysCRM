@@ -364,10 +364,23 @@ export function resolveApprovalActionNodeDescription(
     : t('process.process.flow.selectApprover');
 }
 
+export function resolveAutoApprovalComment(approvalType: ApprovalTypeEnum) {
+  if (approvalType === ApprovalTypeEnum.AUTO_PASS) {
+    return t('process.process.flow.autoPassComment');
+  }
+
+  if (approvalType === ApprovalTypeEnum.AUTO_REJECT) {
+    return t('process.process.flow.autoRejectComment');
+  }
+
+  return undefined;
+}
+
 export function resolveApprovalActionNodeDefaults(approvalType: ApprovalTypeEnum) {
   return {
     name: t('process.process.flow.approver'),
     description: resolveApprovalActionNodeDescription(approvalType),
+    autoApprovalComment: resolveAutoApprovalComment(approvalType),
   };
 }
 
