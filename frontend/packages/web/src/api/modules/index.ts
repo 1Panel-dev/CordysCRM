@@ -526,7 +526,6 @@ export const {
   getAccountPayment,
   getAccountPaymentStatistic,
   getAccountPaymentRecord,
-  getAccountPaymentRecordStatistic,
   getCustomerInvoiceList,
   getCustomerOrderList,
   getCustomerOrderStatistic,

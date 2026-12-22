@@ -33,11 +33,6 @@ public class ContractPaymentRecordUpdateRequest {
     @Schema(description = "负责人")
     private String owner;
 
-    @NotBlank
-    @Size(max = 32)
-    @Schema(description = "合同ID", requiredMode = Schema.RequiredMode.REQUIRED)
-    private String contractId;
-
     @Size(max = 32)
     @Schema(description = "回款计划ID")
     private String paymentPlanId;

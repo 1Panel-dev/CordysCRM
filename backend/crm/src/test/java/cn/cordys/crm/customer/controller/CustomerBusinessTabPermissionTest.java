@@ -17,13 +17,9 @@ import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
-import cn.cordys.crm.contract.dto.response.CustomerPaymentRecordStatisticResponse;
 import cn.cordys.crm.contract.dto.response.CustomerContractStatisticResponse;
 import cn.cordys.crm.contract.mapper.ExtContractMapper;
-import cn.cordys.crm.contract.mapper.ExtContractPaymentRecordMapper;
-import cn.cordys.crm.contract.service.ContractPaymentRecordService;
 import cn.cordys.crm.contract.service.ContractService;
-import cn.cordys.crm.customer.dto.request.CustomerContractPaymentRecordStatisticRequest;
 import cn.cordys.crm.opportunity.controller.OpportunityController;
 import cn.cordys.crm.opportunity.dto.request.OpportunityExportSelectRequest;
 import cn.cordys.crm.opportunity.service.OpportunityExportService;
@@ -50,7 +46,6 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -234,35 +229,6 @@ class CustomerBusinessTabPermissionTest {
         }
     }
 
-    @Test
-    void customerPaymentAddsOnlyRequestedValuesToExistingAmounts() {
-        var mapper = mock(ExtContractPaymentRecordMapper.class);
-        var records = new ContractPaymentRecordService();
-        ReflectionTestUtils.setField(records, "extContractPaymentRecordMapper", mapper);
-        ReflectionTestUtils.setField(records, "listStatisticService", statistics(FormKey.CONTRACT_PAYMENT_RECORD));
-        var scope = new DeptDataPermissionDTO();
-        var request = new CustomerContractPaymentRecordStatisticRequest();
-        request.setCustomerId("customer-a");
-        request.setContractId("contract-a");
-        var old = new CustomerPaymentRecordStatisticResponse();
-        old.setTotalAmount(BigDecimal.TEN);
-        old.setReceivedAmount(BigDecimal.ONE);
-        old.setPendingAmount(BigDecimal.valueOf(9));
-        when(mapper.sumCustomerRecordAmount(request, "user-a", "org-a", scope)).thenReturn(old);
-        var timeline = records.sumCustomerPaymentAmount(request, "user-a", "org-a", scope);
-        assertFalse(JSON.toJSONString(timeline).contains("aggregateValues"));
-
-        request.setAggregateFields(List.of(new AggregateField("custom", Set.of(Method.SUM))));
-        when(mapper.aggregateList(same(request), eq("org-a"), eq("user-a"), same(scope), any()))
-                .thenReturn(Map.of("v0_SUM", BigDecimal.valueOf(24)));
-        var result = records.sumCustomerPaymentAmount(request, "user-a", "org-a", scope);
-        assertFalse(JSON.toJSONString(timeline).contains("aggregateValues"));
-        assertEquals(Map.of("custom", Map.of("SUM", BigDecimal.valueOf(24))), result.getAggregateValues());
-        assertEquals(BigDecimal.TEN, result.getTotalAmount());
-        assertEquals(BigDecimal.ONE, result.getReceivedAmount());
-        assertEquals(BigDecimal.valueOf(9), result.getPendingAmount());
-    }
-
     private ListStatisticService statistics(FormKey form) {
         var number = new InputNumberField();
         number.setId("custom");
@@ -362,34 +328,6 @@ class CustomerBusinessTabPermissionTest {
         ReflectionTestUtils.setField(opportunity, "dataScopeService", dataScope);
         ReflectionTestUtils.setField(opportunity, "opportunityExportService", exports);
         return opportunity;
-    }
-
-    @Test
-    void customerPaymentRecordStatisticParsesFiltersAndUsesRelatedPermissionScope() {
-        ContractPaymentRecordService paymentRecords = mock(ContractPaymentRecordService.class);
-        ReflectionTestUtils.setField(controller, "contractPaymentRecordService", paymentRecords);
-        DeptDataPermissionDTO scope = new DeptDataPermissionDTO();
-        scope.setSelf(true);
-        when(related.getCustomerTabDataPermission("customer-a", "user-a", "org-a")).thenReturn(scope);
-        CustomerContractPaymentRecordStatisticRequest request = new CustomerContractPaymentRecordStatisticRequest();
-        request.setCustomerId("customer-a");
-        request.setKeyword("回款");
-        request.setFilters(List.of(filter("recordAmount", "100")));
-        CustomerPaymentRecordStatisticResponse response = new CustomerPaymentRecordStatisticResponse();
-        when(paymentRecords.sumCustomerPaymentAmount(request, "user-a", "org-a", scope)).thenReturn(response);
-
-        try (MockedStatic<ConditionFilterUtils> conditions = mockStatic(ConditionFilterUtils.class)) {
-            conditions.when(() -> ConditionFilterUtils.getValidConditions(any())).thenCallRealMethod();
-
-            assertSame(response, controller.calculateCustomerPaymentRecordStatistic(request));
-
-            conditions.verify(() -> ConditionFilterUtils.parseCondition(request,
-                    FormKey.CONTRACT_PAYMENT_RECORD.getKey()));
-        }
-        assertEquals("ALL", request.getViewId());
-        verify(paymentRecords).sumCustomerPaymentAmount(request, "user-a", "org-a", scope);
-        verify(permissions).checkPermission(PermissionConstants.CONTRACT_PAYMENT_RECORD_READ);
-        verify(dataScope).getDeptDataPermission("user-a", "org-a", "ALL", PermissionConstants.CONTRACT_PAYMENT_RECORD_READ);
     }
 
     private FilterCondition filter(String name, String value) {

@@ -33,7 +33,6 @@ import cn.cordys.common.uid.utils.EnumUtils;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.Translator;
 import cn.cordys.context.OrganizationContext;
-import cn.cordys.crm.contract.domain.Contract;
 import cn.cordys.crm.contract.domain.ContractPaymentPlan;
 import cn.cordys.crm.contract.domain.ContractPaymentRecord;
 import cn.cordys.crm.contract.domain.ContractPaymentRecordField;
@@ -45,8 +44,6 @@ import cn.cordys.crm.contract.dto.request.ContractPaymentRecordUpdateRequest;
 import cn.cordys.crm.contract.dto.response.ContractPaymentRecordGetResponse;
 import cn.cordys.crm.contract.dto.response.ContractPaymentRecordResponse;
 import cn.cordys.crm.contract.dto.response.ContractPaymentRecordStatisticResponse;
-import cn.cordys.crm.contract.dto.response.CustomerPaymentRecordStatisticResponse;
-import cn.cordys.crm.customer.dto.request.CustomerContractPaymentRecordStatisticRequest;
 import cn.cordys.crm.contract.mapper.ExtContractPaymentRecordMapper;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.constants.NotificationConstants;
@@ -136,8 +133,6 @@ public class ContractPaymentRecordService {
     @Resource
     private ListStatisticService listStatisticService;
     @Resource
-    private BaseMapper<Contract> contractMapper;
-    @Resource
     private SerialNumGenerator serialNumGenerator;
     @Resource
     private BaseMapper<ContractPaymentPlan> contractPaymentPlanMapper;
@@ -177,7 +172,7 @@ public class ContractPaymentRecordService {
 
     @OperationLog(module = LogModule.CONTRACT_PAYMENT_RECORD, type = LogType.ADD, operator = "{#currentUser}")
     public ContractPaymentRecord add(ContractPaymentRecordAddRequest request, String currentUser, String currentOrg) {
-        checkContractPaymentAmount(request.getContractId(), request.getRecordAmount(), null);
+        checkRecordAmount(request.getRecordAmount());
         ContractPaymentRecord paymentRecord = BeanUtils.copyBean(new ContractPaymentRecord(), request);
         paymentRecord.setId(IDGenerator.nextStr());
         if (StringUtils.isEmpty(paymentRecord.getOwner())) {
@@ -217,7 +212,7 @@ public class ContractPaymentRecordService {
         if (oldRecord == null) {
             throw new GenericException(Translator.get("record.not.exist"));
         }
-        checkContractPaymentAmount(request.getContractId(), request.getRecordAmount(), oldRecord.getId());
+        checkRecordAmount(request.getRecordAmount());
         // 统计字段: 关联字段在下面会被覆盖(主表列与字段值表都是), 改之前先把它当前指向的宿主捕下来 ——
         // 改成别的关联对象时, 变更前那条宿主的统计值会偏大, 而改完就再也查不出它了
         StatisticHostScope statisticScope = statisticFieldService.captureRelatedHosts(
@@ -250,7 +245,7 @@ public class ContractPaymentRecordService {
     }
 
     /**
-     * 批量修改一个表单字段，沿用回款金额校验及字段、日志和关联统计的事务处理。
+     * 批量修改一个表单字段，沿用回款金额正数校验及字段、日志和关联统计的事务处理。
      */
     public void batchUpdate(ResourceBatchEditRequest request, String userId, String orgId) {
         request.setIds(request.getIds().stream().distinct().toList());
@@ -263,13 +258,7 @@ public class ContractPaymentRecordService {
         if (BusinessModuleField.CONTRACT_PAYMENT_RECORD_AMOUNT.getBusinessKey().equals(field.getBusinessKey())) {
             BigDecimal amount = request.getFieldValue() == null ? null
                     : new BigDecimal(request.getFieldValue().toString());
-            records.forEach(record -> checkContractPaymentAmount(record.getContractId(), amount, record.getId()));
-        } else if (BusinessModuleField.CONTRACT_PAYMENT_RECORD_CONTRACT.getBusinessKey()
-                .equals(field.getBusinessKey())) {
-            Contract contract = contractMapper.selectByPrimaryKey((String) request.getFieldValue());
-            if (contract == null || !orgId.equals(contract.getOrganizationId())) {
-                throw new GenericException(Translator.get("contract.not.exist"));
-            }
+            checkRecordAmount(amount);
         } else if (BusinessModuleField.CONTRACT_PAYMENT_RECORD_PLAN.getBusinessKey().equals(field.getBusinessKey())
                 && StringUtils.isNotBlank((String) request.getFieldValue())) {
             ContractPaymentPlan plan = contractPaymentPlanMapper.selectByPrimaryKey((String) request.getFieldValue());
@@ -369,7 +358,6 @@ public class ContractPaymentRecordService {
         ContractPaymentRecordGetResponse recordDetail = BeanUtils.copyBean(new ContractPaymentRecordGetResponse(),
                 paymentRecord);
         recordDetail = baseService.setCreateUpdateOwnerUserName(recordDetail);
-        Contract contract = contractMapper.selectByPrimaryKey(recordDetail.getContractId());
         ContractPaymentPlan contractPaymentPlan = contractPaymentPlanMapper
                 .selectByPrimaryKey(recordDetail.getPaymentPlanId());
         // 自定义字段值 & 选项值
@@ -384,13 +372,6 @@ public class ContractPaymentRecordService {
         optionMap.put(BusinessModuleField.CONTRACT_PAYMENT_RECORD_OWNER.getBusinessKey(),
                 moduleFormService.getBusinessFieldOption(List.of(recordDetail),
                         ContractPaymentRecordGetResponse::getOwner, ContractPaymentRecordGetResponse::getOwnerName));
-        if (contract != null) {
-            recordDetail.setContractName(contract.getName());
-            optionMap.put(BusinessModuleField.CONTRACT_PAYMENT_RECORD_CONTRACT.getBusinessKey(),
-                    moduleFormService.getBusinessFieldOption(List.of(recordDetail),
-                            ContractPaymentRecordGetResponse::getContractId,
-                            ContractPaymentRecordGetResponse::getContractName));
-        }
         if (contractPaymentPlan != null) {
             recordDetail.setPaymentPlanName(contractPaymentPlan.getName());
             optionMap.put(BusinessModuleField.CONTRACT_PAYMENT_RECORD_PLAN.getBusinessKey(),
@@ -721,31 +702,6 @@ public class ContractPaymentRecordService {
     }
 
     /**
-     * 汇总客户回款记录列表金额
-     *
-     * @param request            筛选条件
-     * @param userId             用户ID
-     * @param organizationId     组织ID
-     * @param deptDataPermission 数据权限
-     * @return 汇总结果
-     */
-    public CustomerPaymentRecordStatisticResponse sumCustomerPaymentAmount(
-            CustomerContractPaymentRecordStatisticRequest request, String userId, String organizationId,
-            DeptDataPermissionDTO deptDataPermission) {
-        // 原三项金额以合同为基础，新增字段只汇总当前客户列表中可见的回款记录。
-        CustomerPaymentRecordStatisticResponse response = extContractPaymentRecordMapper.sumCustomerRecordAmount(
-                request, userId, organizationId, deptDataPermission);
-        if (CollectionUtils.isNotEmpty(request.getAggregateFields())) {
-            var result = listStatisticService.query(FormKey.CONTRACT_PAYMENT_RECORD, request, userId, organizationId,
-                    deptDataPermission, extContractPaymentRecordMapper);
-            // 同一会话中的时间轴查询可能复用原金额对象，按需汇总不能写回该对象。
-            response = BeanUtils.copyBean(new CustomerPaymentRecordStatisticResponse(), response);
-            response.setAggregateValues(result.aggregateValues());
-        }
-        return response;
-    }
-
-    /**
      * 更新自定义字段值
      *
      * @param contractPaymentRecord 回款记录
@@ -831,13 +787,10 @@ public class ContractPaymentRecordService {
         Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(formConfig,
                 moduleFormService.getBaseModuleFieldValues(list, ContractPaymentRecordResponse::getModuleFields));
 
-        // 补充业务字段选项数据 {负责人, 合同, 回款计划}
+        // 补充业务字段选项数据 {负责人, 回款计划}
         optionMap.put(BusinessModuleField.CONTRACT_PAYMENT_RECORD_OWNER.getBusinessKey(),
                 moduleFormService.getBusinessFieldOption(list,
                         ContractPaymentRecordResponse::getOwner, ContractPaymentRecordResponse::getOwnerName));
-        optionMap.put(BusinessModuleField.CONTRACT_PAYMENT_RECORD_CONTRACT.getBusinessKey(),
-                moduleFormService.getBusinessFieldOption(list,
-                        ContractPaymentRecordResponse::getContractId, ContractPaymentRecordResponse::getContractName));
         optionMap.put(BusinessModuleField.CONTRACT_PAYMENT_RECORD_PLAN.getBusinessKey(),
                 moduleFormService.getBusinessFieldOption(list,
                         ContractPaymentRecordResponse::getPaymentPlanId,
@@ -846,24 +799,9 @@ public class ContractPaymentRecordService {
         return optionMap;
     }
 
-    /**
-     * 校验回款金额是否超出 &amp;&amp; 大于0
-     *
-     * @param contractId 合同ID
-     * @param payAmount  回款金额
-     */
-    private void checkContractPaymentAmount(String contractId, BigDecimal payAmount, String excludeRecordId) {
+    private void checkRecordAmount(BigDecimal payAmount) {
         if (payAmount == null || payAmount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new GenericException(Translator.getWithArgs("record.amount.illegal"));
-        }
-        LambdaQueryWrapper<ContractPaymentRecord> recordLambdaQueryWrapper = new LambdaQueryWrapper<>();
-        recordLambdaQueryWrapper.eq(ContractPaymentRecord::getContractId, contractId);
-        if (StringUtils.isNotEmpty(excludeRecordId)) {
-            recordLambdaQueryWrapper.nq(ContractPaymentRecord::getId, excludeRecordId);
-        }
-        Contract contract = contractMapper.selectByPrimaryKey(contractId);
-        if (contract == null) {
-            throw new GenericException(Translator.get("contract.not.exist"));
         }
     }
 

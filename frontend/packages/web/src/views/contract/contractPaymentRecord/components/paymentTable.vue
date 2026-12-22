@@ -30,7 +30,7 @@
         <CrmImportButton
           v-if="
             hasAnyPermission(['CONTRACT_PAYMENT_RECORD:IMPORT']) &&
-            !isContractTab &&
+            !props.detailTabResourceId &&
             !props.readonly &&
             !props.hideCreate
           "
@@ -39,7 +39,7 @@
           @import-success="() => searchData()"
         />
         <n-button
-          v-if="!props.detailTabResourceId && !props.isContractTab && !props.customerId"
+          v-if="!props.detailTabResourceId"
           v-permission="['CONTRACT_PAYMENT_RECORD:EXPORT']"
           type="primary"
           ghost
@@ -63,7 +63,7 @@
     </template>
     <template #view>
       <CrmViewSelect
-        v-if="!props.isContractTab && !props.detailTabResourceId && !props.customerId"
+        v-if="!props.detailTabResourceId"
         v-model:active-tab="activeTab"
         :type="FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD"
         :custom-fields-config-list="customFieldsFilterConfig"
@@ -147,8 +147,6 @@
   import {
     batchDeletePaymentRecord,
     deletePaymentRecord,
-    getAccountPaymentRecord,
-    getAccountPaymentRecordStatistic,
     getFormDetailTabStatistic,
     getPaymentRecordStatistic,
   } from '@/api/modules';
@@ -171,9 +169,6 @@
 
   const props = defineProps<{
     fullscreenTargetRef?: HTMLElement | null;
-    isContractTab?: boolean;
-    customerId?: string;
-    sourceId?: string; // 合同详情下
     sourceName?: string;
     readonly?: boolean;
     hideCreate?: boolean;
@@ -200,7 +195,7 @@
   const checkedRowKeys = ref<DataTableRowKey[]>([]);
 
   const formCreateDrawerVisible = ref(false);
-  const activeSourceId = ref(props.sourceId || '');
+  const activeSourceId = ref('');
   const initialSourceName = ref('');
   const needInitDetail = ref(false);
   const activeFormKey = ref(FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD);
@@ -220,28 +215,6 @@
   function handleBatchEdit() {
     initEditFormConfig();
     showEditModal.value = true;
-  }
-
-  async function handleNewClick() {
-    try {
-      createLoading.value = true;
-      activeSourceId.value = props.isContractTab ? props.sourceId || '' : '';
-      initialSourceName.value = props.isContractTab ? props.sourceName || '' : '';
-      needInitDetail.value = false;
-      activeFormKey.value = FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD;
-      if (props.isContractTab) {
-        linkFormKey.value = FormDesignKeyEnum.CONTRACT;
-        await initFormConfig();
-        await initFormDetail(false, true);
-      }
-      linkFormInfo.value = linkFormFieldMap.value;
-      formCreateDrawerVisible.value = true;
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error(error);
-    } finally {
-      createLoading.value = false;
-    }
   }
 
   const showExportModal = ref<boolean>(false);
@@ -387,7 +360,7 @@
   }
 
   function showContractDrawer(params: { id: string }) {
-    if (props.isContractTab) {
+    if (props.detailTabPageFormId === FormDesignKeyEnum.CONTRACT && params.id === props.detailTabResourceId) {
       showDetailDrawer.value = false;
     } else {
       emit('openContractDrawer', {
@@ -404,14 +377,13 @@
 
   const { useTableRes, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
     formKey: props.formKey,
-    listApi: props.customerId ? getAccountPaymentRecord : undefined,
     readonly: props.readonly,
     tableKey: props.tableKey,
     detailTabResourceId: props.detailTabResourceId,
     detailTabPageFormId: props.detailTabPageFormId,
     detailTabQuery: props.detailTabQuery,
     hideOperationColumn: props.hideOperationColumn,
-    excludeFieldIds: ['contractId', 'paymentPlanId'],
+    excludeFieldIds: ['paymentPlanId'],
     operationColumn: {
       key: 'operation',
       width: currentLocale.value === 'en-US' ? 150 : 120,
@@ -434,27 +406,10 @@
           { default: () => row.name, trigger: () => row.name }
         );
       },
-      contractId: (row: PaymentRecordItem) => {
-        return props.isContractTab || !row.contractName || !hasAnyPermission(['CONTRACT:READ'])
-          ? h(
-              CrmNameTooltip,
-              { text: row.contractName },
-              {
-                default: () => row.contractName,
-              }
-            )
-          : h(
-              CrmTableButton,
-              {
-                onClick: () => {
-                  showContractDrawer({ id: row.contractId });
-                },
-              },
-              { default: () => row.contractName, trigger: () => row.contractName }
-            );
-      },
       paymentPlanId: (row: PaymentRecordItem) => {
-        return props.isContractTab || !row.paymentPlanName || !hasAnyPermission(['CONTRACT_PAYMENT_PLAN:READ'])
+        return props.detailTabPageFormId === FormDesignKeyEnum.CONTRACT ||
+          !row.paymentPlanName ||
+          !hasAnyPermission(['CONTRACT_PAYMENT_PLAN:READ'])
           ? h(
               CrmNameTooltip,
               { text: row.paymentPlanName },
@@ -482,11 +437,38 @@
     getExportColumns(propsRes.value.columns, customFieldsFilterConfig.value as FilterFormItem[], fieldList.value, true)
   );
 
+  async function handleNewClick() {
+    try {
+      createLoading.value = true;
+      const fromContract =
+        props.detailTabPageFormId === FormDesignKeyEnum.CONTRACT &&
+        fieldList.value.some(
+          (field) =>
+            field.id === props.detailTabQuery?.relatedFieldId && field.internalKey === 'contractPaymentRecordContract'
+        );
+      activeSourceId.value = fromContract ? props.detailTabResourceId || '' : '';
+      initialSourceName.value = fromContract ? props.sourceName || '' : '';
+      needInitDetail.value = false;
+      activeFormKey.value = FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD;
+      if (fromContract) {
+        linkFormKey.value = FormDesignKeyEnum.CONTRACT;
+        await initFormConfig();
+        await initFormDetail(false, true);
+      }
+      linkFormInfo.value = linkFormFieldMap.value;
+      formCreateDrawerVisible.value = true;
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error(error);
+    } finally {
+      createLoading.value = false;
+    }
+  }
+
   const exportParams = computed(() => {
     return {
       ...tableQueryParams.value,
       ids: checkedRowKeys.value,
-      contractId: props.sourceId,
     };
   });
 
@@ -503,10 +485,7 @@
           ...props.detailTabQuery,
         });
       }
-      if (props.customerId) {
-        return getAccountPaymentRecordStatistic({ ...query, customerId: props.customerId });
-      }
-      return getPaymentRecordStatistic({ ...query, contractId: props.sourceId });
+      return getPaymentRecordStatistic(query);
     }
   );
 
@@ -530,8 +509,7 @@
   function searchData(val?: string, refreshId?: string) {
     setLoadListParams({
       keyword: val ?? keyword.value,
-      ...(props.detailTabResourceId ? {} : { viewId: props.isContractTab ? 'ALL' : activeTab.value }),
-      ...(props.customerId ? { customerId: props.customerId } : { contractId: props.sourceId }),
+      ...(props.detailTabResourceId ? {} : { viewId: activeTab.value }),
     });
     loadList(false, refreshId);
     getStatistic();
@@ -588,9 +566,6 @@
   );
 
   onBeforeMount(() => {
-    if (props.isContractTab || props.customerId) {
-      searchData();
-    }
     if (route.query.recordId) {
       activeSourceId.value = route.query.recordId as string;
       showDetailDrawer.value = true;
@@ -605,7 +580,6 @@
         setLoadListParams({
           keyword: keyword.value,
           viewId: activeTab.value,
-          contractId: props.sourceId,
         });
         crmTableRef.value?.setColumnSort(val);
         getStatistic();

@@ -120,7 +120,6 @@ public class ContractExportService extends BaseExportService {
         systemFieldMap.put("owner", data.getOwnerName());
         systemFieldMap.put("departmentId", data.getDepartmentName());
         systemFieldMap.put("customerId", data.getCustomerName());
-        systemFieldMap.put("alreadyPayAmount", data.getAlreadyPayAmount());
         systemFieldMap.put("number", data.getNumber());
 
         if (StringUtils.isNotBlank(data.getApprovalStatus())) {

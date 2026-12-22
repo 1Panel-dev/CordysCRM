@@ -25,8 +25,8 @@ public class ContractPaymentRecordLogService extends BaseModuleLogService {
                 continue;
             }
 
-            if (Strings.CS.equals(differ.getColumn(),
-                    BusinessModuleField.CONTRACT_PAYMENT_RECORD_CONTRACT.getBusinessKey())) {
+            // 历史日志仍以原业务键记录合同。
+            if (Strings.CS.equals(differ.getColumn(), "contractId")) {
                 setContractFieldName(differ);
                 continue;
             }

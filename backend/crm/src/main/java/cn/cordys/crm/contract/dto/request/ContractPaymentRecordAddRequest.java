@@ -28,11 +28,6 @@ public class ContractPaymentRecordAddRequest {
     @Schema(description = "回款编号")
     private String no;
 
-    @NotBlank
-    @Size(max = 32)
-    @Schema(description = "合同ID", requiredMode = Schema.RequiredMode.REQUIRED)
-    private String contractId;
-
     @Size(max = 32)
     @Schema(description = "回款计划ID")
     private String paymentPlanId;

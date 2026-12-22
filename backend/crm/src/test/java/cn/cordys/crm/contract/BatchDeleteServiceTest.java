@@ -4,7 +4,7 @@ import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
 import cn.cordys.crm.contract.domain.Contract;
-import cn.cordys.crm.contract.domain.ContractPaymentRecord;
+import cn.cordys.crm.contract.mapper.ExtContractPaymentRecordMapper;
 import cn.cordys.crm.contract.service.ContractFieldService;
 import cn.cordys.crm.contract.service.ContractService;
 import cn.cordys.mybatis.BaseMapper;
@@ -46,11 +46,11 @@ class BatchDeleteServiceTest {
     void contractBatchDeleteRejectsRelatedDataBeforeDeletion() {
         ContractService service = new ContractService();
         BaseMapper<Contract> contractMapper = mock(BaseMapper.class);
-        BaseMapper<ContractPaymentRecord> paymentRecordMapper = mock(BaseMapper.class);
+        ExtContractPaymentRecordMapper paymentRecordMapper = mock(ExtContractPaymentRecordMapper.class);
         ContractFieldService fieldService = mock(ContractFieldService.class);
         ApprovalFlowService approvalFlowService = mock(ApprovalFlowService.class);
         ReflectionTestUtils.setField(service, "contractMapper", contractMapper);
-        ReflectionTestUtils.setField(service, "contractPaymentRecordMapper", paymentRecordMapper);
+        ReflectionTestUtils.setField(service, "extContractPaymentRecordMapper", paymentRecordMapper);
         ReflectionTestUtils.setField(service, "contractFieldService", fieldService);
         ReflectionTestUtils.setField(service, "approvalFlowService", approvalFlowService);
 
@@ -60,7 +60,7 @@ class BatchDeleteServiceTest {
         when(approvalFlowService.filterResourcesWithPermission(anyString(), anyList(), anyString(), anyString(), any(),
                 any()))
                 .thenReturn(List.of("related"));
-        when(paymentRecordMapper.selectListByLambda(any())).thenReturn(List.of(new ContractPaymentRecord()));
+        when(paymentRecordMapper.hasContractPaymentRecord("related")).thenReturn(true);
 
         assertThrows(GenericException.class, () -> service.batchDelete(List.of("related"), "user", "org"));
         verify(fieldService, never()).deleteByResourceIds(anyList());

@@ -350,7 +350,6 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
               ([
                 FormDesignKeyEnum.CONTRACT_PAYMENT,
                 FormDesignKeyEnum.CONTRACT_CONTRACT_PAYMENT,
-                FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD,
                 FormDesignKeyEnum.INVOICE,
                 FormDesignKeyEnum.CONTRACT_INVOICE,
                 FormDesignKeyEnum.ORDER,

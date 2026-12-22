@@ -369,7 +369,7 @@
     formCreateDrawerVisible.value = true;
   }
 
-  function createContractDataActionMap(row: ContractItem) {
+  function createContractDataActionMap() {
     return {
       edit: {
         label: t('common.edit'),
@@ -380,8 +380,6 @@
         label: t('contract.payment'),
         key: 'paymentRecord',
         permission: ['CONTRACT:PAYMENT'],
-        disabled: !row.amount || row.alreadyPayAmount >= row.amount,
-        tooltipContent: row.alreadyPayAmount >= row.amount ? t('contract.noPaymentRequired') : undefined,
       },
       delete: {
         label: t('common.delete'),

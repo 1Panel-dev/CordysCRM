@@ -26,9 +26,6 @@ public class ContractPaymentRecord extends BaseModel {
     @Schema(description = "负责人")
     private String owner;
 
-    @Schema(description = "合同ID")
-    private String contractId;
-
     @Schema(description = "回款计划ID")
     private String paymentPlanId;
 

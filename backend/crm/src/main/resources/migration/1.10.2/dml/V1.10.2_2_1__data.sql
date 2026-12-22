@@ -23,11 +23,22 @@ SELECT UUID_SHORT(), i.id, (
 ), CAST(i.amount AS CHAR)
 FROM contract_invoice i WHERE i.amount IS NOT NULL;
 
+INSERT INTO contract_payment_record_field (id, resource_id, field_id, field_value)
+SELECT UUID_SHORT(), r.id, (
+    SELECT f.id FROM sys_module_form form
+    JOIN sys_module_field f ON f.form_id = form.id
+    WHERE form.organization_id = r.organization_id AND form.form_key = 'contractPaymentRecord'
+      AND f.internal_key = 'contractPaymentRecordContract'
+), r.contract_id
+FROM contract_payment_record r WHERE r.contract_id IS NOT NULL;
+
 COMMIT;
 
 -- ga_ddl 先于本脚本执行，必须在历史值回填成功后再删除主表列。
 ALTER TABLE contract_invoice
     DROP COLUMN contract_id,
     DROP COLUMN amount;
+
+ALTER TABLE contract_payment_record DROP COLUMN contract_id;
 
 SET SESSION innodb_lock_wait_timeout = DEFAULT;

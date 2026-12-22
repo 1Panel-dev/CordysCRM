@@ -3040,9 +3040,9 @@ public class ModuleFormService {
                     ? new FormProp()
                     : JSON.parseObject(formBlob.getProp(), FormProp.class);
             // 先转换旧合同标签，避免下面的通用解析将其作为失效内置标签丢弃。
-            // 客户的 CUSTOMER_INVOICE 已退出枚举，由通用解析移除，用户自行添加的关联不受影响。
+            // 客户的发票、回款记录内置标签已退出枚举，由通用解析移除，用户自行添加的关联不受影响。
             if (FormKey.CONTRACT.getKey().equals(moduleForm.getFormKey())) {
-                migrateContractInvoiceTab(formProp, moduleForm.getOrganizationId());
+                migrateContractRelatedTabs(formProp, moduleForm.getOrganizationId());
             }
             // 解析会翻译默认名称，初始化写回时保留原值，避免国际化键被固定为当前语言。
             Map<String, String> internalTabNames = new HashMap<>();
@@ -3066,35 +3066,54 @@ public class ModuleFormService {
     /**
      * 仅在升级或首次初始化时设置默认关联。此后普通标签可以改名、禁用或删除。
      */
-    private void migrateContractInvoiceTab(FormProp prop, String orgId) {
-        List<FormDetailTab> tabs = prop.getDetailTabs() == null
-                ? new ArrayList<>() : new ArrayList<>(prop.getDetailTabs());
-        FormDetailTab invoice = tabs.stream().filter(Objects::nonNull)
-                .filter(tab -> "CONTRACT_INVOICE".equals(tab.getInternalKey())).findFirst().orElse(null);
-        // 仅从未配置标签的表单需要默认关联，已保存的空列表也应尊重用户的删除操作。
-        if (invoice == null && prop.getDetailTabs() != null) {
+    private void migrateContractRelatedTabs(FormProp prop, String orgId) {
+        boolean defaults = prop.getDetailTabs() == null;
+        List<FormDetailTab> tabs = defaults ? new ArrayList<>() : new ArrayList<>(prop.getDetailTabs());
+        // 两个默认关联共享首次初始化标记，已保存的空列表表示用户主动删除。
+        FormDetailTab record = prepareContractTab(tabs, defaults, "CONTRACT_PAYMENT_RECORD",
+                FormKey.CONTRACT_PAYMENT_RECORD);
+        FormDetailTab invoice = prepareContractTab(tabs, defaults, "CONTRACT_INVOICE", FormKey.INVOICE);
+        if (record == null && invoice == null) {
             return;
         }
-        if (invoice == null) {
-            invoice = new FormDetailTab();
-            invoice.setEnable(true);
-            tabs.add(invoice);
-        }
-        invoice.setRelatedForm(new OptionDTO(FormKey.INVOICE.getKey(), Translator.get(FormKey.INVOICE.getKey())));
         DetailTabResolveContext context = loadDetailTabResolveContext(FormKey.CONTRACT.getKey(), orgId, tabs);
-        ModuleForm form = context.formMap().get(FormKey.INVOICE.getKey());
-        ModuleField field = form == null ? null : context.internalKeyFieldMap()
-                .getOrDefault(form.getId(), Map.of()).get("invoiceContract");
-        if (field == null) {
-            tabs.remove(invoice);
-        } else {
-            invoice.setInternalKey(null);
-            invoice.setRelatedField(new OptionDTO(field.getId(), field.getName()));
-            if (StringUtils.isBlank(invoice.getName()) || FormKey.INVOICE.getKey().equals(invoice.getName())) {
-                invoice.setName(invoice.getRelatedForm().getName());
-            }
-        }
+        convertContractTab(record, "contractPaymentRecordContract", context);
+        convertContractTab(invoice, "invoiceContract", context);
         prop.setDetailTabs(tabs);
+    }
+
+    private FormDetailTab prepareContractTab(List<FormDetailTab> tabs, boolean defaults, String internalKey,
+            FormKey relatedForm) {
+        FormDetailTab tab = tabs.stream().filter(Objects::nonNull)
+                .filter(item -> internalKey.equals(item.getInternalKey())).findFirst().orElse(null);
+        if (tab == null && defaults) {
+            tab = new FormDetailTab();
+            tab.setEnable(true);
+            tabs.add(tab);
+        }
+        if (tab != null) {
+            tab.setRelatedForm(new OptionDTO(relatedForm.getKey(), Translator.get(relatedForm.getKey())));
+        }
+        return tab;
+    }
+
+    private void convertContractTab(FormDetailTab tab, String fieldKey, DetailTabResolveContext context) {
+        if (tab == null) {
+            return;
+        }
+        String formKey = tab.getRelatedForm().getIdAsString();
+        ModuleForm form = context.formMap().get(formKey);
+        ModuleField field = form == null ? null : context.internalKeyFieldMap()
+                .getOrDefault(form.getId(), Map.of()).get(fieldKey);
+        if (field == null) {
+            // 交给随后的通用解析移除失效关联。
+            return;
+        }
+        tab.setInternalKey(null);
+        tab.setRelatedField(new OptionDTO(field.getId(), field.getName()));
+        if (StringUtils.isBlank(tab.getName()) || formKey.equals(tab.getName())) {
+            tab.setName(tab.getRelatedForm().getName());
+        }
     }
 
     /**

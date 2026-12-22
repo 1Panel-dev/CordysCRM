@@ -82,7 +82,6 @@ public class ContractPaymentRecordExportService extends BaseExportService {
         systemFieldMap.put("name", data.getName());
         systemFieldMap.put("id", data.getId());
         systemFieldMap.put("no", data.getNo());
-        systemFieldMap.put("contractId", data.getContractName());
         systemFieldMap.put("paymentPlanId", data.getPaymentPlanName());
         systemFieldMap.put("owner", data.getOwnerName());
         systemFieldMap.put("departmentId", data.getDepartmentName());

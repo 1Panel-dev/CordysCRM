@@ -30,8 +30,7 @@
         ct.create_user,
         ct.create_time,
         ct.update_user,
-        ct.update_time,
-        ct.alreadyPayAmount
+        ct.update_time
         <include refid="listScope">
             <property name="list" value="true"/>
         </include>
@@ -54,12 +53,7 @@
     </select>
 
     <sql id="listScope">
-        FROM (
-        SELECT ctt.*, IFNULL(SUM(cpr.record_amount), 0) AS alreadyPayAmount
-        FROM contract ctt
-        LEFT JOIN contract_payment_record cpr on cpr.contract_id = ctt.id
-        GROUP BY ctt.id
-        ) ct
+        FROM contract ct
         LEFT JOIN customer c ON ct.customer_id = c.id
         <include refid="fieldConditionJoin">
             <property name="conditions" value="request.filters"/>
@@ -161,14 +155,8 @@
         ct.update_user,
         ct.update_time,
         ct.start_time,
-        ct.end_time,
-        ct.alreadyPayAmount
-        FROM (
-            SELECT ctt.*, IFNULL(SUM(cpr.record_amount), 0) AS alreadyPayAmount
-            FROM contract ctt
-            LEFT JOIN contract_payment_record cpr on cpr.contract_id = ctt.id
-            GROUP BY ctt.id
-        ) ct
+        ct.end_time
+        FROM contract ct
         LEFT JOIN customer c ON ct.customer_id = c.id
         where ct.organization_id = #{orgId}
         and ct.id in
@@ -221,7 +209,7 @@
     <sql id="fieldSortJoin">
         <if test="${sort} != null and ${sort}.valid() and ${sort}.name not in
                 {'name', 'owner', 'customer_id', 'amount', 'stage', 'update_user', 'create_time',
-                 'approval_status', 'update_time', 'create_user', 'department_id', 'startTime', 'endTime', 'already_pay_amount'}">
+                 'approval_status', 'update_time', 'create_user', 'department_id', 'startTime', 'endTime'}">
             <bind name="sortName" value="${sort}.name"/>
             left join contract_field sort_table
             on ct.id = sort_table.resource_id and sort_table.field_id = #{sortName}
@@ -288,12 +276,6 @@
                         <include refid="cn.cordys.common.mapper.CommonMapper.condition">
                             <property name="condition" value="condition"/>
                             <property name="column" value="ct.amount"/>
-                        </include>
-                    </when>
-                    <when test="condition.name == 'alreadyPayAmount'">
-                        <include refid="cn.cordys.common.mapper.CommonMapper.condition">
-                            <property name="condition" value="condition"/>
-                            <property name="column" value="ct.alreadyPayAmount"/>
                         </include>
                     </when>
                     <when test="condition.name == 'voidReason'">
@@ -434,9 +416,6 @@
                     </when>
                     <when test="${sort}.name == 'amount'">
                         ct.`amount` ${sortType}, ct.id ASC
-                    </when>
-                    <when test="${sort}.name == 'already_pay_amount'">
-                        ct.`alreadyPayAmount` ${sortType}, ct.id ASC
                     </when>
                     <when test="${sort}.name == 'stage'">
                         ct.`stage` ${sortType}, ct.id ASC
