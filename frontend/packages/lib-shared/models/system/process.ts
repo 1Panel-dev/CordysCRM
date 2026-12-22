@@ -99,6 +99,7 @@ export interface ApprovalProcessNodeBase<TNodeType extends ApprovalNodeTypeEnum>
 // 审批节点里前后端共用的业务配置
 export interface ApprovalNodeParticipantConfig {
   approvalType: ApprovalTypeEnum; // 审批类型：人工审批/自动通过/自动拒绝
+  autoApprovalComment?: string; // 自动通过或自动拒绝时的审批意见
   approverType: ApproverTypeEnum | null;
   approverDirection?: ApprovalLevelDirectionEnum;
   approverList: string[]; // 审批人配置列表：成员 ID / 角色 ID / 层级等

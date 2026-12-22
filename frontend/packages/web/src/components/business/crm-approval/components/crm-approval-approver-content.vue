@@ -43,7 +43,6 @@
   import { NTooltip } from 'naive-ui';
 
   import { ProcessStatusEnum } from '@lib/shared/enums/process';
-  import { useI18n } from '@lib/shared/hooks/useI18n';
   import { ApproverItem } from '@lib/shared/models/system/process';
 
   import CrmApprovalAvatar from './crm-approval-avatar.vue';
@@ -59,8 +58,6 @@
     }
   );
 
-  const { t } = useI18n();
-
   const approvers = computed(() => props.approvers || []);
 
   const activeApproverId = defineModel<string | number>('activeId', {
@@ -68,19 +65,9 @@
   });
 
   const currentApproverMap = computed(() => new Map(approvers.value.map((item) => [String(item.id), item])));
-  const currentApproverReason = computed(() => {
-    const currentApprover = currentApproverMap.value.get(String(activeApproverId.value));
-
-    if (!currentApprover) {
-      return '';
-    }
-
-    if (currentApprover.approveResult === ProcessStatusEnum.AUTO_UNAPPROVED) {
-      return t('crm.approval.autoReject');
-    }
-
-    return currentApprover.approveReason ?? '';
-  });
+  const currentApproverReason = computed(
+    () => currentApproverMap.value.get(String(activeApproverId.value))?.approveReason ?? ''
+  );
 
   function isActiveApproval(approver: ApproverItem) {
     return approver.approveResult === ProcessStatusEnum.APPROVED && approver.id === activeApproverId.value;
@@ -166,16 +153,13 @@
       flex-direction: column;
       gap: 8px;
       .crm-approval-approver-content__reason {
-        display: box;
-        overflow: hidden;
         padding: 8px;
         font-size: 14px;
         border-radius: 4px;
-        text-overflow: ellipsis;
+        white-space: pre-wrap;
         color: var(--text-n2);
         line-height: 22px;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
+        overflow-wrap: anywhere;
       }
     }
   }

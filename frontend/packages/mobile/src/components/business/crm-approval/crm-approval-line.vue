@@ -243,7 +243,7 @@
                       "
                       class="flex w-full gap-[8px] overflow-hidden bg-[var(--text-n9)] p-[8px]"
                     >
-                      <div class="w-full break-words text-[var(--text-n4)]">{{ task.comment }}</div>
+                      <div class="w-full whitespace-pre-wrap break-words text-[var(--text-n4)]">{{ task.comment }}</div>
                     </div>
                     <CrmFileList
                       v-if="task.attachments?.length > 0"

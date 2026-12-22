@@ -42,7 +42,6 @@ export default {
   'crm.approval.addSignSuccess': '加签成功',
   'crm.approval.preNode': '前{index}节点',
   'crm.approval.fallbackSuccess': '已退回',
-  'crm.approval.autoReject': 'Cbot 自动拒绝',
   'crm.approval.fileLimitTip': '附件最多可添加 10 个',
   'crm.approval.reviewDisabledTip': '未匹配到生效审批流，请联系管理员',
   'crm.approval.copyToTip': '抄送 {count} 人',
