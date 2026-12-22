@@ -50,8 +50,19 @@ public class FormulaResolver extends AbstractModuleFieldResolver<FormulaField> {
                 }
                 return formatActualVal;
             }
-            return value;
+            return normalizeNumericText(value);
         } catch (Exception e) {
+            return value;
+        }
+    }
+
+    /**
+     * 文本格式的公式结果如果本身是数值字符串(如 DECIMAL 转出的 0E-10), 统一转成普通数值格式
+     */
+    private String normalizeNumericText(String value) {
+        try {
+            return new BigDecimal(value.trim()).stripTrailingZeros().toPlainString();
+        } catch (NumberFormatException e) {
             return value;
         }
     }
