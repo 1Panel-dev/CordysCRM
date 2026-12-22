@@ -23,4 +23,15 @@ class FormulaResolverTest {
         assertEquals("-1234.567", resolver.transformToValue(field, "-1234.567"));
         assertEquals("TRUE", resolver.convertToValue(field, "TRUE"));
     }
+
+    @Test
+    void 文本格式公式结果中的数值字符串会规范化() {
+        FormulaField field = new FormulaField();
+        field.setFormulaResultFormat("text");
+        FormulaResolver resolver = new FormulaResolver();
+        assertEquals("0", resolver.transformToValue(field, "0E-10"));
+        assertEquals("0", resolver.transformToValue(field, "0.0000000000"));
+        assertEquals("1234", resolver.transformToValue(field, "1234.0000000000"));
+        assertEquals("文本结果", resolver.transformToValue(field, "文本结果"));
+    }
 }

@@ -2423,7 +2423,7 @@
     const templateValue = editor.templateValue.length ? editor.templateValue : source?.templateValue ?? [];
     const params: MessageTaskSaveParams = {
       name,
-      taskType: editor.group === 'custom' ? MessageNotificationCategoryEnum.CUSTOM_FORM : editor.taskType,
+      taskType: editor.group === 'custom' ? editor.formType  : editor.taskType,
       formType:
         editor.group === 'custom'
           ? (editor.formType as CustomFormTemplateId)
