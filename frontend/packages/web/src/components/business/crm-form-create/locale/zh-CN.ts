@@ -8,7 +8,6 @@ export default {
   'crmFormCreate.richText.exitFullscreen': '退出全屏',
   'crmFormCreate.richText.linkText': '显示文字',
   'crmFormCreate.richText.insert': '插入',
-  'crmFormCreate.richText.mention': "{'@'}成员",
   'crmFormCreate.richText.textActions': '文字格式',
   'crmFormCreate.richText.resizeImage': '调整图片大小（拖动或使用左右方向键）',
   'crmFormCreate.richText.previewImage': '预览图片',
