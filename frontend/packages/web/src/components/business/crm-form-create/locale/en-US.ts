@@ -8,7 +8,6 @@ export default {
   'crmFormCreate.richText.exitFullscreen': 'Exit full screen',
   'crmFormCreate.richText.linkText': 'Display text',
   'crmFormCreate.richText.insert': 'Insert',
-  'crmFormCreate.richText.mention': 'Mention a member',
   'crmFormCreate.richText.textActions': 'Text formatting',
   'crmFormCreate.richText.resizeImage': 'Resize image (drag or use the left and right arrow keys)',
   'crmFormCreate.richText.previewImage': 'Preview image',

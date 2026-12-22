@@ -46,8 +46,6 @@
     switch (node.type) {
       case 'text':
         return (Array.isArray(node.marks) ? node.marks : []).reduce<VNodeChild>(applyMark, String(node.text ?? ''));
-      case 'mention':
-        return node.attrs?.label ? h('span', { class: 'crm-rich-text-mention' }, `@${node.attrs.label}`) : null;
       case 'paragraph':
       case 'heading': {
         const { textAlign, indent, lineHeight } = node.attrs ?? {};
@@ -101,16 +99,6 @@
     text-align: start;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    :deep(.crm-rich-text-mention) {
-      display: inline;
-      margin: 0 2px;
-      padding: 0 4px;
-      border-radius: 4px;
-      color: var(--text-n1);
-      background: var(--text-n8);
-      box-decoration-break: clone;
-      word-break: break-all;
-    }
     :deep(ul),
     :deep(ol) {
       padding-inline-start: 1.5em;

@@ -75,7 +75,6 @@
 
   import { uploadRichTextImage } from '@/api/modules';
 
-  import mentionExtension from './mention';
   import writeRichText from './richTextContent';
   import { type Editor, Extension, Node } from '@tiptap/core';
   import Highlight from '@tiptap/extension-highlight';
@@ -144,14 +143,13 @@
     let pending = 0;
     let failed = 0;
     let hasBlocks = false;
-    let hasInlineContent = false;
+    let hasUploadedImage = false;
     // 按当前文档统计，用户删除或撤销的占位不会继续阻止提交。
     const { doc } = instance.state;
     doc.descendants((node) => {
       if (node.type.name === 'horizontalRule') hasBlocks = true;
-      if (node.type.name === 'mention') hasInlineContent = true;
       if (node.type.name === 'image') {
-        if (node.attrs.src) hasInlineContent = true;
+        if (node.attrs.src) hasUploadedImage = true;
         else if (uploads.get(node.attrs.uploadId)?.status !== 'uploading') failed += 1;
         else pending += 1;
       }
@@ -161,7 +159,7 @@
       doc.childCount === 1 && firstChild?.type.name === 'paragraph' && firstChild.content.size === 0;
     pendingCount.value = pending;
     failedCount.value = failed;
-    hasTextOrImage.value = !!textContent.trim() || hasInlineContent;
+    hasTextOrImage.value = !!textContent.trim() || hasUploadedImage;
     hasContent.value = hasTextOrImage.value || hasBlocks;
   }
 
@@ -367,7 +365,6 @@
         },
       }),
       imageExtension,
-      mentionExtension,
     ],
     editorProps: {
       attributes: () => ({
@@ -460,16 +457,6 @@
   }
   :deep(.crm-rich-text-content) {
     overflow-wrap: anywhere;
-    .crm-rich-text-mention {
-      display: inline;
-      margin: 0 2px;
-      padding: 0 4px;
-      border-radius: 4px;
-      color: var(--text-n1);
-      background: var(--text-n8);
-      box-decoration-break: clone;
-      word-break: break-all;
-    }
     &[contenteditable='true']:focus:has(.crm-image-caret-after) {
       caret-color: transparent;
       .crm-image-caret-after {
