@@ -117,6 +117,9 @@
     sourceId: string;
     creator: SelectedUsersItem;
   }>();
+  const emit = defineEmits<{
+    (e: 'adminsChanged'): void;
+  }>();
 
   const { t } = useI18n();
   const Message = useMessage();
@@ -166,6 +169,7 @@
         customFormId: props.sourceId,
         userIds: adminIds.value,
       });
+      emit('adminsChanged');
       Message.success(t('common.saveSuccess'));
     } catch (error) {
       // eslint-disable-next-line no-console
