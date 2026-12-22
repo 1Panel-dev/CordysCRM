@@ -59,7 +59,7 @@ class ListStatisticSqlTest {
                         "opportunity_quotation_field", "o.name like"),
                 Arguments.of(ExtContractMapper.class, new ListStatisticRequest(), "contract_field", "c.name like"),
                 Arguments.of(ExtContractPaymentRecordMapper.class, payment, "contract_payment_record_field",
-                        "cpr.contract_id = ?"),
+                        "rc.field_value = ?"),
                 Arguments.of(ExtOrderMapper.class, new ListStatisticRequest(), "sales_order_field", "cc.name like"));
     }
 

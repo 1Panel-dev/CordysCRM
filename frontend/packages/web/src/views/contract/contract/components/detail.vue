@@ -110,21 +110,6 @@
             />
           </Suspense>
         </div>
-        <div v-if="activeTab === 'paymentRecord'" class="h-full px-[24px] pt-[24px]">
-          <Suspense>
-            <PaymentRecordTable
-              :table-key="TableKeyEnum.CONTRACT_DETAIL_PAYMENT_RECORD"
-              :form-key="FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD"
-              :sourceId="props.sourceId"
-              :sourceName="title"
-              :readonly="props.readonly"
-              isContractTab
-              :parent-resource-id="props.sourceId"
-              :parent-form-id="FormDesignKeyEnum.CONTRACT"
-              @refresh="handleSaved()"
-            />
-          </Suspense>
-        </div>
         <div v-if="activeTab === 'order'" class="h-full px-[24px] pt-[24px]">
           <Suspense>
             <OrderTable
@@ -223,7 +208,6 @@
   import type { TabContentItem } from '@/components/business/crm-tab-setting/type';
   import CrmWorkflowCard from '@/components/business/crm-workflow-card/index.vue';
   import PaymentTable from '@/views/contract/contractPaymentPlan/components/paymentTable.vue';
-  import PaymentRecordTable from '@/views/contract/contractPaymentRecord/components/paymentTable.vue';
   import OptOverviewDrawer from '@/views/opportunity/components/optOverviewDrawer.vue';
   import QuotationDetailDrawer from '@/views/opportunity/components/quotation/detail.vue';
   import OrderTable from '@/views/order/order/components/orderTable.vue';
@@ -285,13 +269,6 @@
       internalKey: 'CONTRACT_PAYMENT_PLAN',
     },
     {
-      name: 'paymentRecord',
-      tab: t('module.paymentRecord'),
-      enable: true,
-      permission: ['CONTRACT_PAYMENT_RECORD:READ'],
-      internalKey: 'CONTRACT_PAYMENT_RECORD',
-    },
-    {
       name: 'order',
       tab: t('module.order'),
       enable: true,
@@ -318,7 +295,11 @@
   const customDetailTabTableList = computed(() =>
     customDetailTabList.value.flatMap((tab) => {
       const table = getDetailTabTable(tab.detailTab, props.sourceId, FormDesignKeyEnum.CONTRACT);
-      if (table && tab.detailTab?.relatedForm?.id === FormDesignKeyEnum.INVOICE) {
+      const relatedForm = tab.detailTab?.relatedForm?.id;
+      if (
+        table &&
+        (relatedForm === FormDesignKeyEnum.INVOICE || relatedForm === FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD)
+      ) {
         table.props.sourceName = title.value;
       }
       return table ? [{ tab, table }] : [];
@@ -342,7 +323,7 @@
     }
   );
 
-  function createContractDetailActionMap(row: ContractItem) {
+  function createContractDetailActionMap() {
     return {
       edit: {
         label: t('common.edit'),
@@ -353,8 +334,6 @@
         label: t('contract.payment'),
         key: 'paymentRecord',
         permission: ['CONTRACT:PAYMENT'],
-        disabled: !row.amount || row.alreadyPayAmount >= row.amount,
-        tooltipContent: row.alreadyPayAmount >= row.amount ? t('contract.noPaymentRequired') : undefined,
       },
       delete: {
         label: t('common.delete'),

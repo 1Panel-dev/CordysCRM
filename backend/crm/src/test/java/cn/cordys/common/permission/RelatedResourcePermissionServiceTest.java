@@ -109,24 +109,26 @@ class RelatedResourcePermissionServiceTest {
                         PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_READ));
     }
 
-    @Test
-    void 移除客户发票标签后仍通过合同字段隔离发票() {
+    @ParameterizedTest
+    @CsvSource({ "INVOICE, invoiceContract, contract_invoice",
+            "CONTRACT_PAYMENT_RECORD, contractPaymentRecordContract, contract_payment_record" })
+    void 移除客户内置标签后仍通过合同字段隔离数据(FormKey form, String internalKey, String table) {
         DatasourceField contract = new DatasourceField();
         contract.setId("local-field");
-        contract.setInternalKey("invoiceContract");
+        contract.setInternalKey(internalKey);
         contract.setDataSourceType("CONTRACT");
         ModuleFormConfigDTO config = new ModuleFormConfigDTO();
         config.setFields(List.of(contract));
-        when(forms.getConfig(FormKey.INVOICE.getKey(), ORG)).thenReturn(config);
-        when(fields.selectBusinessFieldValue("contract_invoice", "organization_id", BUSINESS)).thenReturn(ORG);
-        when(fields.selectBusinessFieldValue("contract_invoice", "owner", BUSINESS)).thenReturn(BEFORE);
-        when(fields.selectFieldValue("contract_invoice_field", "contract_invoice_field_blob",
+        when(forms.getConfig(form.getKey(), ORG)).thenReturn(config);
+        when(fields.selectBusinessFieldValue(table, "organization_id", BUSINESS)).thenReturn(ORG);
+        when(fields.selectBusinessFieldValue(table, "owner", BUSINESS)).thenReturn(BEFORE);
+        when(fields.selectFieldValue(table + "_field", table + "_field_blob",
                 "local-field", BUSINESS, false)).thenReturn("contract");
         when(fields.selectBusinessFieldValue("contract", "organization_id", "contract")).thenReturn(ORG);
         when(fields.selectBusinessFieldValue("contract", "customer_id", "contract")).thenReturn(CUSTOMER);
 
-        assertTrue(service.isIsolatedData(FormKey.INVOICE.getKey(), BUSINESS, MEMBER, ORG));
-        assertFalse(service.isIsolatedData(FormKey.INVOICE.getKey(), BUSINESS, BEFORE, ORG));
+        assertTrue(service.isIsolatedData(form.getKey(), BUSINESS, MEMBER, ORG));
+        assertFalse(service.isIsolatedData(form.getKey(), BUSINESS, BEFORE, ORG));
     }
 
     @Test

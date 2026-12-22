@@ -57,7 +57,6 @@ import cn.cordys.crm.contract.constants.ContractStage;
 import cn.cordys.crm.contract.domain.Contract;
 import cn.cordys.crm.contract.domain.ContractField;
 import cn.cordys.crm.contract.domain.ContractFieldBlob;
-import cn.cordys.crm.contract.domain.ContractPaymentRecord;
 import cn.cordys.crm.contract.domain.ContractSnapshot;
 import cn.cordys.crm.contract.dto.request.ContractAddRequest;
 import cn.cordys.crm.contract.dto.request.ContractApprovalSnapshotRequest;
@@ -69,6 +68,7 @@ import cn.cordys.crm.contract.dto.response.ContractListResponse;
 import cn.cordys.crm.contract.dto.response.ContractStatisticResponse;
 import cn.cordys.crm.contract.dto.response.CustomerContractStatisticResponse;
 import cn.cordys.crm.contract.mapper.ExtContractInvoiceMapper;
+import cn.cordys.crm.contract.mapper.ExtContractPaymentRecordMapper;
 import cn.cordys.crm.contract.mapper.ExtContractMapper;
 import cn.cordys.crm.contract.mapper.ExtContractStageConfigMapper;
 import cn.cordys.crm.customer.domain.Customer;
@@ -181,7 +181,7 @@ public class ContractService implements ApprovalResourceHandler {
     @Resource
     private BaseMapper<MessageTaskConfig> messageTaskConfigMapper;
     @Resource
-    private BaseMapper<ContractPaymentRecord> contractPaymentRecordMapper;
+    private ExtContractPaymentRecordMapper extContractPaymentRecordMapper;
     @Resource
     private ExtContractInvoiceMapper extContractInvoiceMapper;
     @Resource
@@ -361,7 +361,6 @@ public class ContractService implements ApprovalResourceHandler {
 
         // 附件信息
         contractGetResponse.setAttachmentMap(moduleFormService.getAttachmentMap(contractFormConfig, contractFields));
-        contractGetResponse.setAlreadyPayAmount(sumContractRecordAmount(id));
 
         return contractGetResponse;
     }
@@ -429,7 +428,6 @@ public class ContractService implements ApprovalResourceHandler {
                 response.setInCustomerPool(customer.getInSharedPool());
                 response.setPoolId(customer.getPoolId());
             }
-            response.setAlreadyPayAmount(sumContractRecordAmount(id));
         }
         return response;
     }
@@ -708,7 +706,6 @@ public class ContractService implements ApprovalResourceHandler {
                 response.setInCustomerPool(customer.getInSharedPool());
                 response.setPoolId(customer.getPoolId());
             }
-            response.setAlreadyPayAmount(sumContractRecordAmount(id));
             if (Strings.CI.equals(response.getApprovalStatus(), ApprovalStatus.APPROVING.name())) {
                 Map<String, Boolean> firstNodeApproved = baseService
                         .getApprovingResourceFirstNodeApproved(List.of(response.getId()), orgId);
@@ -1253,26 +1250,6 @@ public class ContractService implements ApprovalResourceHandler {
     }
 
     /**
-     * 计算合同已回款金额
-     *
-     * @param contractId 合同ID
-     * @return 已回款金额
-     */
-    private BigDecimal sumContractRecordAmount(String contractId) {
-        LambdaQueryWrapper<ContractPaymentRecord> paymentRecordWrapper = new LambdaQueryWrapper<>();
-        paymentRecordWrapper.eq(ContractPaymentRecord::getContractId, contractId);
-        List<ContractPaymentRecord> contractPaymentRecords = contractPaymentRecordMapper
-                .selectListByLambda(paymentRecordWrapper);
-        if (CollectionUtils.isNotEmpty(contractPaymentRecords)) {
-            return contractPaymentRecords.stream()
-                    .map(ContractPaymentRecord::getRecordAmount)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-        } else {
-            return BigDecimal.ZERO;
-        }
-    }
-
-    /**
      * 批量更新合同
      *
      * @param request        批量编辑参数
@@ -1399,11 +1376,7 @@ public class ContractService implements ApprovalResourceHandler {
      * @param contractId 合同ID
      */
     private void checkContractRelated(String contractId) {
-        LambdaQueryWrapper<ContractPaymentRecord> recordWrapper = new LambdaQueryWrapper<>();
-        recordWrapper.eq(ContractPaymentRecord::getContractId, contractId);
-        List<ContractPaymentRecord> contractPaymentRecords = contractPaymentRecordMapper
-                .selectListByLambda(recordWrapper);
-        if (CollectionUtils.isNotEmpty(contractPaymentRecords)) {
+        if (extContractPaymentRecordMapper.hasContractPaymentRecord(contractId)) {
             throw new GenericException(Translator.get("contract.has.payment.record"));
         }
         if (extContractInvoiceMapper.hasContractInvoice(contractId)) {

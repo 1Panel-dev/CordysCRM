@@ -265,22 +265,6 @@
             />
           </Suspense>
         </div>
-        <div v-if="activeTab === 'contractPaymentRecord'" class="h-full px-[24px] pt-[24px]">
-          <Suspense>
-            <PaymentRecordTable
-              :key="String(detailReadonly)"
-              :table-key="TableKeyEnum.CUSTOMER_DETAIL_PAYMENT_RECORD"
-              :form-key="FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD"
-              :customer-id="props.sourceId"
-              :readonly="detailReadonly"
-              :hide-create="collaborationReadonly"
-              :independent-detail="!props.readonly"
-              :parent-resource-id="props.sourceId"
-              :parent-form-id="FormDesignKeyEnum.CUSTOMER"
-              @open-contract-drawer="handleOpenContractDrawer"
-            />
-          </Suspense>
-        </div>
         <div v-if="activeTab === 'order'" class="h-full px-[24px] pt-[24px]">
           <Suspense>
             <OrderTable
@@ -395,7 +379,6 @@
   import ContractTable from '@/views/contract/contract/components/contractTable.vue';
   import ContractDetailDrawer from '@/views/contract/contract/components/detail.vue';
   import PaymentTable from '@/views/contract/contractPaymentPlan/components/paymentTable.vue';
-  import PaymentRecordTable from '@/views/contract/contractPaymentRecord/components/paymentTable.vue';
   import opportunityTable from '@/views/opportunity/components/opportunityTable.vue';
   import OrderTable from '@/views/order/order/components/orderTable.vue';
 
@@ -627,13 +610,6 @@
         enable: true,
         permission: ['CONTRACT_PAYMENT_PLAN:READ'],
         internalKey: 'CUSTOMER_PAYMENT_PLAN',
-      },
-      {
-        name: 'contractPaymentRecord',
-        tab: t('module.paymentRecord'),
-        enable: true,
-        permission: ['CONTRACT_PAYMENT_RECORD:READ'],
-        internalKey: 'CUSTOMER_PAYMENT_RECORD',
       },
       {
         name: 'order',

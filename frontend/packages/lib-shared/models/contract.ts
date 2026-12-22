@@ -11,7 +11,6 @@ export interface ContractItem {
   customerId: string;
   customerName: string;
   amount: number;
-  alreadyPayAmount: number;
   approved?: boolean;
   submitterId?: string;
   approvalStatus: ProcessStatusEnum;
@@ -105,7 +104,6 @@ export interface PaymentRecordItem {
   createTime: number;
   updateTime: number;
   name: string;
-  contractId: string;
   owner: string;
   recordAmount: number;
   invoiceType: string;
@@ -131,7 +129,7 @@ export interface PaymentRecordDetail extends PaymentRecordItem {
 
 // 添加回款记录参数
 export interface SavePaymentRecordParams {
-  contractId: string;
+  moduleFields?: ModuleField[];
   owner: string;
   name: string;
   paymentPlanId?: string;
@@ -255,10 +253,4 @@ export interface UpdateContractInvoiceParams extends SaveContractInvoiceParams {
 export interface ContractInvoiceDetail extends ContractInvoiceItem {
   optionMap?: Record<string, any[]>;
   attachmentMap?: Record<string, AttachmentInfo[]>; // 附件信息映射
-}
-
-export interface ContractPaymentRecordStatisticInfo {
-  pendingAmount: number;
-  receivedAmount: number;
-  totalAmount: number;
 }

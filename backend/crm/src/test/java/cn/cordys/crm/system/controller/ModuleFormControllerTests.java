@@ -53,7 +53,8 @@ public class ModuleFormControllerTests extends BaseTest {
         assertTrue(relatedForms.stream()
                 .anyMatch(form -> InternalDetailTab.CUSTOMER_OWNER_RECORD.name().equals(form.getInternalKey())
                         && form.getInternalKey().equals(form.getId()) && form.getSourceTypeFields().isEmpty()));
-        assertFalse(relatedForms.stream().anyMatch(form -> "CUSTOMER_INVOICE".equals(form.getInternalKey())));
+        assertFalse(relatedForms.stream().anyMatch(form -> "CUSTOMER_INVOICE".equals(form.getInternalKey())
+                || "CUSTOMER_PAYMENT_RECORD".equals(form.getInternalKey())));
 
         MvcResult configResult = this.requestGetWithOkAndReturn("/module/form/config/" + FormKey.CUSTOMER.getKey());
         ModuleFormConfigDTO formConfig = getResultData(configResult, ModuleFormConfigDTO.class);
@@ -63,7 +64,8 @@ public class ModuleFormControllerTests extends BaseTest {
                 && (tab.getRelatedForm() == null || tab.getRelatedForm().getName() != null)
                 && (tab.getRelatedField() == null || tab.getRelatedField().getName() != null)));
         assertFalse(formConfig.getFormProp().getDetailTabs().stream()
-                .anyMatch(tab -> "CUSTOMER_INVOICE".equals(tab.getInternalKey())));
+                .anyMatch(tab -> "CUSTOMER_INVOICE".equals(tab.getInternalKey())
+                        || "CUSTOMER_PAYMENT_RECORD".equals(tab.getInternalKey())));
         assertTrue(formConfig.getFormProp().getDetailTabs().stream()
                 .anyMatch(tab -> InternalDetailTab.CUSTOMER_OWNER_RECORD.name().equals(tab.getInternalKey())
                         && tab.getRelatedForm() == null && tab.getRelatedField() == null));

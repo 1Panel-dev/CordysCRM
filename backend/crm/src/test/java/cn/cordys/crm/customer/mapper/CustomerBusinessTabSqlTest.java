@@ -5,11 +5,11 @@ import cn.cordys.common.dto.condition.FilterCondition;
 import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.crm.clue.dto.request.ContractDetailPaymentPlanPageRequest;
 import cn.cordys.crm.contract.dto.request.ContractPaymentPlanPageRequest;
+import cn.cordys.crm.contract.dto.request.ContractPaymentRecordPageRequest;
 import cn.cordys.crm.contract.mapper.ExtContractInvoiceMapper;
 import cn.cordys.crm.contract.mapper.ExtContractMapper;
 import cn.cordys.crm.contract.mapper.ExtContractPaymentPlanMapper;
 import cn.cordys.crm.contract.mapper.ExtContractPaymentRecordMapper;
-import cn.cordys.crm.customer.dto.request.CustomerContractPaymentRecordStatisticRequest;
 import cn.cordys.crm.customer.dto.request.CustomerOpportunityPageRequest;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityMapper;
 import cn.cordys.crm.order.mapper.ExtOrderMapper;
@@ -62,7 +62,6 @@ class CustomerBusinessTabSqlTest {
                 new Object[] { ExtContractInvoiceMapper.class, "list", "ci" },
                 new Object[] { ExtOrderMapper.class, "list", "so" },
                 new Object[] { ExtContractMapper.class, "calculateContractStatisticByCustomerId", "ct" },
-                new Object[] { ExtContractPaymentRecordMapper.class, "sumCustomerRecordAmount", "cpr" },
                 new Object[] { ExtOrderMapper.class, "searchStatistic", "so" })
                 .flatMap(query -> Stream.of("FULL", "SELF", "ROLE")
                         .map(scope -> Arguments.of(query[0], query[1], query[2], scope)));
@@ -133,10 +132,6 @@ class CustomerBusinessTabSqlTest {
         assertEquals("FULL".equals(access), values.contains("private-owner"));
         assertTrue(values.contains("org-a"));
         assertFalse(sql.contains("create_usernotin("), "创建人不能替代业务数据负责人");
-        if ("sumCustomerRecordAmount".equals(statement)) {
-            assertFalse(sql.contains("c.ownernotin("), "回款记录不能再按父合同负责人剔除");
-            assertFalse(sql.contains("andc.owner=?"));
-        }
     }
 
     static Stream<Arguments> collaborationViewQueries() {
@@ -211,15 +206,6 @@ class CustomerBusinessTabSqlTest {
                 "访问者与记录负责人的到期判断应使用同一时间");
     }
 
-    @Test
-    void customerPaymentRecordStatisticUsesListFilters() {
-        CustomerContractPaymentRecordStatisticRequest recordRequest = new CustomerContractPaymentRecordStatisticRequest();
-        recordRequest.setCustomerId("customer-a");
-        recordRequest.setFilters(List.of(filter("recordAmount", "100")));
-        assertTrue(querySql(ExtContractPaymentRecordMapper.class, "sumCustomerRecordAmount", recordRequest)
-                .contains("cpr.record_amount=?"));
-    }
-
     static Stream<Arguments> selectedExportQueries() {
         return Stream.of(
                 Arguments.of(ExtCustomerMapper.class, "c", "CUSTOMER_COLLABORATION"),
@@ -270,6 +256,26 @@ class CustomerBusinessTabSqlTest {
                 .filter(mapping -> mapping.getProperty().startsWith("__frch_id_"))
                 .map(mapping -> collaborationQuery.getAdditionalParameter(mapping.getProperty())).toList();
         assertEquals(List.of("selected-a", "selected-b"), selectedIds);
+    }
+
+    @Test
+    void paymentRecordUsesTheOrganizationsContractFieldForListAndDeletionGuard() throws Exception {
+        ContractPaymentRecordPageRequest request = new ContractPaymentRecordPageRequest();
+        request.setContractId("contract-a");
+        request.setFilters(List.of(filter("contractId", "contract-a")));
+        String sql = querySql(ExtContractPaymentRecordMapper.class, "list", request);
+        assertTrue(sql.contains("rc.field_value=?"));
+        assertFalse(sql.contains("cpr.contract_id"));
+        String guard = configuration.getMappedStatement(ExtContractPaymentRecordMapper.class.getName()
+                + ".hasContractPaymentRecord").getBoundSql(Map.of("contractId", "contract-a")).getSql();
+        CCJSqlParserUtil.parse(guard);
+        for (String query : List.of(sql, guard.replaceAll("\\s+", "").toLowerCase(Locale.ROOT))) {
+            assertTrue(query.contains("record_form.organization_id=cpr.organization_id"));
+            assertTrue(query.contains("contract_def.internal_key='contractpaymentrecordcontract'"));
+            assertTrue(query.contains("rc.field_id=contract_def.id"));
+            assertTrue(query.contains("rc.ref_sub_idisnullandrc.row_idisnull"));
+            assertTrue(query.contains("c.id=rc.field_valueandc.organization_id=cpr.organization_id"));
+        }
     }
 
     @Test

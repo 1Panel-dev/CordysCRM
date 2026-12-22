@@ -185,8 +185,8 @@ public class RelatedResourcePermissionService {
         case CONTACT, OPPORTUNITY, CONTRACT, ORDER, FOLLOW_RECORD, FOLLOW_PLAN ->
             customerIds.add(value(table, "customer_id", resourceId));
         case INVOICE, CONTRACT_PAYMENT_PLAN, CONTRACT_PAYMENT_RECORD -> {
-            String contractId = form == FormKey.INVOICE ? invoiceContractId(resourceId, orgId)
-                    : value(table, "contract_id", resourceId);
+            String contractId = form == FormKey.CONTRACT_PAYMENT_PLAN ? value(table, "contract_id", resourceId)
+                    : relatedContractId(form, table, resourceId, orgId);
             if (StringUtils.isNotBlank(contractId) && orgId.equals(value("contract", "organization_id", contractId))) {
                 customerIds.add(value("contract", "customer_id", contractId));
             }
@@ -368,7 +368,7 @@ public class RelatedResourcePermissionService {
                     value(table, CaseFormatUtils.camelToUnderscore(field.getBusinessKey()), resourceId), formKey,
                     userId, orgId);
         }
-        if (tab == InternalDetailTab.CUSTOMER_PAYMENT_PLAN || tab == InternalDetailTab.CUSTOMER_PAYMENT_RECORD) {
+        if (tab == InternalDetailTab.CUSTOMER_PAYMENT_PLAN) {
             String contractId = value(table, "contract_id", resourceId);
             return StringUtils.isNotBlank(contractId) && orgId.equals(value("contract", "organization_id", contractId))
                     && hasParentReadPermission(FormKey.CUSTOMER.getKey(), value("contract", "customer_id", contractId),
@@ -378,17 +378,18 @@ public class RelatedResourcePermissionService {
     }
 
     /**
-     * 客户隔离仍通过发票的合同追溯客户，标签的显示状态不影响隔离规则。
+     * 客户隔离仍通过发票和回款记录的合同追溯客户，标签的显示状态不影响隔离规则。
      */
-    private String invoiceContractId(String resourceId, String orgId) {
-        ModuleFormConfigDTO config = moduleFormCacheService.getConfig(FormKey.INVOICE.getKey(), orgId);
+    private String relatedContractId(FormKey form, String table, String resourceId, String orgId) {
+        String internalKey = form == FormKey.INVOICE ? "invoiceContract" : "contractPaymentRecordContract";
+        ModuleFormConfigDTO config = moduleFormCacheService.getConfig(form.getKey(), orgId);
         if (config == null || config.getFields() == null) {
             return null;
         }
         for (BaseField field : config.getFields()) {
-            if ("invoiceContract".equals(field.getInternalKey()) && field instanceof DatasourceField source
+            if (internalKey.equals(field.getInternalKey()) && field instanceof DatasourceField source
                     && FormKey.CONTRACT.getKey().equalsIgnoreCase(source.getDataSourceType())) {
-                return extStatisticMapper.selectFieldValue("contract_invoice_field", "contract_invoice_field_blob",
+                return extStatisticMapper.selectFieldValue(table + "_field", table + "_field_blob",
                         field.getId(), resourceId, false);
             }
         }

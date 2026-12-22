@@ -65,7 +65,6 @@ import {
   GetAccountOrderStatisticUrl,
   GetAccountPaymentListUrl,
   GetAccountPaymentRecordListUrl,
-  GetAccountPaymentRecordStatisticUrl,
   GetAccountPaymentStatisticUrl,
   GetAccountPoolViewDetailUrl,
   GetAccountPoolViewListUrl,
@@ -148,12 +147,7 @@ import type {
   TableStatisticQuery,
   TableStatisticResponse,
 } from '@lib/shared/models/common';
-import type {
-  ContractItem,
-  ContractPaymentRecordStatisticInfo,
-  PaymentPlanItem,
-  PaymentRecordItem,
-} from '@lib/shared/models/contract';
+import type { ContractItem, PaymentPlanItem, PaymentRecordItem } from '@lib/shared/models/contract';
 import type {
   AddCustomerCollaborationParams,
   AddCustomerRelationItemParams,
@@ -884,13 +878,6 @@ export default function useProductApi(CDR: CordysAxios) {
     return CDR.post<CommonList<PaymentRecordItem>>({ url: GetAccountPaymentRecordListUrl, data });
   }
 
-  function getAccountPaymentRecordStatistic(data: TableStatisticQuery) {
-    return CDR.post<ContractPaymentRecordStatisticInfo & Pick<TableStatisticResponse, 'aggregateValues'>>(
-      { url: GetAccountPaymentRecordStatisticUrl, data },
-      { ignoreCancelToken: true }
-    );
-  }
-
   return {
     addCustomer,
     updateCustomer,
@@ -1024,7 +1011,6 @@ export default function useProductApi(CDR: CordysAxios) {
     getAccountPayment,
     getAccountPaymentStatistic,
     getAccountPaymentRecord,
-    getAccountPaymentRecordStatistic,
     getCustomerInvoiceList,
     getCustomerOrderList,
     getCustomerOrderStatistic,

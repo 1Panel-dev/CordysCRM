@@ -88,7 +88,6 @@ export const GetAccountContractStatisticUrl = '/account/contract/statistic'; // 
 export const GetAccountPaymentListUrl = '/account/contract/payment-plan/page'; // 客户详情-回款列表
 export const GetAccountPaymentStatisticUrl = '/account/contract/payment-plan/statistic'; // 客户详情-回款列表统计
 export const GetAccountPaymentRecordListUrl = '/account/contract/payment-record/page'; // 客户详情-回款列表
-export const GetAccountPaymentRecordStatisticUrl = '/account/contract/payment-record/statistic'; // 客户详情-回款列表统计
 export const GetAccountInvoiceListUrl = '/account/invoice/page'; // 客户详情-发票列表
 export const GetAccountOrderListUrl = '/account/order/page'; // 客户详情-订单列表
 export const GetAccountOrderStatisticUrl = '/account/order/statistic'; // 客户详情-订单列表统计
