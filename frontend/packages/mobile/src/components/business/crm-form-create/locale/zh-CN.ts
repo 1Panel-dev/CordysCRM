@@ -27,6 +27,8 @@ export default {
   'formCreate.richText.done': '完成',
   'formCreate.richText.placeholder': '请输入内容',
   'formCreate.richText.discard': '放弃本次修改？',
+  'formCreate.richText.discardTip': '退出后，未保存的内容将丢失。',
+  'formCreate.richText.continueEditing': '继续编辑',
   'formCreate.richText.discardConfirm': '放弃修改',
   'formCreate.richText.uploading': '图片上传中…',
   'formCreate.richText.retryUpload': '上传失败，点击重试',

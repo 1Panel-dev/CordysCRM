@@ -75,11 +75,14 @@
                   :readonly="props.readonly"
                   @delete-file="handleDeleteFile(item, $event)"
                 />
-                <div v-else-if="item.isLink" class="text-[var(--primary-8)]" @click="openLink(item)">
-                  {{ item.value }}
+                <!-- 文本和标签统一为右侧悬浮按钮留出空间，连续英文也能在列内换行。 -->
+                <div v-else class="text-left [overflow-wrap:anywhere]">
+                  <div v-if="item.isLink" class="text-[var(--primary-8)]" @click="openLink(item)">
+                    {{ item.value }}
+                  </div>
+                  <CrmTag v-else-if="Array.isArray(item.value) && item.value.length" :tag="item.value as any" />
+                  <template v-else>{{ getDisplayValue(item.value as string) }}</template>
                 </div>
-                <CrmTag v-else-if="Array.isArray(item.value) && item.value?.length" :tag="item.value as any || ''" />
-                <div v-else>{{ getDisplayValue(item.value as string) }}</div>
               </slot>
             </div>
           </template>

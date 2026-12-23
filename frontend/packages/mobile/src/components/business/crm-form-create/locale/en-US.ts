@@ -27,6 +27,8 @@ export default {
   'formCreate.richText.done': 'Done',
   'formCreate.richText.placeholder': 'Enter text',
   'formCreate.richText.discard': 'Discard your changes?',
+  'formCreate.richText.discardTip': 'You’ll lose any unsaved changes.',
+  'formCreate.richText.continueEditing': 'Keep editing',
   'formCreate.richText.discardConfirm': 'Discard',
   'formCreate.richText.uploading': 'Uploading image…',
   'formCreate.richText.retryUpload': 'Upload failed. Tap to retry.',
