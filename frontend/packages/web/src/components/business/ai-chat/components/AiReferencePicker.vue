@@ -35,7 +35,11 @@
           <CrmIcon type="iconicon_close" :size="18" />
         </n-button>
       </div>
-      <div class="flex shrink-0 gap-[4px] overflow-x-auto" role="group" :aria-label="t('aiChat.reference')">
+      <div
+        class="picker-types flex shrink-0 gap-[4px] overflow-x-auto"
+        role="group"
+        :aria-label="t('aiChat.reference')"
+      >
         <button
           v-for="option in options"
           :key="option"
@@ -274,6 +278,9 @@
     max-height: calc(100dvh - 248px);
     box-shadow: 0 10px 36px color-mix(in srgb, var(--text-n1) 12%, transparent);
     overscroll-behavior: contain;
+  }
+  .picker-types {
+    .crm-scroll-bar();
   }
   .picker-row {
     cursor: pointer;
