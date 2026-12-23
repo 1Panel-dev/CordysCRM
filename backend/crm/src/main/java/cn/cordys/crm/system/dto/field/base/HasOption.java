@@ -57,4 +57,11 @@ public interface HasOption {
      * @return 选项引用ID
      */
     String getRefId();
+
+    /**
+     * 获取引用字段所属的表单标识
+     *
+     * @return 引用表单标识
+     */
+    String getRefFormKey();
 }

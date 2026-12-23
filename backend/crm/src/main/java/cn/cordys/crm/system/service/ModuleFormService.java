@@ -1385,8 +1385,7 @@ public class ModuleFormService {
         if (!(field instanceof HasOption of)) {
             return;
         }
-        if (StringUtils.isEmpty(of.getOptionSource())
-                || Strings.CS.equals(of.getOptionSource(), OPTION_DEFAULT_SOURCE)) {
+        if (isCustomOption(of)) {
             if (CollectionUtils.isEmpty(of.getCustomOptions())) {
                 of.setCustomOptions(of.getOptions());
             } else {
@@ -2390,6 +2389,10 @@ public class ModuleFormService {
             BaseField field = repeatOptional.get();
             throw new GenericException(Translator.getWithArgs("module.form.fields.option.repeat", field.getName()));
         }
+        // 当前表单按本次提交的字段校验，跨表单引用在本次保存中按需加载一次。
+        Map<String, List<BaseField>> optionSources = new HashMap<>();
+        optionSources.put(formKey, fields);
+        checkOptionReferences(fields, optionSources, orgId);
         // 统计字段需要跨表单解析目标字段, 放在本地校验之后, 避免为非法配置做多余的查询。
         checkStatisticFields(formKey, fields, orgId);
     }
@@ -2515,6 +2518,45 @@ public class ModuleFormService {
                 .anyMatch(field -> field.getId().equals(statisticFieldId)
                         && Strings.CS.equalsAny(field.getType(), FieldType.INPUT_NUMBER.name(),
                                 FieldType.FORMULA.name(), FieldType.STATISTIC.name()));
+    }
+
+    private void checkOptionReferences(List<BaseField> fields, Map<String, List<BaseField>> sources, String orgId) {
+        for (BaseField field : fields) {
+            if (StringUtils.isNotEmpty(field.getResourceFieldId())) {
+                continue;
+            }
+            if (field instanceof SubField sub && CollectionUtils.isNotEmpty(sub.getSubFields())) {
+                checkOptionReferences(sub.getSubFields(), sources, orgId);
+            }
+            if (!(field instanceof HasOption option) || isCustomOption(option)) {
+                continue;
+            }
+            boolean valid = "ref".equals(option.getOptionSource())
+                    && StringUtils.isNoneBlank(option.getRefFormKey(), option.getRefId())
+                    && sources.computeIfAbsent(option.getRefFormKey(), key -> loadOptionSources(key, orgId)).stream()
+                    .anyMatch(source -> option.getRefId().equals(source.getId())
+                            && StringUtils.isBlank(source.getResourceFieldId())
+                            && StringUtils.isBlank(source.getSubTableFieldId())
+                            && Strings.CS.equals(field.getType(), source.getType())
+                            && source instanceof HasOption sourceOption && isCustomOption(sourceOption));
+            if (!valid) {
+                throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED,
+                        Translator.getWithArgs("module.form.fields.option.ref.invalid", field.getName()));
+            }
+        }
+    }
+
+    private List<BaseField> loadOptionSources(String formKey, String orgId) {
+        ModuleForm example = new ModuleForm();
+        example.setFormKey(formKey);
+        example.setOrganizationId(orgId);
+        ModuleForm form = moduleFormMapper.selectOne(example);
+        return form != null && formKey.equals(form.getFormKey()) ? getAllFields(form.getId()) : List.of();
+    }
+
+    private boolean isCustomOption(HasOption option) {
+        // 与回显一致，历史选项未记录来源时按自定义选项处理。
+        return StringUtils.isEmpty(option.getOptionSource()) || OPTION_DEFAULT_SOURCE.equals(option.getOptionSource());
     }
 
     /**

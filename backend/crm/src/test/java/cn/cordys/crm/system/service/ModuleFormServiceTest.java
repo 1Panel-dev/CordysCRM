@@ -16,9 +16,11 @@ import cn.cordys.crm.system.domain.ModuleFieldBlob;
 import cn.cordys.crm.system.domain.ModuleForm;
 import cn.cordys.crm.system.domain.ModuleFormBlob;
 import cn.cordys.crm.system.dto.field.InputField;
+import cn.cordys.crm.system.dto.field.SelectField;
 import cn.cordys.crm.system.dto.field.SerialNumberField;
 import cn.cordys.crm.system.dto.field.StatisticField;
 import cn.cordys.crm.system.dto.field.base.BaseField;
+import cn.cordys.crm.system.dto.field.base.SubField;
 import cn.cordys.crm.system.dto.form.FormProp;
 import cn.cordys.crm.system.dto.request.ModuleFormSaveRequest;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
@@ -460,6 +462,81 @@ class ModuleFormServiceTest {
         missingRules.setSerialNumberRules(null);
         assertThrows(GenericException.class,
                 () -> service.preCheckForFieldSave("custom-form-id", List.of(missingRules), "org"));
+    }
+
+    @Test
+    void shouldValidateOptionReferencesAgainstSubmittedFields() {
+        ModuleFormService service = new ModuleFormService();
+        SelectField source = selectField("source", null);
+        SelectField target = selectField("target", "ref");
+        target.setRefFormKey("custom-form-id");
+        target.setRefId(source.getId());
+        List<BaseField> fields = new ArrayList<>(formFields(serialField("serial", "yyyyMMdd")));
+        fields.add(target);
+        fields.add(source);
+        assertDoesNotThrow(() -> service.preCheckForFieldSave("custom-form-id", fields, "org"));
+
+        source.setType("RADIO");
+        assertInvalidOptionReference(service, fields);
+        source.setType("SELECT");
+        source.setOptionSource("ref");
+        assertInvalidOptionReference(service, fields);
+        fields.remove(source);
+        assertInvalidOptionReference(service, fields);
+
+        target.setOptionSource("custom");
+        assertDoesNotThrow(() -> service.preCheckForFieldSave("custom-form-id", fields, "org"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void shouldValidateSubFieldOptionReferenceAgainstFormInCurrentOrganization() {
+        ModuleFormService service = spy(new ModuleFormService());
+        BaseMapper<ModuleForm> forms = mock(BaseMapper.class);
+        ReflectionTestUtils.setField(service, "moduleFormMapper", forms);
+        ModuleForm form = new ModuleForm();
+        form.setId("customer-id");
+        form.setFormKey("customer");
+        form.setOrganizationId("org");
+        when(forms.selectOne(argThat(example -> "org".equals(example.getOrganizationId())
+                && "customer".equals(example.getFormKey())))).thenReturn(form);
+        doReturn(List.of(selectField("source", "custom"))).when(service).getAllFields(form.getId());
+
+        SelectField target = selectField("target", "ref");
+        SubField sub = new SubField();
+        sub.setId("sub");
+        sub.setType("SUB");
+        sub.setName("子表格");
+        sub.setSubFields(List.of(target));
+        List<BaseField> fields = new ArrayList<>(formFields(serialField("serial", "yyyyMMdd")));
+        fields.add(sub);
+        assertInvalidOptionReference(service, fields);
+        target.setRefFormKey("customer");
+        assertInvalidOptionReference(service, fields);
+        target.setRefId("other-field");
+        assertInvalidOptionReference(service, fields);
+        target.setRefId("source");
+        assertDoesNotThrow(() -> service.preCheckForFieldSave("custom-form-id", fields, "org"));
+        GenericException error = assertThrows(GenericException.class,
+                () -> service.preCheckForFieldSave("custom-form-id", fields, "other-org"));
+        assertEquals(CrmHttpResultCode.VALIDATE_FAILED, error.getErrorCode());
+        target.setRefFormKey("other-form");
+        assertInvalidOptionReference(service, fields);
+    }
+
+    private static void assertInvalidOptionReference(ModuleFormService service, List<BaseField> fields) {
+        GenericException error = assertThrows(GenericException.class,
+                () -> service.preCheckForFieldSave("custom-form-id", fields, "org"));
+        assertEquals(CrmHttpResultCode.VALIDATE_FAILED, error.getErrorCode());
+    }
+
+    private static SelectField selectField(String id, String optionSource) {
+        SelectField field = new SelectField();
+        field.setId(id);
+        field.setName(id);
+        field.setType("SELECT");
+        field.setOptionSource(optionSource);
+        return field;
     }
 
     @Test
