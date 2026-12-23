@@ -199,6 +199,9 @@
     if (type === FieldTypeEnum.FORMULA) {
       return CrmFormCreateComponents.advancedComponents.formula;
     }
+    if (type === FieldTypeEnum.STATISTIC) {
+      return CrmFormCreateComponents.advancedComponents.statistics;
+    }
     if (type === FieldTypeEnum.PICTURE) {
       return CrmFormCreateComponents.advancedComponents.upload;
     }
