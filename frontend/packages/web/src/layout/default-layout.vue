@@ -14,6 +14,14 @@
     </n-layout>
   </n-layout>
   <PersonalInfoDrawer v-model:visible="showPersonalInfo" :active-tab-value="personalTab" />
+  <CustomFormConfigDrawer
+    v-if="configVisible"
+    v-model:visible="configVisible"
+    :source-id="sourceId"
+    :default-tab="defaultTab"
+    @saved="handleFormSaved"
+    @admins-changed="loadFormList"
+  />
   <AiChatFloatingEntry />
 </template>
 
@@ -33,7 +41,13 @@
 
   import { DashboardRouteEnum, TenderRouteEnum } from '@/enums/routeEnum';
 
+  import useCustomFormMenu from '@/views/customForm/useCustomFormMenu';
+
+  const CustomFormConfigDrawer = defineAsyncComponent(
+    () => import('@/views/customForm/components/customFormConfigDrawer/index.vue')
+  );
   const route = useRoute();
+  const { configVisible, sourceId, defaultTab, handleFormSaved, loadFormList } = useCustomFormMenu();
 
   interface Props {
     isPreview?: boolean;

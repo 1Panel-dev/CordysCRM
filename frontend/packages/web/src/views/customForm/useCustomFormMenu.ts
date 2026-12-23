@@ -1,5 +1,5 @@
 import { useRoute, useRouter } from 'vue-router';
-import { createSharedComposable } from '@vueuse/core';
+import { createEventHook, createSharedComposable } from '@vueuse/core';
 
 import type { CustomFormItem } from '@lib/shared/models/customForm';
 
@@ -47,6 +47,7 @@ export default createSharedComposable(() => {
   const configVisible = ref(false);
   const sourceId = ref<string>();
   const defaultTab = ref<'design' | 'memberPermission'>('design');
+  const formUpdated = createEventHook<string>();
   const activeForm = computed(() => {
     if (route.name !== CustomFormRouteEnum.CUSTOM_FORM_INDEX) return undefined;
     const id = String(route.query.customFormId ?? route.query.templateId ?? '') || defaultId.value;
@@ -57,13 +58,16 @@ export default createSharedComposable(() => {
 
   function reset(nextScope: string) {
     requestId++;
+    // 收起侧栏浮层只清空列表，切换账号或组织时才需同时关闭配置抽屉。
+    if (scope.value !== nextScope) {
+      configVisible.value = false;
+      sourceId.value = undefined;
+    }
     scope.value = nextScope;
     forms.value = [];
     defaultId.value = '';
     loading.value = false;
     loadFailed.value = false;
-    configVisible.value = false;
-    sourceId.value = undefined;
   }
 
   async function loadFormList() {
@@ -111,7 +115,7 @@ export default createSharedComposable(() => {
   }
 
   async function openConfig(id?: string, tab: 'design' | 'memberPermission' = 'design') {
-    if (route.name !== CustomFormRouteEnum.CUSTOM_FORM_INDEX) {
+    if (id && route.name !== CustomFormRouteEnum.CUSTOM_FORM_INDEX) {
       await selectForm(id);
       if (route.name !== CustomFormRouteEnum.CUSTOM_FORM_INDEX) return;
     }
@@ -120,6 +124,34 @@ export default createSharedComposable(() => {
     defaultTab.value = tab;
     configVisible.value = true;
   }
+
+  async function handleFormSaved(id: string) {
+    if (!id) return;
+    if (!sourceId.value) {
+      sourceId.value = id;
+      // 跨模块进入表单页会自动加载列表，已在表单页或仍有旧请求时主动刷新。
+      if (route.name === CustomFormRouteEnum.CUSTOM_FORM_INDEX || loading.value) loadFormList();
+      await selectForm(id);
+      return;
+    }
+
+    const currentPath = route.fullPath;
+    const refreshCurrent = id === activeForm.value?.id;
+    const loaded = await loadFormList();
+    if (!loaded || currentPath !== route.fullPath) return;
+    if (activeForm.value?.id !== id) {
+      await selectForm(id);
+    } else if (refreshCurrent) {
+      formUpdated.trigger(id);
+    }
+  }
+
+  watch(
+    () => route.name,
+    (name) => {
+      if (name !== CustomFormRouteEnum.CUSTOM_FORM_INDEX) configVisible.value = false;
+    }
+  );
 
   return {
     forms,
@@ -136,5 +168,7 @@ export default createSharedComposable(() => {
     saveOrder,
     selectForm,
     openConfig,
+    handleFormSaved,
+    onFormUpdated: formUpdated.on,
   };
 });
