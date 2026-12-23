@@ -172,8 +172,12 @@
       collapse();
       try {
         await showConfirmDialog({
-          message: t('formCreate.richText.discard'),
+          className: 'rich-editor-discard',
+          title: t('formCreate.richText.discard'),
+          message: t('formCreate.richText.discardTip'),
+          cancelButtonText: t('formCreate.richText.continueEditing'),
           confirmButtonText: t('formCreate.richText.discardConfirm'),
+          confirmButtonColor: 'var(--warning-yellow)',
         });
       } catch {
         return;
@@ -242,6 +246,9 @@
 </script>
 
 <style lang="less" scoped>
+  :global(.rich-editor-discard .van-dialog__message) {
+    text-align: center;
+  }
   .rich-editor {
     top: 0;
     display: flex;
