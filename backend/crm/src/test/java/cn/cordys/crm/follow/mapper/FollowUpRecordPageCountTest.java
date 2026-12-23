@@ -49,7 +49,7 @@ class FollowUpRecordPageCountTest {
     }
 
     @Test
-    void defaultCountMatchesBothPagesWithMissingAndUnconvertedClues() {
+    void defaultCountMatchesBothPagesWithMissingAndUnconvertedLeads() {
         RecordHomePageRequest request = new RecordHomePageRequest();
         assertPage(request, 1, 3, List.of("count-record-missing", "count-record-open"));
         assertPage(request, 2, 3, List.of("count-record-no-clue"));
@@ -62,12 +62,12 @@ class FollowUpRecordPageCountTest {
         assertPage(request, 1, 1, List.of("count-record-open"));
     }
 
-    private void insertRecord(String id, String type, String clueId, String org, long followTime) {
+    private void insertRecord(String id, String type, String leadId, String org, long followTime) {
         jdbc.update("""
                 INSERT INTO follow_up_record (id, type, clue_id, content, organization_id, follow_time, follow_method,
                                               owner, create_time, update_time, create_user, update_user)
                 VALUES (?, ?, ?, 'test', ?, ?, 'PHONE', ?, 1, 1, ?, ?)
-                """, id, type, clueId, org, followTime, OWNER, OWNER, OWNER);
+                """, id, type, leadId, org, followTime, OWNER, OWNER, OWNER);
     }
 
     private void assertPage(RecordHomePageRequest request, int current, long total, List<String> ids) {

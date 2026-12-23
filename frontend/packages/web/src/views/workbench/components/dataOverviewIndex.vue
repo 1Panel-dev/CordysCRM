@@ -72,7 +72,7 @@
                 @update:value="handleChange"
               />
             </div>
-            <div v-if="winOrderType === 'clueSet'" class="flex flex-col gap-[8px] px-[8px]">
+            <div v-if="winOrderType === 'leadSet'" class="flex flex-col gap-[8px] px-[8px]">
               <div class="flex items-center">
                 <div>{{ t('workbench.dataOverview.statisticalDimension') }}</div>
                 <n-tooltip>
@@ -259,11 +259,11 @@
     }
   );
 
-  const winOrderType = ref('clueSet');
+  const winOrderType = ref('leadSet');
   const winOrderTypeList = [
     {
-      value: 'clueSet',
-      label: t('workbench.dataOverview.clueSet'),
+      value: 'leadSet',
+      label: t('workbench.dataOverview.leadSet'),
     },
     {
       value: 'optSet',

@@ -4,27 +4,27 @@ import type { CommonList } from '@lib/shared/models/common';
 import type { FollowDetailItem, StatusTagKey } from '@lib/shared/models/customer';
 
 import {
-  deleteClueFollowPlan,
-  deleteClueFollowRecord,
   deleteCustomerFollowPlan,
   deleteCustomerFollowRecord,
   deleteFollowPlan,
   deleteFollowRecord,
+  deleteLeadFollowPlan,
+  deleteLeadFollowRecord,
   deleteOptFollowPlan,
   deleteOptFollowRecord,
-  getClueFollowPlanList,
-  getClueFollowRecordList,
-  getCluePoolFollowRecordList,
   getCustomerFollowPlanList,
   getCustomerFollowRecordList,
   getCustomerOpenSeaFollowRecordList,
   getFollowPLanPage,
   getFollowRecordPage,
+  getLeadFollowPlanList,
+  getLeadFollowRecordList,
+  getLeadPoolFollowRecordList,
   getOptFollowPlanList,
   getOptFollowRecordList,
-  updateClueFollowPlanStatus,
   updateCustomerFollowPlanStatus,
   updateFollowPlanStatus,
+  updateLeadFollowPlanStatus,
   updateOptFollowPlanStatus,
 } from '@/api/modules';
 
@@ -69,8 +69,8 @@ export const statusMap: Record<StatusTagKey, StatusTag> = {
 
 export type RecordEnumType =
   | FormDesignKeyEnum.FOLLOW_RECORD_CUSTOMER
-  | FormDesignKeyEnum.FOLLOW_RECORD_CLUE
-  | FormDesignKeyEnum.CLUE_POOL
+  | FormDesignKeyEnum.FOLLOW_RECORD_LEAD
+  | FormDesignKeyEnum.LEAD_POOL
   | FormDesignKeyEnum.CUSTOMER_OPEN_SEA
   | FormDesignKeyEnum.FOLLOW_RECORD_BUSINESS
   | FormDesignKeyEnum.FOLLOW_RECORD;
@@ -81,15 +81,15 @@ export const followRecordApiMap: {
 } = {
   list: {
     [FormDesignKeyEnum.FOLLOW_RECORD_CUSTOMER]: getCustomerFollowRecordList,
-    [FormDesignKeyEnum.FOLLOW_RECORD_CLUE]: getClueFollowRecordList,
-    [FormDesignKeyEnum.CLUE_POOL]: getCluePoolFollowRecordList,
+    [FormDesignKeyEnum.FOLLOW_RECORD_LEAD]: getLeadFollowRecordList,
+    [FormDesignKeyEnum.LEAD_POOL]: getLeadPoolFollowRecordList,
     [FormDesignKeyEnum.FOLLOW_RECORD_BUSINESS]: getOptFollowRecordList,
     [FormDesignKeyEnum.CUSTOMER_OPEN_SEA]: getCustomerOpenSeaFollowRecordList,
     [FormDesignKeyEnum.FOLLOW_RECORD]: getFollowRecordPage,
   },
   delete: {
     [FormDesignKeyEnum.FOLLOW_RECORD_CUSTOMER]: deleteCustomerFollowRecord,
-    [FormDesignKeyEnum.FOLLOW_RECORD_CLUE]: deleteClueFollowRecord,
+    [FormDesignKeyEnum.FOLLOW_RECORD_LEAD]: deleteLeadFollowRecord,
     [FormDesignKeyEnum.FOLLOW_RECORD_BUSINESS]: deleteOptFollowRecord,
     [FormDesignKeyEnum.FOLLOW_RECORD]: deleteFollowRecord,
   },
@@ -97,25 +97,25 @@ export const followRecordApiMap: {
 
 export type PlanEnumType =
   | FormDesignKeyEnum.FOLLOW_PLAN_CUSTOMER
-  | FormDesignKeyEnum.FOLLOW_PLAN_CLUE
+  | FormDesignKeyEnum.FOLLOW_PLAN_LEAD
   | FormDesignKeyEnum.FOLLOW_PLAN_BUSINESS
   | FormDesignKeyEnum.FOLLOW_PLAN;
 export const followPlanApiMap = {
   list: {
     [FormDesignKeyEnum.FOLLOW_PLAN_CUSTOMER]: getCustomerFollowPlanList,
-    [FormDesignKeyEnum.FOLLOW_PLAN_CLUE]: getClueFollowPlanList,
+    [FormDesignKeyEnum.FOLLOW_PLAN_LEAD]: getLeadFollowPlanList,
     [FormDesignKeyEnum.FOLLOW_PLAN_BUSINESS]: getOptFollowPlanList,
     [FormDesignKeyEnum.FOLLOW_PLAN]: getFollowPLanPage,
   },
   delete: {
     [FormDesignKeyEnum.FOLLOW_PLAN_CUSTOMER]: deleteCustomerFollowPlan,
-    [FormDesignKeyEnum.FOLLOW_PLAN_CLUE]: deleteClueFollowPlan,
+    [FormDesignKeyEnum.FOLLOW_PLAN_LEAD]: deleteLeadFollowPlan,
     [FormDesignKeyEnum.FOLLOW_PLAN_BUSINESS]: deleteOptFollowPlan,
     [FormDesignKeyEnum.FOLLOW_PLAN]: deleteFollowPlan,
   },
   changeStatus: {
     [FormDesignKeyEnum.FOLLOW_PLAN_CUSTOMER]: updateCustomerFollowPlanStatus,
-    [FormDesignKeyEnum.FOLLOW_PLAN_CLUE]: updateClueFollowPlanStatus,
+    [FormDesignKeyEnum.FOLLOW_PLAN_LEAD]: updateLeadFollowPlanStatus,
     [FormDesignKeyEnum.FOLLOW_PLAN_BUSINESS]: updateOptFollowPlanStatus,
     [FormDesignKeyEnum.FOLLOW_PLAN]: updateFollowPlanStatus,
   },

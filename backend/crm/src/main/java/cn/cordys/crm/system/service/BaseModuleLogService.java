@@ -8,11 +8,11 @@ import cn.cordys.common.service.BaseService;
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
-import cn.cordys.crm.clue.service.ClueService;
 import cn.cordys.crm.contract.service.BusinessTitleService;
 import cn.cordys.crm.contract.service.ContractPaymentPlanService;
 import cn.cordys.crm.contract.service.ContractService;
 import cn.cordys.crm.customer.service.CustomerContactService;
+import cn.cordys.crm.lead.service.LeadService;
 import cn.cordys.crm.opportunity.service.OpportunityService;
 import cn.cordys.crm.product.domain.Product;
 import cn.cordys.crm.system.constants.FieldType;
@@ -466,15 +466,15 @@ public abstract class BaseModuleLogService {
     /**
      * 线索名称
      */
-    protected void setClueName(JsonDifferenceDTO differ) {
-        ClueService clueService = CommonBeanFactory.getBean(ClueService.class);
-        assert clueService != null;
+    protected void setLeadName(JsonDifferenceDTO differ) {
+        LeadService leadService = CommonBeanFactory.getBean(LeadService.class);
+        assert leadService != null;
         if (differ.getOldValue() != null) {
-            String customerName = clueService.getClueName(differ.getOldValue().toString());
+            String customerName = leadService.getLeadName(differ.getOldValue().toString());
             differ.setOldValueName(customerName);
         }
         if (differ.getNewValue() != null) {
-            String userName = clueService.getClueName(differ.getNewValue().toString());
+            String userName = leadService.getLeadName(differ.getNewValue().toString());
             differ.setNewValueName(userName);
         }
     }

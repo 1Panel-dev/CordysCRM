@@ -111,7 +111,7 @@
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { characterLimit } from '@lib/shared/method';
   import { BatchOperationResult, QuotationItem } from '@lib/shared/models/opportunity';
-  import { CluePoolItem, FormDetailTabQuery } from '@lib/shared/models/system/module';
+  import { FormDetailTabQuery, LeadPoolItem } from '@lib/shared/models/system/module';
 
   import CrmAdvanceFilter from '@/components/pure/crm-advance-filter/index.vue';
   import { FilterForm, FilterFormItem, FilterResult } from '@/components/pure/crm-advance-filter/type';
@@ -462,7 +462,7 @@
   const activeSourceCustomerId = ref<string>('');
   const isCustomerReadonly = ref(false);
 
-  const openSeaOptions = ref<CluePoolItem[]>([]);
+  const openSeaOptions = ref<LeadPoolItem[]>([]);
   function handleOpenCustomerDrawer(
     params: { customerId: string; inCustomerPool: boolean; poolId: string },
     readonly = false

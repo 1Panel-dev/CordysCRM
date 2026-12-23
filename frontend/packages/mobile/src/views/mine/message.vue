@@ -117,9 +117,9 @@
         count: messageCount.value[SystemResourceMessageTypeEnum.CUSTOMER] || 0,
       },
       {
-        name: SystemResourceMessageTypeEnum.CLUE,
-        tab: t('menu.clue'),
-        count: messageCount.value[SystemResourceMessageTypeEnum.CLUE] || 0,
+        name: SystemResourceMessageTypeEnum.LEAD,
+        tab: t('menu.lead'),
+        count: messageCount.value[SystemResourceMessageTypeEnum.LEAD] || 0,
       },
       {
         name: SystemResourceMessageTypeEnum.OPPORTUNITY,

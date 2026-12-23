@@ -115,7 +115,7 @@
   import useUserStore from '@/store/modules/user';
   import { hasAnyPermission } from '@/utils/permission';
 
-  import { ClueRouteEnum, CustomerRouteEnum } from '@/enums/routeEnum';
+  import { CustomerRouteEnum, LeadRouteEnum } from '@/enums/routeEnum';
 
   const { t } = useI18n();
   const props = defineProps<{
@@ -163,13 +163,13 @@
   function goDetail(key: string, item: FollowDetailItem) {
     if (key === 'clueName') {
       if (item.poolId) {
-        openNewPage(ClueRouteEnum.CLUE_MANAGEMENT_POOL, {
+        openNewPage(LeadRouteEnum.LEAD_MANAGEMENT_POOL, {
           id: item.clueId,
           name: item.clueName,
           poolId: item.poolId,
         });
       } else {
-        openNewPage(ClueRouteEnum.CLUE_MANAGEMENT, {
+        openNewPage(LeadRouteEnum.LEAD_MANAGEMENT, {
           id: item.clueId,
           transitionType: undefined,
           name: item.clueName,

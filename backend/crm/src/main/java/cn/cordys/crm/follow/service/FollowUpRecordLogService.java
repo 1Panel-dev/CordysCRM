@@ -43,7 +43,7 @@ public class FollowUpRecordLogService extends BaseModuleLogService {
             }
 
             if (Strings.CS.equals(differ.getColumn(), BusinessModuleField.FOLLOW_RECORD_CLUE.getBusinessKey())) {
-                setClueName(differ);
+                setLeadName(differ);
                 continue;
             }
 

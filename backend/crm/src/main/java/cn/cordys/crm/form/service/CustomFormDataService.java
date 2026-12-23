@@ -631,9 +631,9 @@ public class CustomFormDataService implements ApprovalResourceHandler {
                 true);
 
         // 组装结果
-        return customFormData.stream().map(clue -> {
-            CustomFormDataGetResponse response = BeanUtils.copyBean(new CustomFormDataGetResponse(), clue);
-            response.setModuleFields(fieldValueMap.get(clue.getId()));
+        return customFormData.stream().map(lead -> {
+            CustomFormDataGetResponse response = BeanUtils.copyBean(new CustomFormDataGetResponse(), lead);
+            response.setModuleFields(fieldValueMap.get(lead.getId()));
             return response;
         }).toList();
     }

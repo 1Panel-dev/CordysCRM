@@ -22,7 +22,7 @@
 </template>
 
 <script setup lang="ts">
-  import { CluePoolItem } from '@lib/shared/models/system/module';
+  import { LeadPoolItem } from '@lib/shared/models/system/module';
 
   import CrmCard from '@/components/pure/crm-card/index.vue';
   import businessTitleDrawer from '../businessTitle/components/detail.vue';
@@ -54,7 +54,7 @@
     isCustomerReadonly.value = readonly;
   }
 
-  const openSeaOptions = ref<CluePoolItem[]>([]);
+  const openSeaOptions = ref<LeadPoolItem[]>([]);
 
   async function initOpenSeaOptions() {
     if (hasAnyPermission(['CUSTOMER_MANAGEMENT_POOL:READ'])) {

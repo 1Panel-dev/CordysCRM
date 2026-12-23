@@ -64,7 +64,7 @@
 
   const props = defineProps<{
     title: string;
-    reasonKey: ReasonTypeEnum.OPPORTUNITY_FAIL_RS | ReasonTypeEnum.CUSTOMER_POOL_RS | ReasonTypeEnum.CLUE_POOL_RS;
+    reasonKey: ReasonTypeEnum.OPPORTUNITY_FAIL_RS | ReasonTypeEnum.CUSTOMER_POOL_RS | ReasonTypeEnum.LEAD_POOL_RS;
   }>();
 
   const emit = defineEmits<{

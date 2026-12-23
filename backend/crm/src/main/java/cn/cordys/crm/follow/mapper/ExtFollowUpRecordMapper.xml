@@ -21,7 +21,7 @@
                           AND organization_id = #{old.organizationId} AND type = #{old.type} AND follow_time IS NOT NULL)
     </update>
 
-    <update id="clearClueTimeIfLast">
+    <update id="clearLeadTimeIfLast">
         UPDATE clue SET follow_time = NULL
         WHERE id = #{old.clueId} AND organization_id = #{old.organizationId} AND follow_time = #{old.followTime}
           AND NOT EXISTS (SELECT 1 FROM follow_up_record WHERE clue_id = #{old.clueId}
@@ -305,8 +305,8 @@
         <if test="customerId != null and customerId != ''">
             AND customer_id = #{customerId}
         </if>
-        <if test="clueId != null and clueId != ''">
-            AND clue_id = #{clueId}
+        <if test="leadId != null and leadId != ''">
+            AND clue_id = #{leadId}
         </if>
         <if test="opportunityId != null and opportunityId != ''">
             AND opportunity_id = #{opportunityId}

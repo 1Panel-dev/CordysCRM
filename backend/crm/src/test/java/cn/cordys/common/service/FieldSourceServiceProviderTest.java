@@ -55,7 +55,7 @@ class FieldSourceServiceProviderTest {
 
     @ParameterizedTest
     @CsvSource({
-            "CLUE,clueService",
+            "CLUE,leadService",
             "CUSTOMER,customerService",
             "OPPORTUNITY,opportunityService",
             "CONTACT,customerContactService",

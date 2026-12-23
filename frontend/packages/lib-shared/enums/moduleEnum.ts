@@ -9,7 +9,7 @@ export enum ModuleConfigEnum {
   FOLLOW_MANAGEMENT = 'follow',
 
   /** 线索管理 */
-  CLUE_MANAGEMENT = 'clue',
+  LEAD_MANAGEMENT = 'clue',
 
   /** 商机管理 */
   BUSINESS_MANAGEMENT = 'business',
@@ -63,7 +63,7 @@ export enum MemberSelectTypeEnum {
 export enum ReasonTypeEnum {
   OPPORTUNITY_FAIL_RS = 'OPPORTUNITY_FAIL_RS', // 商机失败原因
   CUSTOMER_POOL_RS = 'CUSTOMER_POOL_RS', //  公海原因
-  CLUE_POOL_RS = 'CLUE_POOL_RS', // 线索移入原因
+  LEAD_POOL_RS = 'CLUE_POOL_RS', // 线索移入原因
   CONTRACT_APPROVAL = 'CONTRACT_APPROVAL', // 合同审批
   INVOICE_APPROVAL = 'INVOICE_APPROVAL', // 发票审批
   QUOTATION_APPROVAL = 'QUOTATION_APPROVAL', // 报价审批

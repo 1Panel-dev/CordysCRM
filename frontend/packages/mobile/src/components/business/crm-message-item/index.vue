@@ -88,7 +88,7 @@
 
   const messageModuleLabelMap: Record<string, string> = {
     CLUE: 'system.message.settings.category.lead',
-    CLUE_POOL: 'system.message.cluePoolMessage',
+    CLUE_POOL: 'system.message.leadPoolMessage',
     CUSTOMER: 'system.message.settings.category.customer',
     CUSTOMER_POOL: 'system.message.openSeaMessage',
     CUSTOMER_CONTACT: 'system.message.settings.category.contact',

@@ -21,7 +21,7 @@ public interface ExtFollowUpRecordMapper extends StatisticSqlMapper, ListStatist
 
     void clearOpportunityTimeIfLast(@Param("old") FollowUpRecord old);
 
-    void clearClueTimeIfLast(@Param("old") FollowUpRecord old);
+    void clearLeadTimeIfLast(@Param("old") FollowUpRecord old);
 
     int updateCommentCount(@Param("id") String id, @Param("orgId") String orgId,
             @Param("commentCount") long commentCount);
@@ -48,7 +48,7 @@ public interface ExtFollowUpRecordMapper extends StatisticSqlMapper, ListStatist
             @Param("dataPermission") DeptDataPermissionDTO dataPermission);
 
     FollowUpRecord selectRecord(@Param("customerId") String customerId, @Param("opportunityId") String opportunityId,
-            @Param("clueId") String clueId, @Param("orgId") String orgId, @Param("type") String type);
+            @Param("leadId") String leadId, @Param("orgId") String orgId, @Param("type") String type);
 
     Long getNewContactCount(@Param("request") HomeStatisticSearchWrapperRequest request);
 

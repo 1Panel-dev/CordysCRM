@@ -40,7 +40,7 @@ class CustomFieldCheckEventListenerTest {
 
     private static final String TYPE_ID = "type-id";
     private static final String CUSTOMER_ID = "customer-id";
-    private static final String CLUE_ID = "clue-id";
+    private static final String LEAD_ID = "clue-id";
 
     private MessageSource originalMessageSource;
 
@@ -167,7 +167,7 @@ class CustomFieldCheckEventListenerTest {
         List<BaseField> fields = new ArrayList<>();
         fields.add(controlField());
         fields.add(requiredInput(CUSTOMER_ID, "客户名称"));
-        fields.add(requiredInput(CLUE_ID, "公司名称"));
+        fields.add(requiredInput(LEAD_ID, "公司名称"));
         return new CustomFieldCheckEventListener(fields, "follow_up_record", "follow_up_record_field",
                 "org-id", ImportType.ADD.name());
     }
@@ -189,10 +189,10 @@ class CustomFieldCheckEventListenerTest {
         ControlRuleProp customerRule = new ControlRuleProp();
         customerRule.setValue("CUSTOMER");
         customerRule.setFieldIds(new ArrayList<>(List.of(CUSTOMER_ID)));
-        ControlRuleProp clueRule = new ControlRuleProp();
-        clueRule.setValue("CLUE");
-        clueRule.setFieldIds(new ArrayList<>(List.of(CLUE_ID)));
-        field.setShowControlRules(new ArrayList<>(List.of(customerRule, clueRule)));
+        ControlRuleProp leadRule = new ControlRuleProp();
+        leadRule.setValue("CLUE");
+        leadRule.setFieldIds(new ArrayList<>(List.of(LEAD_ID)));
+        field.setShowControlRules(new ArrayList<>(List.of(customerRule, leadRule)));
         return field;
     }
 
@@ -219,11 +219,11 @@ class CustomFieldCheckEventListenerTest {
                 "org-id", ImportType.ADD.name());
     }
 
-    private Map<Integer, String> row(String type, String customer, String clue) {
+    private Map<Integer, String> row(String type, String customer, String lead) {
         Map<Integer, String> row = new LinkedHashMap<>();
         row.put(0, type);
         row.put(1, customer);
-        row.put(2, clue);
+        row.put(2, lead);
         return row;
     }
 

@@ -10,24 +10,24 @@ import useTable from '@/components/pure/crm-table/useTable';
 import CrmTableButton from '@/components/pure/crm-table-button/index.vue';
 
 import {
-  getGlobalCluePoolList,
   getGlobalCustomerContactList,
   getGlobalCustomerList,
+  getGlobalLeadPoolList,
   getGlobalOpenSeaCustomerList,
-  getGlobalSearchClueList,
+  getGlobalSearchLeadList,
   globalSearchOptPage,
 } from '@/api/modules';
 import useOpenNewPage from '@/hooks/useOpenNewPage';
 import { useAppStore } from '@/store';
 
-import { ClueRouteEnum, CustomerRouteEnum, OpportunityRouteEnum } from '@/enums/routeEnum';
+import { CustomerRouteEnum, LeadRouteEnum, OpportunityRouteEnum } from '@/enums/routeEnum';
 
 export type SearchTableKey =
-  | FormDesignKeyEnum.SEARCH_ADVANCED_CLUE
+  | FormDesignKeyEnum.SEARCH_ADVANCED_LEAD
   | FormDesignKeyEnum.SEARCH_ADVANCED_CUSTOMER
   | FormDesignKeyEnum.SEARCH_ADVANCED_CONTACT
   | FormDesignKeyEnum.SEARCH_ADVANCED_PUBLIC
-  | FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL
+  | FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL
   | FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY;
 
 export interface SearchTableProps {
@@ -37,18 +37,18 @@ export interface SearchTableProps {
 }
 
 export const getSearchListApiMap: Record<SearchTableKey, (data: any) => Promise<CommonList<any>>> = {
-  [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE]: getGlobalSearchClueList,
+  [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD]: getGlobalSearchLeadList,
   [FormDesignKeyEnum.SEARCH_ADVANCED_CUSTOMER]: getGlobalCustomerList,
   [FormDesignKeyEnum.SEARCH_ADVANCED_CONTACT]: getGlobalCustomerContactList,
   [FormDesignKeyEnum.SEARCH_ADVANCED_PUBLIC]: getGlobalOpenSeaCustomerList,
-  [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL]: getGlobalCluePoolList,
+  [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL]: getGlobalLeadPoolList,
   [FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY]: globalSearchOptPage,
 };
 
 // 固定展示字段
 export const fixedFieldKeyListMap: Record<SearchTableKey, string[]> = {
-  [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE]: ['name', 'owner', 'departmentId', 'products'], // 公司名称 、负责人、部门、意向产品
-  [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL]: ['name', 'products', 'poolName'], // 公司名称 、意向产品、线索池名称
+  [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD]: ['name', 'owner', 'departmentId', 'products'], // 公司名称 、负责人、部门、意向产品
+  [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL]: ['name', 'products', 'poolName'], // 公司名称 、意向产品、线索池名称
   [FormDesignKeyEnum.SEARCH_ADVANCED_CUSTOMER]: ['name', 'owner', 'departmentId'], // 客户名称、负责人、部门
   [FormDesignKeyEnum.SEARCH_ADVANCED_CONTACT]: ['customerId', 'name', 'phone', 'owner', 'departmentId'], // 客户名称、姓名、手机号、负责人、部门
   [FormDesignKeyEnum.SEARCH_ADVANCED_PUBLIC]: ['name', 'poolName'], // 客户名称、公海名称
@@ -60,15 +60,15 @@ export default async function useSearchTable(props: SearchTableProps) {
   const { t } = useI18n();
   const appStore = useAppStore();
 
-  function openNewPageClue(row: any) {
-    openNewPage(ClueRouteEnum.CLUE_MANAGEMENT, {
+  function openNewPageLead(row: any) {
+    openNewPage(LeadRouteEnum.LEAD_MANAGEMENT, {
       id: row.id,
       transitionType: row.transitionType,
       name: row.name,
     });
   }
-  function openNewPageCluePool(row: any) {
-    openNewPage(ClueRouteEnum.CLUE_MANAGEMENT_POOL, {
+  function openNewPageLeadPool(row: any) {
+    openNewPage(LeadRouteEnum.LEAD_MANAGEMENT_POOL, {
       id: row.id,
       name: row.name,
       poolId: row.poolId,
@@ -110,11 +110,11 @@ export default async function useSearchTable(props: SearchTableProps) {
   }
 
   const getNewPageMap: Record<SearchTableKey, (data: any, value?: any) => void> = {
-    [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE]: openNewPageClue,
+    [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD]: openNewPageLead,
     [FormDesignKeyEnum.SEARCH_ADVANCED_CUSTOMER]: openNewPageCustomer,
     [FormDesignKeyEnum.SEARCH_ADVANCED_CONTACT]: openNewPageCustomerContact,
     [FormDesignKeyEnum.SEARCH_ADVANCED_PUBLIC]: openNewPageCustomerSea,
-    [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL]: openNewPageCluePool,
+    [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL]: openNewPageLeadPool,
     [FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY]: openNewPageOpportunity,
   };
 
@@ -126,7 +126,7 @@ export default async function useSearchTable(props: SearchTableProps) {
       title:
         props.searchTableKey.value === FormDesignKeyEnum.SEARCH_ADVANCED_PUBLIC
           ? t('module.customer.openSeaName')
-          : t('module.clue.name'),
+          : t('module.lead.name'),
       type: FieldTypeEnum.INPUT,
     },
   ]);
@@ -277,7 +277,7 @@ export default async function useSearchTable(props: SearchTableProps) {
 
     // 除了线索池和公海，其他的有创建时间
     const hasCreateTimeColumn = [
-      FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL,
+      FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL,
       FormDesignKeyEnum.SEARCH_ADVANCED_PUBLIC,
     ].includes(props.searchTableKey.value)
       ? []
@@ -322,6 +322,6 @@ export default async function useSearchTable(props: SearchTableProps) {
     useTableRes,
     columns,
     openNewPageOpportunity,
-    openNewPageClue,
+    openNewPageLead,
   };
 }

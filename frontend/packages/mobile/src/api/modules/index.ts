@@ -3,11 +3,11 @@ import { showFailToast } from 'vant';
 import createAxios from '@lib/shared/api/http';
 import useAgentApi from '@lib/shared/api/modules/agent';
 import useAiApi from '@lib/shared/api/modules/ai';
-import useClueApi from '@lib/shared/api/modules/clue';
 import useContractApi from '@lib/shared/api/modules/contract';
 import useCustomerApi from '@lib/shared/api/modules/customer';
 import useCustomFormApi from '@lib/shared/api/modules/customForm';
 import useFollowApi from '@lib/shared/api/modules/follow';
+import useLeadApi from '@lib/shared/api/modules/lead';
 import useOpportunityApi from '@lib/shared/api/modules/opportunity';
 import useOrderApi from '@lib/shared/api/modules/order';
 import useProductApi from '@lib/shared/api/modules/product';
@@ -29,7 +29,7 @@ const CDR = createAxios({
 
 const productApi = useProductApi(CDR);
 const opportunityApi = useOpportunityApi(CDR);
-const clueApi = useClueApi(CDR);
+const leadApi = useLeadApi(CDR);
 const customerApi = useCustomerApi(CDR);
 const messageApi = useMessageApi(CDR);
 const moduleApi = useModuleApi(CDR);
@@ -165,50 +165,50 @@ export const {
 } = opportunityApi;
 
 export const {
-  addClue,
-  updateClue,
-  updateClueStatus,
-  getClueList,
-  batchTransferClue,
-  batchToCluePool,
-  batchDeleteClue,
-  getClueFormConfig,
-  getClue,
-  deleteClue,
-  ClueTransitionCustomer,
-  addClueFollowRecord,
-  updateClueFollowRecord,
-  getClueFollowRecordList,
-  deleteClueFollowRecord,
-  getClueFollowRecord,
-  addClueFollowPlan,
-  updateClueFollowPlan,
-  deleteClueFollowPlan,
-  getClueFollowPlanList,
-  getClueFollowPlan,
-  cancelClueFollowPlan,
-  getClueHeaderList,
-  pickClue,
-  getCluePoolList,
-  batchPickClue,
-  batchDeleteCluePool,
-  batchAssignClue,
-  assignClue,
+  addLead,
+  updateLead,
+  updateLeadStatus,
+  getLeadList,
+  batchTransferLead,
+  batchToLeadPool,
+  batchDeleteLead,
+  getLeadFormConfig,
+  getLead,
+  deleteLead,
+  LeadTransitionCustomer,
+  addLeadFollowRecord,
+  updateLeadFollowRecord,
+  getLeadFollowRecordList,
+  deleteLeadFollowRecord,
+  getLeadFollowRecord,
+  addLeadFollowPlan,
+  updateLeadFollowPlan,
+  deleteLeadFollowPlan,
+  getLeadFollowPlanList,
+  getLeadFollowPlan,
+  cancelLeadFollowPlan,
+  getLeadHeaderList,
+  pickLead,
+  getLeadPoolList,
+  batchPickLead,
+  batchDeleteLeadPool,
+  batchAssignLead,
+  assignLead,
   getPoolOptions,
-  deleteCluePool,
-  getCluePoolFollowRecordList,
-  getPoolClue,
-  getClueTab,
-  getClueTransitionCustomerList,
-  updateClueFollowPlanStatus,
-  getAdvancedCluePoolList,
-  getAdvancedSearchClueList,
-  getGlobalSearchClueList,
-  getGlobalCluePoolList,
-  transformClue,
+  deleteLeadPool,
+  getLeadPoolFollowRecordList,
+  getPoolLead,
+  getLeadTab,
+  getLeadTransitionCustomerList,
+  updateLeadFollowPlanStatus,
+  getAdvancedLeadPoolList,
+  getAdvancedSearchLeadList,
+  getGlobalSearchLeadList,
+  getGlobalLeadPoolList,
+  transformLead,
   moveToLeadPool,
-  getClueTransitionCustomerRecordList,
-} = clueApi;
+  getLeadTransitionCustomerRecordList,
+} = leadApi;
 
 export const { getDepartmentTree, getUserList, getUserDetail, getUserOptions, getRoleOptions } = orgApi;
 
@@ -382,15 +382,15 @@ export const {
   getModuleUserDeptTree,
   getModuleRoleTree,
   getOpportunityRuleList,
-  getCluePoolPage,
-  noPickCluePool,
+  getLeadPoolPage,
+  noPickLeadPool,
   getCapacityPage,
   getCustomerPoolPage,
   noPickCustomerPool,
   getFormDesignConfig,
   getFieldDeptUerTree,
   getFieldDeptTree,
-  getFieldClueList,
+  getFieldLeadList,
   getFieldContactList,
   getFieldCustomerList,
   getFieldOpportunityList,

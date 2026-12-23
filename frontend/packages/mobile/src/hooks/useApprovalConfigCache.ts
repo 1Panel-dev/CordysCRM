@@ -11,8 +11,8 @@ const approvalConfigPendingMap = new Map<ApprovalConfigKey, Promise<ApprovalProc
 export function clearApprovalConfigCache(formKey?: ApprovalConfigKey) {
   if (formKey) {
     let formKeys = [formKey];
-    if (formKey === FormDesignKeyEnum.CLUE || formKey === FormDesignKeyEnum.CLUE_POOL) {
-      formKeys = [FormDesignKeyEnum.CLUE, FormDesignKeyEnum.CLUE_POOL];
+    if (formKey === FormDesignKeyEnum.LEAD || formKey === FormDesignKeyEnum.LEAD_POOL) {
+      formKeys = [FormDesignKeyEnum.LEAD, FormDesignKeyEnum.LEAD_POOL];
     } else if (formKey === FormDesignKeyEnum.CUSTOMER || formKey === FormDesignKeyEnum.CUSTOMER_OPEN_SEA) {
       formKeys = [FormDesignKeyEnum.CUSTOMER, FormDesignKeyEnum.CUSTOMER_OPEN_SEA];
     }

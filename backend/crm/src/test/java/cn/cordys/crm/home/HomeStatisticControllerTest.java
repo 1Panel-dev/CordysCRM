@@ -21,7 +21,7 @@ public class HomeStatisticControllerTest extends BaseTest {
 
     protected static final String OPPORTUNITY = "opportunity";
     protected static final String OPPORTUNITY_SUCCESS = "opportunity/success";
-    protected static final String CLUE = "lead";
+    protected static final String LEAD = "lead";
     protected static final String DEPARTMENT_TREE = "department/tree";
     private static final String BASE_PATH = "/home/statistic/";
 
@@ -56,14 +56,14 @@ public class HomeStatisticControllerTest extends BaseTest {
 
     @Test
     @Order(0)
-    void testGetClueStatistic() throws Exception {
+    void testGetLeadStatistic() throws Exception {
         HomeStatisticBaseSearchRequest request = new HomeStatisticBaseSearchRequest();
         request.setSearchType(BusinessSearchType.ALL.name());
 
-        this.requestPostWithOkAndReturn(CLUE, request);
+        this.requestPostWithOkAndReturn(LEAD, request);
 
         // 校验权限
-        requestPostPermissionTest(PermissionConstants.CLUE_MANAGEMENT_READ, CLUE, request);
+        requestPostPermissionTest(PermissionConstants.LEAD_MANAGEMENT_READ, LEAD, request);
     }
 
     @Test

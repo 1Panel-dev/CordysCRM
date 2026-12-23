@@ -75,7 +75,7 @@
 
   import {
     batchMoveCustomer,
-    batchToCluePool,
+    batchToLeadPool,
     getOpenSeaOptions,
     getPoolOptions,
     getReasonConfig,
@@ -90,7 +90,7 @@
   const { t } = useI18n();
   const { openNewPage } = useOpenNewPage();
 
-  export type ReasonKey = ReasonTypeEnum.CLUE_POOL_RS | ReasonTypeEnum.CUSTOMER_POOL_RS;
+  export type ReasonKey = ReasonTypeEnum.LEAD_POOL_RS | ReasonTypeEnum.CUSTOMER_POOL_RS;
 
   const props = defineProps<{
     reasonKey: ReasonKey;
@@ -110,12 +110,12 @@
   }>();
 
   const batchMoveApiMap: Record<ReasonKey, (params: BatchMoveToPublicPoolParams) => Promise<any>> = {
-    [ReasonTypeEnum.CLUE_POOL_RS]: batchToCluePool,
+    [ReasonTypeEnum.LEAD_POOL_RS]: batchToLeadPool,
     [ReasonTypeEnum.CUSTOMER_POOL_RS]: batchMoveCustomer,
   };
 
   const moveApiMap: Record<ReasonKey, (params: MoveToPublicPoolParams) => Promise<any>> = {
-    [ReasonTypeEnum.CLUE_POOL_RS]: moveToLeadPool,
+    [ReasonTypeEnum.LEAD_POOL_RS]: moveToLeadPool,
     [ReasonTypeEnum.CUSTOMER_POOL_RS]: moveCustomerToPool,
   };
 
@@ -134,16 +134,16 @@
   const poolLoading = ref(false);
   const enableReason = ref(false);
 
-  const isCluePoolReason = computed(() => props.reasonKey === ReasonTypeEnum.CLUE_POOL_RS);
+  const isLeadPoolReason = computed(() => props.reasonKey === ReasonTypeEnum.LEAD_POOL_RS);
   const isCustomerPoolReason = computed(() => props.reasonKey === ReasonTypeEnum.CUSTOMER_POOL_RS);
-  const isPoolReason = computed(() => isCluePoolReason.value || isCustomerPoolReason.value);
+  const isPoolReason = computed(() => isLeadPoolReason.value || isCustomerPoolReason.value);
   const isBatchMultiSource = computed(() => Array.isArray(props.sourceId) && props.sourceId.length > 1);
-  const poolLabel = computed(() => (isCluePoolReason.value ? t('clue.moveIntoCluePool') : t('customer.moveToOpenSea')));
+  const poolLabel = computed(() => (isLeadPoolReason.value ? t('lead.moveIntoLeadPool') : t('customer.moveToOpenSea')));
   const poolConfigTip = computed(() =>
-    isCluePoolReason.value ? t('clue.moveIntoCluePoolFailedContent1') : t('customer.moveToOpenSeaFailedContent1')
+    isLeadPoolReason.value ? t('lead.moveIntoLeadPoolFailedContent1') : t('customer.moveToOpenSeaFailedContent1')
   );
   const poolConfigActionText = computed(() =>
-    isCluePoolReason.value ? t('clue.moveIntoCluePoolFailedContent2') : t('customer.moveToOpenSeaFailedContent2')
+    isLeadPoolReason.value ? t('lead.moveIntoLeadPoolFailedContent2') : t('customer.moveToOpenSeaFailedContent2')
   );
   const confirmDisabled = computed(() => {
     if (enableReason.value && !form.value.reason) {
@@ -155,10 +155,10 @@
   const title = computed(() => {
     const isArraySourceIds = Array.isArray(props.sourceId);
     switch (props.reasonKey) {
-      case ReasonTypeEnum.CLUE_POOL_RS:
+      case ReasonTypeEnum.LEAD_POOL_RS:
         return isArraySourceIds
-          ? t('clue.batchMoveIntoCluePoolTitleTip', { number: props.sourceId.length })
-          : t('clue.moveIntoCluePoolTitle', { name: characterLimit(props.name) });
+          ? t('lead.batchMoveIntoLeadPoolTitleTip', { number: props.sourceId.length })
+          : t('lead.moveIntoLeadPoolTitle', { name: characterLimit(props.name) });
       case ReasonTypeEnum.CUSTOMER_POOL_RS:
         return isArraySourceIds
           ? t('customer.batchMoveTitleTip', { number: props.sourceId.length })
@@ -169,11 +169,11 @@
   });
 
   const resultTitle = computed(() =>
-    props.reasonKey === ReasonTypeEnum.CUSTOMER_POOL_RS ? t('customer.moveToOpenSea') : t('clue.moveIntoCluePool')
+    props.reasonKey === ReasonTypeEnum.CUSTOMER_POOL_RS ? t('customer.moveToOpenSea') : t('lead.moveIntoLeadPool')
   );
 
   const contentTip = computed(() =>
-    props.reasonKey === ReasonTypeEnum.CLUE_POOL_RS ? t('clue.moveToLeadPoolTip') : t('customer.batchMoveContentTip')
+    props.reasonKey === ReasonTypeEnum.LEAD_POOL_RS ? t('lead.moveToLeadPoolTip') : t('customer.batchMoveContentTip')
   );
 
   function resetForm() {
@@ -219,7 +219,7 @@
       }
       if (successCount.value > 0) {
         clearApprovalConfigCache(
-          props.reasonKey === ReasonTypeEnum.CLUE_POOL_RS ? FormDesignKeyEnum.CLUE : FormDesignKeyEnum.CUSTOMER
+          props.reasonKey === ReasonTypeEnum.LEAD_POOL_RS ? FormDesignKeyEnum.LEAD : FormDesignKeyEnum.CUSTOMER
         );
       }
       if (failCount.value > 0) {
@@ -265,7 +265,7 @@
       poolLoading.value = true;
       form.value.poolId = null;
       poolOptions.value = [];
-      const options = isCluePoolReason.value ? await getPoolOptions() : await getOpenSeaOptions();
+      const options = isLeadPoolReason.value ? await getPoolOptions() : await getOpenSeaOptions();
       poolOptions.value = options.map((item) => ({ label: item.name, value: item.id }));
       if (isBatchMultiSource.value) {
         return;
@@ -300,7 +300,7 @@
     showModal.value = false;
     openNewPage(
       SystemRouteEnum.SYSTEM_MODULE,
-      isCluePoolReason.value
+      isLeadPoolReason.value
         ? {
             openCluePoolDrawer: 'Y',
           }

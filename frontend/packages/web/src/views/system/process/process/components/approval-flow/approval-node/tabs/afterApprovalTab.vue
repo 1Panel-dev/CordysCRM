@@ -381,7 +381,7 @@
 
   // 操作对象与批量更新字段保持一致，只保留当前表单里允许更新的字段
   const editableFields = computed(() => {
-    const isPoolForm = [FormDesignKeyEnum.CLUE_POOL, FormDesignKeyEnum.CUSTOMER_OPEN_SEA].includes(
+    const isPoolForm = [FormDesignKeyEnum.LEAD_POOL, FormDesignKeyEnum.CUSTOMER_OPEN_SEA].includes(
       props.formType as FormDesignKeyEnum
     );
 

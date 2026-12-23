@@ -12,9 +12,9 @@ import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
 import cn.cordys.context.OrganizationContext;
-import cn.cordys.crm.clue.domain.CluePool;
 import cn.cordys.crm.customer.domain.CustomerPool;
 import cn.cordys.crm.customer.mapper.ExtCustomerMapper;
+import cn.cordys.crm.lead.domain.LeadPool;
 import cn.cordys.crm.product.mapper.ExtProductMapper;
 import cn.cordys.crm.search.domain.SearchFieldMaskConfig;
 import cn.cordys.crm.search.domain.UserSearchConfig;
@@ -67,7 +67,7 @@ public abstract class BaseSearchService<T extends BasePageRequest, R> {
     private BaseMapper<CustomerPool> customerPoolMapper;
 
     @Resource
-    private BaseMapper<CluePool> cluePoolMapper;
+    private BaseMapper<LeadPool> leadPoolMapper;
 
     @Resource
     private ExtModuleFieldMapper extModuleFieldMapper;
@@ -184,12 +184,12 @@ public abstract class BaseSearchService<T extends BasePageRequest, R> {
      * @param userId 用户ID
      * @return 线索池ID和名称的映射关系
      */
-    public Map<String, String> getUserCluePool(String orgId, String userId) {
+    public Map<String, String> getUserLeadPool(String orgId, String userId) {
         Map<String, String> poolMap = new HashMap<>();
-        LambdaQueryWrapper<CluePool> poolWrapper = new LambdaQueryWrapper<>();
-        poolWrapper.eq(CluePool::getEnable, true).eq(CluePool::getOrganizationId, orgId);
-        poolWrapper.orderByDesc(CluePool::getUpdateTime);
-        List<CluePool> pools = cluePoolMapper.selectListByLambda(poolWrapper);
+        LambdaQueryWrapper<LeadPool> poolWrapper = new LambdaQueryWrapper<>();
+        poolWrapper.eq(LeadPool::getEnable, true).eq(LeadPool::getOrganizationId, orgId);
+        poolWrapper.orderByDesc(LeadPool::getUpdateTime);
+        List<LeadPool> pools = leadPoolMapper.selectListByLambda(poolWrapper);
         pools.forEach(pool -> {
             List<String> scopeIds = userExtendService.getScopeOwnerIds(JSON.parseArray(pool.getScopeId(), String.class),
                     orgId);

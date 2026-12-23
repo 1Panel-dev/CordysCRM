@@ -114,7 +114,7 @@
   import CrmInputNumber from '@/components/pure/crm-input-number/index.vue';
   import CrmModal from '@/components/pure/crm-modal/index.vue';
 
-  import { freezeClue, freezeOpenSeaCustomer, unfreezeClue, unfreezeOpenSeaCustomer } from '@/api/modules';
+  import { freezeLead, freezeOpenSeaCustomer, unfreezeLead, unfreezeOpenSeaCustomer } from '@/api/modules';
 
   const props = defineProps<{
     type: 'freeze' | 'unfreeze';
@@ -135,7 +135,7 @@
   const Message = useMessage();
   const loading = ref(false);
   const alertTip = computed(() => {
-    const sourceTypeLocale = props.resourceType === 'customer' ? t('menu.customer') : t('menu.clue');
+    const sourceTypeLocale = props.resourceType === 'customer' ? t('menu.customer') : t('menu.lead');
     return props.type === 'freeze'
       ? t('common.freezeTip', { type: sourceTypeLocale })
       : t('common.unfreezeTip', { type: sourceTypeLocale });
@@ -170,7 +170,7 @@
             if (props.resourceType === 'customer') {
               await freezeOpenSeaCustomer(data);
             } else {
-              await freezeClue(data);
+              await freezeLead(data);
             }
             Message.success(t('common.operationSuccess'));
             resetForm();
@@ -191,7 +191,7 @@
         if (props.resourceType === 'customer') {
           await unfreezeOpenSeaCustomer(data);
         } else {
-          await unfreezeClue(data);
+          await unfreezeLead(data);
         }
         Message.success(t('common.operationSuccess'));
         resetForm();

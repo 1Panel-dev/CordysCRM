@@ -45,11 +45,11 @@
     :title="
       selectKey === ModuleConfigEnum.CUSTOMER_MANAGEMENT
         ? t('module.customer.capacitySet')
-        : t('module.clue.capacitySet')
+        : t('module.lead.capacitySet')
     "
   />
-  <CluePoolDrawer v-model:visible="clueManagementCluePoolVisible" />
-  <clueFormDrawer v-model:visible="clueManagementFormVisible" />
+  <LeadPoolDrawer v-model:visible="leadManagementLeadPoolVisible" />
+  <leadFormDrawer v-model:visible="leadManagementFormVisible" />
   <OpenSeaDrawer v-model:visible="customerManagementOpenSeaVisible" :type="selectKey" />
   <ProductFromDrawer v-model:visible="productManagementFormVisible" />
   <priceTableFormDrawer v-model:visible="priceTableFormVisible" />
@@ -99,9 +99,6 @@
   import { StatusBizType } from '@/components/business/crm-status-config-drawer/types';
   import businessTitleValidate from './businessTitleValidate.vue';
   import CapacitySetDrawer from './capacitySetDrawer.vue';
-  import CluePoolDrawer from './clueManagement/cluePoolDrawer.vue';
-  import clueFormDrawer from './clueManagement/formDrawer.vue';
-  import MoveLeadReasonDrawer from './clueManagement/moveReasonDrawer.vue';
   import ContractFormFormDrawer from './contract/contractFormFormDrawer.vue';
   import contractInvoiceFormDrawer from './contract/contractInvoiceFormDrawer.vue';
   import ContractPaymentPlanFormDrawer from './contract/contractPaymentPlanFormDrawer.vue';
@@ -112,6 +109,9 @@
   import customManagementFormDrawer from './customManagement/formDrawer.vue';
   import MoveAccountReasonDrawer from './customManagement/moveReasonDrawer.vue';
   import OpenSeaDrawer from './customManagement/openSeaDrawer.vue';
+  import leadFormDrawer from './leadManagement/formDrawer.vue';
+  import LeadPoolDrawer from './leadManagement/leadPoolDrawer.vue';
+  import MoveLeadReasonDrawer from './leadManagement/moveReasonDrawer.vue';
   import OpportunityReasonDrawer from './opportunity/failReasonDrawer.vue';
   import OpportunityFormDrawer from './opportunity/formDrawer.vue';
   import OpportunityCloseRulesDrawer from './opportunity/opportunityCloseRulesDrawer.vue';
@@ -175,7 +175,7 @@
       case ReasonTypeEnum.CUSTOMER_POOL_RS:
         showAccountReasonDrawer.value = true;
         break;
-      case ReasonTypeEnum.CLUE_POOL_RS:
+      case ReasonTypeEnum.LEAD_POOL_RS:
         showLeadReasonDrawer.value = true;
         break;
       case ReasonTypeEnum.OPPORTUNITY_FAIL_RS:
@@ -207,7 +207,7 @@
     switch (type) {
       case ReasonTypeEnum.CUSTOMER_POOL_RS:
         return t('module.movePublicPoolReasonConfig');
-      case ReasonTypeEnum.CLUE_POOL_RS:
+      case ReasonTypeEnum.LEAD_POOL_RS:
         return t('module.moveLeadPoolReasonConfig');
       case ReasonTypeEnum.OPPORTUNITY_FAIL_RS:
         return t('module.failReasonConfig');
@@ -317,7 +317,7 @@
     switch (key) {
       case ModuleConfigEnum.CUSTOMER_MANAGEMENT:
         return accountMoreOptions.value;
-      case ModuleConfigEnum.CLUE_MANAGEMENT:
+      case ModuleConfigEnum.LEAD_MANAGEMENT:
         return leadMoreOptions.value;
       case ModuleConfigEnum.BUSINESS_MANAGEMENT:
         return opportunityMoreOptions.value;
@@ -353,20 +353,20 @@
       enable: true,
     },
     {
-      label: t('module.clueManagement'),
-      key: ModuleConfigEnum.CLUE_MANAGEMENT,
+      label: t('module.leadManagement'),
+      key: ModuleConfigEnum.LEAD_MANAGEMENT,
       icon: 'iconicon_clue',
       groupList: [
         {
-          label: t('module.clueFormSetting'),
+          label: t('module.leadFormSetting'),
           key: 'newForm',
         },
         {
-          label: t('module.clue.cluePool'),
-          key: 'cluePool',
+          label: t('module.lead.leadPool'),
+          key: 'leadPool',
         },
         {
-          label: t('module.clue.capacitySet'),
+          label: t('module.lead.capacitySet'),
           key: 'capacitySet',
         },
         {
@@ -587,8 +587,8 @@
   const customerManagementOpenSeaVisible = ref(false);
   const capacitySetVisible = ref(false);
 
-  const clueManagementFormVisible = ref(false);
-  const clueManagementCluePoolVisible = ref(false);
+  const leadManagementFormVisible = ref(false);
+  const leadManagementLeadPoolVisible = ref(false);
 
   const businessManagementFormVisible = ref(false);
   const opportunityQuotationFormVisible = ref(false);
@@ -631,11 +631,11 @@
           contractPaymentRecordFormVisible.value = true;
         }
         break;
-      case ModuleConfigEnum.CLUE_MANAGEMENT:
+      case ModuleConfigEnum.LEAD_MANAGEMENT:
         if (key === 'newForm') {
-          clueManagementFormVisible.value = true;
-        } else if (key === 'cluePool') {
-          clueManagementCluePoolVisible.value = true;
+          leadManagementFormVisible.value = true;
+        } else if (key === 'leadPool') {
+          leadManagementLeadPoolVisible.value = true;
         } else if (key === 'capacitySet') {
           capacitySetVisible.value = true;
         }
@@ -707,7 +707,7 @@
       handleConfigReason
     );
     renderLeadReasonConfig.value = renderReason(
-      ReasonTypeEnum.CLUE_POOL_RS,
+      ReasonTypeEnum.LEAD_POOL_RS,
       enableLeadMoveReason,
       isHasConfigLeadReason,
       toggleReason,
@@ -735,7 +735,7 @@
           enableRef: enableAccountMoveReason,
           hasConfigRef: isHasConfigAccountReason,
         },
-        { type: ReasonTypeEnum.CLUE_POOL_RS, enableRef: enableLeadMoveReason, hasConfigRef: isHasConfigLeadReason },
+        { type: ReasonTypeEnum.LEAD_POOL_RS, enableRef: enableLeadMoveReason, hasConfigRef: isHasConfigLeadReason },
         {
           type: ReasonTypeEnum.OPPORTUNITY_FAIL_RS,
           enableRef: enableOptMoveReason,
@@ -776,7 +776,7 @@
     initRenderReasonSwitch();
     initRenderBusinessNameConfig();
     if (route.query.openCluePoolDrawer === 'Y') {
-      clueManagementCluePoolVisible.value = true;
+      leadManagementLeadPoolVisible.value = true;
     } else if (route.query.openOpenSeaDrawer === 'Y') {
       customerManagementOpenSeaVisible.value = true;
     }

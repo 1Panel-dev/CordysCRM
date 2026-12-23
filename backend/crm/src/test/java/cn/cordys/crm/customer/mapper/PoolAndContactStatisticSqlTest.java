@@ -9,11 +9,11 @@ import cn.cordys.common.statistic.ListStatisticMapper.Column;
 import cn.cordys.common.statistic.ListStatisticRequest;
 import cn.cordys.common.statistic.ListStatisticRequest.AggregateField;
 import cn.cordys.common.statistic.ListStatisticRequest.Method;
-import cn.cordys.crm.clue.dto.request.CluePageRequest;
-import cn.cordys.crm.clue.mapper.ExtClueMapper;
-import cn.cordys.crm.clue.mapper.ExtCluePoolMapper;
 import cn.cordys.crm.customer.dto.request.CustomerContactPageRequest;
 import cn.cordys.crm.customer.dto.request.CustomerPageRequest;
+import cn.cordys.crm.lead.dto.request.LeadPageRequest;
+import cn.cordys.crm.lead.mapper.ExtLeadMapper;
+import cn.cordys.crm.lead.mapper.ExtLeadPoolMapper;
 import cn.cordys.crm.system.dto.request.PoolListStatisticRequest;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import org.apache.ibatis.session.Configuration;
@@ -39,9 +39,9 @@ class PoolAndContactStatisticSqlTest {
     static void loadMappers() {
         CONFIG.addMapper(CommonMapper.class);
         CONFIG.addMapper(ExtCustomerMapper.class);
-        CONFIG.addMapper(ExtClueMapper.class);
+        CONFIG.addMapper(ExtLeadMapper.class);
         CONFIG.addMapper(ExtCustomerPoolMapper.class);
-        CONFIG.addMapper(ExtCluePoolMapper.class);
+        CONFIG.addMapper(ExtLeadPoolMapper.class);
         CONFIG.addMapper(ExtCustomerContactMapper.class);
     }
 
@@ -51,10 +51,10 @@ class PoolAndContactStatisticSqlTest {
         var request = new PoolListStatisticRequest();
         request.setPoolId("pool");
         request.setViewId(viewId);
-        var clue = new CluePageRequest();
-        clue.setPoolId(request.getPoolId());
-        clue.setViewId(viewId);
-        assertScope(ExtClueMapper.class, ExtCluePoolMapper.class, clue, request, null, "clue");
+        var lead = new LeadPageRequest();
+        lead.setPoolId(request.getPoolId());
+        lead.setViewId(viewId);
+        assertScope(ExtLeadMapper.class, ExtLeadPoolMapper.class, lead, request, null, "clue");
     }
 
     @Test

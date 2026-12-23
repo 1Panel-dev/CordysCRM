@@ -8,12 +8,12 @@ import { CommonList } from '@lib/shared/models/common';
 import { DefaultSearchSetFormModel } from '@lib/shared/models/system/module';
 
 import {
-  getGlobalCluePoolList,
   getGlobalCustomerContactList,
   getGlobalCustomerList,
+  getGlobalLeadPoolList,
   getGlobalModuleCount,
   getGlobalOpenSeaCustomerList,
-  getGlobalSearchClueList,
+  getGlobalSearchLeadList,
   getSearchConfig,
   globalSearchOptPage,
 } from '@/api/modules';
@@ -23,18 +23,18 @@ import { defaultSearchSetFormModel, lastScopedOptions, ScopedOptions, scopedOpti
 import { getFormConfigApiMap } from '@cordys/web/src/components/business/crm-form-create/config';
 
 export const getSearchListApiMap: Record<SearchTableKey, (data: any) => Promise<CommonList<any>>> = {
-  [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE]: getGlobalSearchClueList,
+  [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD]: getGlobalSearchLeadList,
   [FormDesignKeyEnum.SEARCH_ADVANCED_CUSTOMER]: getGlobalCustomerList,
   [FormDesignKeyEnum.SEARCH_ADVANCED_CONTACT]: getGlobalCustomerContactList,
   [FormDesignKeyEnum.SEARCH_ADVANCED_PUBLIC]: getGlobalOpenSeaCustomerList,
-  [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL]: getGlobalCluePoolList,
+  [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL]: getGlobalLeadPoolList,
   [FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY]: globalSearchOptPage,
 };
 
 // 固定展示字段
 export const fixedFieldKeyListMap: Record<SearchTableKey, string[]> = {
-  [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE]: ['name', 'owner', 'departmentId', 'products'], // 公司名称 、负责人、部门、意向产品
-  [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL]: ['name', 'products', 'poolName'], // 公司名称 、意向产品、线索池名称
+  [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD]: ['name', 'owner', 'departmentId', 'products'], // 公司名称 、负责人、部门、意向产品
+  [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL]: ['name', 'products', 'poolName'], // 公司名称 、意向产品、线索池名称
   [FormDesignKeyEnum.SEARCH_ADVANCED_CUSTOMER]: ['name', 'owner', 'departmentId'], // 客户名称、负责人、部门
   [FormDesignKeyEnum.SEARCH_ADVANCED_CONTACT]: ['customerId', 'name', 'phone', 'owner', 'departmentId'], // 客户名称、姓名、手机号、负责人、部门
   [FormDesignKeyEnum.SEARCH_ADVANCED_PUBLIC]: ['name', 'poolName'], // 客户名称、公海名称
@@ -49,7 +49,7 @@ export default function useSearchFormConfig() {
   // 联系人表单
   const customerContactConfig = [FormDesignKeyEnum.SEARCH_ADVANCED_CONTACT];
   // 线索线索池共用表单
-  const clueConfig = [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL, FormDesignKeyEnum.SEARCH_ADVANCED_CLUE];
+  const leadConfig = [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL, FormDesignKeyEnum.SEARCH_ADVANCED_LEAD];
   // 商机表单
   const opportunityConfig = [FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY];
 
@@ -57,7 +57,7 @@ export default function useSearchFormConfig() {
     FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY,
     FormDesignKeyEnum.SEARCH_ADVANCED_CUSTOMER,
     FormDesignKeyEnum.SEARCH_ADVANCED_CONTACT,
-    FormDesignKeyEnum.SEARCH_ADVANCED_CLUE,
+    FormDesignKeyEnum.SEARCH_ADVANCED_LEAD,
   ];
 
   const searchFieldConfigType = [
@@ -72,7 +72,7 @@ export default function useSearchFormConfig() {
   const configMap: Partial<Record<FormDesignKeyEnum, FormDesignKeyEnum[]>> = {
     [FormDesignKeyEnum.CUSTOMER]: customerConfig,
     [FormDesignKeyEnum.CUSTOMER_CONTACT]: customerContactConfig,
-    [FormDesignKeyEnum.CLUE]: clueConfig,
+    [FormDesignKeyEnum.LEAD]: leadConfig,
     [FormDesignKeyEnum.BUSINESS]: opportunityConfig,
   };
 
@@ -80,7 +80,7 @@ export default function useSearchFormConfig() {
     [FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY]: ['OPPORTUNITY_MANAGEMENT:READ'],
     [FormDesignKeyEnum.SEARCH_ADVANCED_CUSTOMER]: ['CUSTOMER_MANAGEMENT:READ', 'CUSTOMER_MANAGEMENT_POOL:READ'],
     [FormDesignKeyEnum.SEARCH_ADVANCED_CONTACT]: ['CUSTOMER_MANAGEMENT_CONTACT:READ'],
-    [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE]: ['CLUE_MANAGEMENT:READ', 'CLUE_MANAGEMENT_POOL:READ'],
+    [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD]: ['CLUE_MANAGEMENT:READ', 'CLUE_MANAGEMENT_POOL:READ'],
   };
 
   // 最终自定义字段对应的类型Map
@@ -89,7 +89,7 @@ export default function useSearchFormConfig() {
   const configList = ref<ScopedOptions[]>([]);
   const formModel = ref<DefaultSearchSetFormModel>(cloneDeep(defaultSearchSetFormModel));
   const searchResultMap = ref<Record<SearchTableKey, Record<string, any>>>({
-    [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE]: {
+    [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD]: {
       describe: [],
       list: [],
     },
@@ -105,7 +105,7 @@ export default function useSearchFormConfig() {
       describe: [],
       list: [],
     },
-    [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL]: {
+    [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL]: {
       describe: [],
       list: [],
     },
@@ -326,7 +326,7 @@ export default function useSearchFormConfig() {
       });
 
       const hasCreateTimeDesc = [
-        FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL,
+        FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL,
         FormDesignKeyEnum.SEARCH_ADVANCED_PUBLIC,
       ].includes(e.value)
         ? []

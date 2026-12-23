@@ -253,7 +253,7 @@
     if (otherSaveParams.value.sourcePlanId) return FormLinkScenarioEnum.PLAN_TO_RECORD;
     if (props.parentFormKey === FormDesignKeyEnum.CUSTOMER) return FormLinkScenarioEnum.CUSTOMER_TO_RECORD;
     if (props.parentFormKey === FormDesignKeyEnum.BUSINESS) return FormLinkScenarioEnum.OPPORTUNITY_TO_RECORD;
-    if (props.parentFormKey === FormDesignKeyEnum.CLUE) return FormLinkScenarioEnum.CLUE_TO_RECORD;
+    if (props.parentFormKey === FormDesignKeyEnum.LEAD) return FormLinkScenarioEnum.LEAD_TO_RECORD;
     return FormLinkScenarioEnum.PLAN_TO_RECORD;
   });
   const linkSourceId = computed(() => {
@@ -303,14 +303,14 @@
   );
 
   function getDescriptionFun(item: FollowDetailItem) {
-    const isClue = item.type === 'CLUE' && item.clueId?.length;
-    const customerNameKey = isClue ? 'clueName' : 'customerName';
+    const isLead = item.type === 'CLUE' && item.clueId?.length;
+    const customerNameKey = isLead ? 'clueName' : 'customerName';
     let lastDescriptionList = [
       ...(props.followApiKey === 'myPlan' || props.activeType === 'followPlan'
         ? [
             {
               key: customerNameKey,
-              label: isClue ? t('crmFollowRecord.companyName') : t('opportunity.customerName'),
+              label: isLead ? t('crmFollowRecord.companyName') : t('opportunity.customerName'),
               value: customerNameKey,
             },
           ]
@@ -330,7 +330,7 @@
       }),
     ];
 
-    if (isClue) {
+    if (isLead) {
       lastDescriptionList = lastDescriptionList.filter((e) => !['contactName', 'phone'].includes(e.key));
     }
 
@@ -390,7 +390,7 @@
   });
 
   const planPermission: Partial<Record<followEnumType, string[]>> = {
-    [FormDesignKeyEnum.CLUE]: ['CLUE_MANAGEMENT:UPDATE'],
+    [FormDesignKeyEnum.LEAD]: ['CLUE_MANAGEMENT:UPDATE'],
     [FormDesignKeyEnum.CUSTOMER]: ['CUSTOMER_MANAGEMENT:UPDATE'],
     [FormDesignKeyEnum.BUSINESS]: ['OPPORTUNITY_MANAGEMENT:UPDATE'],
   };

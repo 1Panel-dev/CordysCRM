@@ -23,9 +23,9 @@ export const quickAccessList: QuickAccessItem[] = [
     permission: ['CUSTOMER_MANAGEMENT_CONTACT:ADD'],
   },
   {
-    key: FormDesignKeyEnum.CLUE,
-    icon: 'newClue',
-    label: t('clueManagement.newClue'),
+    key: FormDesignKeyEnum.LEAD,
+    icon: 'newLead',
+    label: t('leadManagement.newLead'),
     permission: ['CLUE_MANAGEMENT:ADD'],
   },
   {

@@ -34,7 +34,8 @@ export default {
   'aiChat.short.emptyOpportunityStats': '商机统计',
   'aiChat.entity.customer': '客户',
   'aiChat.entity.contact': '联系人',
-  'aiChat.entity.clue': '线索',
+  'aiChat.entity.lead': '线索',
+  'aiChat.entity.clue': '线索', // 兼容历史消息的线索标签
   'aiChat.entity.opportunity': '商机',
   'aiChat.entity.contract': '合同',
   'aiChat.entity.followRecord': '跟进记录',

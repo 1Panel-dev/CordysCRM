@@ -199,7 +199,7 @@ import type {
 } from '@lib/shared/models/customer';
 import type { BatchOperationResult } from '@lib/shared/models/opportunity';
 import type { OrderItem } from '@lib/shared/models/order';
-import type { CluePoolItem, FormDesignConfigDetailParams, OpportunityItem } from '@lib/shared/models/system/module';
+import type { FormDesignConfigDetailParams, LeadPoolItem, OpportunityItem } from '@lib/shared/models/system/module';
 import { ValidateInfo } from '@lib/shared/models/system/org';
 import type { ViewItem, ViewParams } from '@lib/shared/models/view';
 import type { RequestOptions } from '@lib/shared/types/axios';
@@ -511,7 +511,7 @@ export default function useProductApi(CDR: CordysAxios) {
 
   // 获取公海选项
   function getOpenSeaOptions() {
-    return CDR.get<CluePoolItem[]>({ url: GetOpenSeaOptionsUrl });
+    return CDR.get<LeadPoolItem[]>({ url: GetOpenSeaOptionsUrl });
   }
 
   // 获取公海客户详情

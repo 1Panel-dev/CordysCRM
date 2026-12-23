@@ -207,12 +207,12 @@
     });
   }
 
-  function openNewPageClue(item: MessageCenterItem) {
-    openNewPage(AppRouteEnum.CLUE_MANAGEMENT_CLUE, { id: item.resourceId });
+  function openNewPageLead(item: MessageCenterItem) {
+    openNewPage(AppRouteEnum.LEAD_MANAGEMENT_LEAD, { id: item.resourceId });
   }
 
-  function openNewPageCluePool(item: MessageCenterItem) {
-    openNewPage(AppRouteEnum.CLUE_MANAGEMENT_POOL, { id: item.resourceId });
+  function openNewPageLeadPool(item: MessageCenterItem) {
+    openNewPage(AppRouteEnum.LEAD_MANAGEMENT_POOL, { id: item.resourceId });
   }
 
   function openNewPageCustomer(item: MessageCenterItem) {
@@ -252,7 +252,7 @@
 
   const resourceTypeLabelMap: Record<string, string> = {
     CLUE: 'system.message.settings.category.lead',
-    CLUE_POOL: 'system.message.cluePoolMessage',
+    CLUE_POOL: 'system.message.leadPoolMessage',
     CUSTOMER: 'system.message.settings.category.customer',
     CUSTOMER_POOL: 'system.message.openSeaMessage',
     CUSTOMER_CONTACT: 'system.message.settings.category.contact',
@@ -356,9 +356,9 @@
   };
 
   const formTypeDetailConfig: Partial<Record<MessageNotificationSubcategoryEnum, MessageDetailAction>> = {
-    [MessageNotificationSubcategoryEnum.CLUE]: {
+    [MessageNotificationSubcategoryEnum.LEAD]: {
       permission: ['CLUE_MANAGEMENT:READ'],
-      action: openNewPageClue,
+      action: openNewPageLead,
     },
     [MessageNotificationSubcategoryEnum.CUSTOMER]: {
       permission: ['CUSTOMER_MANAGEMENT:READ'],
@@ -411,8 +411,8 @@
   };
 
   const resourceTypeDetailConfig: Record<string, MessageDetailAction> = {
-    CLUE: { permission: ['CLUE_MANAGEMENT:READ'], action: openNewPageClue },
-    CLUE_POOL: { permission: ['CLUE_MANAGEMENT_POOL:READ'], action: openNewPageCluePool },
+    CLUE: { permission: ['CLUE_MANAGEMENT:READ'], action: openNewPageLead },
+    CLUE_POOL: { permission: ['CLUE_MANAGEMENT_POOL:READ'], action: openNewPageLeadPool },
     CUSTOMER: { permission: ['CUSTOMER_MANAGEMENT:READ'], action: openNewPageCustomer },
     CUSTOMER_POOL: { permission: ['CUSTOMER_MANAGEMENT_POOL:READ'], action: openNewPageCustomerPool },
     CUSTOMER_OPEN_SEA: { permission: ['CUSTOMER_MANAGEMENT_POOL:READ'], action: openNewPageCustomerPool },

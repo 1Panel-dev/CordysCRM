@@ -20,8 +20,8 @@ export enum SystemMessageTypeEnum {
 export enum SystemResourceMessageTypeEnum {
   CUSTOMER = 'CUSTOMER',
   CUSTOMER_POOL = 'CUSTOMER_POOL',
-  CLUE = 'CLUE',
-  CLUE_POOL = 'CLUE_POOL',
+  LEAD = 'CLUE',
+  LEAD_POOL = 'CLUE_POOL',
   OPPORTUNITY = 'OPPORTUNITY',
   SYSTEM = 'SYSTEM',
   CUSTOMER_CONTACT = 'CUSTOMER_CONTACT',

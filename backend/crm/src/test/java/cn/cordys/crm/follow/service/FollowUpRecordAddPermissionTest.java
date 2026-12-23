@@ -7,13 +7,13 @@ import cn.cordys.common.service.BaseService;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.Translator;
-import cn.cordys.crm.clue.domain.Clue;
 import cn.cordys.crm.customer.constants.CustomerCollaborationType;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.service.CustomerCollaborationService;
 import cn.cordys.crm.follow.domain.FollowUpRecord;
 import cn.cordys.crm.follow.dto.request.FollowUpRecordAddRequest;
+import cn.cordys.crm.lead.domain.Lead;
 import cn.cordys.crm.opportunity.domain.Opportunity;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.service.StatisticFieldService;
@@ -46,7 +46,7 @@ class FollowUpRecordAddPermissionTest {
     private static final String USER = "user-a";
     private static final String ORG = "org-a";
     private static final String CUSTOMER = "customer-a";
-    private static final String CLUE = "clue-a";
+    private static final String LEAD = "clue-a";
     private static final String OPPORTUNITY = "opportunity-a";
 
     private final FollowUpRecordService service = new FollowUpRecordService();
@@ -54,7 +54,7 @@ class FollowUpRecordAddPermissionTest {
     private final CustomerCollaborationService collaborations = mock(CustomerCollaborationService.class);
     private final BaseMapper<FollowUpRecord> records = mock(BaseMapper.class);
     private final BaseMapper<Customer> customers = mock(BaseMapper.class);
-    private final BaseMapper<Clue> clues = mock(BaseMapper.class);
+    private final BaseMapper<Lead> leads = mock(BaseMapper.class);
     private final BaseMapper<Opportunity> opportunities = mock(BaseMapper.class);
     private final FollowUpRecordFieldService fields = mock(FollowUpRecordFieldService.class);
     private final FollowUpPlanService planService = mock(FollowUpPlanService.class);
@@ -68,7 +68,7 @@ class FollowUpRecordAddPermissionTest {
         ReflectionTestUtils.setField(service, BaseFollowUpService.class, "customerMapper", customers, null);
         ReflectionTestUtils.setField(service, "followUpRecordMapper", records);
         ReflectionTestUtils.setField(service, "customerMapper", customers);
-        ReflectionTestUtils.setField(service, "clueMapper", clues);
+        ReflectionTestUtils.setField(service, "leadMapper", leads);
         ReflectionTestUtils.setField(service, "opportunityMapper", opportunities);
         ReflectionTestUtils.setField(service, "followUpRecordFieldService", fields);
         ReflectionTestUtils.setField(service, "followUpPlanService", planService);
@@ -96,11 +96,11 @@ class FollowUpRecordAddPermissionTest {
     }
 
     @Test
-    void rejectsClueOutsideRoleScopeEvenWhenCustomerIsOwnedByCurrentUser() {
+    void rejectsLeadOutsideRoleScopeEvenWhenCustomerIsOwnedByCurrentUser() {
         FollowUpRecordAddRequest request = customerRequest();
-        request.setClueId(CLUE);
+        request.setClueId(LEAD);
         stubCustomer(USER, ORG, false);
-        stubClue("other-user");
+        stubLead("other-user");
 
         assertForbiddenBeforeWrites(request);
     }
@@ -242,12 +242,12 @@ class FollowUpRecordAddPermissionTest {
     }
 
     @Test
-    void canAddForClueInRoleScope() {
+    void canAddForLeadInRoleScope() {
         FollowUpRecordAddRequest request = new FollowUpRecordAddRequest();
         request.setType("CLUE");
-        request.setClueId(CLUE);
-        stubClue("other-user");
-        when(dataScope.hasDataPermission(USER, ORG, "other-user", PermissionConstants.CLUE_MANAGEMENT_READ))
+        request.setClueId(LEAD);
+        stubLead("other-user");
+        when(dataScope.hasDataPermission(USER, ORG, "other-user", PermissionConstants.LEAD_MANAGEMENT_READ))
                 .thenReturn(true);
 
         assertRecordAdded(request);
@@ -276,8 +276,8 @@ class FollowUpRecordAddPermissionTest {
             stubCustomer(USER, ORG, false);
             stubOpportunity(USER, CUSTOMER);
         } else {
-            request.setClueId(CLUE);
-            stubClue(USER);
+            request.setClueId(LEAD);
+            stubLead(USER);
         }
 
         assertRecordAdded(request);
@@ -310,11 +310,11 @@ class FollowUpRecordAddPermissionTest {
         when(customers.selectByPrimaryKey(CUSTOMER)).thenReturn(customer);
     }
 
-    private void stubClue(String owner) {
-        Clue clue = new Clue();
-        clue.setOrganizationId(ORG);
-        clue.setOwner(owner);
-        when(clues.selectByPrimaryKey(CLUE)).thenReturn(clue);
+    private void stubLead(String owner) {
+        Lead lead = new Lead();
+        lead.setOrganizationId(ORG);
+        lead.setOwner(owner);
+        when(leads.selectByPrimaryKey(LEAD)).thenReturn(lead);
     }
 
     private void stubCollaboration(CustomerCollaborationType type) {
@@ -338,7 +338,7 @@ class FollowUpRecordAddPermissionTest {
         assertEquals(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR, exception.getErrorCode());
         verifyNoInteractions(records, fields, statistics, notices);
         verify(customers, never()).update(any());
-        verify(clues, never()).update(any());
+        verify(leads, never()).update(any());
         verify(opportunities, never()).update(any());
     }
 }

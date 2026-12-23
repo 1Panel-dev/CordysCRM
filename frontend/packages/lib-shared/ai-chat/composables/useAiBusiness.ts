@@ -59,7 +59,7 @@ export default function useAiBusiness(runtime: AiChatRuntime = useAiChatRuntime(
     if (entity === 'followRecord') return ['summarizeProgress', 'pending', 'talk', 'plan'];
     if (entity === 'followPlan') return ['pending', 'priority', 'talk', 'nextSteps'];
     if (entity === 'opportunity') return ['risks', 'stage', 'pending', 'plan'];
-    if (scoped && (entity === 'customer' || entity === 'clue')) return ['summarizeProgress', 'talk', 'record', 'plan'];
+    if (scoped && (entity === 'customer' || entity === 'lead')) return ['summarizeProgress', 'talk', 'record', 'plan'];
     return [scoped ? 'summarizeProgress' : 'priority', entity === 'contact' ? 'contacts' : 'pending', 'talk', 'plan'];
   });
 

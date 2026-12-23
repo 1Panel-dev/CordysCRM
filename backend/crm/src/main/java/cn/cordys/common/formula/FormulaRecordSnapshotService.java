@@ -4,8 +4,6 @@ import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.util.JSON;
-import cn.cordys.crm.clue.service.ClueFieldService;
-import cn.cordys.crm.clue.service.ClueService;
 import cn.cordys.crm.contract.service.ContractFieldService;
 import cn.cordys.crm.contract.service.ContractInvoiceFieldService;
 import cn.cordys.crm.contract.service.ContractInvoiceService;
@@ -22,6 +20,8 @@ import cn.cordys.crm.follow.service.FollowUpPlanFieldService;
 import cn.cordys.crm.follow.service.FollowUpPlanService;
 import cn.cordys.crm.follow.service.FollowUpRecordFieldService;
 import cn.cordys.crm.follow.service.FollowUpRecordService;
+import cn.cordys.crm.lead.service.LeadFieldService;
+import cn.cordys.crm.lead.service.LeadService;
 import cn.cordys.crm.opportunity.service.OpportunityFieldService;
 import cn.cordys.crm.opportunity.service.OpportunityQuotationFieldService;
 import cn.cordys.crm.opportunity.service.OpportunityQuotationService;
@@ -89,8 +89,8 @@ public class FormulaRecordSnapshotService {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
         Snapshot snapshot = switch (formKey) {
-        case "clue" -> new Snapshot(beans.getBean(ClueService.class).getSimple(id),
-                beans.getBean(ClueFieldService.class).getModuleFieldValuesByResourceId(id));
+        case "clue" -> new Snapshot(beans.getBean(LeadService.class).getSimple(id),
+                beans.getBean(LeadFieldService.class).getModuleFieldValuesByResourceId(id));
         case "customer" -> new Snapshot(beans.getBean(CustomerService.class).getSimple(id),
                 beans.getBean(CustomerFieldService.class).getModuleFieldValuesByResourceId(id));
         case "contact" -> new Snapshot(beans.getBean(CustomerContactService.class).getSimple(id),
@@ -130,7 +130,7 @@ public class FormulaRecordSnapshotService {
 
     Object readEntity(String formKey, String id) {
         Class<?> type = switch (formKey) {
-        case "clue" -> cn.cordys.crm.clue.domain.Clue.class;
+        case "clue" -> cn.cordys.crm.lead.domain.Lead.class;
         case "customer" -> cn.cordys.crm.customer.domain.Customer.class;
         case "contact" -> cn.cordys.crm.customer.domain.CustomerContact.class;
         case "opportunity" -> cn.cordys.crm.opportunity.domain.Opportunity.class;

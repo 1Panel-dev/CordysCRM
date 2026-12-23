@@ -57,7 +57,7 @@
 
   import CrmSelectList from '@/components/business/crm-select-list/index.vue';
 
-  import { assignClue, assignOpenSeaCustomer, getUserOptions } from '@/api/modules';
+  import { assignLead, assignOpenSeaCustomer, getUserOptions } from '@/api/modules';
   import { clearApprovalConfigCache } from '@/hooks/useApprovalConfigCache';
 
   const route = useRoute();
@@ -72,7 +72,7 @@
 
   const loadListApi: Record<string, (data: any) => Promise<any>> = {
     [FormDesignKeyEnum.CUSTOMER]: assignOpenSeaCustomer,
-    [FormDesignKeyEnum.CLUE]: assignClue,
+    [FormDesignKeyEnum.LEAD]: assignLead,
   };
 
   async function onConfirm() {

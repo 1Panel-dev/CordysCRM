@@ -61,8 +61,8 @@ import {
 } from '@/api/modules';
 
 export type ImportApiType =
-  | FormDesignKeyEnum.CLUE
-  | FormDesignKeyEnum.CLUE_POOL
+  | FormDesignKeyEnum.LEAD
+  | FormDesignKeyEnum.LEAD_POOL
   | FormDesignKeyEnum.BUSINESS
   | FormDesignKeyEnum.CUSTOMER
   | FormDesignKeyEnum.CUSTOMER_OPEN_SEA
@@ -92,12 +92,12 @@ export interface ImportRequestParams {
 }
 
 export const importApiMap: Record<ImportApiType, importRequestType> = {
-  [FormDesignKeyEnum.CLUE]: {
+  [FormDesignKeyEnum.LEAD]: {
     preCheck: (params) => preCheckImportLead(params.uploadParams),
     save: (params) => importLead(params.uploadParams),
     download: downloadLeadTemplate,
   },
-  [FormDesignKeyEnum.CLUE_POOL]: {
+  [FormDesignKeyEnum.LEAD_POOL]: {
     preCheck: (params) => preCheckImportPoolLead(params.uploadParams),
     save: (params) => importPoolLead(params.uploadParams),
     download: downloadPoolLeadTemplate,

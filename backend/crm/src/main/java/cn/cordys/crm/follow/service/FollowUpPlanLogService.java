@@ -55,7 +55,7 @@ public class FollowUpPlanLogService extends BaseModuleLogService {
             }
 
             if (Strings.CS.equals(differ.getColumn(), BusinessModuleField.FOLLOW_PLAN_CLUE.getBusinessKey())) {
-                setClueName(differ);
+                setLeadName(differ);
                 continue;
             }
 

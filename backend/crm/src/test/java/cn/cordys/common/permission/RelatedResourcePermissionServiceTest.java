@@ -320,7 +320,7 @@ class RelatedResourcePermissionServiceTest {
 
     @Test
     void 线索转换标签不补充客户详情读取权限() {
-        when(permissions.getPermissionIds(BEFORE, ORG)).thenReturn(Set.of(PermissionConstants.CLUE_MANAGEMENT_READ));
+        when(permissions.getPermissionIds(BEFORE, ORG)).thenReturn(Set.of(PermissionConstants.LEAD_MANAGEMENT_READ));
         assertFalse(service.hasRelatedReadPermission(FormKey.CUSTOMER.getKey(), CUSTOMER, BEFORE, ORG));
     }
 

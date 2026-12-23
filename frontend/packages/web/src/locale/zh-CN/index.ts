@@ -30,7 +30,7 @@ export default {
     'menu.quotation': '报价',
     'menu.collapsedOpportunity': '商机',
     'menu.collapsedProduct': '产品',
-    'menu.clue': '线索',
+    'menu.lead': '线索',
     'menu.customer': '客户',
     'menu.contact': '联系人',
     'menu.dashboard': '仪表板',

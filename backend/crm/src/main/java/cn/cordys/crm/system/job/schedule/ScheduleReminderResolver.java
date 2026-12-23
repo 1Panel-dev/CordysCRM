@@ -61,7 +61,7 @@ public class ScheduleReminderResolver {
      * 跟进记录/跟进计划主表自身没有名称列，展示名称取关联资源的名称
      */
     private static final Set<String> FOLLOW_UP_TABLES = Set.of("follow_up_record", "follow_up_plan");
-    private static final String FOLLOW_UP_TYPE_CLUE = "CLUE";
+    private static final String FOLLOW_UP_TYPE_LEAD = "CLUE";
 
     /**
      * 旧格式（fieldId 为内置列名）按 event 兜底定位主表
@@ -299,7 +299,7 @@ public class ScheduleReminderResolver {
             }
             String table;
             String resourceId;
-            if (Strings.CI.equals(str(row.get("type")), FOLLOW_UP_TYPE_CLUE)) {
+            if (Strings.CI.equals(str(row.get("type")), FOLLOW_UP_TYPE_LEAD)) {
                 table = "clue";
                 resourceId = str(row.get("clue_id"));
             } else {

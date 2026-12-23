@@ -481,7 +481,7 @@ export default async function useFormCreateSystemColumns(
       },
     ],
     [FormDesignKeyEnum.BUSINESS]: [...approvalStatusColumn, ...opportunityInternalColumns],
-    [FormDesignKeyEnum.CLUE]: [
+    [FormDesignKeyEnum.LEAD]: [
       ...approvalStatusColumn,
       {
         title: t('org.department'),
@@ -503,7 +503,7 @@ export default async function useFormCreateSystemColumns(
         render: (row: any) => (row.collectionTime ? dayjs(row.collectionTime).format('YYYY-MM-DD HH:mm:ss') : '-'),
       },
       {
-        title: t('clue.recyclePool'),
+        title: t('lead.recyclePool'),
         width: 120,
         key: 'recyclePoolName',
         ellipsis: {
@@ -593,7 +593,7 @@ export default async function useFormCreateSystemColumns(
         render: (row: any) => (row.followTime ? dayjs(row.followTime).format('YYYY-MM-DD') : '-'),
       },
     ],
-    [FormDesignKeyEnum.CLUE_POOL]: [
+    [FormDesignKeyEnum.LEAD_POOL]: [
       ...approvalStatusColumn,
       {
         title: t('customer.recycleReason'),
@@ -632,10 +632,10 @@ export default async function useFormCreateSystemColumns(
       },
     ],
     [FormDesignKeyEnum.CUSTOMER_OPPORTUNITY]: [...approvalStatusColumn, ...opportunityInternalColumns],
-    [FormDesignKeyEnum.CLUE_TRANSITION_CUSTOMER]: customerInternalColumns,
+    [FormDesignKeyEnum.LEAD_TRANSITION_CUSTOMER]: customerInternalColumns,
     [FormDesignKeyEnum.FOLLOW_RECORD]: recordInternalColumns,
     [FormDesignKeyEnum.FOLLOW_PLAN]: planInternalColumns,
-    [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE]: approvalStatusColumn,
+    [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD]: approvalStatusColumn,
     [FormDesignKeyEnum.SEARCH_ADVANCED_CUSTOMER]: [
       {
         title: t('workbench.duplicateCheck.relatedOpportunity'),
@@ -644,7 +644,7 @@ export default async function useFormCreateSystemColumns(
         render: props.specialRender?.opportunityCount,
       },
       {
-        title: t('workbench.duplicateCheck.relatedClue'),
+        title: t('workbench.duplicateCheck.relatedLead'),
         key: 'clueCount',
         width: 60,
         render: props.specialRender?.clueCount,
@@ -680,7 +680,7 @@ export default async function useFormCreateSystemColumns(
         render: (row: any) => row.poolName || '-',
       },
     ],
-    [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL]: [
+    [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL]: [
       ...approvalStatusColumn,
       {
         title: t('customer.recycleReason'),
@@ -696,7 +696,7 @@ export default async function useFormCreateSystemColumns(
         render: (row: any) => row.reasonName || '-',
       },
       {
-        title: t('clue.belongingCluePool'),
+        title: t('lead.belongingLeadPool'),
         width: 120,
         key: 'poolId',
         ellipsis: {

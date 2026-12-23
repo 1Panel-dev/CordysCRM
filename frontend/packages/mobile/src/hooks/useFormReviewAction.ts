@@ -27,7 +27,7 @@ export default function useFormReviewAction(options: UseFormReviewActionOptions)
     visible: false,
     text: '',
   };
-  const approvalFormKeys = [FormDesignKeyEnum.CLUE, FormDesignKeyEnum.CUSTOMER, FormDesignKeyEnum.BUSINESS];
+  const approvalFormKeys = [FormDesignKeyEnum.LEAD, FormDesignKeyEnum.CUSTOMER, FormDesignKeyEnum.BUSINESS];
 
   const enabledApproval = ref(false);
   const createExecute = ref(false);

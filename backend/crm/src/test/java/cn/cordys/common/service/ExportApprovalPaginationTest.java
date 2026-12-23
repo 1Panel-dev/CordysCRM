@@ -4,16 +4,16 @@ import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.dto.BasePageRequest;
 import cn.cordys.common.dto.ExportDTO;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
-import cn.cordys.crm.clue.dto.request.CluePageRequest;
-import cn.cordys.crm.clue.dto.response.ClueListResponse;
-import cn.cordys.crm.clue.mapper.ExtClueMapper;
-import cn.cordys.crm.clue.service.ClueExportService;
-import cn.cordys.crm.clue.service.ClueService;
 import cn.cordys.crm.customer.dto.request.CustomerPageRequest;
 import cn.cordys.crm.customer.dto.response.CustomerListResponse;
 import cn.cordys.crm.customer.mapper.ExtCustomerMapper;
 import cn.cordys.crm.customer.service.CustomerExportService;
 import cn.cordys.crm.customer.service.CustomerService;
+import cn.cordys.crm.lead.dto.request.LeadPageRequest;
+import cn.cordys.crm.lead.dto.response.LeadListResponse;
+import cn.cordys.crm.lead.mapper.ExtLeadMapper;
+import cn.cordys.crm.lead.service.LeadExportService;
+import cn.cordys.crm.lead.service.LeadService;
 import cn.cordys.crm.opportunity.dto.request.OpportunityPageRequest;
 import cn.cordys.crm.opportunity.dto.response.OpportunityListResponse;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityMapper;
@@ -50,19 +50,19 @@ class ExportApprovalPaginationTest {
 
     @ParameterizedTest
     @ValueSource(ints = { 0, 1 })
-    void clueKeepsQueryCountBeforeApprovalFiltering(int visibleCount) throws Exception {
-        ClueExportService service = new ClueExportService();
-        CluePageRequest request = new CluePageRequest();
-        ClueListResponse allowed = new ClueListResponse();
+    void leadKeepsQueryCountBeforeApprovalFiltering(int visibleCount) throws Exception {
+        LeadExportService service = new LeadExportService();
+        LeadPageRequest request = new LeadPageRequest();
+        LeadListResponse allowed = new LeadListResponse();
         allowed.setId("allowed");
-        ClueListResponse blocked = new ClueListResponse();
+        LeadListResponse blocked = new LeadListResponse();
         blocked.setId("blocked");
-        ExtClueMapper mapper = mock(ExtClueMapper.class);
+        ExtLeadMapper mapper = mock(ExtLeadMapper.class);
         when(mapper.list(request, "org", "user", null, false)).thenReturn(List.of(allowed, blocked));
-        ClueService business = mock(ClueService.class);
+        LeadService business = mock(LeadService.class);
         when(business.buildListData(anyList(), eq("org"))).thenAnswer(invocation -> invocation.getArgument(0));
-        ReflectionTestUtils.setField(service, "extClueMapper", mapper);
-        ReflectionTestUtils.setField(service, "clueService", business);
+        ReflectionTestUtils.setField(service, "extLeadMapper", mapper);
+        ReflectionTestUtils.setField(service, "leadService", business);
 
         assertCounts(service, request, FormKey.CLUE, visibleCount, allowed);
     }

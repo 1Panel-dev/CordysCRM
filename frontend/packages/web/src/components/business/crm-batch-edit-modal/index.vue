@@ -195,11 +195,11 @@
 
   import {
     batchUpdateAccount,
-    batchUpdateCluePool,
     batchUpdateContact,
     batchUpdateContract,
     batchUpdateCustomFormData,
     batchUpdateLead,
+    batchUpdateLeadPool,
     batchUpdateOpenSeaCustomer,
     batchUpdateOpportunity,
     batchUpdateOrder,
@@ -220,10 +220,10 @@
   const props = defineProps<{
     ids: (number | string)[];
     formKey:
-      | FormDesignKeyEnum.CLUE_POOL
+      | FormDesignKeyEnum.LEAD_POOL
       | FormDesignKeyEnum.CUSTOMER_OPEN_SEA
       | FormDesignKeyEnum.BUSINESS
-      | FormDesignKeyEnum.CLUE
+      | FormDesignKeyEnum.LEAD
       | FormDesignKeyEnum.CUSTOMER
       | FormDesignKeyEnum.PRODUCT
       | FormDesignKeyEnum.CUSTOMER_CONTACT
@@ -262,10 +262,10 @@
   const batchOperationName = ref(t('common.batchEdit'));
 
   const saveApiMap: Record<string, (params: any) => Promise<any>> = {
-    [FormDesignKeyEnum.CLUE_POOL]: batchUpdateCluePool,
+    [FormDesignKeyEnum.LEAD_POOL]: batchUpdateLeadPool,
     [FormDesignKeyEnum.CUSTOMER_OPEN_SEA]: batchUpdateOpenSeaCustomer,
     [FormDesignKeyEnum.BUSINESS]: batchUpdateOpportunity,
-    [FormDesignKeyEnum.CLUE]: batchUpdateLead,
+    [FormDesignKeyEnum.LEAD]: batchUpdateLead,
     [FormDesignKeyEnum.PRODUCT]: batchUpdateProduct,
     [FormDesignKeyEnum.CUSTOMER]: batchUpdateAccount,
     [FormDesignKeyEnum.CUSTOMER_CONTACT]: batchUpdateContact,
@@ -307,7 +307,7 @@
           !e.resourceFieldId?.length &&
           e.defaultValueType !== 'formula';
 
-        if (props.formKey === FormDesignKeyEnum.CLUE_POOL || props.formKey === FormDesignKeyEnum.CUSTOMER_OPEN_SEA) {
+        if (props.formKey === FormDesignKeyEnum.LEAD_POOL || props.formKey === FormDesignKeyEnum.CUSTOMER_OPEN_SEA) {
           return baseCondition && e.businessKey !== 'owner';
         }
         return baseCondition;

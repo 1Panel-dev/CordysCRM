@@ -336,7 +336,6 @@
     batchUpdateMessageTaskReceiveMethod,
     deleteMessageTask,
     enableMessageTask,
-    getClueFormConfig,
     getContractFormConfig,
     getContractStatusConfig,
     getCustomerContactFormConfig,
@@ -346,6 +345,7 @@
     getDatasourceFieldConfig,
     getFieldDeptTree,
     getInvoicedFormConfig,
+    getLeadFormConfig,
     getMessageTaskCustomFormTypes,
     getMessageTaskPage,
     getMessageTaskSystemTypes,
@@ -545,7 +545,7 @@
   type SystemMessageCategoryType = `${MessageNotificationCategoryEnum}` | `${MessageNotificationSubcategoryEnum}`;
 
   const systemCategoryLabelKeyMap: Partial<Record<SystemMessageCategoryType, string>> = {
-    [MessageNotificationCategoryEnum.CLUE]: 'lead',
+    [MessageNotificationCategoryEnum.LEAD]: 'lead',
     [MessageNotificationCategoryEnum.CUSTOMER]: 'customer',
     [MessageNotificationSubcategoryEnum.CUSTOMER_CONTACT]: 'contact',
     [MessageNotificationCategoryEnum.OPPORTUNITY]: 'opportunity',
@@ -866,17 +866,17 @@
   const categoryActionOptions: Record<string, SceneActionOption[]> = {
     lead: [
       ...getCrudActionOptions(
-        MessageNotificationEventEnum.CLUE_ADD,
-        MessageNotificationEventEnum.CLUE_UPDATE,
-        MessageNotificationEventEnum.CLUE_DELETED
+        MessageNotificationEventEnum.LEAD_ADD,
+        MessageNotificationEventEnum.LEAD_UPDATE,
+        MessageNotificationEventEnum.LEAD_DELETED
       ),
-      { value: MessageNotificationEventEnum.CLUE_AUTOMATIC_MOVE_POOL, labelKey: 'moveLeadPoolSystem' },
-      { value: MessageNotificationEventEnum.CLUE_MOVED_POOL, labelKey: 'moveLeadPoolManual' },
-      { value: MessageNotificationEventEnum.CLUE_CONVERT_CUSTOMER, labelKey: 'convertToCustomer' },
-      { value: MessageNotificationEventEnum.CLUE_CONVERT_BUSINESS, labelKey: 'convertToOpportunity' },
-      { value: MessageNotificationEventEnum.TRANSFER_CLUE, labelKey: 'transferLead' },
-      { value: MessageNotificationEventEnum.CLUE_DISTRIBUTED, labelKey: 'assignLead' },
-      { value: MessageNotificationEventEnum.CLUE_RECEIVE, labelKey: 'claimLead' },
+      { value: MessageNotificationEventEnum.LEAD_AUTOMATIC_MOVE_POOL, labelKey: 'moveLeadPoolSystem' },
+      { value: MessageNotificationEventEnum.LEAD_MOVED_POOL, labelKey: 'moveLeadPoolManual' },
+      { value: MessageNotificationEventEnum.LEAD_CONVERT_CUSTOMER, labelKey: 'convertToCustomer' },
+      { value: MessageNotificationEventEnum.LEAD_CONVERT_BUSINESS, labelKey: 'convertToOpportunity' },
+      { value: MessageNotificationEventEnum.TRANSFER_LEAD, labelKey: 'transferLead' },
+      { value: MessageNotificationEventEnum.LEAD_DISTRIBUTED, labelKey: 'assignLead' },
+      { value: MessageNotificationEventEnum.LEAD_RECEIVE, labelKey: 'claimLead' },
     ],
     customer: [
       ...getCrudActionOptions(
@@ -1535,7 +1535,7 @@
   > = {
     [MessageNotificationCategoryEnum.CUSTOMER]: getCustomerFormConfig,
     [MessageNotificationSubcategoryEnum.CUSTOMER_CONTACT]: getCustomerContactFormConfig,
-    [MessageNotificationCategoryEnum.CLUE]: getClueFormConfig,
+    [MessageNotificationCategoryEnum.LEAD]: getLeadFormConfig,
     [MessageNotificationCategoryEnum.OPPORTUNITY]: getOptFormConfig,
     [MessageNotificationSubcategoryEnum.OPPORTUNITY_QUOTATION]: getQuotationFormConfig,
     [MessageNotificationCategoryEnum.CONTRACT]: getContractFormConfig,

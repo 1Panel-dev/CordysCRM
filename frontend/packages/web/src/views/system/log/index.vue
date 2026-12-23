@@ -305,12 +305,12 @@
     PRODUCT_MANAGEMENT: FormDesignKeyEnum.PRODUCT,
     CUSTOMER_INDEX: FormDesignKeyEnum.CUSTOMER,
     CUSTOMER_CONTACT: FormDesignKeyEnum.CONTACT,
-    CLUE_MANAGEMENT_CLUE: FormDesignKeyEnum.CLUE,
+    CLUE_MANAGEMENT_CLUE: FormDesignKeyEnum.LEAD,
     OPPORTUNITY: FormDesignKeyEnum.BUSINESS,
     FOLLOW_UP_RECORD: FormDesignKeyEnum.FOLLOW_RECORD_CUSTOMER,
     FOLLOW_UP_PLAN: FormDesignKeyEnum.FOLLOW_PLAN_CUSTOMER,
     CUSTOMER_POOL: FormDesignKeyEnum.CUSTOMER_OPEN_SEA,
-    CLUE_MANAGEMENT_POOL: FormDesignKeyEnum.CLUE_POOL,
+    CLUE_MANAGEMENT_POOL: FormDesignKeyEnum.LEAD_POOL,
   };
 
   async function getLogDetail(id: string) {

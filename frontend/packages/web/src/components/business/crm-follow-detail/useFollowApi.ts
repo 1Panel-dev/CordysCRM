@@ -9,23 +9,23 @@ import type { CommonList } from '@lib/shared/models/common';
 import type { CustomerFollowPlanListItem, FollowDetailItem, StatusTagKey } from '@lib/shared/models/customer';
 
 import {
-  deleteClueFollowPlan,
-  deleteClueFollowRecord,
   deleteCustomerFollowPlan,
   deleteCustomerFollowRecord,
+  deleteLeadFollowPlan,
+  deleteLeadFollowRecord,
   deleteOptFollowPlan,
   deleteOptFollowRecord,
-  getClueFollowPlanList,
-  getClueFollowRecordList,
-  getCluePoolFollowRecordList,
   getCustomerFollowPlanList,
   getCustomerFollowRecordList,
   getCustomerOpenSeaFollowRecordList,
+  getLeadFollowPlanList,
+  getLeadFollowRecordList,
+  getLeadPoolFollowRecordList,
   getOptFollowPlanList,
   getOptFollowRecordList,
   getPersonalFollow,
-  updateClueFollowPlanStatus,
   updateCustomerFollowPlanStatus,
+  updateLeadFollowPlanStatus,
   updateOptFollowPlanStatus,
 } from '@/api/modules';
 import useModal from '@/hooks/useModal';
@@ -35,8 +35,8 @@ import useHighlight from './useHighlight';
 export type followEnumType =
   | typeof FormDesignKeyEnum.CUSTOMER
   | typeof FormDesignKeyEnum.BUSINESS
-  | typeof FormDesignKeyEnum.CLUE
-  | typeof FormDesignKeyEnum.CLUE_POOL
+  | typeof FormDesignKeyEnum.LEAD
+  | typeof FormDesignKeyEnum.LEAD_POOL
   | typeof FormDesignKeyEnum.CUSTOMER_OPEN_SEA
   | 'myPlan';
 
@@ -84,22 +84,22 @@ const followApiMap: FollowApiMapType = {
       followPlan: deleteCustomerFollowPlan,
     },
   },
-  [FormDesignKeyEnum.CLUE]: {
+  [FormDesignKeyEnum.LEAD]: {
     list: {
-      followRecord: getClueFollowRecordList,
-      followPlan: getClueFollowPlanList,
+      followRecord: getLeadFollowRecordList,
+      followPlan: getLeadFollowPlanList,
     },
     changeStatus: {
-      followPlan: updateClueFollowPlanStatus,
+      followPlan: updateLeadFollowPlanStatus,
     },
     delete: {
-      followRecord: deleteClueFollowRecord,
-      followPlan: deleteClueFollowPlan,
+      followRecord: deleteLeadFollowRecord,
+      followPlan: deleteLeadFollowPlan,
     },
   },
-  [FormDesignKeyEnum.CLUE_POOL]: {
+  [FormDesignKeyEnum.LEAD_POOL]: {
     list: {
-      followRecord: getCluePoolFollowRecordList,
+      followRecord: getLeadPoolFollowRecordList,
     },
   },
   [FormDesignKeyEnum.CUSTOMER_OPEN_SEA]: {
@@ -131,9 +131,9 @@ const followFormKeyMap: Partial<
     followRecord: FormDesignKeyEnum.FOLLOW_RECORD_BUSINESS, // 商机跟进记录
     followPlan: FormDesignKeyEnum.FOLLOW_PLAN_BUSINESS, // 商机跟进计划
   },
-  [FormDesignKeyEnum.CLUE]: {
-    followRecord: FormDesignKeyEnum.FOLLOW_RECORD_CLUE, // 线索跟进记录
-    followPlan: FormDesignKeyEnum.FOLLOW_PLAN_CLUE, // 线索跟进计划
+  [FormDesignKeyEnum.LEAD]: {
+    followRecord: FormDesignKeyEnum.FOLLOW_RECORD_LEAD, // 线索跟进记录
+    followPlan: FormDesignKeyEnum.FOLLOW_PLAN_LEAD, // 线索跟进计划
   },
 };
 
@@ -212,7 +212,7 @@ export default function useFollowApi(followProps: {
   function getApiKey(item: FollowDetailItem) {
     if (followApiKey === 'myPlan') {
       if (item.clueId?.length) {
-        return FormDesignKeyEnum.CLUE;
+        return FormDesignKeyEnum.LEAD;
       }
       if (item.opportunityId?.length && item.customerId?.length) {
         return FormDesignKeyEnum.BUSINESS;

@@ -2,9 +2,9 @@ package cn.cordys.common.service;
 
 import cn.cordys.common.util.OnceInterface;
 import cn.cordys.common.util.OnceInterfaceAction;
-import cn.cordys.crm.clue.service.ClueService;
 import cn.cordys.crm.contract.service.ContractInvoiceService;
 import cn.cordys.crm.contract.service.ContractService;
+import cn.cordys.crm.lead.service.LeadService;
 import cn.cordys.crm.opportunity.service.OpportunityQuotationService;
 import cn.cordys.crm.order.service.OrderService;
 import cn.cordys.crm.system.domain.Parameter;
@@ -43,7 +43,7 @@ public class DataInitService {
     @Resource
     private ModuleFieldService moduleFieldService;
     @Resource
-    private ClueService clueService;
+    private LeadService leadService;
     @Resource
     private ContractService contractService;
     @Resource
@@ -66,7 +66,7 @@ public class DataInitService {
             initOneTime(moduleFormService::modifyFieldMobile, "modify.field.mobile");
             initOneTime(moduleFormService::processOldLinkData, "process.old.link.data");
             initOneTime(moduleFormService::initFormScenarioProp, "init.record.form.scenario");
-            initOneTime(clueService::processTransferredCluePlanAndRecord, "process.transferred.clue");
+            initOneTime(leadService::processTransferredLeadPlanAndRecord, "process.transferred.clue");
             initOneTime(moduleFormService::initUpgradeForm, "init.upgrade.form.v1.4.0");
             initOneTime(moduleFormService::initUpgradeForm, "init.upgrade.form.v1.5.0");
             initOneTime(moduleFormService::initUpgradeForm, "init.upgrade.form.v1.5.1");

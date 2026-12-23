@@ -1,6 +1,6 @@
 import type { CommonList, TableQueryParams } from './common';
 
-export type AiEntityType = 'customer' | 'contact' | 'opportunity' | 'contract' | 'clue' | 'followRecord' | 'followPlan';
+export type AiEntityType = 'customer' | 'contact' | 'opportunity' | 'contract' | 'lead' | 'followRecord' | 'followPlan';
 
 export interface AiReference {
   type: AiEntityType;

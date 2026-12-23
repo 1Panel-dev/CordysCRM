@@ -115,7 +115,7 @@ public class StatisticFieldService {
     private static final int MAX_PARALLEL_PAGE = 4;
 
     /**
-     * 字段值表后缀, 与 {@code ClueField} 等实体的 {@code @Table} 命名保持一致。
+     * 字段值表后缀, 与 {@code LeadField} 等实体的 {@code @Table} 命名保持一致。
      */
     private static final String FIELD_TABLE_SUFFIX = "_field";
 
@@ -199,12 +199,12 @@ public class StatisticFieldService {
      * </p>
      */
     private static final Map<String, List<String>> FORM_KEY_PERMISSIONS = Map.ofEntries(
-            Map.entry(FormKey.CLUE.getKey(), List.of(PermissionConstants.CLUE_MANAGEMENT_READ)),
+            Map.entry(FormKey.CLUE.getKey(), List.of(PermissionConstants.LEAD_MANAGEMENT_READ)),
             Map.entry(FormKey.CUSTOMER.getKey(), List.of(PermissionConstants.CUSTOMER_MANAGEMENT_READ)),
             Map.entry(FormKey.CONTACT.getKey(), List.of(PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_READ)),
-            Map.entry(FormKey.FOLLOW_RECORD.getKey(), List.of(PermissionConstants.CLUE_MANAGEMENT_READ,
+            Map.entry(FormKey.FOLLOW_RECORD.getKey(), List.of(PermissionConstants.LEAD_MANAGEMENT_READ,
                     PermissionConstants.CUSTOMER_MANAGEMENT_READ, PermissionConstants.OPPORTUNITY_MANAGEMENT_READ)),
-            Map.entry(FormKey.FOLLOW_PLAN.getKey(), List.of(PermissionConstants.CLUE_MANAGEMENT_READ,
+            Map.entry(FormKey.FOLLOW_PLAN.getKey(), List.of(PermissionConstants.LEAD_MANAGEMENT_READ,
                     PermissionConstants.CUSTOMER_MANAGEMENT_READ)),
             Map.entry(FormKey.OPPORTUNITY.getKey(), List.of(PermissionConstants.OPPORTUNITY_MANAGEMENT_READ)),
             Map.entry(FormKey.PRODUCT.getKey(), List.of(PermissionConstants.PRODUCT_MANAGEMENT_READ)),
@@ -976,7 +976,7 @@ public class StatisticFieldService {
      * <b>调用方</b>(均为各模块 Service 的 {@code add} 方法, 在自身字段值与主记录落库之后):
      * </p>
      * <ul>
-     * <li>{@code ClueService#add} / {@code CustomerService#add} / {@code CustomerContactService#add}</li>
+     * <li>{@code LeadService#add} / {@code CustomerService#add} / {@code CustomerContactService#add}</li>
      * <li>{@code OpportunityService#add} / {@code OpportunityQuotationService#add}</li>
      * <li>{@code ContractService#add} / {@code ContractInvoiceService#add}
      * / {@code ContractPaymentPlanService#add} / {@code ContractPaymentRecordService#add}</li>

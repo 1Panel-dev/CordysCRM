@@ -417,7 +417,7 @@ public class ApprovalResourceService {
             return LogModule.CUSTOM_FORM_DATA;
         }
         return switch (formKey) {
-        case CLUE -> LogModule.CLUE_INDEX;
+        case CLUE -> LogModule.LEAD_INDEX;
         case CUSTOMER -> LogModule.CUSTOMER_INDEX;
         case OPPORTUNITY -> LogModule.OPPORTUNITY_INDEX;
         case QUOTATION -> LogModule.OPPORTUNITY_QUOTATION;
@@ -1646,7 +1646,7 @@ public class ApprovalResourceService {
             return PermissionConstants.CUSTOM_FORM_READ;
         }
         return switch (key) {
-        case CLUE -> PermissionConstants.CLUE_MANAGEMENT_READ;
+        case CLUE -> PermissionConstants.LEAD_MANAGEMENT_READ;
         case CUSTOMER -> PermissionConstants.CUSTOMER_MANAGEMENT_READ;
         case OPPORTUNITY -> PermissionConstants.OPPORTUNITY_MANAGEMENT_READ;
         case QUOTATION -> PermissionConstants.OPPORTUNITY_QUOTATION_READ;

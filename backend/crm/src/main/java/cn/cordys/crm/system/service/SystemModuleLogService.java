@@ -358,11 +358,11 @@ public class SystemModuleLogService extends BaseModuleLogService {
                     .toList());
         }
         switch (differ.getColumn()) {
-        case SearchModuleEnum.SEARCH_ADVANCED_CLUE -> differ.setColumnName(Translator.get("clue"));
+        case SearchModuleEnum.SEARCH_ADVANCED_LEAD -> differ.setColumnName(Translator.get("clue"));
         case SearchModuleEnum.SEARCH_ADVANCED_CUSTOMER -> differ.setColumnName(Translator.get("customer"));
         case SearchModuleEnum.SEARCH_ADVANCED_CONTACT -> differ.setColumnName(Translator.get("contact"));
         case SearchModuleEnum.SEARCH_ADVANCED_PUBLIC -> differ.setColumnName(Translator.get("customer_pool"));
-        case SearchModuleEnum.SEARCH_ADVANCED_CLUE_POOL -> differ.setColumnName(Translator.get("clue_pool"));
+        case SearchModuleEnum.SEARCH_ADVANCED_LEAD_POOL -> differ.setColumnName(Translator.get("clue_pool"));
         case SearchModuleEnum.SEARCH_ADVANCED_OPPORTUNITY -> differ.setColumnName(Translator.get("opportunity"));
         }
     }

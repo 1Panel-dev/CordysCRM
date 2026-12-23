@@ -42,7 +42,7 @@ import java.util.Set;
 @Service
 public class RelatedResourcePermissionService {
     private static final Map<String, String> PARENT_PERMISSIONS = Map.of(
-            FormKey.CLUE.getKey(), PermissionConstants.CLUE_MANAGEMENT_READ,
+            FormKey.CLUE.getKey(), PermissionConstants.LEAD_MANAGEMENT_READ,
             FormKey.CUSTOMER.getKey(), PermissionConstants.CUSTOMER_MANAGEMENT_READ,
             FormKey.OPPORTUNITY.getKey(), PermissionConstants.OPPORTUNITY_MANAGEMENT_READ);
 
@@ -407,7 +407,7 @@ public class RelatedResourcePermissionService {
                 return true;
             }
             String permission = switch (FormKey.ofKey(relatedForm)) {
-            case CLUE -> PermissionConstants.CLUE_MANAGEMENT_READ;
+            case CLUE -> PermissionConstants.LEAD_MANAGEMENT_READ;
             case CUSTOMER -> PermissionConstants.CUSTOMER_MANAGEMENT_READ;
             case CONTACT -> PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_READ;
             case FOLLOW_RECORD -> PermissionConstants.FOLLOW_RECORD_READ;

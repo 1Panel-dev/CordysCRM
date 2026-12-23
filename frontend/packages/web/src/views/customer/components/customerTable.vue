@@ -224,7 +224,7 @@
 
   const emit = defineEmits<{
     (e: 'init', val: { filterConfigList: FilterFormItem[]; customFieldsFilterConfig: FilterFormItem[] }): void;
-    (e: 'showCountDetail', row: Record<string, any>, type: 'opportunity' | 'clue'): void;
+    (e: 'showCountDetail', row: Record<string, any>, type: 'opportunity' | 'lead'): void;
   }>();
 
   const activeTab = ref();
@@ -633,7 +633,7 @@
                         class: 'w-[320px] mt-[16px]',
                         form: transferForm.value,
                         ref: transferFormRef,
-                        moduleType: ModuleConfigEnum.CLUE_MANAGEMENT,
+                        moduleType: ModuleConfigEnum.LEAD_MANAGEMENT,
                       }),
                   }
                 )
@@ -687,7 +687,7 @@
                 disabled:
                   !row.clueModuleEnable || !hasAnyPermission(['CLUE_MANAGEMENT:READ', 'CLUE_MANAGEMENT_POOL:READ']),
                 onClick: () => {
-                  emit('showCountDetail', row, 'clue');
+                  emit('showCountDetail', row, 'lead');
                 },
               },
               { default: () => row.clueCount }

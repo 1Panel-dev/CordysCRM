@@ -91,7 +91,7 @@ export interface OpportunityParams extends OpportunityDetail {
 }
 
 // 线索池领取规则
-export interface CluePoolPickRuleParams {
+export interface LeadPoolPickRuleParams {
   limitOnNumber: boolean; // 是否限制领取数量
   pickNumber?: number; // 领取数量
   limitPreOwner: boolean; // 是否限制前归属人领取
@@ -101,32 +101,32 @@ export interface CluePoolPickRuleParams {
 }
 
 // 线索池回收规则
-export interface CluePoolRecycleRuleParams {
+export interface LeadPoolRecycleRuleParams {
   operator: string; // 操作符
   conditions: ModuleConditionsItem[]; // 规则条件集合
 }
 
 // 编辑线索池请求参数
-export interface CluePoolParams {
+export interface LeadPoolParams {
   id?: string; // ID
   name: string; // 线索池名称
   scopeIds: string[]; // 范围ID集合
   ownerIds: string[]; // 管理员ID集合
   enable: boolean; // 启用/禁用
   auto: boolean; // 自动回收
-  pickRule: CluePoolPickRuleParams; // 领取规则
-  recycleRule: CluePoolRecycleRuleParams; // 回收规则
+  pickRule: LeadPoolPickRuleParams; // 领取规则
+  recycleRule: LeadPoolRecycleRuleParams; // 回收规则
   hiddenFieldIds: string[]; // 隐藏的表格字段
 }
 
-export interface CluePoolForm extends Omit<CluePoolParams, 'scopeIds' | 'ownerIds'> {
+export interface LeadPoolForm extends Omit<LeadPoolParams, 'scopeIds' | 'ownerIds'> {
   adminIds: SelectedUsersItem[];
   userIds: SelectedUsersItem[]; // 成员ID
   hiddenFieldIds: string[]; // 隐藏的表格字段
 }
 
 // 线索池列表项
-export interface CluePoolItem {
+export interface LeadPoolItem {
   id: string;
   createUser: string;
   updateUser: string;
@@ -141,8 +141,8 @@ export interface CluePoolItem {
   auto: boolean;
   members: SelectedUsersItem[];
   owners: SelectedUsersItem[];
-  pickRule: CluePoolPickRuleParams; // 领取规则
-  recycleRule: CluePoolRecycleRuleParams; // 回收规则
+  pickRule: LeadPoolPickRuleParams; // 领取规则
+  recycleRule: LeadPoolRecycleRuleParams; // 回收规则
   fieldConfigs: {
     editable: boolean;
     enable: boolean;

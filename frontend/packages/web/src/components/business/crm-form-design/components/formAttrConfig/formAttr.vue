@@ -156,7 +156,7 @@
         [
           FormDesignKeyEnum.CUSTOMER,
           FormDesignKeyEnum.FOLLOW_RECORD_BUSINESS,
-          FormDesignKeyEnum.FOLLOW_RECORD_CLUE,
+          FormDesignKeyEnum.FOLLOW_RECORD_LEAD,
           FormDesignKeyEnum.FOLLOW_RECORD_CUSTOMER,
           FormDesignKeyEnum.BUSINESS,
           FormDesignKeyEnum.INVOICE,
@@ -246,7 +246,7 @@
       return [
         {
           label: t('crmFormDesign.clue'),
-          value: FormDesignKeyEnum.CLUE,
+          value: FormDesignKeyEnum.LEAD,
           linkClearPop: false,
         },
       ];
@@ -264,7 +264,7 @@
       return [
         {
           label: t('crmFormDesign.clue'),
-          value: FormDesignKeyEnum.CLUE,
+          value: FormDesignKeyEnum.LEAD,
           linkClearPop: false,
         },
       ];
@@ -287,7 +287,7 @@
         },
         {
           label: t('crmFormDesign.clue'),
-          value: FormDesignKeyEnum.CLUE,
+          value: FormDesignKeyEnum.LEAD,
           linkClearPop: false,
         },
       ];
@@ -295,7 +295,7 @@
     return [
       {
         label: t('crmFormDesign.clue'),
-        value: FormDesignKeyEnum.CLUE,
+        value: FormDesignKeyEnum.LEAD,
         linkClearPop: false,
       },
       {

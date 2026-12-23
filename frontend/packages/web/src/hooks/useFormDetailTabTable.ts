@@ -27,10 +27,10 @@ export const systemDetailTabTableConfigMap: Partial<Record<FormDesignKeyEnum, Sy
     permission: ['OPPORTUNITY_MANAGEMENT:READ'],
     props: { formKey: FormDesignKeyEnum.BUSINESS },
   },
-  [FormDesignKeyEnum.CLUE]: {
-    component: defineAsyncComponent(() => import('@/views/clueManagement/clue/components/clueTable.vue')),
+  [FormDesignKeyEnum.LEAD]: {
+    component: defineAsyncComponent(() => import('@/views/leadManagement/lead/components/leadTable.vue')),
     permission: ['CLUE_MANAGEMENT:READ'],
-    props: { tableFormKey: FormDesignKeyEnum.CLUE },
+    props: { tableFormKey: FormDesignKeyEnum.LEAD },
   },
   [FormDesignKeyEnum.FOLLOW_RECORD]: {
     component: defineAsyncComponent(() => import('@/components/business/crm-follow-drawer/components/recordTable.vue')),

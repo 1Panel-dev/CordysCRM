@@ -10,10 +10,6 @@ import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.crm.analytics.dto.request.AnalyticsQueryRequest.View;
 import cn.cordys.crm.analytics.dto.response.AnalyticsQueryResponse.Scope;
-import cn.cordys.crm.clue.domain.Clue;
-import cn.cordys.crm.clue.dto.request.CluePageRequest;
-import cn.cordys.crm.clue.mapper.ExtClueMapper;
-import cn.cordys.crm.clue.service.PoolClueService;
 import cn.cordys.crm.contract.domain.Contract;
 import cn.cordys.crm.contract.domain.ContractInvoice;
 import cn.cordys.crm.contract.domain.ContractPaymentPlan;
@@ -43,6 +39,10 @@ import cn.cordys.crm.form.domain.CustomFormData;
 import cn.cordys.crm.form.dto.request.CustomFormDataPageRequest;
 import cn.cordys.crm.form.mapper.ExtCustomFormDataMapper;
 import cn.cordys.crm.form.service.CustomFormAnalyticsAccessService;
+import cn.cordys.crm.lead.domain.Lead;
+import cn.cordys.crm.lead.dto.request.LeadPageRequest;
+import cn.cordys.crm.lead.mapper.ExtLeadMapper;
+import cn.cordys.crm.lead.service.PoolLeadService;
 import cn.cordys.crm.opportunity.domain.Opportunity;
 import cn.cordys.crm.opportunity.domain.OpportunityQuotation;
 import cn.cordys.crm.opportunity.dto.request.OpportunityPageRequest;
@@ -86,11 +86,11 @@ public class AnalyticsAccessService {
     @Resource
     private PoolCustomerService poolCustomerService;
     @Resource
-    private PoolClueService poolClueService;
+    private PoolLeadService poolLeadService;
 
     static final Map<String, Source> SOURCES = Map.ofEntries(
-            entry("clue", Clue.class, ExtClueMapper.class, CluePageRequest::new,
-                    PermissionConstants.CLUE_MANAGEMENT_READ),
+            entry("clue", Lead.class, ExtLeadMapper.class, LeadPageRequest::new,
+                    PermissionConstants.LEAD_MANAGEMENT_READ),
             entry("customer", Customer.class, ExtCustomerMapper.class, CustomerPageRequest::new,
                     PermissionConstants.CUSTOMER_MANAGEMENT_READ),
             entry("contact", CustomerContact.class, ExtCustomerContactMapper.class, CustomerContactPageRequest::new,
@@ -142,7 +142,7 @@ public class AnalyticsAccessService {
         }
 
         List<String> permissions = pool ? List.of(formKey.equals("clue")
-                ? PermissionConstants.CLUE_MANAGEMENT_POOL_READ
+                ? PermissionConstants.LEAD_MANAGEMENT_POOL_READ
                 : PermissionConstants.CUSTOMER_MANAGEMENT_POOL_READ)
                 : source.permissions();
         if (permissions.stream().noneMatch(PermissionUtils::hasPermission)) {
@@ -170,9 +170,9 @@ public class AnalyticsAccessService {
             parameters.put("departmentIds", null);
             effectiveScope = own ? "SELF" : "FORM_ALL";
         } else if (pool) {
-            if (request instanceof CluePageRequest clue) {
-                poolClueService.checkPoolMember(poolId, userId, orgId);
-                clue.setPoolId(poolId);
+            if (request instanceof LeadPageRequest lead) {
+                poolLeadService.checkPoolMember(poolId, userId, orgId);
+                lead.setPoolId(poolId);
             } else {
                 poolCustomerService.checkPoolMember(poolId, userId, orgId);
                 ((CustomerPageRequest) request).setPoolId(poolId);

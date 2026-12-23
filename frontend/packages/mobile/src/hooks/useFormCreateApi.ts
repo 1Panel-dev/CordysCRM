@@ -187,7 +187,7 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
       },
     ],
     [FormDesignKeyEnum.BUSINESS]: opportunityInternalFields,
-    [FormDesignKeyEnum.CLUE]: [
+    [FormDesignKeyEnum.LEAD]: [
       {
         title: t('common.department'),
         key: 'departmentName',
@@ -197,7 +197,7 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
         key: 'collectionTime',
       },
       {
-        title: t('clue.recyclePool'),
+        title: t('lead.recyclePool'),
         key: 'recyclePoolName',
       },
       {
@@ -220,14 +220,14 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
         key: 'reasonName',
       },
     ],
-    [FormDesignKeyEnum.CLUE_POOL]: [
+    [FormDesignKeyEnum.LEAD_POOL]: [
       {
         title: t('customer.recycleReason'),
         key: 'reasonName',
       },
     ],
     [FormDesignKeyEnum.CUSTOMER_OPPORTUNITY]: opportunityInternalFields,
-    [FormDesignKeyEnum.CLUE_TRANSITION_CUSTOMER]: customerInternalFields,
+    [FormDesignKeyEnum.LEAD_TRANSITION_CUSTOMER]: customerInternalFields,
     [FormDesignKeyEnum.CONTRACT_SNAPSHOT]: [
       {
         title: t('common.department'),
@@ -610,7 +610,7 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
       }
     }
     if (
-      [FormDesignKeyEnum.FOLLOW_PLAN_CLUE, FormDesignKeyEnum.FOLLOW_RECORD_CLUE].includes(props.formKey) &&
+      [FormDesignKeyEnum.FOLLOW_PLAN_LEAD, FormDesignKeyEnum.FOLLOW_RECORD_LEAD].includes(props.formKey) &&
       props.sourceId?.value
     ) {
       // 线索跟进计划和记录，需要赋予类型字段默认为客户，线索字段默认值为当前线索
@@ -692,7 +692,7 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
         };
       }
     }
-    if ([FormDesignKeyEnum.CLUE_TRANSITION_CUSTOMER].includes(props.formKey)) {
+    if ([FormDesignKeyEnum.LEAD_TRANSITION_CUSTOMER].includes(props.formKey)) {
       // 线索转客户带入名称
       if (field.businessKey === 'name') {
         return {
@@ -910,8 +910,8 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
       } else {
         res = await createFormApi[props.formKey](params);
         if (!isReview) {
-          if (props.formKey === FormDesignKeyEnum.CLUE_TRANSITION_CUSTOMER) {
-            showSuccessToast(t('clue.transferredToCustomer'));
+          if (props.formKey === FormDesignKeyEnum.LEAD_TRANSITION_CUSTOMER) {
+            showSuccessToast(t('lead.transferredToCustomer'));
           } else {
             showSuccessToast(t('common.createSuccess'));
           }
@@ -975,7 +975,7 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
   }
 
   const formCreateTitle = computed(() => {
-    if (props.formKey === FormDesignKeyEnum.CLUE_TRANSITION_CUSTOMER) {
+    if (props.formKey === FormDesignKeyEnum.LEAD_TRANSITION_CUSTOMER) {
       return t('common.convertToCustomer');
     }
     const prefix = props.sourceId?.value && props.needInitDetail ? t('common.edit') : t('common.create');

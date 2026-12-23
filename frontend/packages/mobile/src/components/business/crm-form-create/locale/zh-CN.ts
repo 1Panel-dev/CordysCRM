@@ -50,7 +50,7 @@ export default {
   'formCreate.contact': '联系人',
   'formCreate.business': '商机',
   'formCreate.product': '产品',
-  'formCreate.clue': '线索',
+  'formCreate.lead': '线索',
   'formCreate.member': '成员',
   'formCreate.department': '部门',
   'formCreate.price': '价格表',

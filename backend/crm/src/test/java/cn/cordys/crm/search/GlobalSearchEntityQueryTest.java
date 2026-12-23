@@ -3,18 +3,18 @@ package cn.cordys.crm.search;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.service.DataScopeService;
-import cn.cordys.crm.clue.domain.Clue;
-import cn.cordys.crm.clue.service.ClueFieldService;
+import cn.cordys.crm.lead.domain.Lead;
+import cn.cordys.crm.lead.service.LeadFieldService;
 import cn.cordys.crm.opportunity.domain.Opportunity;
 import cn.cordys.crm.opportunity.service.OpportunityFieldService;
 import cn.cordys.crm.product.mapper.ExtProductMapper;
 import cn.cordys.crm.search.domain.SearchFieldMaskConfig;
-import cn.cordys.crm.search.response.global.GlobalCluePoolResponse;
-import cn.cordys.crm.search.response.global.GlobalClueResponse;
+import cn.cordys.crm.search.response.global.GlobalLeadPoolResponse;
+import cn.cordys.crm.search.response.global.GlobalLeadResponse;
 import cn.cordys.crm.search.response.global.GlobalOpportunityResponse;
 import cn.cordys.crm.search.service.BaseSearchService;
-import cn.cordys.crm.search.service.global.GlobalCluePoolSearchService;
-import cn.cordys.crm.search.service.global.GlobalClueSearchService;
+import cn.cordys.crm.search.service.global.GlobalLeadPoolSearchService;
+import cn.cordys.crm.search.service.global.GlobalLeadSearchService;
 import cn.cordys.crm.search.service.global.GlobalOpportunitySearchService;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
@@ -71,19 +71,19 @@ class GlobalSearchEntityQueryTest {
     }
 
     @Test
-    void clueQueriesCurrentOrganizationAndPreservesFieldMasking() {
-        GlobalClueSearchService service = new GlobalClueSearchService();
+    void leadQueriesCurrentOrganizationAndPreservesFieldMasking() {
+        GlobalLeadSearchService service = new GlobalLeadSearchService();
         prepare(service);
         ReflectionTestUtils.setField(service, "baseService", mock(BaseService.class));
-        ReflectionTestUtils.setField(service, "clueFieldService", mock(ClueFieldService.class));
+        ReflectionTestUtils.setField(service, "leadFieldService", mock(LeadFieldService.class));
         @SuppressWarnings("unchecked")
-        BaseMapper<Clue> mapper = mock(BaseMapper.class);
-        ReflectionTestUtils.setField(service, "clueMapper", mapper);
-        Clue clue = new Clue();
-        clue.setId(RECORD_ID);
-        clue.setContact("测试联系人");
-        when(mapper.selectListByLambda(any())).thenReturn(List.of(clue));
-        GlobalClueResponse response = new GlobalClueResponse();
+        BaseMapper<Lead> mapper = mock(BaseMapper.class);
+        ReflectionTestUtils.setField(service, "leadMapper", mapper);
+        Lead lead = new Lead();
+        lead.setId(RECORD_ID);
+        lead.setContact("测试联系人");
+        when(mapper.selectListByLambda(any())).thenReturn(List.of(lead));
+        GlobalLeadResponse response = new GlobalLeadResponse();
         response.setId(RECORD_ID);
         response.setOwner("owner-id");
         SearchFieldMaskConfig mask = new SearchFieldMaskConfig();
@@ -99,19 +99,19 @@ class GlobalSearchEntityQueryTest {
     }
 
     @Test
-    void cluePoolQueriesCurrentOrganizationAndPreservesPhoneMasking() {
-        GlobalCluePoolSearchService service = new GlobalCluePoolSearchService();
+    void leadPoolQueriesCurrentOrganizationAndPreservesPhoneMasking() {
+        GlobalLeadPoolSearchService service = new GlobalLeadPoolSearchService();
         prepare(service);
-        ReflectionTestUtils.setField(service, "clueFieldService", mock(ClueFieldService.class));
-        ReflectionTestUtils.setField(service, "cluePoolMapper", mock(BaseMapper.class));
+        ReflectionTestUtils.setField(service, "leadFieldService", mock(LeadFieldService.class));
+        ReflectionTestUtils.setField(service, "leadPoolMapper", mock(BaseMapper.class));
         @SuppressWarnings("unchecked")
-        BaseMapper<Clue> mapper = mock(BaseMapper.class);
-        ReflectionTestUtils.setField(service, "clueMapper", mapper);
-        Clue clue = new Clue();
-        clue.setId(RECORD_ID);
-        clue.setContact("13800001111");
-        when(mapper.selectListByLambda(any())).thenReturn(List.of(clue));
-        GlobalCluePoolResponse response = new GlobalCluePoolResponse();
+        BaseMapper<Lead> mapper = mock(BaseMapper.class);
+        ReflectionTestUtils.setField(service, "leadMapper", mapper);
+        Lead lead = new Lead();
+        lead.setId(RECORD_ID);
+        lead.setContact("13800001111");
+        when(mapper.selectListByLambda(any())).thenReturn(List.of(lead));
+        GlobalLeadPoolResponse response = new GlobalLeadPoolResponse();
         response.setId(RECORD_ID);
         response.setPhone("13800001111");
 

@@ -10,9 +10,9 @@ import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.ServletUtils;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.approval.domain.ApprovalInstance;
-import cn.cordys.crm.clue.domain.CluePool;
 import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.domain.CustomerPool;
+import cn.cordys.crm.lead.domain.LeadPool;
 import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.constants.message.ReceiveMethodEnum;
 import cn.cordys.crm.system.constants.message.ScopeIdTypeEnum;
@@ -90,7 +90,7 @@ public class CommonNoticeSendService {
     @Resource
     private BaseMapper<CustomerPool> customerPoolMapper;
     @Resource
-    private BaseMapper<CluePool> cluePoolMapper;
+    private BaseMapper<LeadPool> leadPoolMapper;
     @Resource
     private BaseMapper<ApprovalInstance> approvalInstanceMapper;
     @Resource
@@ -785,7 +785,7 @@ public class CommonNoticeSendService {
             CustomerPool pool = customerPoolMapper.selectByPrimaryKey(poolId);
             ownerScopeJson = pool == null ? null : pool.getOwnerId();
         } else {
-            CluePool pool = cluePoolMapper.selectByPrimaryKey(poolId);
+            LeadPool pool = leadPoolMapper.selectByPrimaryKey(poolId);
             ownerScopeJson = pool == null ? null : pool.getOwnerId();
         }
         List<String> scopeIds = parseStringList(ownerScopeJson);

@@ -158,7 +158,7 @@
   const firstTabList = ref([
     { name: '', tab: t('common.all') },
     { name: SystemResourceMessageTypeEnum.CUSTOMER, tab: t('menu.customer') },
-    { name: SystemResourceMessageTypeEnum.CLUE, tab: t('menu.clue') },
+    { name: SystemResourceMessageTypeEnum.LEAD, tab: t('menu.lead') },
     { name: SystemResourceMessageTypeEnum.OPPORTUNITY, tab: t('menu.opportunity') },
     { name: SystemResourceMessageTypeEnum.CONTRACT, tab: t('module.contract') },
     { name: SystemResourceMessageTypeEnum.ORDER, tab: t('module.order') },
@@ -173,9 +173,9 @@
       { name: SystemResourceMessageTypeEnum.CUSTOMER_CONTACT, tab: t('common.contact') },
       { name: SystemResourceMessageTypeEnum.CUSTOMER_POOL, tab: t('module.openSea') },
     ],
-    [SystemResourceMessageTypeEnum.CLUE]: [
-      { name: SystemResourceMessageTypeEnum.CLUE, tab: t('menu.clue') },
-      { name: SystemResourceMessageTypeEnum.CLUE_POOL, tab: t('module.cluePool') },
+    [SystemResourceMessageTypeEnum.LEAD]: [
+      { name: SystemResourceMessageTypeEnum.LEAD, tab: t('menu.lead') },
+      { name: SystemResourceMessageTypeEnum.LEAD_POOL, tab: t('module.leadPool') },
     ],
     [SystemResourceMessageTypeEnum.OPPORTUNITY]: [],
     [SystemResourceMessageTypeEnum.CONTRACT]: [
@@ -251,10 +251,10 @@
         return t('menu.customer');
       case SystemResourceMessageTypeEnum.CUSTOMER_POOL:
         return t('module.openSea');
-      case SystemResourceMessageTypeEnum.CLUE:
-        return t('menu.clue');
-      case SystemResourceMessageTypeEnum.CLUE_POOL:
-        return t('module.cluePool');
+      case SystemResourceMessageTypeEnum.LEAD:
+        return t('menu.lead');
+      case SystemResourceMessageTypeEnum.LEAD_POOL:
+        return t('module.leadPool');
       case SystemResourceMessageTypeEnum.CUSTOMER_CONTACT:
         return t('menu.contact');
       case SystemResourceMessageTypeEnum.CONTRACT:

@@ -50,7 +50,7 @@ class ApprovalFlowPresentationSqlTest {
 
     @ParameterizedTest
     @ValueSource(strings = { "clue", "customer" })
-    void cluesAndCustomersExcludeSharedPoolResources(String table) {
+    void leadsAndCustomersExcludeSharedPoolResources(String table) {
         BoundSql sql = boundSql(table, table, "pool-a");
 
         assertEquals("SELECT EXISTS ( SELECT 1 FROM " + table

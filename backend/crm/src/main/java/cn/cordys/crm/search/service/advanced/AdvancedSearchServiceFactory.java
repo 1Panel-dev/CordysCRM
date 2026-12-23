@@ -20,9 +20,9 @@ public class AdvancedSearchServiceFactory {
                 CommonBeanFactory.getBean(AdvancedCustomerSearchService.class));
         searchServiceMap.put(GlobalSearchModule.CUSTOMER_CONTACT,
                 CommonBeanFactory.getBean(AdvancedCustomerContactSearchService.class));
-        searchServiceMap.put(GlobalSearchModule.CLUE, CommonBeanFactory.getBean(AdvancedClueSearchService.class));
-        searchServiceMap.put(GlobalSearchModule.CLUE_POOL,
-                CommonBeanFactory.getBean(AdvancedCluePoolSearchService.class));
+        searchServiceMap.put(GlobalSearchModule.LEAD, CommonBeanFactory.getBean(AdvancedLeadSearchService.class));
+        searchServiceMap.put(GlobalSearchModule.LEAD_POOL,
+                CommonBeanFactory.getBean(AdvancedLeadPoolSearchService.class));
     }
 
     @SuppressWarnings("unchecked")

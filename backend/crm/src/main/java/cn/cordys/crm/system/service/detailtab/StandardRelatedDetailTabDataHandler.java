@@ -16,8 +16,6 @@ import cn.cordys.common.statistic.ListStatisticRequest;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.Translator;
 import cn.cordys.common.utils.ConditionFilterUtils;
-import cn.cordys.crm.clue.dto.request.CluePageRequest;
-import cn.cordys.crm.clue.service.ClueService;
 import cn.cordys.crm.contract.dto.request.ContractInvoicePageRequest;
 import cn.cordys.crm.contract.dto.request.ContractPageRequest;
 import cn.cordys.crm.contract.dto.request.ContractPaymentPlanPageRequest;
@@ -35,6 +33,8 @@ import cn.cordys.crm.follow.dto.request.PlanHomePageRequest;
 import cn.cordys.crm.follow.dto.request.RecordHomePageRequest;
 import cn.cordys.crm.follow.service.FollowUpPlanService;
 import cn.cordys.crm.follow.service.FollowUpRecordService;
+import cn.cordys.crm.lead.dto.request.LeadPageRequest;
+import cn.cordys.crm.lead.service.LeadService;
 import cn.cordys.crm.opportunity.dto.request.OpportunityPageRequest;
 import cn.cordys.crm.opportunity.dto.request.OpportunityQuotationPageRequest;
 import cn.cordys.crm.opportunity.dto.request.OpportunitySearchStatisticRequest;
@@ -75,7 +75,7 @@ public class StandardRelatedDetailTabDataHandler implements DetailTabDataHandler
     @Resource
     private DataScopeService dataScopeService;
     @Resource
-    private ClueService clueService;
+    private LeadService leadService;
     @Resource
     private CustomerService customerService;
     @Resource
@@ -124,8 +124,8 @@ public class StandardRelatedDetailTabDataHandler implements DetailTabDataHandler
     public PagerWithOption<?> page(DetailTabQueryContext context) {
         FormKey relatedForm = FormKey.ofKey(context.tab().getRelatedForm().getIdAsString());
         return switch (relatedForm) {
-        case CLUE -> relatedPage(context, relatedForm, PermissionConstants.CLUE_MANAGEMENT_READ,
-                new CluePageRequest(), (request, scope) -> clueService.list(request, context.userId(),
+        case CLUE -> relatedPage(context, relatedForm, PermissionConstants.LEAD_MANAGEMENT_READ,
+                new LeadPageRequest(), (request, scope) -> leadService.list(request, context.userId(),
                         context.organizationId(), scope, false));
         case CUSTOMER -> relatedPage(context, relatedForm, PermissionConstants.CUSTOMER_MANAGEMENT_READ,
                 new CustomerPageRequest(), (request, scope) -> customerService.list(request, context.userId(),

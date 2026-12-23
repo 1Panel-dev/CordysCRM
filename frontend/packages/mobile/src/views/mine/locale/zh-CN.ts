@@ -36,7 +36,7 @@ export default {
   'system.message.settings.category.todo': '待办',
   'system.message.settings.category.follow': '跟进',
   'system.message.settings.category.customForm': '自定义表单',
-  'system.message.cluePoolMessage': '线索池',
+  'system.message.leadPoolMessage': '线索池',
   'system.message.openSeaMessage': '公海',
   'mine.opportunityMessage': '商机',
   'mine.userPhoneErrTip': '请输入 11 位手机号',

@@ -20,10 +20,10 @@ export enum OpportunityRouteEnum {
   OPPORTUNITY_QUOTATION = 'opportunityQuotation',
 }
 
-export enum ClueRouteEnum {
-  CLUE_MANAGEMENT = 'leadManagement',
-  CLUE_MANAGEMENT_CLUE = 'leadManagementLead',
-  CLUE_MANAGEMENT_POOL = 'leadManagementPool',
+export enum LeadRouteEnum {
+  LEAD_MANAGEMENT = 'leadManagement',
+  LEAD_MANAGEMENT_LEAD = 'leadManagementLead',
+  LEAD_MANAGEMENT_POOL = 'leadManagementPool',
 }
 
 export enum FollowRouteEnum {
@@ -104,7 +104,7 @@ export enum CustomFormRouteEnum {
 export const AppRouteEnum = {
   ...SystemRouteEnum,
   ...OpportunityRouteEnum,
-  ...ClueRouteEnum,
+  ...LeadRouteEnum,
   ...FollowRouteEnum,
   ...CustomerRouteEnum,
   ...ProductRouteEnum,

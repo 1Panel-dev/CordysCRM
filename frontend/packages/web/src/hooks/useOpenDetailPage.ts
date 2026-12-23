@@ -1,18 +1,18 @@
 import useOpenNewPage from '@/hooks/useOpenNewPage';
 
-import { ClueRouteEnum, CustomerRouteEnum, OpportunityRouteEnum } from '@/enums/routeEnum';
+import { CustomerRouteEnum, LeadRouteEnum, OpportunityRouteEnum } from '@/enums/routeEnum';
 
 export default function useOpenDetailPage() {
   const { openNewPage } = useOpenNewPage();
-  function openNewPageClue(row: any) {
-    openNewPage(ClueRouteEnum.CLUE_MANAGEMENT, {
+  function openNewPageLead(row: any) {
+    openNewPage(LeadRouteEnum.LEAD_MANAGEMENT, {
       id: row.clueId,
       transitionType: undefined,
       name: row.clueName,
     });
   }
-  function openNewPageCluePool(row: any) {
-    openNewPage(ClueRouteEnum.CLUE_MANAGEMENT_POOL, {
+  function openNewPageLeadPool(row: any) {
+    openNewPage(LeadRouteEnum.LEAD_MANAGEMENT_POOL, {
       id: row.clueId,
       name: row.clueName,
       poolId: row.poolId,
@@ -42,9 +42,9 @@ export default function useOpenDetailPage() {
   function goDetail(item: any) {
     if (item.resourceType === 'CLUE') {
       if (item.poolId) {
-        openNewPageCluePool(item);
+        openNewPageLeadPool(item);
       } else {
-        openNewPageClue(item);
+        openNewPageLead(item);
       }
     } else if (item.resourceType === 'CUSTOMER') {
       if (item.poolId) {

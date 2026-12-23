@@ -20,7 +20,7 @@ type PartialModuleDefaultPermissionConfig = Partial<Record<ProcessStatusEnum, Pe
 export const processDefaultStatusPermissionMap: Partial<
   Record<FormDesignKeyEnum | string, PartialModuleDefaultPermissionConfig>
 > = {
-  [FormDesignKeyEnum.CLUE]: {
+  [FormDesignKeyEnum.LEAD]: {
     [ProcessStatusEnum.APPROVED]: ['READ', 'EXPORT', 'TRANSFER', 'RECYCLE'],
     [ProcessStatusEnum.APPROVING]: ['READ'],
     [ProcessStatusEnum.UNAPPROVED]: ['READ', 'UPDATE', 'DELETE', 'TRANSFER', 'RECYCLE'],

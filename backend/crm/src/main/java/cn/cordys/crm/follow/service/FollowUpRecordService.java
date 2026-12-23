@@ -28,7 +28,6 @@ import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.Translator;
 import cn.cordys.context.OrganizationContext;
-import cn.cordys.crm.clue.domain.Clue;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.follow.constants.FollowUpPlanType;
 import cn.cordys.crm.follow.domain.FollowUpRecord;
@@ -39,6 +38,7 @@ import cn.cordys.crm.follow.dto.request.RecordHomePageRequest;
 import cn.cordys.crm.follow.dto.response.FollowUpRecordDetailResponse;
 import cn.cordys.crm.follow.dto.response.FollowUpRecordListResponse;
 import cn.cordys.crm.follow.mapper.ExtFollowUpRecordMapper;
+import cn.cordys.crm.lead.domain.Lead;
 import cn.cordys.crm.opportunity.domain.Opportunity;
 import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
@@ -92,7 +92,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
     @Resource
     private BaseMapper<Opportunity> opportunityMapper;
     @Resource
-    private BaseMapper<Clue> clueMapper;
+    private BaseMapper<Lead> leadMapper;
     @Resource
     private ModuleFormCacheService moduleFormCacheService;
     @Resource
@@ -162,16 +162,16 @@ public class FollowUpRecordService extends BaseFollowUpService {
             }
             return opportunity;
         }
-        String clueId = request.getClueId();
-        if (StringUtils.isAnyBlank(userId, orgId) || StringUtils.isAllBlank(customerId, clueId, opportunityId)) {
+        String leadId = request.getClueId();
+        if (StringUtils.isAnyBlank(userId, orgId) || StringUtils.isAllBlank(customerId, leadId, opportunityId)) {
             throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
         }
 
-        if (StringUtils.isNotBlank(clueId)) {
-            Clue clue = clueMapper.selectByPrimaryKey(clueId);
-            if (clue == null || !orgId.equals(clue.getOrganizationId()) || BooleanUtils.isTrue(clue.getInSharedPool())
-                    || !hasFollowDataPermission(orgId, userId, PermissionConstants.CLUE_MANAGEMENT_READ,
-                            clue.getOwner())) {
+        if (StringUtils.isNotBlank(leadId)) {
+            Lead lead = leadMapper.selectByPrimaryKey(leadId);
+            if (lead == null || !orgId.equals(lead.getOrganizationId()) || BooleanUtils.isTrue(lead.getInSharedPool())
+                    || !hasFollowDataPermission(orgId, userId, PermissionConstants.LEAD_MANAGEMENT_READ,
+                            lead.getOwner())) {
                 throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
             }
         }
@@ -215,7 +215,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
             return baseService.getOpportunityMap(List.of(record.getOpportunityId())).get(record.getOpportunityId());
         }
         if (StringUtils.isNotBlank(record.getClueId())) {
-            return baseService.getClueMap(List.of(record.getClueId())).get(record.getClueId());
+            return baseService.getLeadMap(List.of(record.getClueId())).get(record.getClueId());
         }
         return null;
     }
@@ -263,7 +263,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
     /**
      * 处理最新跟进使时间&amp;最新跟进人
      */
-    private void handleFollowTimeAndFollower(String customerId, String opportunityId, String clueId, Long followTime,
+    private void handleFollowTimeAndFollower(String customerId, String opportunityId, String leadId, Long followTime,
             String owner) {
         if (StringUtils.isNotBlank(customerId)) {
             Customer customer = new Customer();
@@ -281,12 +281,12 @@ public class FollowUpRecordService extends BaseFollowUpService {
             opportunityMapper.update(opportunity);
         }
 
-        if (StringUtils.isNotBlank(clueId)) {
-            Clue clue = new Clue();
-            clue.setId(clueId);
-            clue.setFollowTime(followTime);
-            clue.setFollower(owner);
-            clueMapper.update(clue);
+        if (StringUtils.isNotBlank(leadId)) {
+            Lead lead = new Lead();
+            lead.setId(leadId);
+            lead.setFollowTime(followTime);
+            lead.setFollower(owner);
+            leadMapper.update(lead);
         }
     }
 
@@ -328,7 +328,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
                         extFollowUpRecordMapper.clearOpportunityTimeIfLast(followUpRecord);
                     }
                     if (StringUtils.isNotBlank(followUpRecord.getClueId())) {
-                        extFollowUpRecordMapper.clearClueTimeIfLast(followUpRecord);
+                        extFollowUpRecordMapper.clearLeadTimeIfLast(followUpRecord);
                     }
                 }
             } else {
@@ -435,8 +435,8 @@ public class FollowUpRecordService extends BaseFollowUpService {
         List<String> opportunityIds = list.stream().map(FollowUpRecordListResponse::getOpportunityId).toList();
         Map<String, String> opportunityMap = baseService.getOpportunityMap(opportunityIds);
 
-        List<String> clueIds = list.stream().map(FollowUpRecordListResponse::getClueId).toList();
-        Map<String, String> clueMap = baseService.getClueMap(clueIds);
+        List<String> leadIds = list.stream().map(FollowUpRecordListResponse::getClueId).toList();
+        Map<String, String> leadMap = baseService.getLeadMap(leadIds);
 
         list.forEach(recordListResponse -> {
             // 获取自定义字段
@@ -449,7 +449,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
             recordListResponse.setContactName(contactMap.get(recordListResponse.getContactId()));
             recordListResponse.setCustomerName(customerMap.get(recordListResponse.getCustomerId()));
             recordListResponse.setOpportunityName(opportunityMap.get(recordListResponse.getOpportunityId()));
-            recordListResponse.setClueName(clueMap.get(recordListResponse.getClueId()));
+            recordListResponse.setClueName(leadMap.get(recordListResponse.getClueId()));
             recordListResponse.setResourceType(recordListResponse.getType());
 
             UserResponse userResponse = userDeptMap.get(recordListResponse.getOwner());
@@ -504,9 +504,9 @@ public class FollowUpRecordService extends BaseFollowUpService {
         optionMap.put(BusinessModuleField.FOLLOW_RECORD_OPPORTUNITY.getBusinessKey(), opportunityOption);
 
         //线索
-        List<OptionDTO> clueOption = moduleFormService.getBusinessFieldOption(response,
+        List<OptionDTO> leadOption = moduleFormService.getBusinessFieldOption(response,
                 FollowUpRecordDetailResponse::getClueId, FollowUpRecordDetailResponse::getClueName);
-        optionMap.put(BusinessModuleField.FOLLOW_RECORD_CLUE.getBusinessKey(), clueOption);
+        optionMap.put(BusinessModuleField.FOLLOW_RECORD_CLUE.getBusinessKey(), leadOption);
 
         response.setOptionMap(optionMap);
 
@@ -609,7 +609,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
     private void getFollowTimeAndFollower(FollowUpRecord followUpRecord) {
         switch (followUpRecord.getType()) {
         case "CUSTOMER" -> updateCustomerOrOpportunity(followUpRecord);
-        case "CLUE" -> updateClue(followUpRecord);
+        case "CLUE" -> updateLead(followUpRecord);
         default -> {
         }
         }
@@ -618,16 +618,16 @@ public class FollowUpRecordService extends BaseFollowUpService {
     /**
      * 跟新线索的最新跟进时间和跟进人
      */
-    private void updateClue(FollowUpRecord followUpRecord) {
+    private void updateLead(FollowUpRecord followUpRecord) {
         if (StringUtils.isNotBlank(followUpRecord.getClueId())) {
             FollowUpRecord record = extFollowUpRecordMapper.selectRecord(null, null, followUpRecord.getClueId(),
                     followUpRecord.getOrganizationId(), "CLUE");
             Optional.ofNullable(record).ifPresent(r -> {
-                Clue clue = new Clue();
-                clue.setId(r.getClueId());
-                clue.setFollowTime(r.getFollowTime());
-                clue.setFollower(r.getOwner());
-                clueMapper.update(clue);
+                Lead lead = new Lead();
+                lead.setId(r.getClueId());
+                lead.setFollowTime(r.getFollowTime());
+                lead.setFollower(r.getOwner());
+                leadMapper.update(lead);
             });
         }
     }
@@ -692,18 +692,18 @@ public class FollowUpRecordService extends BaseFollowUpService {
         return followUpRecordMapper.selectListByLambda(queryWrapper);
     }
 
-    private List<FollowUpRecord> getByClueIds(List<String> clueIds) {
+    private List<FollowUpRecord> getByLeadIds(List<String> leadIds) {
         LambdaQueryWrapper<FollowUpRecord> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.in(FollowUpRecord::getClueId, clueIds);
+        queryWrapper.in(FollowUpRecord::getClueId, leadIds);
         queryWrapper.eq(FollowUpRecord::getType, FollowUpPlanType.CLUE.name());
         return followUpRecordMapper.selectListByLambda(queryWrapper);
     }
 
-    public void deleteByClueIds(List<String> clueIds) {
-        if (CollectionUtils.isEmpty(clueIds)) {
+    public void deleteByLeadIds(List<String> leadIds) {
+        if (CollectionUtils.isEmpty(leadIds)) {
             return;
         }
-        List<String> ids = getByClueIds(clueIds)
+        List<String> ids = getByLeadIds(leadIds)
                 .stream()
                 .map(FollowUpRecord::getId)
                 .toList();

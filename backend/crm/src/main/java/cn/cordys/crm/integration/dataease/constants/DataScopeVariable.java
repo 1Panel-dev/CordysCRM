@@ -12,7 +12,7 @@ public enum DataScopeVariable {
             PermissionConstants.CUSTOMER_MANAGEMENT_READ,
             DataScopeDeptVariable.ACCOUNT_DATA_SCOPE_DEPT_ID),
     LEAD_DATA_SCOPE_TYPE(
-            PermissionConstants.CLUE_MANAGEMENT_READ,
+            PermissionConstants.LEAD_MANAGEMENT_READ,
             DataScopeDeptVariable.LEAD_DATA_SCOPE_DEPT_ID),
     OPPORTUNITY_DATA_SCOPE_TYPE(
             PermissionConstants.OPPORTUNITY_MANAGEMENT_READ,

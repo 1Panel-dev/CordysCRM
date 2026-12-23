@@ -171,7 +171,7 @@
       if (val) {
         formModel.value = cloneDeep(props.fieldConfig.linkProp || defaultFormModel);
         if (props.fieldConfig.linkProp?.targetField === null) {
-          formModel.value.targetField = FormDesignKeyEnum.CLUE;
+          formModel.value.targetField = FormDesignKeyEnum.LEAD;
           formModel.value.linkOptions = [
             {
               current: [],

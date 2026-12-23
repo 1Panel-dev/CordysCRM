@@ -108,8 +108,8 @@
   const customFormId = computed(() => route.query.customFormId?.toString());
   const approvalFormKey = computed(() => {
     switch (routeFormKey.value) {
-      case FormDesignKeyEnum.CLUE_POOL:
-        return FormDesignKeyEnum.CLUE;
+      case FormDesignKeyEnum.LEAD_POOL:
+        return FormDesignKeyEnum.LEAD;
       case FormDesignKeyEnum.CUSTOMER_OPEN_SEA:
         return FormDesignKeyEnum.CUSTOMER;
       case FormDesignKeyEnum.CUSTOM_FORM:

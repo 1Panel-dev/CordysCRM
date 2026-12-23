@@ -5,7 +5,7 @@ import cn.cordys.common.dto.BaseTreeNode;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.home.dto.request.HomeStatisticBaseSearchRequest;
-import cn.cordys.crm.home.dto.response.HomeClueStatistic;
+import cn.cordys.crm.home.dto.response.HomeLeadStatistic;
 import cn.cordys.crm.home.dto.response.HomeOpportunityStatistic;
 import cn.cordys.crm.home.service.HomeStatisticService;
 import cn.cordys.crm.opportunity.constants.OpportunityStageScenario;
@@ -35,14 +35,14 @@ public class HomeStatisticController {
     private HomeStatisticService homeStatisticService;
 
     @PostMapping("/lead")
-    @RequiresPermissions(PermissionConstants.CLUE_MANAGEMENT_READ)
-    @Operation(summary = "线索统计")
-    public HomeClueStatistic getClueStatistic(@RequestBody @Validated HomeStatisticBaseSearchRequest request) {
+    @RequiresPermissions(PermissionConstants.LEAD_MANAGEMENT_READ)
+    @Operation(operationId = "getClueStatistic", summary = "线索统计")
+    public HomeLeadStatistic getLeadStatistic(@RequestBody @Validated HomeStatisticBaseSearchRequest request) {
         DeptDataPermissionDTO deptDataPermission = homeStatisticService.getDeptDataPermissionDTO(request,
-                PermissionConstants.CLUE_MANAGEMENT_READ);
+                PermissionConstants.LEAD_MANAGEMENT_READ);
         return homeStatisticService.isEmptyDeptData(request.getSearchType(), deptDataPermission)
-                ? new HomeClueStatistic()
-                : homeStatisticService.getClueStatistic(request, deptDataPermission,
+                ? new HomeLeadStatistic()
+                : homeStatisticService.getLeadStatistic(request, deptDataPermission,
                         OrganizationContext.getOrganizationId(), SessionUtils.getUserId());
     }
 

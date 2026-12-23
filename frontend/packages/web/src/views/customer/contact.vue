@@ -19,7 +19,7 @@
   import { useRoute } from 'vue-router';
 
   import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
-  import { CluePoolItem } from '@lib/shared/models/system/module';
+  import { LeadPoolItem } from '@lib/shared/models/system/module';
 
   import ContactTable from '@/components/business/crm-form-create-table/contactTable.vue';
   import openSeaOverviewDrawer from '@/views/customer/components/openSeaOverviewDrawer.vue';
@@ -46,7 +46,7 @@
     contactTableRef.value?.handleSearchData?.();
   }
 
-  const openSeaOptions = ref<CluePoolItem[]>([]);
+  const openSeaOptions = ref<LeadPoolItem[]>([]);
   async function initOpenSeaOptions() {
     if (hasAnyPermission(['CUSTOMER_MANAGEMENT_POOL:READ'])) {
       const res = await getOpenSeaOptions();

@@ -3,9 +3,9 @@ import { useI18n } from '@lib/shared/hooks/useI18n';
 
 import type { FilterFormItem } from '@/components/pure/crm-advance-filter/type';
 
-import { baseFilterConfigList } from '@/config/clue';
 import { contractPaymentPlanStatusOptions } from '@/config/contract';
 import { followPlanStatus } from '@/config/follow';
+import { baseFilterConfigList } from '@/config/lead';
 import { quotationStatus } from '@/config/opportunity';
 
 const { t } = useI18n();
@@ -198,7 +198,7 @@ function moduleFilterConfigs(module: string, options: ModuleFilterOptions = {}):
       return followTriggerFilterConfigs(false);
     case 'followPlan':
       return followTriggerFilterConfigs(true);
-    case 'clue':
+    case 'lead':
       return [
         ...approval,
         department,
@@ -251,7 +251,7 @@ export function getNotificationTriggerFilterConfigList(
     FOLLOW_UP_RECORD: 'followRecord',
     FOLLOW_PLAN: 'followPlan',
     FOLLOW_UP_PLAN: 'followPlan',
-    CLUE: 'clue',
+    CLUE: 'lead',
     ORDER: 'order',
   };
   return moduleFilterConfigs(categoryMap[normalizedType] ?? normalizedType.toLowerCase(), options);

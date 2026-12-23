@@ -121,20 +121,20 @@ public class DetailTabDataController {
     }
 
     @PostMapping("/clue/{resourceId}/page")
-    @CsPermission(value = PermissionConstants.CLUE_MANAGEMENT_READ, resourceId = "{#resourceId}", formType = FormKeyConstants.CLUE)
-    @Operation(summary = "分页获取线索详情页标签数据")
-    public PagerWithOption<?> cluePage(@PathVariable String resourceId,
+    @CsPermission(value = PermissionConstants.LEAD_MANAGEMENT_READ, resourceId = "{#resourceId}", formType = FormKeyConstants.LEAD)
+    @Operation(operationId = "cluePage", summary = "分页获取线索详情页标签数据")
+    public PagerWithOption<?> leadPage(@PathVariable String resourceId,
             @Validated @RequestBody DetailTabPageRequest request) {
-        return detailTabDataService.page(FormKeyConstants.CLUE, resourceId, request,
+        return detailTabDataService.page(FormKeyConstants.LEAD, resourceId, request,
                 SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 
     @PostMapping("/clue/{resourceId}/statistic")
-    @CsPermission(value = PermissionConstants.CLUE_MANAGEMENT_READ, resourceId = "{#resourceId}", formType = FormKeyConstants.CLUE)
-    @Operation(summary = "统计线索详情页标签金额数据")
-    public Object clueStatistic(@PathVariable String resourceId,
+    @CsPermission(value = PermissionConstants.LEAD_MANAGEMENT_READ, resourceId = "{#resourceId}", formType = FormKeyConstants.LEAD)
+    @Operation(operationId = "clueStatistic", summary = "统计线索详情页标签金额数据")
+    public Object leadStatistic(@PathVariable String resourceId,
             @Validated @RequestBody DetailTabStatisticRequest request) {
-        return detailTabDataService.statistic(FormKeyConstants.CLUE, resourceId, request,
+        return detailTabDataService.statistic(FormKeyConstants.LEAD, resourceId, request,
                 SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 
