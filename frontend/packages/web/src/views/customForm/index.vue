@@ -19,41 +19,21 @@
       </n-empty>
     </div>
   </CrmCard>
-  <CustomFormConfigDrawer
-    v-model:visible="configVisible"
-    :source-id="sourceId"
-    :default-tab="defaultTab"
-    @saved="handleFormSaved"
-    @admins-changed="loadFormList"
-  />
 </template>
 
 <script setup lang="ts">
-  import { useRoute } from 'vue-router';
   import { NButton, NEmpty } from 'naive-ui';
 
   import { useI18n } from '@lib/shared/hooks/useI18n';
 
   import CrmCard from '@/components/pure/crm-card/index.vue';
-  import CustomFormConfigDrawer from './components/customFormConfigDrawer/index.vue';
   import FormTable from './components/formTable.vue';
 
   import useCustomFormMenu from './useCustomFormMenu';
 
   const { t } = useI18n();
-  const route = useRoute();
-  const {
-    activeForm,
-    canCreateForm,
-    loading,
-    loadFailed,
-    configVisible,
-    sourceId,
-    defaultTab,
-    loadFormList,
-    selectForm,
-    openConfig,
-  } = useCustomFormMenu();
+  const { activeForm, canCreateForm, loading, loadFailed, loadFormList, openConfig, onFormUpdated } =
+    useCustomFormMenu();
   const readOnly = computed(() => !activeForm.value?.isAdmin && !activeForm.value?.hasCreateDataPermission);
   const formTableRef = ref<InstanceType<typeof FormTable>>();
 
@@ -71,20 +51,7 @@
     }
   });
 
-  async function handleFormSaved(id: string) {
-    const currentPath = route.fullPath;
-    const refreshCurrent = id === activeForm.value?.id;
-    const loaded = await loadFormList();
-    if (!loaded || !id || currentPath !== route.fullPath) return;
-    sourceId.value = id;
-    if (activeForm.value?.id !== id) {
-      await selectForm(id);
-    } else if (refreshCurrent) {
-      formTableRef.value?.init(id);
-    }
-  }
-
-  onBeforeUnmount(() => {
-    configVisible.value = false;
+  onFormUpdated((id) => {
+    formTableRef.value?.init(id);
   });
 </script>
