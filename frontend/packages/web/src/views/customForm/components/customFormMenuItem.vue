@@ -1,6 +1,6 @@
 <template>
   <div ref="itemRef" class="custom-form-menu-item flex items-center gap-[4px]">
-    <span v-if="!collapsed" class="custom-form-drag shrink-0 cursor-move">
+    <span v-if="!collapsed" class="custom-form-drag flex shrink-0 cursor-move">
       <CrmIcon type="iconicon_move" class="text-[var(--text-n4)]" />
     </span>
     <n-ellipsis class="min-w-0 flex-1" :tooltip="{ delay: 300, placement: 'top' }">{{ form.name }}</n-ellipsis>
