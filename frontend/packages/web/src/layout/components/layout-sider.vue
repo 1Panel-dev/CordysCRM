@@ -494,9 +494,10 @@
     }
     .n-menu-item-group-title:has(.custom-form-menu-header) {
       display: none;
-      & + div .n-menu-item-content {
-        padding-left: 42px !important;
-      }
+    }
+    .n-menu-item-content-header:has(.custom-form-drag) {
+      // 让拖拽手柄和间距占用左侧留白，表单名沿用二级菜单的缩进。
+      margin-left: calc(-1em - 4px);
     }
     .n-scrollbar-content {
       @apply h-full;
