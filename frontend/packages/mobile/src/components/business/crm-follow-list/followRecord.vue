@@ -74,7 +74,9 @@
     type: 'followRecord',
     formKey: props.type,
     sourceId: props.sourceId,
-    initialSourceName: props.initialSourceName,
+    get initialSourceName() {
+      return props.initialSourceName;
+    },
     readonly: props.readonly,
   });
 

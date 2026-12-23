@@ -10,6 +10,7 @@
     :disabled="!props.fieldConfig.editable || !!props.fieldConfig.resourceFieldId"
     :list-params="getParams()"
     :multiple="props.fieldConfig.type === FieldTypeEnum.DATA_SOURCE_MULTIPLE"
+    :initial-row-id="initialRowId"
     @change="(value, selectedRows, fields) => emit('change', value, selectedRows, fields)"
   >
   </CrmDataSource>
@@ -47,6 +48,12 @@
     default: '',
   });
   const selectedRows = ref<Record<string, any>[]>(props.fieldConfig.initialOptions || []);
+  const initialRowId = computed(() => {
+    const { type, showFields, initialOptions } = props.fieldConfig;
+    if (props.needInitDetail || type !== FieldTypeEnum.DATA_SOURCE || !showFields?.length) return undefined;
+    const id = Array.isArray(value.value) ? value.value[0] : value.value;
+    return id === initialOptions?.[0]?.id ? id : undefined;
+  });
 
   watch(
     () => props.fieldConfig.defaultValue,

@@ -51,6 +51,7 @@
           :source-id="sourceId"
           :type="FormDesignKeyEnum.FOLLOW_RECORD_BUSINESS"
           :initial-source-name="initialSourceName"
+          :hide-create="!detail.id"
           @data-changed="refreshDetail"
         />
         <CrmFollowPlanList

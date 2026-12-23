@@ -1,7 +1,7 @@
 export default {
   'exportConfig.label': '导出配置',
   'exportConfig.all': '全部字段',
-  'exportConfig.save': '保存配置',
+  'exportConfig.save': '保存为新配置',
   'exportConfig.create': '保存导出配置',
   'exportConfig.update': '更新当前配置',
   'exportConfig.saveAs': '另存为新配置',
