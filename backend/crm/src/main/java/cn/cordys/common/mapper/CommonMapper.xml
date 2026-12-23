@@ -376,8 +376,17 @@
         where organization_id = #{orgId}
     </select>
 
+    <!-- 空字符串表示已命中但没有可展示的名称，未命中时由 MyBatis 返回 null。 -->
+    <sql id="repeatResourceName">
+        <choose>
+            <when test="dataTable == 'follow_up_record' or dataTable == 'follow_up_plan'">''</when>
+            <otherwise>coalesce(d.name, '')</otherwise>
+        </choose>
+    </sql>
+
     <select id="checkFieldRepeatName" resultType="java.lang.String">
-        select d.name from `${fieldTable}` f join `${dataTable}` d on f.resource_id = d.id
+        select <include refid="repeatResourceName"/>
+        from `${fieldTable}` f join `${dataTable}` d on f.resource_id = d.id
         where f.field_id = #{fieldId} and f.field_value = #{fieldValue} and d.organization_id = #{orgId}
         limit 1
     </select>
@@ -388,8 +397,8 @@
     </select>
 
     <select id="checkInternalRepeatName" resultType="java.lang.String">
-        select d.name from `${dataTable}` d
-        where d.`${businessName}` = #{value} and d.organization_id = #{orgId}
+        select <include refid="repeatResourceName"/> from `${dataTable}` d
+        where d.`${businessName}` COLLATE utf8mb4_bin = #{value} and d.organization_id = #{orgId}
         limit 1
     </select>
 

@@ -7,17 +7,20 @@ import cn.cordys.common.dto.BaseTreeNode;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.mapper.CommonMapper;
+import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.contract.service.BusinessTitleService;
+import cn.cordys.crm.form.domain.CustomForm;
 import cn.cordys.crm.product.service.ProductPriceService;
 import cn.cordys.crm.product.service.ProductService;
 import cn.cordys.crm.system.constants.FieldSourceType;
 import cn.cordys.crm.system.constants.FieldType;
 import cn.cordys.crm.system.domain.ModuleField;
 import cn.cordys.crm.system.domain.ModuleFieldBlob;
+import cn.cordys.crm.system.domain.ModuleForm;
 import cn.cordys.crm.system.dto.DatasourceRefDTO;
 import cn.cordys.crm.system.dto.field.DatasourceField;
 import cn.cordys.crm.system.dto.field.DateTimeField;
@@ -90,6 +93,10 @@ public class ModuleFieldService {
     @Resource
     private BaseMapper<ModuleField> moduleFieldMapper;
     @Resource
+    private BaseMapper<ModuleForm> moduleFormMapper;
+    @Resource
+    private BaseMapper<CustomForm> customFormMapper;
+    @Resource
     private DepartmentService departmentService;
     @Resource
     private BaseMapper<ModuleFieldBlob> moduleFieldBlobMapper;
@@ -139,12 +146,15 @@ public class ModuleFieldService {
     public FieldRepeatCheckResponse checkRepeat(FieldRepeatCheckRequest request, String currentOrg) {
         ModuleField field = moduleFieldMapper.selectByPrimaryKey(request.getId());
         if (field == null) {
-            throw new GenericException(Translator.get("module.field.not_exist"));
+            throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED,
+                    Map.of("id", Translator.get("module.field.not_exist")));
         }
-        String tableName = FORM_TABLE.get(request.getFormKey());
-        if (StringUtils.isBlank(tableName)) {
-            tableName = "custom_form_data";
+        ModuleForm form = moduleFormMapper.selectByPrimaryKey(field.getFormId());
+        if (!matchesRepeatForm(form, request.getFormKey(), currentOrg)) {
+            throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED,
+                    Map.of("formKey", Translator.get("module.form.illegal")));
         }
+        String tableName = FORM_TABLE.getOrDefault(form.getFormKey(), "custom_form_data");
         String value = request.getValue();
         if (Strings.CI.equals(field.getType(), FieldType.PHONE.toString())) {
             value = StringUtils.deleteWhitespace(value);
@@ -160,11 +170,37 @@ public class ModuleFieldService {
             repeatName = commonMapper.checkFieldRepeatName(tableName, tableName + "_field", request.getId(), value,
                     currentOrg);
         }
-        boolean repeat = false;
-        if (StringUtils.isNotBlank(repeatName)) {
-            repeat = Strings.CS.equals(request.getValue(), repeatName);
+        return FieldRepeatCheckResponse.builder().name(repeatName).repeat(repeatName != null).build();
+    }
+
+    private boolean matchesRepeatForm(ModuleForm form, String requestedKey, String orgId) {
+        if (form == null || StringUtils.isBlank(orgId) || !orgId.equals(form.getOrganizationId())) {
+            return false;
         }
-        return FieldRepeatCheckResponse.builder().name(repeatName).repeat(repeat).build();
+        String formKey = form.getFormKey();
+        if (!FORM_TABLE.containsKey(formKey)) {
+            // 旧版自定义表单只传 customForm，实际表单由字段归属确定。
+            if (StringUtils.isBlank(formKey) || !Strings.CS.equalsAny(requestedKey, formKey, "customForm")) {
+                return false;
+            }
+            CustomForm customForm = customFormMapper.selectByPrimaryKey(formKey);
+            return customForm != null && orgId.equals(customForm.getOrganizationId());
+        }
+        // 关联页面和快照页面使用别名，但必须与字段所属的标准表单一致。
+        return formKey.equals(switch (requestedKey) {
+            case "customerContact", "opportunityContact" -> FormKey.CONTACT.getKey();
+            case "customerOpportunity" -> FormKey.OPPORTUNITY.getKey();
+            case "clueTransitionCustomer", "customerOpenSea" -> FormKey.CUSTOMER.getKey();
+            case "cluePool" -> FormKey.CLUE.getKey();
+            case "followPlan", "planClue", "planBusiness" -> FormKey.FOLLOW_PLAN.getKey();
+            case "followRecord", "recordClue", "recordBusiness" -> FormKey.FOLLOW_RECORD.getKey();
+            case "contractSnapshot" -> FormKey.CONTRACT.getKey();
+            case "contractContractPayment" -> FormKey.CONTRACT_PAYMENT_PLAN.getKey();
+            case "invoiceSnapshot", "contractInvoice" -> FormKey.INVOICE.getKey();
+            case "quotationSnapshot" -> FormKey.QUOTATION.getKey();
+            case "orderSnapshot", "contractOrder", "customerOrder" -> FormKey.ORDER.getKey();
+            default -> requestedKey;
+        });
     }
 
     @SuppressWarnings("unchecked")
