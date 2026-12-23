@@ -4,11 +4,8 @@ import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.mapper.CommonMapper;
-import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.Translator;
-import cn.cordys.crm.product.domain.ProductPrice;
-import cn.cordys.crm.product.service.ProductPriceService;
 import cn.cordys.crm.system.constants.FieldType;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.dto.field.DatasourceField;
@@ -25,13 +22,10 @@ import lombok.Getter;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
-import org.apache.poi.ss.formula.FormulaParseException;
 
 import java.math.BigDecimal;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -112,32 +106,11 @@ public class CustomFieldCheckEventListener extends AnalysisEventListener<Map<Int
     protected Map<Integer, String> firstHeadMap = new HashMap<>();
     protected static final String RESOURCE_ID_COLUMN_KEY = "唯一ID_唯一ID";
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999999");
-    private static final String REF_UNDERLINE = "_ref_";
-    private final ProductPriceService productPriceService;
-    private final Map<String, Map<String, BaseField>> priceRefFields = new HashMap<>();
-    private final Map<Integer, List<PriceColumn>> priceColumns = new HashMap<>();
-    // 仅保存当前 Excel 行的匹配结果，按价格表列区分同一表单内的多个子表。
-    protected final Map<Integer, PriceMatch> rowPriceMatches = new HashMap<>();
-    protected boolean priceMatchFailed;
+    protected Map<String, BaseField> priceSubRefFieldMap = new HashMap<>();
 
     private final List<String> subFields = new ArrayList<>();
 
-    protected record PriceMatch(String priceId, String detailId) {
-    }
-
-    private record PriceColumn(int index, BaseField field) {
-        boolean isProduct() {
-            return matches(BusinessModuleField.PRICE_PRODUCT);
-        }
-
-        boolean isAmount() {
-            return matches(BusinessModuleField.PRICE_PRODUCT_AMOUNT);
-        }
-
-        private boolean matches(BusinessModuleField key) {
-            return key.getKey().equals(field.getInternalKey()) || key.getBusinessKey().equals(field.getBusinessKey());
-        }
-    }
+    protected Map<String, String> subTable = new HashMap<>();
 
     /**
      * 可导入字段缓存(字段ID -> 字段), 用于解析显隐规则控制字段的选项
@@ -178,19 +151,24 @@ public class CustomFieldCheckEventListener extends AnalysisEventListener<Map<Int
                     setNumberMax(f, subField.getName());
                     if (f instanceof DatasourceField priceSource) {
                         if (Strings.CI.equals(priceSource.getDataSourceType(), "PRICE")) {
+                            this.subTable.put(subField.getId(), subField.getName() + "_" + f.getName());
                             Set<String> ids = priceSource.getShowFields().stream()
-                                    .map(subfield -> priceSource.getId() + REF_UNDERLINE + subfield)
+                                    .map(subfield -> priceSource.getId() + "_ref_" + subfield)
                                     .collect(Collectors.toSet());
 
-                            Map<String, BaseField> priceSubRefFieldMap = subField.getSubFields().stream()
-                                    .filter(ref -> ids.contains(ref.getId())
-                                            && StringUtils.isNotBlank(ref.getSubTableFieldId()))
+                            Map<String, BaseField> refFieldMap = priceSource.getRefFields().stream()
+                                    .filter(refField -> ids.contains(refField.getId())
+                                            && StringUtils.isNotBlank(refField.getSubTableFieldId()))
                                     .collect(Collectors.toMap(
-                                            subBasefield -> subField.getName() + "_" + subBasefield.getName() + "🔗",
+                                            BaseField::getId,
                                             Function.identity()));
-                            if (!priceSubRefFieldMap.isEmpty()) {
-                                priceRefFields.put(subField.getName() + "_" + f.getName(), priceSubRefFieldMap);
-                            }
+
+                            Map<String, BaseField> priceSubRefFieldMap = subField.getSubFields().stream()
+                                    .filter(subBasefield -> refFieldMap.containsKey(subBasefield.getId()))
+                                    .collect(Collectors.toMap(
+                                            subBasefield -> subField.getName() + "_" + subBasefield.getName(),
+                                            subBasefield -> refFieldMap.get(subBasefield.getId())));
+                            this.priceSubRefFieldMap.putAll(priceSubRefFieldMap);
                         }
                     }
                 }
@@ -203,7 +181,6 @@ public class CustomFieldCheckEventListener extends AnalysisEventListener<Map<Int
         this.sourceTable = sourceTable;
         this.currentOrg = currentOrg;
         this.commonMapper = CommonBeanFactory.getBean(CommonMapper.class);
-        this.productPriceService = CommonBeanFactory.getBean(ProductPriceService.class);
         this.fieldTable = fieldTable;
         this.mergeCellMap = mergeCellMap;
         this.mergeRowDataMap = mergeRowDataMap;
@@ -245,7 +222,6 @@ public class CustomFieldCheckEventListener extends AnalysisEventListener<Map<Int
         this.headMap = realHeadMap;
         this.checkHeadMap = headMap;
         cacheFieldColumnIndex();
-        cachePriceColumns();
         this.businessFieldMap = Arrays.stream(BusinessModuleField.values())
                 .collect(Collectors.toMap(BusinessModuleField::getKey, Function.identity()));
         cacheUniqueSet();
@@ -316,19 +292,10 @@ public class CustomFieldCheckEventListener extends AnalysisEventListener<Map<Int
      * @param rowData  行数据
      */
     private void validateRowData(Integer rowIndex, Map<Integer, String> rowData, String sourceId) {
-        rowPriceMatches.clear();
-        priceMatchFailed = false;
         StringBuilder errText = new StringBuilder();
         headMap.forEach((k, v) -> {
             if (!isValidateCell(rowIndex, k)) {
                 return;
-            }
-            if (priceColumns.containsKey(k)) {
-                String error = matchPriceDetail(k, v, rowData);
-                if (error != null) {
-                    priceMatchFailed = true;
-                    errText.append(error).append(";");
-                }
             }
             if (Strings.CI.equals(RESOURCE_ID_COLUMN_KEY, v) && Strings.CI.equals(importType, ImportType.UPDATE.name())) {
                 String columnName = checkHeadMap.get(k);
@@ -380,127 +347,6 @@ public class CustomFieldCheckEventListener extends AnalysisEventListener<Map<Int
         } else if (!errRows.contains(rowIndex)) {
             success++;
         }
-    }
-
-    /** 表头解析后按业务键排列引用列，匹配顺序不受用户改名、调整列顺序影响。 */
-    private void cachePriceColumns() {
-        priceColumns.clear();
-        headMap.forEach((column, key) -> {
-            Map<String, BaseField> refs = priceRefFields.get(key);
-            if (refs == null) {
-                return;
-            }
-            List<PriceColumn> columns = new ArrayList<>();
-            headMap.forEach((index, header) -> {
-                BaseField field = refs.get(header.replace("\u00A0", "").trim());
-                if (field != null) {
-                    columns.add(new PriceColumn(index, field));
-                }
-            });
-            columns.sort(Comparator.comparing(PriceColumn::isProduct).thenComparing(PriceColumn::isAmount)
-                    .reversed().thenComparingInt(PriceColumn::index));
-            priceColumns.put(column, columns);
-        });
-    }
-
-    /** 预检和导入共用。仅缓存当前行的唯一匹配，允许不同导入行引用同一明细。 */
-    private String matchPriceDetail(int column, String key, Map<Integer, String> rowData) {
-        List<PriceColumn> refs = priceColumns.get(column);
-        String table = firstHeadMap.get(column);
-        String source = checkHeadMap.get(column);
-        String priceName = rowData.get(column);
-        if (StringUtils.isBlank(priceName)) {
-            return refs.stream().anyMatch(ref -> StringUtils.isNotBlank(rowData.get(ref.index())))
-                    ? Translator.getWithArgs("import.price.detail.missing", table, source) : null;
-        }
-        List<ProductPrice> prices = productPriceService.getProductPriceListByNames(List.of(priceName)).stream()
-                .filter(price -> priceName.equals(price.getName()) && currentOrg.equals(price.getOrganizationId()))
-                .toList();
-        if (prices.size() != 1) {
-            return Translator.getWithArgs("import.price.source.invalid", table, source);
-        }
-
-        String priceId = prices.getFirst().getId();
-        String prefix = fieldMap.get(key).getId() + REF_UNDERLINE;
-        Set<String> candidates = null;
-        Map<String, Integer> scores = new HashMap<>();
-        List<String> hints = new ArrayList<>();
-        for (PriceColumn ref : refs) {
-            String text = rowData.get(ref.index());
-            String name = checkHeadMap.get(ref.index());
-            if (StringUtils.isBlank(text)) {
-                hints.add(name);
-                continue;
-            }
-            Set<String> hits = findPriceDetails(priceId, prefix, ref, text);
-            if (candidates != null) {
-                hits = new HashSet<>(hits);
-                hits.retainAll(candidates);
-            }
-            if (!ref.isProduct() && !ref.isAmount()) {
-                // 辅助列只给候选行计分，已命中所有候选行的列无需再提示。
-                hits.forEach(id -> scores.merge(id, 1, Integer::sum));
-                if (candidates == null || hits.size() < candidates.size()) {
-                    hints.add(name);
-                }
-                continue;
-            }
-            if (hits.isEmpty()) {
-                if (candidates == null) {
-                    return Translator.getWithArgs("import.price.detail.invalid", table, source, name);
-                }
-                // 定价不符时保留已匹配到的产品明细，继续用其他引用列区分。
-                hints.add(name);
-                continue;
-            }
-            candidates = hits;
-            if (candidates.size() == 1) {
-                rowPriceMatches.put(column, new PriceMatch(priceId, candidates.iterator().next()));
-                return null;
-            }
-        }
-        int best = scores.values().stream().mapToInt(Integer::intValue).max().orElse(0);
-        List<String> winners = scores.entrySet().stream().filter(entry -> entry.getValue() == best)
-                .map(Map.Entry::getKey).toList();
-        if (winners.size() == 1) {
-            rowPriceMatches.put(column, new PriceMatch(priceId, winners.getFirst()));
-            return null;
-        }
-        if (refs.isEmpty()) {
-            return Translator.getWithArgs("import.price.source.invalid", table, source);
-        }
-        if (hints.isEmpty()) {
-            return Translator.getWithArgs("import.price.detail.duplicate", table, source);
-        }
-        if (candidates == null && scores.isEmpty()) {
-            return Translator.getWithArgs("import.price.detail.missing", table, hints.getFirst());
-        }
-        String fields = String.join(Translator.get("import.price.field.separator"), hints.stream().limit(2).toList());
-        return Translator.getWithArgs("import.price.detail.ambiguous", table, fields);
-    }
-
-    private Set<String> findPriceDetails(String priceId, String prefix, PriceColumn column, String text) {
-        if (column.isProduct()) {
-            return productPriceService.getBizIdsByResource(priceId, text);
-        }
-        BaseField ref = column.field();
-        // 价格表按业务键或原始字段 ID 存储，引用列的来源前缀不参与查询。
-        String fieldId = column.isAmount() ? BusinessModuleField.PRICE_PRODUCT_AMOUNT.getBusinessKey()
-                : StringUtils.defaultIfBlank(ref.getBusinessKey(), ref.getId().substring(prefix.length()));
-        var resolver = ModuleFieldResolverFactory.getFieldResolver(ref);
-        Object value;
-        try {
-            value = resolver.textToValue(ref, text);
-        } catch (FormulaParseException | DateTimeParseException | NumberFormatException e) {
-            return Set.of();
-        }
-        if (value == null) {
-            return Set.of();
-        }
-        if (ref.isBlob()) {
-            return productPriceService.getPriceBlobData(priceId, fieldId, resolver.convertToString(ref, value));
-        }
-        return productPriceService.getPriceData(priceId, fieldId, value);
     }
 
     /**
