@@ -3,8 +3,10 @@ package cn.cordys.crm.system.service;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.dto.ExportHeadDTO;
+import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.response.handler.ResultResponseBodyAdvice;
+import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.uid.SerialNumGenerator;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
@@ -15,10 +17,12 @@ import cn.cordys.crm.system.domain.ModuleForm;
 import cn.cordys.crm.system.domain.ModuleFormBlob;
 import cn.cordys.crm.system.dto.field.InputField;
 import cn.cordys.crm.system.dto.field.SerialNumberField;
+import cn.cordys.crm.system.dto.field.StatisticField;
 import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.form.FormProp;
 import cn.cordys.crm.system.dto.request.ModuleFormSaveRequest;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
+import cn.cordys.crm.system.dto.response.RelatedFormDTO;
 import cn.cordys.crm.system.mapper.ExtModuleFieldMapper;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
@@ -530,7 +534,36 @@ class ModuleFormServiceTest {
         return fields.stream().filter(field -> internalKey.equals(field.getInternalKey())).findFirst().orElseThrow();
     }
 
-    private static List<BaseField> formFields(SerialNumberField serial) {
+    @Test
+    void validatesStatisticTargetAndRelatedFieldTogether() {
+        ModuleFormService service = spy(new ModuleFormService());
+        RelatedFormDTO target = new RelatedFormDTO("order", "订单", List.of(new OptionDTO("link", "关联")), null);
+        doReturn(List.of(target)).when(service).getRelatedForms("custom-form-id", "org");
+        StatisticField field = new StatisticField();
+        field.setId("stat");
+        field.setType("STATISTIC");
+        field.setName("订单数");
+        field.setStatisticType("COUNT");
+        field.setRelatedFieldId("link");
+        List<BaseField> fields = formFields(field);
+
+        for (String key : List.of("", "missing", "contract")) {
+            field.setTargetFormId(key);
+            GenericException error = assertThrows(GenericException.class,
+                    () -> service.preCheckForFieldSave("custom-form-id", fields, "org"));
+            assertEquals(CrmHttpResultCode.VALIDATE_FAILED, error.getErrorCode());
+            assertTrue(error.getMessage().contains("订单数"));
+        }
+        field.setTargetFormId("order");
+        field.setRelatedFieldId("other");
+        GenericException mismatch = assertThrows(GenericException.class,
+                () -> service.preCheckForFieldSave("custom-form-id", fields, "org"));
+        assertEquals(CrmHttpResultCode.VALIDATE_FAILED, mismatch.getErrorCode());
+        field.setRelatedFieldId("link");
+        assertDoesNotThrow(() -> service.preCheckForFieldSave("custom-form-id", fields, "org"));
+    }
+
+    private static List<BaseField> formFields(BaseField field) {
         InputField name = new InputField();
         name.setType("INPUT");
         name.setInternalKey(BusinessModuleField.CUSTOM_FORM_DATA_NAME.getKey());
@@ -539,7 +572,7 @@ class ModuleFormServiceTest {
         owner.setType("INPUT");
         owner.setInternalKey(BusinessModuleField.CUSTOM_FORM_DATA_OWNER.getKey());
         owner.setName("负责人");
-        return List.of(name, owner, serial);
+        return List.of(name, owner, field);
     }
 
     private static SerialNumberField serialField(String id, String pattern) {
