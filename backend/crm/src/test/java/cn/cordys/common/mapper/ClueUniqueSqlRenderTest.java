@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.InputStream;
 import java.util.List;
@@ -54,7 +55,7 @@ class ClueUniqueSqlRenderTest {
                         where organization_id = ?
                         """.formatted(table), List.of("org-a")),
                 Arguments.of(table, "checkFieldRepeatName", """
-                        select d.name from `%1$s_field` f join `%1$s` d on f.resource_id = d.id
+                        select coalesce(d.name, '') from `%1$s_field` f join `%1$s` d on f.resource_id = d.id
                         where f.field_id = ? and f.field_value = ? and d.organization_id = ? limit 1
                         """.formatted(table), List.of("company-field", "重复公司", "org-a")),
                 Arguments.of(table, "getCheckFieldValList", """
@@ -62,8 +63,8 @@ class ClueUniqueSqlRenderTest {
                         where f.field_id = ? and d.organization_id = ?
                         """.formatted(table), List.of("company-field", "org-a")),
                 Arguments.of(table, "checkInternalRepeatName", """
-                        select d.name from `%1$s` d
-                        where d.`name` = ? and d.organization_id = ? limit 1
+                        select coalesce(d.name, '') from `%1$s` d
+                        where d.`name` COLLATE utf8mb4_bin = ? and d.organization_id = ? limit 1
                         """.formatted(table), List.of("重复公司", "org-a"))));
     }
 
@@ -85,6 +86,23 @@ class ClueUniqueSqlRenderTest {
                 "excludeIds", List.of("resource-a", "resource-b"));
 
         assertSql(CommonMapper.class, statement, parameters, expectedSql, expectedValues);
+    }
+
+    @DisplayName("跟进表查重无需读取名称列，保留字段和组织条件")
+    @ParameterizedTest
+    @ValueSource(strings = {"follow_up_record", "follow_up_plan"})
+    void followUpRepeatQueriesDoNotReadName(String table) {
+        Map<String, Object> parameters = Map.of("dataTable", table, "fieldTable", table + "_field",
+                "fieldId", "field-a", "fieldValue", "字段值", "businessName", "content",
+                "value", "跟进内容", "orgId", "org-a");
+        assertSql(CommonMapper.class, "checkFieldRepeatName", parameters, """
+                select '' from `%1$s_field` f join `%1$s` d on f.resource_id = d.id
+                where f.field_id = ? and f.field_value = ? and d.organization_id = ? limit 1
+                """.formatted(table), List.of("field-a", "字段值", "org-a"));
+        assertSql(CommonMapper.class, "checkInternalRepeatName", parameters, """
+                select '' from `%1$s` d
+                where d.`content` COLLATE utf8mb4_bin = ? and d.organization_id = ? limit 1
+                """.formatted(table), List.of("跟进内容", "org-a"));
     }
 
     @Test
