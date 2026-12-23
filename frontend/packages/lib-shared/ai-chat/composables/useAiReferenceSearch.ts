@@ -35,12 +35,13 @@ type ReferenceRow = {
   createTime?: number;
 };
 
+function isFollowUp(type: AiEntityType) {
+  return type === 'followPlan' || type === 'followRecord';
+}
+
 export function toAiReference(type: AiEntityType, row: ReferenceRow): AiReference {
   const id = String(row.id);
-  const name =
-    type === 'followPlan' || type === 'followRecord'
-      ? row.opportunityName || row.customerName || row.clueName
-      : row.name;
+  const name = isFollowUp(type) ? row.opportunityName || row.customerName || row.clueName : row.name;
   return { type, id, name: (typeof name === 'string' && name.trim() ? name.trim() : id).slice(0, 255) };
 }
 
@@ -50,10 +51,11 @@ export function referenceKey(item: AiReference) {
   return `${item.type}:${item.id}`;
 }
 
-// 仅在重名或缺少名称时显示编号尾段，辅助区分同一对象的多条跟进。
 export function referenceLabel(item: AiReference, group: AiReference[]) {
   const suffix = `#${item.id.slice(-6)}`;
   if (item.name === item.id) return suffix;
+  // 同一对象的多条跟进共用资源名称，列表中可通过创建时间区分。
+  if (isFollowUp(item.type)) return item.name;
   const duplicate = group.some((other) => other.type === item.type && other.name === item.name && other.id !== item.id);
   return duplicate ? `${item.name} · ${suffix}` : item.name;
 }
