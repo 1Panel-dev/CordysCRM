@@ -57,7 +57,7 @@
   import CrmList from '@/components/pure/crm-list/index.vue';
   import CrmTextButton from '@/components/pure/crm-text-button/index.vue';
 
-  import { ClueRouteEnum, CustomerRouteEnum, OpportunityRouteEnum } from '@/enums/routeEnum';
+  import { CustomerRouteEnum, LeadRouteEnum, OpportunityRouteEnum } from '@/enums/routeEnum';
 
   import { SearchTableKey } from '../config';
 
@@ -128,7 +128,7 @@
 
   function goLeadDetail(item: Record<string, any>) {
     router.push({
-      name: ClueRouteEnum.CLUE_DETAIL,
+      name: LeadRouteEnum.LEAD_DETAIL,
       query: {
         id: item.id,
         name: item.name,
@@ -140,7 +140,7 @@
 
   function goLeadPoolDetail(item: Record<string, any>) {
     router.push({
-      name: ClueRouteEnum.CLUE_POOL_DETAIL,
+      name: LeadRouteEnum.LEAD_POOL_DETAIL,
       query: {
         id: item.id,
         name: item.name,
@@ -161,11 +161,11 @@
   }
 
   const goDetailMap: Record<SearchTableKey, (data: any, value?: any) => void> = {
-    [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE]: goLeadDetail,
+    [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD]: goLeadDetail,
     [FormDesignKeyEnum.SEARCH_ADVANCED_CUSTOMER]: goCustomerDetail,
     [FormDesignKeyEnum.SEARCH_ADVANCED_CONTACT]: goOptOrAccountDetail,
     [FormDesignKeyEnum.SEARCH_ADVANCED_PUBLIC]: goPublicPoolDetail,
-    [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL]: goLeadPoolDetail,
+    [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL]: goLeadPoolDetail,
     [FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY]: goOptOrAccountDetail,
   };
 

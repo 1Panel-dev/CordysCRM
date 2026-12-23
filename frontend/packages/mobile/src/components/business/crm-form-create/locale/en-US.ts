@@ -50,7 +50,7 @@ export default {
   'formCreate.contact': 'Contact',
   'formCreate.business': 'Opportunity',
   'formCreate.product': 'Product',
-  'formCreate.clue': 'Lead',
+  'formCreate.lead': 'Lead',
   'formCreate.member': 'Member',
   'formCreate.department': 'Department',
   'formCreate.price': 'Price Table',

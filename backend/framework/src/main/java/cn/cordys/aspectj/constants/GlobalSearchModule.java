@@ -13,11 +13,11 @@ public class GlobalSearchModule {
     /**
      * 线索-线索
      */
-    public static final String CLUE = "CLUE";
+    public static final String LEAD = "CLUE";
     /**
      * 线索-线索池
      */
-    public static final String CLUE_POOL = "CLUE_MANAGEMENT";
+    public static final String LEAD_POOL = "CLUE_MANAGEMENT";
 
     /**
      * 客户联系人

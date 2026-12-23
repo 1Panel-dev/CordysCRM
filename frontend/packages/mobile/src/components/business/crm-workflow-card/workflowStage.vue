@@ -72,7 +72,7 @@
   import CrmPageWrapper from '@/components/pure/crm-page-wrapper/index.vue';
   import ChangeDescriptionPopup from '@/components/business/crm-approval/changeDescriptionPopup.vue';
 
-  import { getOpportunityStageConfig, getReasonConfig, updateClueStatus, updateOptStage } from '@/api/modules';
+  import { getOpportunityStageConfig, getReasonConfig, updateLeadStatus, updateOptStage } from '@/api/modules';
 
   import type { WorkStageTypeKey } from './index.vue';
 
@@ -82,7 +82,7 @@
 
   const updateStageApi: Record<WorkStageTypeKey, (params: UpdateStageParams) => Promise<any>> = {
     [FormDesignKeyEnum.BUSINESS]: updateOptStage,
-    [FormDesignKeyEnum.CLUE]: updateClueStatus,
+    [FormDesignKeyEnum.LEAD]: updateLeadStatus,
   };
 
   const stageConfig = ref<OpportunityStageConfig>();

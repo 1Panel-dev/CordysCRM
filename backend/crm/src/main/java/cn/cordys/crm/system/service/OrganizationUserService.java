@@ -22,8 +22,8 @@ import cn.cordys.common.util.CodingUtils;
 import cn.cordys.common.util.SubListUtils;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.approval.service.ApprovalActionService;
-import cn.cordys.crm.clue.mapper.ExtClueMapper;
 import cn.cordys.crm.customer.mapper.ExtCustomerMapper;
+import cn.cordys.crm.lead.mapper.ExtLeadMapper;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityMapper;
 import cn.cordys.crm.search.mapper.ExtUserSearchConfigMapper;
 import cn.cordys.crm.system.domain.Department;
@@ -135,7 +135,7 @@ public class OrganizationUserService {
     @Resource
     private ExtCustomerMapper extCustomerMapper;
     @Resource
-    private ExtClueMapper extClueMapper;
+    private ExtLeadMapper extLeadMapper;
     @Resource
     private ExtUserViewMapper extUserViewMapper;
     @Resource
@@ -884,7 +884,7 @@ public class OrganizationUserService {
     public boolean checkUserResource(String id) {
         return extOpportunityMapper.countByOwner(id) <= 0 &&
                 extCustomerMapper.countByOwner(id) <= 0 &&
-                extClueMapper.countByOwner(id) <= 0;
+                extLeadMapper.countByOwner(id) <= 0;
     }
 
     public boolean deleteCheck(String id) {

@@ -258,8 +258,8 @@
   const generateChartApiMap = {
     [FormDesignKeyEnum.CUSTOMER]: generateCustomerChart,
     [FormDesignKeyEnum.BUSINESS]: generateOpportunityChart,
-    [FormDesignKeyEnum.CLUE]: generateLeadChart,
-    [FormDesignKeyEnum.CLUE_POOL]: generateLeadPoolChart,
+    [FormDesignKeyEnum.LEAD]: generateLeadChart,
+    [FormDesignKeyEnum.LEAD_POOL]: generateLeadPoolChart,
     [FormDesignKeyEnum.CUSTOMER_OPEN_SEA]: generateCustomerPoolChart,
     [FormDesignKeyEnum.CONTACT]: generateCustomerContactChart,
     [FormDesignKeyEnum.FOLLOW_PLAN]: () => Promise.resolve([]),

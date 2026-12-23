@@ -220,7 +220,7 @@
   const createLeadBlock = () => ({
     value: hasLeadPermission.value ? 0 : '-',
     priorPeriodCompareRate: hasLeadPermission.value ? 0 : '-',
-    routeName: AppRouteEnum.CLUE_MANAGEMENT_CLUE,
+    routeName: AppRouteEnum.LEAD_MANAGEMENT_LEAD,
     hasPermission: hasLeadPermission.value,
     unit: t('workbench.dataOverview.countUnit'),
   });
@@ -285,7 +285,7 @@
 
   function goDetail(dim: string, item: Record<string, any>) {
     const { searchType, deptIds, timeField, userField, winOrderTimeField } = props.params;
-    if (!item.hasPermission || (userField === 'CREATE_USER' && item.routeName === AppRouteEnum.CLUE_MANAGEMENT_CLUE))
+    if (!item.hasPermission || (userField === 'CREATE_USER' && item.routeName === AppRouteEnum.LEAD_MANAGEMENT_LEAD))
       return;
     const homeKey = 'homeData';
     sessionStorage.removeItem(homeKey);

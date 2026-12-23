@@ -16,7 +16,7 @@ const sourcesKey: InjectionKey<Set<PageSource>> = Symbol('aiMobilePageSources');
 const listRoutes = {
   customer: AppRouteEnum.CUSTOMER_INDEX,
   contact: AppRouteEnum.CUSTOMER_INDEX,
-  clue: AppRouteEnum.CLUE_INDEX,
+  lead: AppRouteEnum.LEAD_INDEX,
   opportunity: AppRouteEnum.OPPORTUNITY_INDEX,
   followRecord: AppRouteEnum.WORKBENCH_INDEX,
   followPlan: AppRouteEnum.WORKBENCH_INDEX,
@@ -24,7 +24,7 @@ const listRoutes = {
 const detailRoutes = {
   customer: AppRouteEnum.CUSTOMER_DETAIL,
   contact: AppRouteEnum.CONTACT_DETAIL,
-  clue: AppRouteEnum.CLUE_DETAIL,
+  lead: AppRouteEnum.LEAD_DETAIL,
   opportunity: AppRouteEnum.OPPORTUNITY_DETAIL,
   followRecord: AppRouteEnum.FOLLOW_DETAIL,
   followPlan: AppRouteEnum.FOLLOW_DETAIL,

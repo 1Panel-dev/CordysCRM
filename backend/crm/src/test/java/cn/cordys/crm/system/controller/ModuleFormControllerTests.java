@@ -72,9 +72,9 @@ public class ModuleFormControllerTests extends BaseTest {
                 .anyMatch(tab -> InternalDetailTab.CUSTOMER_OWNER_RECORD.name().equals(tab.getInternalKey())
                         && tab.getRelatedForm() == null && tab.getRelatedField() == null));
 
-        MvcResult clueConfigResult = this.requestGetWithOkAndReturn("/module/form/config/" + FormKey.CLUE.getKey());
-        ModuleFormConfigDTO clueConfig = getResultData(clueConfigResult, ModuleFormConfigDTO.class);
-        assertTrue(clueConfig.getFormProp().getDetailTabs().stream()
+        MvcResult leadConfigResult = this.requestGetWithOkAndReturn("/module/form/config/" + FormKey.CLUE.getKey());
+        ModuleFormConfigDTO leadConfig = getResultData(leadConfigResult, ModuleFormConfigDTO.class);
+        assertTrue(leadConfig.getFormProp().getDetailTabs().stream()
                 .anyMatch(tab -> InternalDetailTab.CLUE_OWNER_RECORD.name().equals(tab.getInternalKey())));
 
         MvcResult opportunityConfigResult = this.requestGetWithOkAndReturn(

@@ -12,7 +12,7 @@
   >
     <n-scrollbar>
       <n-alert v-if="form.id" class="mb-[16px]" type="warning">
-        {{ t('module.clue.updateConfirmContent') }}
+        {{ t('module.lead.updateConfirmContent') }}
       </n-alert>
       <n-form
         ref="formRef"
@@ -27,7 +27,7 @@
           <n-form-item
             path="name"
             :label="
-              props.type === ModuleConfigEnum.CLUE_MANAGEMENT ? t('module.clue.name') : t('module.customer.openSeaName')
+              props.type === ModuleConfigEnum.LEAD_MANAGEMENT ? t('module.lead.name') : t('module.customer.openSeaName')
             "
           >
             <n-input v-model:value="form.name" :maxlength="255" type="text" :placeholder="t('common.pleaseInput')" />
@@ -47,19 +47,19 @@
         </div>
         <div class="crm-module-form-title">
           {{
-            props.type === ModuleConfigEnum.CLUE_MANAGEMENT
-              ? t('module.clue.clueCollectionRules')
+            props.type === ModuleConfigEnum.LEAD_MANAGEMENT
+              ? t('module.lead.leadCollectionRules')
               : t('module.customer.customerCollectionRules')
           }}
         </div>
-        <n-form-item path="pickRule.limitOnNumber" :label="t('module.clue.dailyCollection')">
+        <n-form-item path="pickRule.limitOnNumber" :label="t('module.lead.dailyCollection')">
           <n-radio-group v-model:value="form.pickRule.limitOnNumber" name="radiogroup">
             <n-space>
               <n-radio :value="false">
-                {{ t('module.clue.noLimit') }}
+                {{ t('module.lead.noLimit') }}
               </n-radio>
               <n-radio :value="true">
-                {{ t('module.clue.limit') }}
+                {{ t('module.lead.limit') }}
               </n-radio>
             </n-space>
           </n-radio-group>
@@ -67,7 +67,7 @@
         <n-form-item
           v-if="form.pickRule.limitOnNumber"
           path="pickRule.pickNumber"
-          :label="t('module.clue.limitQuantity')"
+          :label="t('module.lead.limitQuantity')"
         >
           <CrmInputNumber
             v-model:value="form.pickRule.pickNumber"
@@ -78,14 +78,14 @@
             :precision="0"
           />
         </n-form-item>
-        <n-form-item path="pickRule.limitPreOwner" :label="t('module.clue.ownerCollection')">
+        <n-form-item path="pickRule.limitPreOwner" :label="t('module.lead.ownerCollection')">
           <n-radio-group v-model:value="form.pickRule.limitPreOwner" name="radiogroup">
             <n-space>
               <n-radio :value="false">
-                {{ t('module.clue.noLimit') }}
+                {{ t('module.lead.noLimit') }}
               </n-radio>
               <n-radio :value="true">
-                {{ t('module.clue.limit') }}
+                {{ t('module.lead.limit') }}
               </n-radio>
             </n-space>
           </n-radio-group>
@@ -93,7 +93,7 @@
         <n-form-item
           v-if="form.pickRule.limitPreOwner"
           path="pickRule.pickIntervalDays"
-          :label="t('module.clue.formerOwner')"
+          :label="t('module.lead.formerOwner')"
         >
           <CrmInputNumber
             v-model:value="form.pickRule.pickIntervalDays"
@@ -103,12 +103,12 @@
             max="10000"
             :precision="0"
           />
-          <div class="flex flex-nowrap"> {{ t('module.clue.receiveDay') }}</div>
+          <div class="flex flex-nowrap"> {{ t('module.lead.receiveDay') }}</div>
         </n-form-item>
         <n-form-item path="pickRule.limitNew">
           <template #label>
             <div class="flex items-center gap-[8px]">
-              {{ t('module.clue.newDataPick') }}
+              {{ t('module.lead.newDataPick') }}
               <n-tooltip trigger="hover" placement="right">
                 <template #trigger>
                   <CrmIcon
@@ -118,9 +118,9 @@
                   />
                 </template>
                 {{
-                  props.type === ModuleConfigEnum.CLUE_MANAGEMENT
-                    ? t('module.clue.newPoolDataTip')
-                    : t('module.clue.newOpenSeaDataTip')
+                  props.type === ModuleConfigEnum.LEAD_MANAGEMENT
+                    ? t('module.lead.newPoolDataTip')
+                    : t('module.lead.newOpenSeaDataTip')
                 }}
               </n-tooltip>
             </div>
@@ -128,15 +128,15 @@
           <n-radio-group v-model:value="form.pickRule.limitNew" name="radiogroup">
             <n-space>
               <n-radio :value="false">
-                {{ t('module.clue.noLimit') }}
+                {{ t('module.lead.noLimit') }}
               </n-radio>
               <n-radio :value="true">
-                {{ t('module.clue.limit') }}
+                {{ t('module.lead.limit') }}
               </n-radio>
             </n-space>
           </n-radio-group>
         </n-form-item>
-        <n-form-item v-if="form.pickRule.limitNew" path="pickRule.newPickInterval" :label="t('module.clue.newData')">
+        <n-form-item v-if="form.pickRule.limitNew" path="pickRule.newPickInterval" :label="t('module.lead.newData')">
           <CrmInputNumber
             v-model:value="form.pickRule.newPickInterval"
             class="crm-reminder-advance-input"
@@ -145,16 +145,16 @@
             max="10000"
             :precision="0"
           />
-          <div class="flex flex-nowrap"> {{ t('module.clue.receiveDay') }}</div>
+          <div class="flex flex-nowrap"> {{ t('module.lead.receiveDay') }}</div>
         </n-form-item>
         <div class="crm-module-form-title">
           {{
-            props.type === ModuleConfigEnum.CLUE_MANAGEMENT
-              ? t('module.clue.clueRecycleRule')
+            props.type === ModuleConfigEnum.LEAD_MANAGEMENT
+              ? t('module.lead.leadRecycleRule')
               : t('module.customer.customerRecycleRule')
           }}
         </div>
-        <n-form-item path="auto" :label="t('module.clue.autoRecycle')">
+        <n-form-item path="auto" :label="t('module.lead.autoRecycle')">
           <n-radio-group v-model:value="form.auto" name="radiogroup">
             <n-space>
               <n-radio :value="true">
@@ -174,7 +174,7 @@
           :config-list="filterConfigList"
         />
         <div class="crm-module-form-title mt-[24px]">
-          {{ t('module.clue.columnsSetting') }}
+          {{ t('module.lead.columnsSetting') }}
         </div>
         <n-checkbox-group v-model:value="showFieldIds" class="grid grid-cols-5 gap-[12px]">
           <n-checkbox
@@ -215,9 +215,9 @@
   import { ModuleConfigEnum } from '@lib/shared/enums/moduleEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import type {
-    CluePoolForm,
-    CluePoolItem,
-    CluePoolParams,
+    LeadPoolForm,
+    LeadPoolItem,
+    LeadPoolParams,
     ModuleConditionsItem,
   } from '@lib/shared/models/system/module';
 
@@ -228,7 +228,7 @@
   import CrmInputNumber from '@/components/pure/crm-input-number/index.vue';
   import CrmUserTagSelector from '@/components/business/crm-user-tag-selector/index.vue';
 
-  import { addCluePool, addCustomerPool, updateCluePool, updateCustomerPool } from '@/api/modules';
+  import { addCustomerPool, addLeadPool, updateCustomerPool, updateLeadPool } from '@/api/modules';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
 
   const { t } = useI18n();
@@ -237,7 +237,7 @@
   const props = defineProps<{
     type: ModuleConfigEnum;
     quick?: boolean;
-    row?: CluePoolItem;
+    row?: LeadPoolItem;
   }>();
 
   const visible = defineModel<boolean>('visible', {
@@ -251,8 +251,8 @@
 
   const tabName = ref('baseInfo');
   const formKey = computed(() => {
-    return props.type === ModuleConfigEnum.CLUE_MANAGEMENT
-      ? FormDesignKeyEnum.CLUE_POOL
+    return props.type === ModuleConfigEnum.LEAD_MANAGEMENT
+      ? FormDesignKeyEnum.LEAD_POOL
       : FormDesignKeyEnum.CUSTOMER_OPEN_SEA;
   });
   const { fieldList, initFormConfig } = useFormCreateApi({
@@ -271,7 +271,7 @@
         required: true,
         message: t('common.notNull', {
           value: `${
-            props.type === ModuleConfigEnum.CLUE_MANAGEMENT ? t('module.clue.name') : t('module.customer.openSeaName')
+            props.type === ModuleConfigEnum.LEAD_MANAGEMENT ? t('module.lead.name') : t('module.customer.openSeaName')
           }`,
         }),
         trigger: ['input', 'blur'],
@@ -290,7 +290,7 @@
     ],
   };
 
-  const initForm: CluePoolForm = {
+  const initForm: LeadPoolForm = {
     name: '',
     adminIds: [],
     userIds: [],
@@ -311,7 +311,7 @@
     hiddenFieldIds: [],
   };
   const showFieldIds = ref<string[]>([]);
-  const form = ref<CluePoolForm>(cloneDeep(initForm));
+  const form = ref<LeadPoolForm>(cloneDeep(initForm));
 
   const defaultFormModel: FilterForm = {
     searchMode: 'AND',
@@ -328,8 +328,8 @@
   const recycleFormItemModel = ref<FilterForm>(cloneDeep(defaultFormModel));
 
   const title = computed(() => {
-    if (props.type === ModuleConfigEnum.CLUE_MANAGEMENT) {
-      return !form.value.id ? t('module.clue.addCluePool') : t('module.clue.updateCluePool');
+    if (props.type === ModuleConfigEnum.LEAD_MANAGEMENT) {
+      return !form.value.id ? t('module.lead.addLeadPool') : t('module.lead.updateLeadPool');
     }
     if (props.type === ModuleConfigEnum.CUSTOMER_MANAGEMENT) {
       return !form.value.id ? t('module.customer.addOpenSea') : t('module.customer.updateOpenSea');
@@ -339,7 +339,7 @@
   const filterConfigList = computed<FilterFormItem[]>(() => {
     return [
       {
-        title: t('module.clue.storageTime'),
+        title: t('module.lead.storageTime'),
         dataIndex: 'storageTime',
         type: FieldTypeEnum.TIME_RANGE_PICKER,
         operatorOption: [DYNAMICS, FIXED],
@@ -347,7 +347,7 @@
         scope: ['Created', 'Picked'],
       },
       {
-        title: t('module.clue.followUpTime'),
+        title: t('module.lead.followUpTime'),
         dataIndex: 'followUpTime',
         type: FieldTypeEnum.TIME_RANGE_PICKER,
         operatorOption: [DYNAMICS, FIXED],
@@ -369,7 +369,7 @@
       loading.value = true;
       const { userIds, auto, adminIds, ...otherParams } = form.value;
 
-      const params: CluePoolParams = {
+      const params: LeadPoolParams = {
         ...otherParams,
         ownerIds: adminIds.map((e) => e.id),
         scopeIds: userIds.map((e) => e.id),
@@ -397,11 +397,11 @@
       if (form.value.id) {
         await (props.type === ModuleConfigEnum.CUSTOMER_MANAGEMENT
           ? updateCustomerPool(params, props.quick)
-          : updateCluePool(params, props.quick));
+          : updateLeadPool(params, props.quick));
         Message.success(t('common.updateSuccess'));
         emit('saved');
       } else {
-        await (props.type === ModuleConfigEnum.CUSTOMER_MANAGEMENT ? addCustomerPool(params) : addCluePool(params));
+        await (props.type === ModuleConfigEnum.CUSTOMER_MANAGEMENT ? addCustomerPool(params) : addLeadPool(params));
         Message.success(t('common.addSuccess'));
         emit('refresh');
       }

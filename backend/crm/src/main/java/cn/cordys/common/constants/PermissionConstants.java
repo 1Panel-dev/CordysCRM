@@ -102,28 +102,28 @@ public class PermissionConstants {
     /*------ end: OPPORTUNITY_MANAGEMENT ------*/
 
     /**
-     * clue permission
+     * 线索权限
      */
     /*------ start: CLUE_MANAGEMENT ------*/
-    public static final String CLUE_MANAGEMENT_READ = "CLUE_MANAGEMENT:READ";
-    public static final String CLUE_MANAGEMENT_ADD = "CLUE_MANAGEMENT:ADD";
-    public static final String CLUE_MANAGEMENT_UPDATE = "CLUE_MANAGEMENT:UPDATE";
-    public static final String CLUE_MANAGEMENT_TRANSFER = "CLUE_MANAGEMENT:TRANSFER";
-    public static final String CLUE_MANAGEMENT_RECYCLE = "CLUE_MANAGEMENT:RECYCLE";
-    public static final String CLUE_MANAGEMENT_DELETE = "CLUE_MANAGEMENT:DELETE";
-    public static final String CLUE_MANAGEMENT_EXPORT = "CLUE_MANAGEMENT:EXPORT";
-    public static final String CLUE_MANAGEMENT_IMPORT = "CLUE_MANAGEMENT:IMPORT";
+    public static final String LEAD_MANAGEMENT_READ = "CLUE_MANAGEMENT:READ";
+    public static final String LEAD_MANAGEMENT_ADD = "CLUE_MANAGEMENT:ADD";
+    public static final String LEAD_MANAGEMENT_UPDATE = "CLUE_MANAGEMENT:UPDATE";
+    public static final String LEAD_MANAGEMENT_TRANSFER = "CLUE_MANAGEMENT:TRANSFER";
+    public static final String LEAD_MANAGEMENT_RECYCLE = "CLUE_MANAGEMENT:RECYCLE";
+    public static final String LEAD_MANAGEMENT_DELETE = "CLUE_MANAGEMENT:DELETE";
+    public static final String LEAD_MANAGEMENT_EXPORT = "CLUE_MANAGEMENT:EXPORT";
+    public static final String LEAD_MANAGEMENT_IMPORT = "CLUE_MANAGEMENT:IMPORT";
     /*------ end: CLUE_MANAGEMENT ------*/
 
     /*------ start: CLUE_MANAGEMENT_POOL ------*/
-    public static final String CLUE_MANAGEMENT_POOL_READ = "CLUE_MANAGEMENT_POOL:READ";
-    public static final String CLUE_MANAGEMENT_POOL_DELETE = "CLUE_MANAGEMENT_POOL:DELETE";
-    public static final String CLUE_MANAGEMENT_POOL_PICK = "CLUE_MANAGEMENT_POOL:PICK";
-    public static final String CLUE_MANAGEMENT_POOL_ASSIGN = "CLUE_MANAGEMENT_POOL:ASSIGN";
-    public static final String CLUE_MANAGEMENT_POOL_FREEZE = "CLUE_MANAGEMENT_POOL:FREEZE";
-    public static final String CLUE_MANAGEMENT_POOL_UPDATE = "CLUE_MANAGEMENT_POOL:UPDATE";
-    public static final String CLUE_MANAGEMENT_POOL_IMPORT = "CLUE_MANAGEMENT_POOL:IMPORT";
-    public static final String CLUE_MANAGEMENT_POOL_EXPORT = "CLUE_MANAGEMENT_POOL:EXPORT";
+    public static final String LEAD_MANAGEMENT_POOL_READ = "CLUE_MANAGEMENT_POOL:READ";
+    public static final String LEAD_MANAGEMENT_POOL_DELETE = "CLUE_MANAGEMENT_POOL:DELETE";
+    public static final String LEAD_MANAGEMENT_POOL_PICK = "CLUE_MANAGEMENT_POOL:PICK";
+    public static final String LEAD_MANAGEMENT_POOL_ASSIGN = "CLUE_MANAGEMENT_POOL:ASSIGN";
+    public static final String LEAD_MANAGEMENT_POOL_FREEZE = "CLUE_MANAGEMENT_POOL:FREEZE";
+    public static final String LEAD_MANAGEMENT_POOL_UPDATE = "CLUE_MANAGEMENT_POOL:UPDATE";
+    public static final String LEAD_MANAGEMENT_POOL_IMPORT = "CLUE_MANAGEMENT_POOL:IMPORT";
+    public static final String LEAD_MANAGEMENT_POOL_EXPORT = "CLUE_MANAGEMENT_POOL:EXPORT";
     /*------ end: CLUE_MANAGEMENT_POOL ------*/
 
     /**

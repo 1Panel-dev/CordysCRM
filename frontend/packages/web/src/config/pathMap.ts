@@ -150,18 +150,18 @@ export const pathMap: PathMapItem[] = [
   },
   {
     key: 'CLUE_MANAGEMENT',
-    route: AppRouteEnum.CLUE_MANAGEMENT,
-    locale: 'module.clueManagement',
+    route: AppRouteEnum.LEAD_MANAGEMENT,
+    locale: 'module.leadManagement',
     children: [
       {
         key: 'CLUE_MANAGEMENT_CLUE',
-        route: AppRouteEnum.CLUE_MANAGEMENT_CLUE,
-        locale: 'menu.clue',
+        route: AppRouteEnum.LEAD_MANAGEMENT_LEAD,
+        locale: 'menu.lead',
       },
       {
         key: 'CLUE_MANAGEMENT_POOL',
-        route: AppRouteEnum.CLUE_MANAGEMENT_POOL,
-        locale: 'module.cluePool',
+        route: AppRouteEnum.LEAD_MANAGEMENT_POOL,
+        locale: 'module.leadPool',
       },
     ],
   },

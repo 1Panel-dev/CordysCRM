@@ -8,9 +8,9 @@ import cn.cordys.common.dto.BasePageRequest;
 import cn.cordys.common.dto.OptionCountDTO;
 import cn.cordys.common.dto.condition.FilterCondition;
 import cn.cordys.common.utils.ConditionFilterUtils;
-import cn.cordys.crm.clue.mapper.ExtClueMapper;
 import cn.cordys.crm.customer.mapper.ExtCustomerContactMapper;
 import cn.cordys.crm.customer.mapper.ExtCustomerMapper;
+import cn.cordys.crm.lead.mapper.ExtLeadMapper;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityMapper;
 import cn.cordys.crm.search.constants.SearchModuleEnum;
 import cn.cordys.crm.search.constants.SearchPhoneEnum;
@@ -37,7 +37,7 @@ public class GlobalSearchCountService extends BaseSearchService<BasePageRequest,
     @Resource
     private ExtCustomerContactMapper extCustomerContactMapper;
     @Resource
-    private ExtClueMapper extClueMapper;
+    private ExtLeadMapper extLeadMapper;
     @Resource
     private ExtOpportunityMapper extOpportunityMapper;
 
@@ -90,17 +90,17 @@ public class GlobalSearchCountService extends BaseSearchService<BasePageRequest,
             }
         }
         if (enabledModules.contains(ModuleKey.CLUE.getKey())) {
-            if (permissions.contains(PermissionConstants.CLUE_MANAGEMENT_READ)
+            if (permissions.contains(PermissionConstants.LEAD_MANAGEMENT_READ)
                     || Strings.CI.equals(userId, InternalUser.ADMIN.getValue())) {
                 conditions = new ArrayList<>();
-                long clueCount = getClueCount(keyword, orgId, userSearchConfigs, conditions, request);
-                list.add(new OptionCountDTO(SearchModuleEnum.SEARCH_ADVANCED_CLUE, (int) clueCount));
+                long leadCount = getLeadCount(keyword, orgId, userSearchConfigs, conditions, request);
+                list.add(new OptionCountDTO(SearchModuleEnum.SEARCH_ADVANCED_LEAD, (int) leadCount));
             }
-            if (permissions.contains(PermissionConstants.CLUE_MANAGEMENT_POOL_READ)
+            if (permissions.contains(PermissionConstants.LEAD_MANAGEMENT_POOL_READ)
                     || Strings.CI.equals(userId, InternalUser.ADMIN.getValue())) {
                 conditions = new ArrayList<>();
-                long cluePoolCount = getCluePoolCount(keyword, orgId, userSearchConfigs, list, conditions, request);
-                list.add(new OptionCountDTO(SearchModuleEnum.SEARCH_ADVANCED_CLUE_POOL, (int) cluePoolCount));
+                long leadPoolCount = getLeadPoolCount(keyword, orgId, userSearchConfigs, list, conditions, request);
+                list.add(new OptionCountDTO(SearchModuleEnum.SEARCH_ADVANCED_LEAD_POOL, (int) leadPoolCount));
             }
         }
 
@@ -174,16 +174,16 @@ public class GlobalSearchCountService extends BaseSearchService<BasePageRequest,
      * @param request           分页参数
      * @return 数量
      */
-    private long getCluePoolCount(String keyword, String orgId, List<UserSearchConfig> userSearchConfigs,
+    private long getLeadPoolCount(String keyword, String orgId, List<UserSearchConfig> userSearchConfigs,
             List<OptionCountDTO> list, List<FilterCondition> conditions, BasePageRequest request) {
         if (CollectionUtils.isNotEmpty(userSearchConfigs)) {
-            List<UserSearchConfig> cluePoolSearchConfigs = userSearchConfigs.stream()
-                    .filter(t -> Strings.CI.equals(t.getModuleType(), SearchModuleEnum.SEARCH_ADVANCED_CLUE_POOL))
+            List<UserSearchConfig> leadPoolSearchConfigs = userSearchConfigs.stream()
+                    .filter(t -> Strings.CI.equals(t.getModuleType(), SearchModuleEnum.SEARCH_ADVANCED_LEAD_POOL))
                     .toList();
-            if (CollectionUtils.isEmpty(cluePoolSearchConfigs)) {
+            if (CollectionUtils.isEmpty(leadPoolSearchConfigs)) {
                 return 0L;
             } else {
-                for (UserSearchConfig userSearchConfig : cluePoolSearchConfigs) {
+                for (UserSearchConfig userSearchConfig : leadPoolSearchConfigs) {
                     buildOtherFilterCondition(orgId, userSearchConfig, keyword, conditions);
                 }
             }
@@ -208,7 +208,7 @@ public class GlobalSearchCountService extends BaseSearchService<BasePageRequest,
         //构造查询参数
         buildCombineSearch(conditions, request);
         ConditionFilterUtils.parseCondition(request, FormKey.CLUE.getKey());
-        return extClueMapper.globalPoolSearchListCount(request, orgId);
+        return extLeadMapper.globalPoolSearchListCount(request, orgId);
     }
 
     /**
@@ -221,15 +221,15 @@ public class GlobalSearchCountService extends BaseSearchService<BasePageRequest,
      * @param request           分页参数
      * @return 数量
      */
-    private long getClueCount(String keyword, String orgId, List<UserSearchConfig> userSearchConfigs,
+    private long getLeadCount(String keyword, String orgId, List<UserSearchConfig> userSearchConfigs,
             List<FilterCondition> conditions, BasePageRequest request) {
         if (CollectionUtils.isNotEmpty(userSearchConfigs)) {
-            List<UserSearchConfig> clueSearchConfigs = userSearchConfigs.stream()
-                    .filter(t -> Strings.CI.equals(t.getModuleType(), SearchModuleEnum.SEARCH_ADVANCED_CLUE)).toList();
-            if (CollectionUtils.isEmpty(clueSearchConfigs)) {
+            List<UserSearchConfig> leadSearchConfigs = userSearchConfigs.stream()
+                    .filter(t -> Strings.CI.equals(t.getModuleType(), SearchModuleEnum.SEARCH_ADVANCED_LEAD)).toList();
+            if (CollectionUtils.isEmpty(leadSearchConfigs)) {
                 return 0L;
             } else {
-                for (UserSearchConfig userSearchConfig : clueSearchConfigs) {
+                for (UserSearchConfig userSearchConfig : leadSearchConfigs) {
                     buildOtherFilterCondition(orgId, userSearchConfig, keyword, conditions);
                 }
             }
@@ -254,7 +254,7 @@ public class GlobalSearchCountService extends BaseSearchService<BasePageRequest,
         //构造查询参数
         buildCombineSearch(conditions, request);
         ConditionFilterUtils.parseCondition(request, FormKey.CLUE.getKey());
-        return extClueMapper.globalSearchListCount(request, orgId);
+        return extLeadMapper.globalSearchListCount(request, orgId);
     }
 
     /**

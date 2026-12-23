@@ -125,8 +125,8 @@
       icon: 'iconicon_account_outlined',
     },
     {
-      label: t('module.clueManagement'),
-      key: ModuleConfigEnum.CLUE_MANAGEMENT,
+      label: t('module.leadManagement'),
+      key: ModuleConfigEnum.LEAD_MANAGEMENT,
       icon: 'iconicon_clue',
     },
     {

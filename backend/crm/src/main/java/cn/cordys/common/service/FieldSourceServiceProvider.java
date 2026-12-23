@@ -1,7 +1,6 @@
 package cn.cordys.common.service;
 
 import cn.cordys.common.constants.FormKey;
-import cn.cordys.crm.clue.service.ClueService;
 import cn.cordys.crm.contract.service.BusinessTitleService;
 import cn.cordys.crm.contract.service.ContractInvoiceService;
 import cn.cordys.crm.contract.service.ContractPaymentPlanService;
@@ -10,6 +9,7 @@ import cn.cordys.crm.contract.service.ContractService;
 import cn.cordys.crm.customer.service.CustomerContactService;
 import cn.cordys.crm.customer.service.CustomerService;
 import cn.cordys.crm.form.service.CustomFormDataService;
+import cn.cordys.crm.lead.service.LeadService;
 import cn.cordys.crm.opportunity.service.OpportunityQuotationService;
 import cn.cordys.crm.opportunity.service.OpportunityService;
 import cn.cordys.crm.order.service.OrderService;
@@ -45,7 +45,7 @@ public class FieldSourceServiceProvider {
     private SourceReader customSource;
 
     @Resource
-    private ClueService clueService;
+    private LeadService leadService;
     @Resource
     private CustomerService customerService;
     @Resource
@@ -78,8 +78,8 @@ public class FieldSourceServiceProvider {
     @PostConstruct
     public void init() {
         sources.put(FieldSourceType.CLUE,
-                new SourceReader(clueService::getSimple,
-                        clueService::batchGetSimpleByIds));
+                new SourceReader(leadService::getSimple,
+                        leadService::batchGetSimpleByIds));
         sources.put(FieldSourceType.CUSTOMER,
                 new SourceReader(customerService::getSimple,
                         customerService::batchGetSimpleByIds));

@@ -107,7 +107,7 @@
   import PriceDetailDrawer from './priceDetailDrawer.vue';
 
   import { copyProductPrice, deleteProductPrice, dragSortProductPrice, getProductPriceStatistic } from '@/api/modules';
-  import { baseFilterConfigList } from '@/config/clue';
+  import { baseFilterConfigList } from '@/config/lead';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';

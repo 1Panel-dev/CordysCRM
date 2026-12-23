@@ -179,9 +179,9 @@
       @remove="handleRefresh"
       @open-customer-drawer="handleShowCustomerDrawer"
     />
-    <ClueOverviewDrawer
-      v-model:show="showClueDrawer"
-      :detail="activeClue"
+    <LeadOverviewDrawer
+      v-model:show="showLeadDrawer"
+      :detail="activeLead"
       @refresh="handleRefresh"
       @saved="handleRefresh"
       @remove="handleRefresh"
@@ -194,9 +194,9 @@
       :hidden-columns="[]"
       @change="handleRefresh"
     />
-    <CluePoolOverviewDrawer
-      v-model:show="showCluePoolDrawer"
-      :detail="activeCluePool"
+    <LeadPoolOverviewDrawer
+      v-model:show="showLeadPoolDrawer"
+      :detail="activeLeadPool"
       :pool-id="poolId"
       :hidden-columns="[]"
       @refresh="handleRefresh"
@@ -248,15 +248,15 @@
   import CrmTableExportModal from '@/components/business/crm-table-export-modal/index.vue';
   import CrmViewSelect from '@/components/business/crm-view-select/index.vue';
   import DetailDrawer from './detailDrawer.vue';
-  import ClueOverviewDrawer from '@/views/clueManagement/clue/components/clueOverviewDrawer.vue';
-  import CluePoolOverviewDrawer from '@/views/clueManagement/cluePool/components/cluePoolOverviewDrawer.vue';
   import CustomerOverviewDrawer from '@/views/customer/components/customerOverviewDrawer.vue';
   import OpenSeaOverviewDrawer from '@/views/customer/components/openSeaOverviewDrawer.vue';
+  import LeadOverviewDrawer from '@/views/leadManagement/lead/components/leadOverviewDrawer.vue';
+  import LeadPoolOverviewDrawer from '@/views/leadManagement/leadPool/components/leadPoolOverviewDrawer.vue';
   import OptOverviewDrawer from '@/views/opportunity/components/optOverviewDrawer.vue';
 
   import { deleteFollowPlan, getFollowPlanDetail, getFollowPlanStatistic, updateFollowPlanStatus } from '@/api/modules';
-  import { baseFilterConfigList } from '@/config/clue';
   import { followPlanStatus } from '@/config/follow';
+  import { baseFilterConfigList } from '@/config/lead';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useLocalForage from '@/hooks/useLocalForage';
@@ -384,14 +384,14 @@
 
   const showCustomerDrawer = ref(false);
   const showOpportunityDrawer = ref(false);
-  const showClueDrawer = ref(false);
+  const showLeadDrawer = ref(false);
   const showOpenSeaDrawer = ref(false);
-  const showCluePoolDrawer = ref(false);
+  const showLeadPoolDrawer = ref(false);
   const customerId = ref('');
   const poolId = ref('');
   const activeOpportunity = ref();
-  const activeClue = ref();
-  const activeCluePool = ref();
+  const activeLead = ref();
+  const activeLeadPool = ref();
   function handleShowCustomerDrawer(params: { customerId: string; inCustomerPool: boolean; poolId: string }) {
     customerId.value = params.customerId;
     if (params.inCustomerPool) {
@@ -414,11 +414,11 @@
     if (row.resourceType === 'CLUE') {
       if (row.poolId) {
         poolId.value = row.poolId;
-        activeCluePool.value = { id: row.clueId, name: row.clueName };
-        showCluePoolDrawer.value = true;
+        activeLeadPool.value = { id: row.clueId, name: row.clueName };
+        showLeadPoolDrawer.value = true;
       } else {
-        activeClue.value = { id: row.clueId, name: row.clueName };
-        showClueDrawer.value = true;
+        activeLead.value = { id: row.clueId, name: row.clueName };
+        showLeadDrawer.value = true;
       }
     } else {
       openCustomerDrawer(row);
@@ -474,16 +474,16 @@
       followRecord: FormDesignKeyEnum.FOLLOW_RECORD_BUSINESS,
       followPlan: FormDesignKeyEnum.FOLLOW_PLAN_BUSINESS,
     },
-    [FormDesignKeyEnum.CLUE]: {
-      followRecord: FormDesignKeyEnum.FOLLOW_RECORD_CLUE,
-      followPlan: FormDesignKeyEnum.FOLLOW_PLAN_CLUE,
+    [FormDesignKeyEnum.LEAD]: {
+      followRecord: FormDesignKeyEnum.FOLLOW_RECORD_LEAD,
+      followPlan: FormDesignKeyEnum.FOLLOW_PLAN_LEAD,
     },
   } as const;
 
   const realFormKey = ref<FormDesignKeyEnum>(FormDesignKeyEnum.FOLLOW_PLAN_BUSINESS);
   function getApiKey(item: any) {
     if (item.clueId?.length || item.resourceType === 'CLUE') {
-      return FormDesignKeyEnum.CLUE;
+      return FormDesignKeyEnum.LEAD;
     }
     if (item.opportunityId?.length && item.customerId?.length) {
       return FormDesignKeyEnum.BUSINESS;
@@ -912,20 +912,20 @@
   });
 
   function getDescriptionFun(item: any) {
-    const isClue = item.resourceType === 'CLUE' && item.clueId?.length;
-    const customerNameKey = isClue ? 'clueName' : 'customerName';
+    const isLead = item.resourceType === 'CLUE' && item.clueId?.length;
+    const customerNameKey = isLead ? 'clueName' : 'customerName';
     let lastDescriptionList = [
       ...[
         {
           key: customerNameKey,
-          label: isClue ? t('crmFollowRecord.companyName') : t('opportunity.customerName'),
+          label: isLead ? t('crmFollowRecord.companyName') : t('opportunity.customerName'),
           value: customerNameKey,
         },
       ],
       ...descriptionList,
     ];
 
-    if (isClue) {
+    if (isLead) {
       lastDescriptionList = lastDescriptionList.filter((e) => !['contactName', 'phone'].includes(e.key));
     }
 

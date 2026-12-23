@@ -362,7 +362,7 @@
     });
   }
   const formKeyMap: Partial<Record<string, FormDesignKeyEnum>> = {
-    [ApprovalResourceTypeEnum.CLUE]: FormDesignKeyEnum.CLUE,
+    [ApprovalResourceTypeEnum.LEAD]: FormDesignKeyEnum.LEAD,
     [ApprovalResourceTypeEnum.CUSTOMER]: FormDesignKeyEnum.CUSTOMER,
     [ApprovalResourceTypeEnum.OPPORTUNITY]: FormDesignKeyEnum.BUSINESS,
     [ApprovalResourceTypeEnum.QUOTATION]: FormDesignKeyEnum.OPPORTUNITY_QUOTATION_SNAPSHOT,
@@ -376,8 +376,8 @@
   };
 
   function getDetailFormKey(item: ApprovalTodoItemWithPool) {
-    if (item.resourceType === ApprovalResourceTypeEnum.CLUE && item.inSharedPool) {
-      return FormDesignKeyEnum.CLUE_POOL;
+    if (item.resourceType === ApprovalResourceTypeEnum.LEAD && item.inSharedPool) {
+      return FormDesignKeyEnum.LEAD_POOL;
     }
     if (item.resourceType === ApprovalResourceTypeEnum.CUSTOMER && item.inSharedPool) {
       return FormDesignKeyEnum.CUSTOMER_OPEN_SEA;

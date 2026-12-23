@@ -10,11 +10,11 @@ const { t } = useI18n();
 const appStore = useAppStore();
 
 export type SearchTableKey =
-  | FormDesignKeyEnum.SEARCH_ADVANCED_CLUE
+  | FormDesignKeyEnum.SEARCH_ADVANCED_LEAD
   | FormDesignKeyEnum.SEARCH_ADVANCED_CUSTOMER
   | FormDesignKeyEnum.SEARCH_ADVANCED_CONTACT
   | FormDesignKeyEnum.SEARCH_ADVANCED_PUBLIC
-  | FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL
+  | FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL
   | FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY;
 
 export interface ScopedOptions {
@@ -27,14 +27,14 @@ export interface ScopedOptions {
 export const scopedOptions = [
   {
     label: t('common.clue'),
-    value: FormDesignKeyEnum.SEARCH_ADVANCED_CLUE,
-    moduleKey: ModuleConfigEnum.CLUE_MANAGEMENT,
+    value: FormDesignKeyEnum.SEARCH_ADVANCED_LEAD,
+    moduleKey: ModuleConfigEnum.LEAD_MANAGEMENT,
     permission: ['CLUE_MANAGEMENT:READ'],
   },
   {
-    label: t('menu.cluePool'),
-    value: FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL,
-    moduleKey: ModuleConfigEnum.CLUE_MANAGEMENT,
+    label: t('menu.leadPool'),
+    value: FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL,
+    moduleKey: ModuleConfigEnum.LEAD_MANAGEMENT,
     permission: ['CLUE_MANAGEMENT_POOL:READ'],
   },
   {

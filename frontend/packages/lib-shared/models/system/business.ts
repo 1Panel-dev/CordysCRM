@@ -162,7 +162,7 @@ export interface SendEmailDTO {
   email: string;
 }
 
-export interface RepeatClueParams extends TableQueryParams {
+export interface RepeatLeadParams extends TableQueryParams {
   name: string;
   id?: string;
 }
@@ -191,7 +191,7 @@ export interface RepeatContactItem {
   opportunityCount: number;
 }
 
-export interface RepeatClueItem {
+export interface RepeatLeadItem {
   id: string;
   name: string;
   owner: string;

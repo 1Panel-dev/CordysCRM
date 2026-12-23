@@ -146,11 +146,11 @@
       moduleKey: ModuleConfigEnum.CUSTOMER_MANAGEMENT,
     },
     {
-      name: AppRouteEnum.CLUE,
+      name: AppRouteEnum.LEAD,
       icon: 'iconicon_clue',
-      text: t('menu.clue'),
+      text: t('menu.lead'),
       permission: ['CLUE_MANAGEMENT:READ', 'CLUE_MANAGEMENT_POOL:READ'],
-      moduleKey: ModuleConfigEnum.CLUE_MANAGEMENT,
+      moduleKey: ModuleConfigEnum.LEAD_MANAGEMENT,
     },
     {
       name: AppRouteEnum.OPPORTUNITY,

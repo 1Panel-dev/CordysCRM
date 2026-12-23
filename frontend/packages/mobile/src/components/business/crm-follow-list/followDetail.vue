@@ -77,7 +77,7 @@
   });
 
   useAiMobileDetail(isPlan.value ? 'followPlan' : 'followRecord', detail, () => {
-    if ([FormDesignKeyEnum.CLUE_POOL, FormDesignKeyEnum.CUSTOMER_OPEN_SEA].includes(formKey.value)) return false;
+    if ([FormDesignKeyEnum.LEAD_POOL, FormDesignKeyEnum.CUSTOMER_OPEN_SEA].includes(formKey.value)) return false;
     return Object.prototype.hasOwnProperty.call(
       isPlan.value ? followPlanApiMap.list : followRecordApiMap.list,
       formKey.value

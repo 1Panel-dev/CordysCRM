@@ -10,7 +10,7 @@ export enum TableKeyEnum {
   SYSTEM_MESSAGE_TABLE = 'systemMessageTable',
   SYSTEM_ANNOUNCEMENT_TABLE = 'systemAnnouncementTable',
   MODULE_OPPORTUNITY_RULE_TABLE = 'moduleOpportunityRuleTable',
-  MODULE_CLUE_POOL = 'moduleCluePool',
+  MODULE_LEAD_POOL = 'moduleCluePool',
   MODULE_OPEN_SEA = 'moduleOpenSea',
   OPPORTUNITY_HEAD_LIST = 'opportunityHeadList',
   CUSTOMER = 'customer',
@@ -20,9 +20,9 @@ export enum TableKeyEnum {
   CUSTOMER_FOLLOW_PLAN = 'customerFollowPlan',
   CUSTOMER_COLLABORATOR = 'customerCollaborator',
   CUSTOMER_OPEN_SEA = 'customerOpenSea',
-  CLUE = 'clue',
-  CLUE_CONVERT_CUSTOMER = 'clueConvertCustomer',
-  CLUE_POOL = 'cluePool',
+  LEAD = 'clue',
+  LEAD_CONVERT_CUSTOMER = 'clueConvertCustomer',
+  LEAD_POOL = 'cluePool',
   PRODUCT = 'product',
   BUSINESS = 'business',
   OPPORTUNITY_QUOTATION = 'opportunityQuotation',
@@ -51,11 +51,11 @@ export enum TableKeyEnum {
   CONTRACT_DETAIL_PAYMENT_PLAN = 'contractDetailPaymentPlan',
   CONTRACT_DETAIL_PAYMENT_RECORD = 'contractDetailPaymentRecord',
   // 全局搜索
-  SEARCH_ADVANCED_CLUE = 'searchAdvancedClue', // 线索
+  SEARCH_ADVANCED_LEAD = 'searchAdvancedClue', // 线索
   SEARCH_ADVANCED_CUSTOMER = 'searchAdvancedCustomer', // 客户
   SEARCH_ADVANCED_CONTACT = 'searchAdvancedContact', // 联系人
   SEARCH_ADVANCED_PUBLIC = 'searchAdvancedPublic', // 公海
-  SEARCH_ADVANCED_CLUE_POOL = 'searchAdvancedCluePool', // 线索池
+  SEARCH_ADVANCED_LEAD_POOL = 'searchAdvancedCluePool', // 线索池
   SEARCH_ADVANCED_OPPORTUNITY = 'searchAdvancedOpportunity', // 商机
   CONTRACT_BUSINESS_NAME = 'contractBusinessName', // 工商抬头
   // 审批流

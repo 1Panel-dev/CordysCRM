@@ -205,7 +205,7 @@ export const defaultWebHookConfig: ApprovalWebhookConfig = {
 export const businessTypeOptions = [
   {
     label: t('crmFormDesign.clue'),
-    value: FormDesignKeyEnum.CLUE,
+    value: FormDesignKeyEnum.LEAD,
   },
   {
     label: t('crmFormDesign.customer'),

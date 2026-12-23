@@ -154,6 +154,7 @@
   import { VueDraggable } from 'vue-draggable-plus';
 
   import { ColumnTypeEnum } from '@lib/shared/enums/commonEnum';
+  import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { ExportTableColumnItem } from '@lib/shared/models/common';
 
@@ -165,10 +166,6 @@
   import {
     exportBusinessTitleAll,
     exportBusinessTitleSelected,
-    exportClueAll,
-    exportCluePoolAll,
-    exportCluePoolSelected,
-    exportClueSelected,
     exportContactAll,
     exportContactSelected,
     exportContractAll,
@@ -185,6 +182,10 @@
     exportFollowRecordSelected,
     exportInvoicedAll,
     exportInvoicedSelected,
+    exportLeadAll,
+    exportLeadPoolAll,
+    exportLeadPoolSelected,
+    exportLeadSelected,
     exportOpportunityAll,
     exportOpportunitySelected,
     exportOrderAll,
@@ -203,11 +204,12 @@
 
   const props = defineProps<{
     params: Record<string, any>;
+    // type 同时参与导出配置的本地存储键，线索沿用原表单键。
     type:
       | 'customer'
-      | 'clue'
+      | FormDesignKeyEnum.LEAD
       | 'opportunity'
-      | 'cluePool'
+      | FormDesignKeyEnum.LEAD_POOL
       | 'openSea'
       | 'contact'
       | 'contract'
@@ -241,9 +243,9 @@
 
   const typeStringMap = {
     customer: t('menu.customer'),
-    clue: t('menu.clue'),
+    [FormDesignKeyEnum.LEAD]: t('menu.lead'),
     opportunity: t('menu.opportunity'),
-    cluePool: t('module.cluePool'),
+    [FormDesignKeyEnum.LEAD_POOL]: t('module.leadPool'),
     openSea: t('module.openSea'),
     contact: t('menu.contact'),
     contract: t('module.contract'),
@@ -359,9 +361,9 @@
   const exportAllApiMap = {
     customer: exportCustomerAll,
     contact: exportContactAll,
-    clue: exportClueAll,
+    [FormDesignKeyEnum.LEAD]: exportLeadAll,
     opportunity: exportOpportunityAll,
-    cluePool: exportCluePoolAll,
+    [FormDesignKeyEnum.LEAD_POOL]: exportLeadPoolAll,
     openSea: exportCustomerOpenSeaAll,
     contract: exportContractAll,
     contractPaymentPlan: exportPaymentPlanAll,
@@ -379,9 +381,9 @@
   const exportSelectedApiMap = {
     customer: exportCustomerSelected,
     contact: exportContactSelected,
-    clue: exportClueSelected,
+    [FormDesignKeyEnum.LEAD]: exportLeadSelected,
     opportunity: exportOpportunitySelected,
-    cluePool: exportCluePoolSelected,
+    [FormDesignKeyEnum.LEAD_POOL]: exportLeadPoolSelected,
     openSea: exportCustomerOpenSeaSelected,
     contract: exportContractSelected,
     contractPaymentPlan: exportPaymentPlanSelected,

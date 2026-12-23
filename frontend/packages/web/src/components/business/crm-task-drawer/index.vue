@@ -171,8 +171,8 @@
     @approval-success="handleDetailApprovalSuccess"
     @delete="handleApproveSuccess"
   />
-  <ClueOverviewDrawer
-    v-model:show="clueDetailVisible"
+  <LeadOverviewDrawer
+    v-model:show="leadDetailVisible"
     :detail="activeResourceDetail"
     :approvalTaskId="approvalTaskId"
     :comment-mention-id="commentMentionId"
@@ -182,11 +182,11 @@
     @approval-success="handleDetailApprovalSuccess"
     @open-customer-drawer="handleOpenCustomerDetail"
   />
-  <CluePoolOverviewDrawer
-    v-model:show="cluePoolDetailVisible"
+  <LeadPoolOverviewDrawer
+    v-model:show="leadPoolDetailVisible"
     :detail="activeResourceDetail"
     :pool-id="activePoolId"
-    :hidden-columns="cluePoolHiddenColumns"
+    :hidden-columns="leadPoolHiddenColumns"
     :approvalTaskId="approvalTaskId"
     :comment-mention-id="commentMentionId"
     @remove="handleApproveSuccess"
@@ -232,7 +232,7 @@
   import { type ApprovalListTypeEnum, ApprovalResourceTypeEnum } from '@lib/shared/enums/process';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import type { OptionDTO } from '@lib/shared/models/system/business';
-  import type { CluePoolItem } from '@lib/shared/models/system/module';
+  import type { LeadPoolItem } from '@lib/shared/models/system/module';
   import type { ApprovalProcessDetail, ApprovalTodoItem } from '@lib/shared/models/system/process';
 
   import CrmDrawer from '@/components/pure/crm-drawer/index.vue';
@@ -241,13 +241,13 @@
   import CrmFormCreateDrawer from '@/components/business/crm-form-create-drawer/index.vue';
   import approvalModal from './approvalModal.vue';
   import taskList from './taskList.vue';
-  import ClueOverviewDrawer from '@/views/clueManagement/clue/components/clueOverviewDrawer.vue';
-  import CluePoolOverviewDrawer from '@/views/clueManagement/cluePool/components/cluePoolOverviewDrawer.vue';
   import ContractDetailDrawer from '@/views/contract/contract/components/detail.vue';
   import InvoiceDetailDrawer from '@/views/contract/invoice/components/detail.vue';
   import CustomerOverviewDrawer from '@/views/customer/components/customerOverviewDrawer.vue';
   import OpenSeaOverviewDrawer from '@/views/customer/components/openSeaOverviewDrawer.vue';
   import CustomFormDetailDrawer from '@/views/customForm/components/detail.vue';
+  import LeadOverviewDrawer from '@/views/leadManagement/lead/components/leadOverviewDrawer.vue';
+  import LeadPoolOverviewDrawer from '@/views/leadManagement/leadPool/components/leadPoolOverviewDrawer.vue';
   import OptOverviewDrawer from '@/views/opportunity/components/optOverviewDrawer.vue';
   import QuotationDetailDrawer from '@/views/opportunity/components/quotation/detail.vue';
   import OrderDetailDrawer from '@/views/order/order/components/detail.vue';
@@ -569,8 +569,8 @@
   const invoiceDetailVisible = ref(false);
   const customerDetailVisible = ref(false);
   const openSeaDetailVisible = ref(false);
-  const clueDetailVisible = ref(false);
-  const cluePoolDetailVisible = ref(false);
+  const leadDetailVisible = ref(false);
+  const leadPoolDetailVisible = ref(false);
   const opportunityDetailVisible = ref(false);
   const customFormDetailVisible = ref(false);
   const customFormEditVisible = ref(false);
@@ -590,15 +590,15 @@
     poolId?: string | number;
   };
 
-  function getHiddenColumns(poolOptions: CluePoolItem[], poolId: string) {
+  function getHiddenColumns(poolOptions: LeadPoolItem[], poolId: string) {
     const pool = poolOptions.find((item) => item.id === poolId);
     return pool?.fieldConfigs.filter((item) => !item.enable).map((item) => item.fieldId) || [];
   }
 
-  const openSeaOptions = ref<CluePoolItem[]>([]);
-  const cluePoolOptions = ref<CluePoolItem[]>([]);
+  const openSeaOptions = ref<LeadPoolItem[]>([]);
+  const leadPoolOptions = ref<LeadPoolItem[]>([]);
   const openSeaHiddenColumns = computed(() => getHiddenColumns(openSeaOptions.value, activePoolId.value));
-  const cluePoolHiddenColumns = computed(() => getHiddenColumns(cluePoolOptions.value, activePoolId.value));
+  const leadPoolHiddenColumns = computed(() => getHiddenColumns(leadPoolOptions.value, activePoolId.value));
   const { reviewByFormResult } = useApprovalResourceAction({
     formKey: resourceType,
   });
@@ -616,12 +616,12 @@
     }
   }
 
-  async function initCluePoolOptions() {
-    if (cluePoolOptions.value.length || !hasAnyPermission(['CLUE_MANAGEMENT_POOL:READ'])) {
+  async function initLeadPoolOptions() {
+    if (leadPoolOptions.value.length || !hasAnyPermission(['CLUE_MANAGEMENT_POOL:READ'])) {
       return;
     }
     try {
-      cluePoolOptions.value = await getPoolOptions();
+      leadPoolOptions.value = await getPoolOptions();
     } catch (error) {
       // 池配置不可用时仍允许审批待办进入详情，使用详情接口的默认字段展示。
       // eslint-disable-next-line no-console
@@ -644,13 +644,13 @@
     activePoolId.value = item.poolId ? String(item.poolId) : '';
 
     switch (_resourceType) {
-      case ApprovalResourceTypeEnum.CLUE:
+      case ApprovalResourceTypeEnum.LEAD:
         if (item.poolId) {
-          await initCluePoolOptions();
-          cluePoolDetailVisible.value = true;
+          await initLeadPoolOptions();
+          leadPoolDetailVisible.value = true;
           break;
         }
-        clueDetailVisible.value = true;
+        leadDetailVisible.value = true;
         break;
       case ApprovalResourceTypeEnum.CUSTOMER:
         if (item.inSharedPool) {
@@ -688,8 +688,8 @@
     invoiceDetailVisible.value = false;
     customerDetailVisible.value = false;
     openSeaDetailVisible.value = false;
-    clueDetailVisible.value = false;
-    cluePoolDetailVisible.value = false;
+    leadDetailVisible.value = false;
+    leadPoolDetailVisible.value = false;
     opportunityDetailVisible.value = false;
     customFormDetailVisible.value = false;
   }

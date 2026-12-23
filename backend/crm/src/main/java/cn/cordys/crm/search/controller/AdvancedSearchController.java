@@ -7,15 +7,15 @@ import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.Pager;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.context.OrganizationContext;
-import cn.cordys.crm.clue.dto.request.CluePageRequest;
 import cn.cordys.crm.customer.dto.request.CustomerContactPageRequest;
 import cn.cordys.crm.customer.dto.request.CustomerPageRequest;
+import cn.cordys.crm.lead.dto.request.LeadPageRequest;
 import cn.cordys.crm.opportunity.dto.request.OpportunityPageRequest;
-import cn.cordys.crm.search.response.advanced.AdvancedCluePoolResponse;
-import cn.cordys.crm.search.response.advanced.AdvancedClueResponse;
 import cn.cordys.crm.search.response.advanced.AdvancedCustomerContactResponse;
 import cn.cordys.crm.search.response.advanced.AdvancedCustomerPoolResponse;
 import cn.cordys.crm.search.response.advanced.AdvancedCustomerResponse;
+import cn.cordys.crm.search.response.advanced.AdvancedLeadPoolResponse;
+import cn.cordys.crm.search.response.advanced.AdvancedLeadResponse;
 import cn.cordys.crm.search.response.advanced.AdvancedOpportunityResponse;
 import cn.cordys.crm.search.response.advanced.OpportunityRepeatResponse;
 import cn.cordys.crm.search.service.BaseSearchService;
@@ -66,23 +66,23 @@ public class AdvancedSearchController {
     }
 
     @PostMapping("/lead")
-    @Operation(summary = "全局搜索线索相关数据")
-    public PagerWithOption<List<AdvancedClueResponse>> advancedSearchClue(
-            @Validated @RequestBody CluePageRequest request) {
-        BaseSearchService<CluePageRequest, AdvancedClueResponse> searchService = AdvancedSearchServiceFactory
-                .getSearchService(GlobalSearchModule.CLUE);
+    @Operation(operationId = "advancedSearchClue", summary = "全局搜索线索相关数据")
+    public PagerWithOption<List<AdvancedLeadResponse>> advancedSearchLead(
+            @Validated @RequestBody LeadPageRequest request) {
+        BaseSearchService<LeadPageRequest, AdvancedLeadResponse> searchService = AdvancedSearchServiceFactory
+                .getSearchService(GlobalSearchModule.LEAD);
         return searchService.startSearch(request, OrganizationContext.getOrganizationId(), SessionUtils.getUserId());
     }
 
     @PostMapping("/lead/detail")
-    @Operation(summary = "全局搜索线索详情")
-    @RequiresPermissions(value = { PermissionConstants.CLUE_MANAGEMENT_READ,
-            PermissionConstants.CLUE_MANAGEMENT_POOL_READ }, logical = Logical.OR)
-    public Pager<List<AdvancedClueResponse>> getRepeatClueDetail(
+    @Operation(operationId = "getRepeatClueDetail", summary = "全局搜索线索详情")
+    @RequiresPermissions(value = { PermissionConstants.LEAD_MANAGEMENT_READ,
+            PermissionConstants.LEAD_MANAGEMENT_POOL_READ }, logical = Logical.OR)
+    public Pager<List<AdvancedLeadResponse>> getRepeatLeadDetail(
             @Validated @RequestBody RepeatCustomerDetailPageRequest request) {
         Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
         return PageUtils.setPageInfo(page,
-                globalSearchCustomerService.getRepeatClueDetail(request, OrganizationContext.getOrganizationId()));
+                globalSearchCustomerService.getRepeatLeadDetail(request, OrganizationContext.getOrganizationId()));
     }
 
     @PostMapping("/opportunity/detail")
@@ -114,11 +114,11 @@ public class AdvancedSearchController {
     }
 
     @PostMapping("/lead-pool")
-    @Operation(summary = "全局搜索-线索池")
-    public PagerWithOption<List<AdvancedCluePoolResponse>> advancedSearchCluePool(
+    @Operation(operationId = "advancedSearchCluePool", summary = "全局搜索-线索池")
+    public PagerWithOption<List<AdvancedLeadPoolResponse>> advancedSearchLeadPool(
             @Validated @RequestBody BasePageRequest request) {
-        BaseSearchService<BasePageRequest, AdvancedCluePoolResponse> searchService = AdvancedSearchServiceFactory
-                .getSearchService(GlobalSearchModule.CLUE_POOL);
+        BaseSearchService<BasePageRequest, AdvancedLeadPoolResponse> searchService = AdvancedSearchServiceFactory
+                .getSearchService(GlobalSearchModule.LEAD_POOL);
         return searchService.startSearch(request, OrganizationContext.getOrganizationId(), SessionUtils.getUserId());
     }
 }

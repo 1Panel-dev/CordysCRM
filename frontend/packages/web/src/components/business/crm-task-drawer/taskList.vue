@@ -314,7 +314,7 @@
   }
 
   const standardResourceTypes = [
-    ApprovalResourceTypeEnum.CLUE,
+    ApprovalResourceTypeEnum.LEAD,
     ApprovalResourceTypeEnum.CUSTOMER,
     ApprovalResourceTypeEnum.OPPORTUNITY,
     ApprovalResourceTypeEnum.CONTRACT,

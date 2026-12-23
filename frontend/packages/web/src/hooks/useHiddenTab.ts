@@ -7,7 +7,6 @@ import { useI18n } from '@lib/shared/hooks/useI18n';
 import type { CustomerTabHidden } from '@lib/shared/models/customer';
 
 import {
-  getClueTab,
   getContractTab,
   getCustomerContactTab,
   getCustomerTab,
@@ -15,6 +14,7 @@ import {
   getFollowPlanTab,
   getFollowRecordTab,
   getInvoicedTab,
+  getLeadTab,
   getOptTab,
   getOrderTab,
   getPaymentPlanTab,
@@ -25,8 +25,8 @@ import {
 export type TabType =
   | FormDesignKeyEnum.CUSTOMER
   | FormDesignKeyEnum.BUSINESS
-  | FormDesignKeyEnum.CLUE
-  | FormDesignKeyEnum.CLUE_POOL
+  | FormDesignKeyEnum.LEAD
+  | FormDesignKeyEnum.LEAD_POOL
   | FormDesignKeyEnum.CUSTOMER_OPEN_SEA
   | FormDesignKeyEnum.CONTACT
   | FormDesignKeyEnum.FOLLOW_PLAN
@@ -42,13 +42,13 @@ export default function useHiddenTab(type?: TabType, customFormId?: string) {
   const { t } = useI18n();
 
   const tabApiMap: Record<
-    Exclude<TabType, FormDesignKeyEnum.CLUE_POOL | FormDesignKeyEnum.CUSTOMER_OPEN_SEA>,
+    Exclude<TabType, FormDesignKeyEnum.LEAD_POOL | FormDesignKeyEnum.CUSTOMER_OPEN_SEA>,
     (customFormId?: string) => Promise<CustomerTabHidden>
   > = {
     [FormDesignKeyEnum.CUSTOMER]: getCustomerTab,
     [FormDesignKeyEnum.CONTACT]: getCustomerContactTab,
     [FormDesignKeyEnum.BUSINESS]: getOptTab,
-    [FormDesignKeyEnum.CLUE]: getClueTab,
+    [FormDesignKeyEnum.LEAD]: getLeadTab,
     [FormDesignKeyEnum.FOLLOW_PLAN]: getFollowPlanTab,
     [FormDesignKeyEnum.FOLLOW_RECORD]: getFollowRecordTab,
     [FormDesignKeyEnum.CONTRACT]: getContractTab,
@@ -60,22 +60,22 @@ export default function useHiddenTab(type?: TabType, customFormId?: string) {
     [FormDesignKeyEnum.CUSTOM_FORM]: getCustomFormDataTab,
   };
 
-  const allClueTabList: TabPaneProps[] = [
+  const allLeadTabList: TabPaneProps[] = [
     {
       name: CustomerSearchTypeEnum.ALL,
-      tab: t('clue.allClues'),
+      tab: t('lead.allLeads'),
     },
     {
       name: CustomerSearchTypeEnum.SELF,
-      tab: t('clue.myClues'),
+      tab: t('lead.myLeads'),
     },
     {
       name: CustomerSearchTypeEnum.DEPARTMENT,
-      tab: t('clue.departmentClues'),
+      tab: t('lead.departmentLeads'),
     },
     {
-      name: CustomerSearchTypeEnum.CLUE_TRANSITION,
-      tab: t('clue.convertedClues'),
+      name: CustomerSearchTypeEnum.LEAD_TRANSITION,
+      tab: t('lead.convertedLeads'),
     },
   ];
 
@@ -154,7 +154,7 @@ export default function useHiddenTab(type?: TabType, customFormId?: string) {
   const allLeadPoolTabList: TabPaneProps[] = [
     {
       name: CustomerSearchTypeEnum.ALL,
-      tab: t('clue.allClues'),
+      tab: t('lead.allLeads'),
     },
   ];
 
@@ -267,8 +267,8 @@ export default function useHiddenTab(type?: TabType, customFormId?: string) {
     [FormDesignKeyEnum.CUSTOMER]: allCustomerTabList,
     [FormDesignKeyEnum.CONTACT]: allContactTabList,
     [FormDesignKeyEnum.BUSINESS]: allOpportunityTabList,
-    [FormDesignKeyEnum.CLUE]: allClueTabList,
-    [FormDesignKeyEnum.CLUE_POOL]: allLeadPoolTabList,
+    [FormDesignKeyEnum.LEAD]: allLeadTabList,
+    [FormDesignKeyEnum.LEAD_POOL]: allLeadPoolTabList,
     [FormDesignKeyEnum.CUSTOMER_OPEN_SEA]: allAccountPoolTabList,
     [FormDesignKeyEnum.FOLLOW_PLAN]: allPlanTabList,
     [FormDesignKeyEnum.FOLLOW_RECORD]: allRecordTabList,

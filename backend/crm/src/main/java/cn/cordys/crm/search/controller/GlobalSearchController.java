@@ -5,11 +5,11 @@ import cn.cordys.common.dto.BasePageRequest;
 import cn.cordys.common.dto.OptionCountDTO;
 import cn.cordys.common.pager.Pager;
 import cn.cordys.context.OrganizationContext;
-import cn.cordys.crm.search.response.global.GlobalCluePoolResponse;
-import cn.cordys.crm.search.response.global.GlobalClueResponse;
 import cn.cordys.crm.search.response.global.GlobalCustomerContactResponse;
 import cn.cordys.crm.search.response.global.GlobalCustomerPoolResponse;
 import cn.cordys.crm.search.response.global.GlobalCustomerResponse;
+import cn.cordys.crm.search.response.global.GlobalLeadPoolResponse;
+import cn.cordys.crm.search.response.global.GlobalLeadResponse;
 import cn.cordys.crm.search.response.global.GlobalOpportunityResponse;
 import cn.cordys.crm.search.service.BaseSearchService;
 import cn.cordys.crm.search.service.global.GlobalSearchCountService;
@@ -56,19 +56,19 @@ public class GlobalSearchController {
     }
 
     @PostMapping("/lead")
-    @Operation(summary = "全局搜索-线索")
-    public Pager<List<GlobalClueResponse>> globalSearchClue(@Validated @RequestBody BasePageRequest request) {
-        BaseSearchService<BasePageRequest, GlobalClueResponse> searchService = GlobalSearchServiceFactory
-                .getSearchService(GlobalSearchModule.CLUE);
+    @Operation(operationId = "globalSearchClue", summary = "全局搜索-线索")
+    public Pager<List<GlobalLeadResponse>> globalSearchLead(@Validated @RequestBody BasePageRequest request) {
+        BaseSearchService<BasePageRequest, GlobalLeadResponse> searchService = GlobalSearchServiceFactory
+                .getSearchService(GlobalSearchModule.LEAD);
         return searchService.startSearchNoOption(request, OrganizationContext.getOrganizationId(),
                 SessionUtils.getUserId());
     }
 
     @PostMapping("/clue_pool")
-    @Operation(summary = "全局搜索-线索池")
-    public Pager<List<GlobalCluePoolResponse>> globalSearchCluePool(@Validated @RequestBody BasePageRequest request) {
-        BaseSearchService<BasePageRequest, GlobalCluePoolResponse> searchService = GlobalSearchServiceFactory
-                .getSearchService(GlobalSearchModule.CLUE_POOL);
+    @Operation(operationId = "globalSearchCluePool", summary = "全局搜索-线索池")
+    public Pager<List<GlobalLeadPoolResponse>> globalSearchLeadPool(@Validated @RequestBody BasePageRequest request) {
+        BaseSearchService<BasePageRequest, GlobalLeadPoolResponse> searchService = GlobalSearchServiceFactory
+                .getSearchService(GlobalSearchModule.LEAD_POOL);
         return searchService.startSearchNoOption(request, OrganizationContext.getOrganizationId(),
                 SessionUtils.getUserId());
     }

@@ -11,14 +11,14 @@ import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.util.Translator;
-import cn.cordys.crm.clue.domain.Clue;
-import cn.cordys.crm.clue.service.PoolClueService;
 import cn.cordys.crm.customer.constants.CustomerCollaborationType;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.service.CustomerCollaborationService;
 import cn.cordys.crm.customer.service.PoolCustomerService;
 import cn.cordys.crm.follow.domain.FollowUpRecord;
+import cn.cordys.crm.lead.domain.Lead;
+import cn.cordys.crm.lead.service.PoolLeadService;
 import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.utils.MessageTemplateUtils;
 import cn.cordys.mybatis.BaseMapper;
@@ -51,11 +51,11 @@ public class BaseFollowUpService {
     @Resource
     private BaseMapper<Customer> customerMapper;
     @Resource
-    private BaseMapper<Clue> clueMapper;
+    private BaseMapper<Lead> leadMapper;
     @Resource
     private PoolCustomerService poolCustomerService;
     @Resource
-    private PoolClueService poolClueService;
+    private PoolLeadService poolLeadService;
 
     public void checkPermission(String orgId, String userId, String permission, String owner) {
         if (!PermissionUtils.hasPermission(permission)
@@ -156,7 +156,7 @@ public class BaseFollowUpService {
             return;
         }
         relatedResourcePermissionService.checkIsolatedData(followFormType, record.getId(), userId, orgId);
-        if (hasClueReadPermission(record.getClueId(), userId, orgId)
+        if (hasLeadReadPermission(record.getClueId(), userId, orgId)
                 || hasCustomerReadPermission(record.getCustomerId(), userId, orgId)
                 || hasResourceReadPermission(PermissionConstants.OPPORTUNITY_MANAGEMENT_READ,
                         record.getOpportunityId(), FormKeyConstants.OPPORTUNITY, userId, orgId)) {
@@ -178,20 +178,20 @@ public class BaseFollowUpService {
         }
     }
 
-    private boolean hasClueReadPermission(String clueId, String userId, String orgId) {
-        if (StringUtils.isBlank(clueId)) {
+    private boolean hasLeadReadPermission(String leadId, String userId, String orgId) {
+        if (StringUtils.isBlank(leadId)) {
             return false;
         }
-        Clue clue = clueMapper.selectByPrimaryKey(clueId);
-        if (clue == null || !Strings.CS.equals(clue.getOrganizationId(), orgId)) {
+        Lead lead = leadMapper.selectByPrimaryKey(leadId);
+        if (lead == null || !Strings.CS.equals(lead.getOrganizationId(), orgId)) {
             return false;
         }
-        if (!BooleanUtils.isTrue(clue.getInSharedPool())) {
-            return hasResourceReadPermission(PermissionConstants.CLUE_MANAGEMENT_READ, clueId,
-                    FormKeyConstants.CLUE, userId, orgId);
+        if (!BooleanUtils.isTrue(lead.getInSharedPool())) {
+            return hasResourceReadPermission(PermissionConstants.LEAD_MANAGEMENT_READ, leadId,
+                    FormKeyConstants.LEAD, userId, orgId);
         }
         try {
-            poolClueService.checkPoolMember(clue.getPoolId(), userId, orgId);
+            poolLeadService.checkPoolMember(lead.getPoolId(), userId, orgId);
             return true;
         } catch (GenericException exception) {
             return false;
@@ -217,13 +217,13 @@ public class BaseFollowUpService {
      * 跟进记录/计划关联对象类型(客户/线索/商机)对应的模板参数 ${type}。
      * 优先级与关联名称一致：客户 > 商机 > 线索；无关联对象时返回 null(模板中 ${type} 渲染为空)。
      */
-    protected Map<String, Object> relatedTypeParam(String customerId, String opportunityId, String clueId) {
+    protected Map<String, Object> relatedTypeParam(String customerId, String opportunityId, String leadId) {
         String module;
         if (StringUtils.isNotBlank(customerId) && !StringUtils.isNotBlank(opportunityId)) {
             module = NotificationConstants.Module.CUSTOMER;
         } else if (StringUtils.isNotBlank(opportunityId)) {
             module = NotificationConstants.Module.OPPORTUNITY;
-        } else if (StringUtils.isNotBlank(clueId)) {
+        } else if (StringUtils.isNotBlank(leadId)) {
             module = NotificationConstants.Module.CLUE;
         } else {
             return null;

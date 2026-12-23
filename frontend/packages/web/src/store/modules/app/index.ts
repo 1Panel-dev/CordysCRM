@@ -105,7 +105,7 @@ const defaultModuleConfig = [
     enable: true,
   },
   {
-    moduleKey: ModuleConfigEnum.CLUE_MANAGEMENT,
+    moduleKey: ModuleConfigEnum.LEAD_MANAGEMENT,
     enable: true,
   },
   {

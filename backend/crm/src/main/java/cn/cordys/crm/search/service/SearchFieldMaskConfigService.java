@@ -47,7 +47,7 @@ public class SearchFieldMaskConfigService {
         deleteFieldMaskConfig(orgId);
         request.getSearchFields().forEach((key, value) -> {
             switch (key) {
-            case SearchModuleEnum.SEARCH_ADVANCED_CLUE ->
+            case SearchModuleEnum.SEARCH_ADVANCED_LEAD ->
                 saveMaskFields(value, userId, orgId, FormKey.CLUE.getKey(), key);
             case SearchModuleEnum.SEARCH_ADVANCED_CUSTOMER ->
                 saveMaskFields(value, userId, orgId, FormKey.CUSTOMER.getKey(), key);
@@ -55,7 +55,7 @@ public class SearchFieldMaskConfigService {
                 saveMaskFields(value, userId, orgId, FormKey.CONTACT.getKey(), key);
             case SearchModuleEnum.SEARCH_ADVANCED_PUBLIC ->
                 saveMaskFields(value, userId, orgId, FormKey.CUSTOMER.getKey(), key);
-            case SearchModuleEnum.SEARCH_ADVANCED_CLUE_POOL ->
+            case SearchModuleEnum.SEARCH_ADVANCED_LEAD_POOL ->
                 saveMaskFields(value, userId, orgId, FormKey.CLUE.getKey(), key);
             case SearchModuleEnum.SEARCH_ADVANCED_OPPORTUNITY ->
                 saveMaskFields(value, userId, orgId, FormKey.OPPORTUNITY.getKey(), key);

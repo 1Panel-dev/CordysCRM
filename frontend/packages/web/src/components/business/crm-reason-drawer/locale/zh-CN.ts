@@ -1,5 +1,5 @@
 export default {
-  'crmReasonDrawer.clue': '移入线索池原因',
+  'crmReasonDrawer.lead': '移入线索池原因',
   'crmReasonDrawer.customer': '移入公海原因',
   'crmReasonDrawer.opportunity': '商机失败原因',
   'crmReasonDrawer.setting': '设置',

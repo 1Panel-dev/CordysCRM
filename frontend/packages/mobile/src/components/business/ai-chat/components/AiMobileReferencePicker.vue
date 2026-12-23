@@ -119,12 +119,12 @@
   import type { AiEntityType } from '@lib/shared/models/ai';
 
   import {
-    getClueList,
     getContractList,
     getCustomerContactList,
     getCustomerList,
     getFollowPLanPage,
     getFollowRecordPage,
+    getLeadList,
     getOpportunityList,
   } from '@/api/modules';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
@@ -160,7 +160,7 @@
       contact: getCustomerContactList,
       opportunity: getOpportunityList,
       contract: getContractList,
-      clue: getClueList,
+      lead: getLeadList,
       followRecord: getFollowRecordPage,
       followPlan: getFollowPLanPage,
     },

@@ -2,7 +2,6 @@ package cn.cordys.crm.system.service;
 
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.statistic.StatisticSqlMapper;
-import cn.cordys.crm.clue.mapper.ExtClueMapper;
 import cn.cordys.crm.contract.mapper.ExtContractInvoiceMapper;
 import cn.cordys.crm.contract.mapper.ExtContractMapper;
 import cn.cordys.crm.contract.mapper.ExtContractPaymentPlanMapper;
@@ -12,6 +11,7 @@ import cn.cordys.crm.customer.mapper.ExtCustomerMapper;
 import cn.cordys.crm.form.mapper.ExtCustomFormDataMapper;
 import cn.cordys.crm.follow.mapper.ExtFollowUpPlanMapper;
 import cn.cordys.crm.follow.mapper.ExtFollowUpRecordMapper;
+import cn.cordys.crm.lead.mapper.ExtLeadMapper;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityMapper;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityQuotationMapper;
 import cn.cordys.crm.order.mapper.ExtOrderMapper;
@@ -46,7 +46,7 @@ import java.util.Map;
 public class StatisticSqlMapperRegistry {
 
     @Resource
-    private ExtClueMapper extClueMapper;
+    private ExtLeadMapper extLeadMapper;
 
     @Resource
     private ExtCustomerMapper extCustomerMapper;
@@ -103,7 +103,7 @@ public class StatisticSqlMapperRegistry {
     private void init() {
         // 1) 键取 FormKey 的 key 字符串而不是枚举名: 上游传进来的就是配置里的字符串(如 contractPaymentPlan),
         //    用枚举名做键会在跟进计划/回款计划这类多词表单上查不到。
-        mappers.put(FormKey.CLUE.getKey(), extClueMapper);
+        mappers.put(FormKey.CLUE.getKey(), extLeadMapper);
         mappers.put(FormKey.CUSTOMER.getKey(), extCustomerMapper);
         mappers.put(FormKey.CONTACT.getKey(), extCustomerContactMapper);
         mappers.put(FormKey.FOLLOW_RECORD.getKey(), extFollowUpRecordMapper);

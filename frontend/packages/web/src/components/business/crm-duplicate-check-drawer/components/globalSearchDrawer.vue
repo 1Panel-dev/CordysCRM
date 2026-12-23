@@ -105,33 +105,33 @@
                 <globalSearchResult :title="currentTitle" :total="total" @init-total="initTotal" />
               </template>
             </openSeaTable>
-            <clueTable
-              v-else-if="activeTab === FormDesignKeyEnum.SEARCH_ADVANCED_CLUE"
-              ref="clueTableRef"
+            <leadTable
+              v-else-if="activeTab === FormDesignKeyEnum.SEARCH_ADVANCED_LEAD"
+              ref="leadTableRef"
               readonly
               is-limit-show-detail
               hidden-advance-filter
-              :table-form-key="FormDesignKeyEnum.SEARCH_ADVANCED_CLUE"
+              :table-form-key="FormDesignKeyEnum.SEARCH_ADVANCED_LEAD"
               @init="setFilterConfigList"
             >
               <template #searchTableTotal="{ total }">
                 <globalSearchResult :title="currentTitle" :total="total" @init-total="initTotal" />
               </template>
-            </clueTable>
-            <cluePoolTable
-              v-else-if="activeTab === FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL"
-              ref="cluePoolTableRef"
+            </leadTable>
+            <leadPoolTable
+              v-else-if="activeTab === FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL"
+              ref="leadPoolTableRef"
               readonly
               hidden-pool-select
               hidden-advance-filter
               is-limit-show-detail
-              :form-key="FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL"
+              :form-key="FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL"
               @init="setFilterConfigList"
             >
               <template #searchTableTotal="{ total }">
                 <globalSearchResult :title="currentTitle" :total="total" @init-total="initTotal" />
               </template>
-            </cluePoolTable>
+            </leadPoolTable>
           </Suspense>
         </CrmCard>
       </div>
@@ -161,11 +161,11 @@
   import { multipleValueTypeList } from '@/components/business/crm-form-create/config';
   import ContactTable from '@/components/business/crm-form-create-table/contactTable.vue';
   import globalSearchResult from './globalSearchResult.vue';
-  import clueTable from '@/views/clueManagement/clue/components/clueTable.vue';
-  import cluePoolTable from '@/views/clueManagement/cluePool/components/cluePoolTable.vue';
   import customerOverviewDrawer from '@/views/customer/components/customerOverviewDrawer.vue';
   import customerTable from '@/views/customer/components/customerTable.vue';
   import openSeaTable from '@/views/customer/components/openSeaTable.vue';
+  import leadTable from '@/views/leadManagement/lead/components/leadTable.vue';
+  import leadPoolTable from '@/views/leadManagement/leadPool/components/leadPoolTable.vue';
   import opportunityTable from '@/views/opportunity/components/opportunityTable.vue';
 
   import { lastScopedOptions } from '../config';
@@ -178,7 +178,7 @@
   }>();
 
   const emit = defineEmits<{
-    (e: 'showCountDetail', row: Record<string, any>, type: 'opportunity' | 'clue'): void;
+    (e: 'showCountDetail', row: Record<string, any>, type: 'opportunity' | 'lead'): void;
     (e: 'close'): void;
   }>();
 
@@ -226,8 +226,8 @@
   const customerTableRef = ref<InstanceType<typeof customerTable>>();
   const contactTableRef = ref<InstanceType<typeof ContactTable>>();
   const openSeaTableRef = ref<InstanceType<typeof openSeaTable>>();
-  const clueTableRef = ref<InstanceType<typeof clueTable>>();
-  const cluePoolTableRef = ref<InstanceType<typeof cluePoolTable>>();
+  const leadTableRef = ref<InstanceType<typeof leadTable>>();
+  const leadPoolTableRef = ref<InstanceType<typeof leadPoolTable>>();
 
   function loadList(filter: FilterResult) {
     switch (activeTab.value) {
@@ -243,11 +243,11 @@
       case FormDesignKeyEnum.SEARCH_ADVANCED_PUBLIC:
         openSeaTableRef.value?.handleAdvanceFilter?.(filter, isAdvancedSearchMode.value, globalKeyword.value);
         break;
-      case FormDesignKeyEnum.SEARCH_ADVANCED_CLUE:
-        clueTableRef.value?.handleAdvanceFilter?.(filter, isAdvancedSearchMode.value, globalKeyword.value);
+      case FormDesignKeyEnum.SEARCH_ADVANCED_LEAD:
+        leadTableRef.value?.handleAdvanceFilter?.(filter, isAdvancedSearchMode.value, globalKeyword.value);
         break;
-      case FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL:
-        cluePoolTableRef.value?.handleAdvanceFilter?.(filter, isAdvancedSearchMode.value, globalKeyword.value);
+      case FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL:
+        leadPoolTableRef.value?.handleAdvanceFilter?.(filter, isAdvancedSearchMode.value, globalKeyword.value);
         break;
       default:
         break;
@@ -268,11 +268,11 @@
       case FormDesignKeyEnum.SEARCH_ADVANCED_PUBLIC:
         openSeaTableRef.value?.handleSearchData?.(globalKeyword.value);
         break;
-      case FormDesignKeyEnum.SEARCH_ADVANCED_CLUE:
-        clueTableRef.value?.handleSearchData?.(globalKeyword.value);
+      case FormDesignKeyEnum.SEARCH_ADVANCED_LEAD:
+        leadTableRef.value?.handleSearchData?.(globalKeyword.value);
         break;
-      case FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL:
-        cluePoolTableRef.value?.handleSearchData?.(globalKeyword.value);
+      case FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL:
+        leadPoolTableRef.value?.handleSearchData?.(globalKeyword.value);
         break;
       default:
         break;

@@ -75,12 +75,12 @@
   <CrmDrawer v-model:show="showDetailDrawer" :width="800" :footer="false" :title="activeCustomer?.name">
     <RelatedTable
       ref="detailTableRef"
-      :api="detailType === 'opportunity' ? advancedSearchOptDetail : getAdvancedSearchClueDetail"
+      :api="detailType === 'opportunity' ? advancedSearchOptDetail : getAdvancedSearchLeadDetail"
       :columns="relatedColumns"
       :title="
         detailType === 'opportunity'
           ? t('workbench.duplicateCheck.relatedOpportunity')
-          : t('workbench.duplicateCheck.relatedClue')
+          : t('workbench.duplicateCheck.relatedLead')
       "
       class="crm-detail-related-table"
     />
@@ -90,7 +90,7 @@
     :keyword="keyword"
     :form-key="globalSearchFormKey"
     @close="handleClose"
-    @show-count-detail="(row:any,type:'opportunity' | 'clue')=>showDetail(row,type)"
+    @show-count-detail="(row:any,type:'opportunity' | 'lead')=>showDetail(row,type)"
   />
 </template>
 
@@ -115,7 +115,7 @@
 
   import {
     advancedSearchOptDetail,
-    getAdvancedSearchClueDetail,
+    getAdvancedSearchLeadDetail,
     getAdvancedSwitch,
     getGlobalModuleCount,
   } from '@/api/modules';
@@ -184,7 +184,7 @@
   function clickTag(config: ScopedOptions) {
     activeConfigValue.value = config.value as SearchTableKey;
   }
-  const { useTableRes, columns, openNewPageOpportunity, openNewPageClue } = await useSearchTable({
+  const { useTableRes, columns, openNewPageOpportunity, openNewPageLead } = await useSearchTable({
     searchTableKey: activeConfigValue,
     fieldList: computed(() => allFieldMap.value[activeConfigValue.value] ?? []),
     selectedFieldIdList: computed(() => formModel.value.searchFields[activeConfigValue.value] ?? []),
@@ -192,7 +192,7 @@
 
   const activeCustomer = ref();
   const showDetailDrawer = ref(false);
-  const detailType = ref<'opportunity' | 'clue'>('clue');
+  const detailType = ref<'opportunity' | 'lead'>('lead');
 
   const opportunityColumns: CrmDataTableColumn[] = [
     {
@@ -252,7 +252,7 @@
     },
   ];
 
-  const clueColumns: CrmDataTableColumn[] = [
+  const leadColumns: CrmDataTableColumn[] = [
     {
       title: t('crmFollowRecord.companyName'),
       key: 'name',
@@ -267,7 +267,7 @@
           CrmTableButton,
           {
             onClick: () => {
-              openNewPageClue(row);
+              openNewPageLead(row);
             },
           },
           { default: () => row.name, trigger: () => row.name }
@@ -297,13 +297,13 @@
   const relatedColumns = computed(() => {
     const fieldList =
       allFieldMap.value[
-        detailType.value === 'clue'
-          ? FormDesignKeyEnum.SEARCH_ADVANCED_CLUE
+        detailType.value === 'lead'
+          ? FormDesignKeyEnum.SEARCH_ADVANCED_LEAD
           : FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY
       ];
 
     // title替换
-    const resultColumns = (detailType.value === 'clue' ? clueColumns : opportunityColumns).map((item) => {
+    const resultColumns = (detailType.value === 'lead' ? leadColumns : opportunityColumns).map((item) => {
       const title = fieldList.find((i) => i.dataIndex === item.fieldId)?.title;
       return {
         ...item,
@@ -314,7 +314,7 @@
   });
 
   const detailTableRef = ref<InstanceType<typeof RelatedTable>>();
-  function showDetail(row: any, type: 'opportunity' | 'clue') {
+  function showDetail(row: any, type: 'opportunity' | 'lead') {
     activeCustomer.value = row;
     detailType.value = type;
     showDetailDrawer.value = true;

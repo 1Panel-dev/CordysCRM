@@ -620,7 +620,7 @@ public class CustomerService implements ApprovalResourceHandler {
         // 统计字段: 新数据可能关联到了别的表单记录, 被关联记录的统计值要跟着重算
         statisticFieldService.refreshByRelatedDataChange(FormKey.CUSTOMER.getKey(), customer.getId(), orgId);
         baseService.handleAddLogWithResourceName(customer, request.getModuleFields());
-        // 通知(线索转客户新建时, 由 ClueService 抑制"新建客户"通知, 仅发"转为客户"通知)
+        // 通知(线索转客户新建时, 由 LeadService 抑制"新建客户"通知, 仅发"转为客户"通知)
         if (!Boolean.FALSE.equals(request.getSendNotice())) {
             commonNoticeSendService.sendNoticeByConfig(NotificationConstants.Module.CUSTOMER,
                     NotificationConstants.Event.CUSTOMER_ADD, userId, orgId, true, true,

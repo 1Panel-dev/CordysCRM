@@ -19,14 +19,14 @@ export interface ScopedOptions {
 export const scopedOptions = [
   {
     label: t('crmFormDesign.clue'),
-    value: FormDesignKeyEnum.SEARCH_ADVANCED_CLUE,
-    moduleKey: ModuleConfigEnum.CLUE_MANAGEMENT,
+    value: FormDesignKeyEnum.SEARCH_ADVANCED_LEAD,
+    moduleKey: ModuleConfigEnum.LEAD_MANAGEMENT,
     permission: ['CLUE_MANAGEMENT:READ'],
   },
   {
-    label: t('module.cluePool'),
-    value: FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL,
-    moduleKey: ModuleConfigEnum.CLUE_MANAGEMENT,
+    label: t('module.leadPool'),
+    value: FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL,
+    moduleKey: ModuleConfigEnum.LEAD_MANAGEMENT,
     permission: ['CLUE_MANAGEMENT_POOL:READ'],
   },
   {

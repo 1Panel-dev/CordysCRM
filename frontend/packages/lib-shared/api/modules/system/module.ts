@@ -1,28 +1,25 @@
 import type { CordysAxios } from '@lib/shared/api/http/Axios';
 import {
-  AddClueCapacityUrl,
-  AddCluePoolUrl,
   AddCustomerCapacityUrl,
   AddCustomerPoolUrl,
+  AddLeadCapacityUrl,
+  AddLeadPoolUrl,
   addOpportunityRuleUrl,
   AddReasonUrl,
   CheckRepeatUrl,
   DeleteAttachmentUrl,
-  DeleteClueCapacityUrl,
-  DeleteCluePoolUrl,
   DeleteCustomerCapacityUrl,
   DeleteCustomerPoolUrl,
+  DeleteLeadCapacityUrl,
+  DeleteLeadPoolUrl,
   deleteOpportunityUrl,
   DeleteReasonUrl,
   DownloadAttachmentUrl,
   DownloadPictureUrl,
   GetAdvancedSwitchUrl,
-  GetClueCapacityPageUrl,
-  GetCluePoolPageUrl,
   GetCustomerCapacityPageUrl,
   GetCustomerPoolPageUrl,
   GetFieldBusinessTitleListUrl,
-  GetFieldClueListUrl,
   GetFieldConfigUrl,
   GetFieldContactListUrl,
   GetFieldContractListUrl,
@@ -34,6 +31,7 @@ import {
   GetFieldDeptUerTreeUrl,
   GetFieldDisplayListUrl,
   GetFieldInvoiceListUrl,
+  GetFieldLeadListUrl,
   GetFieldOpportunityListUrl,
   GetFieldOrderListUrl,
   GetFieldPriceListUrl,
@@ -43,6 +41,8 @@ import {
   GetFormDesignConfigUrl,
   GetFormDetailTabOptionsUrl,
   GetFormDetailTabPageUrl,
+  GetLeadCapacityPageUrl,
+  GetLeadPoolPageUrl,
   GetModuleMaskSearchConfigUrl,
   getModuleNavConfigListUrl,
   GetModuleTopNavListUrl,
@@ -54,27 +54,27 @@ import {
   moduleNavListSortUrl,
   ModuleRoleTreeUrl,
   ModuleUserDeptTreeUrl,
-  NoPickCluePoolUrl,
   NoPickCustomerPoolUrl,
+  NoPickLeadPoolUrl,
   PreviewAttachmentUrl,
   PreviewPictureUrl,
   PreviewRichTextImageUrl,
-  QuickUpdateCluePoolUrl,
   QuickUpdateCustomerPoolUrl,
+  QuickUpdateLeadPoolUrl,
   ResetSearchConfigUrl,
   SaveFormDesignConfigUrl,
   SearchConfigUrl,
   SetDisplayAdvancedUrl,
   SetModuleTopNavSortUrl,
   SortReasonUrl,
-  SwitchCluePoolStatusUrl,
   SwitchCustomerPoolStatusUrl,
+  SwitchLeadPoolStatusUrl,
   switchOpportunityStatusUrl,
   toggleModuleNavStatusUrl,
-  UpdateClueCapacityUrl,
-  UpdateCluePoolUrl,
   UpdateCustomerCapacityUrl,
   UpdateCustomerPoolUrl,
+  UpdateLeadCapacityUrl,
+  UpdateLeadPoolUrl,
   updateOpportunityRuleUrl,
   UpdateReasonEnableUrl,
   UpdateReasonUrl,
@@ -84,7 +84,6 @@ import {
 } from '@lib/shared/api/requrls/system/module';
 import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
 import { ModuleConfigEnum, ReasonTypeEnum } from '@lib/shared/enums/moduleEnum';
-import type { ClueListItem } from '@lib/shared/models/clue';
 import type {
   CommonList,
   TableQueryParams,
@@ -94,6 +93,7 @@ import type {
 import type { BusinessTitleItem, ContractItem, PaymentPlanItem, PaymentRecordItem } from '@lib/shared/models/contract';
 import type { CustomerContractListItem, CustomerListItem } from '@lib/shared/models/customer';
 import { type CustomFormDetail, CustomFormPageItem } from '@lib/shared/models/customForm';
+import type { LeadListItem } from '@lib/shared/models/lead';
 import type { QuotationItem } from '@lib/shared/models/opportunity';
 import type { OrderItem } from '@lib/shared/models/order';
 import type { ProductListItem } from '@lib/shared/models/product';
@@ -103,14 +103,14 @@ import type {
   CapacityParams,
   CheckRepeatInfo,
   CheckRepeatParams,
-  CluePoolItem,
-  CluePoolParams,
   DefaultSearchSetFormModel,
   FormDesignConfigDetailParams,
   FormDesignDataSourceTableQueryParams,
   FormDetailTabOption,
   FormDetailTabPageQuery,
   GetRefDataSourceFieldParams,
+  LeadPoolItem,
+  LeadPoolParams,
   ModuleNavBaseInfoItem,
   ModuleNavTopItem,
   ModuleSortParams,
@@ -188,67 +188,67 @@ export default function useProductApi(CDR: CordysAxios) {
   }
 
   // 线索池相关API
-  function getCluePoolPage(data: TableQueryParams) {
-    return CDR.post<CommonList<CluePoolItem>>({ url: GetCluePoolPageUrl, data });
+  function getLeadPoolPage(data: TableQueryParams) {
+    return CDR.post<CommonList<LeadPoolItem>>({ url: GetLeadPoolPageUrl, data });
   }
 
-  function addCluePool(data: CluePoolParams) {
-    return CDR.post({ url: AddCluePoolUrl, data });
+  function addLeadPool(data: LeadPoolParams) {
+    return CDR.post({ url: AddLeadPoolUrl, data });
   }
 
-  function updateCluePool(data: CluePoolParams, quick = false) {
-    return CDR.post({ url: quick ? QuickUpdateCluePoolUrl : UpdateCluePoolUrl, data });
+  function updateLeadPool(data: LeadPoolParams, quick = false) {
+    return CDR.post({ url: quick ? QuickUpdateLeadPoolUrl : UpdateLeadPoolUrl, data });
   }
 
-  function switchCluePoolStatus(id: string) {
-    return CDR.get({ url: `${SwitchCluePoolStatusUrl}/${id}` });
+  function switchLeadPoolStatus(id: string) {
+    return CDR.get({ url: `${SwitchLeadPoolStatusUrl}/${id}` });
   }
 
-  function deleteModuleCluePool(id: string) {
-    return CDR.get({ url: `${DeleteCluePoolUrl}/${id}` });
+  function deleteModuleLeadPool(id: string) {
+    return CDR.get({ url: `${DeleteLeadPoolUrl}/${id}` });
   }
 
-  function noPickCluePool(id: string) {
-    return CDR.get({ url: `${NoPickCluePoolUrl}/${id}` });
+  function noPickLeadPool(id: string) {
+    return CDR.get({ url: `${NoPickLeadPoolUrl}/${id}` });
   }
 
   // 库容相关API
   function getCapacityPage(type: ModuleConfigEnum) {
     return CDR.get<CapacityItem[]>({
-      url: type === ModuleConfigEnum.CLUE_MANAGEMENT ? GetClueCapacityPageUrl : GetCustomerCapacityPageUrl,
+      url: type === ModuleConfigEnum.LEAD_MANAGEMENT ? GetLeadCapacityPageUrl : GetCustomerCapacityPageUrl,
     });
   }
 
   function deleteCapacity(id: string, type: ModuleConfigEnum) {
     return CDR.get({
-      url: `${type === ModuleConfigEnum.CLUE_MANAGEMENT ? DeleteClueCapacityUrl : DeleteCustomerCapacityUrl}/${id}`,
+      url: `${type === ModuleConfigEnum.LEAD_MANAGEMENT ? DeleteLeadCapacityUrl : DeleteCustomerCapacityUrl}/${id}`,
     });
   }
 
   function updateCapacity(data: CapacityParams, type: ModuleConfigEnum) {
     return CDR.post({
-      url: type === ModuleConfigEnum.CLUE_MANAGEMENT ? UpdateClueCapacityUrl : UpdateCustomerCapacityUrl,
+      url: type === ModuleConfigEnum.LEAD_MANAGEMENT ? UpdateLeadCapacityUrl : UpdateCustomerCapacityUrl,
       data,
     });
   }
 
   function addCapacity(data: CapacityParams, type: ModuleConfigEnum) {
     return CDR.post({
-      url: type === ModuleConfigEnum.CLUE_MANAGEMENT ? AddClueCapacityUrl : AddCustomerCapacityUrl,
+      url: type === ModuleConfigEnum.LEAD_MANAGEMENT ? AddLeadCapacityUrl : AddCustomerCapacityUrl,
       data,
     });
   }
 
   // 公海相关API
   function getCustomerPoolPage(data: TableQueryParams) {
-    return CDR.post<CommonList<CluePoolItem>>({ url: GetCustomerPoolPageUrl, data });
+    return CDR.post<CommonList<LeadPoolItem>>({ url: GetCustomerPoolPageUrl, data });
   }
 
-  function addCustomerPool(data: CluePoolParams) {
+  function addCustomerPool(data: LeadPoolParams) {
     return CDR.post({ url: AddCustomerPoolUrl, data });
   }
 
-  function updateCustomerPool(data: CluePoolParams, quick = false) {
+  function updateCustomerPool(data: LeadPoolParams, quick = false) {
     return CDR.post({ url: quick ? QuickUpdateCustomerPoolUrl : UpdateCustomerPoolUrl, data });
   }
 
@@ -306,8 +306,8 @@ export default function useProductApi(CDR: CordysAxios) {
     return CDR.get<DeptUserTreeNode[]>({ url: GetFieldDeptTreeUrl }, { ignoreCancelToken: true });
   }
 
-  function getFieldClueList(data: FormDesignDataSourceTableQueryParams) {
-    return CDR.post<CommonList<ClueListItem>>({ url: GetFieldClueListUrl, data });
+  function getFieldLeadList(data: FormDesignDataSourceTableQueryParams) {
+    return CDR.post<CommonList<LeadListItem>>({ url: GetFieldLeadListUrl, data });
   }
 
   function getFieldContractList(data: FormDesignDataSourceTableQueryParams) {
@@ -447,7 +447,7 @@ export default function useProductApi(CDR: CordysAxios) {
   }
 
   function getFieldPriceList(data: FormDesignDataSourceTableQueryParams) {
-    return CDR.post<CommonList<ClueListItem>>({ url: GetFieldPriceListUrl, data });
+    return CDR.post<CommonList<LeadListItem>>({ url: GetFieldPriceListUrl, data });
   }
 
   function getFieldQuotationList(data: FormDesignDataSourceTableQueryParams) {
@@ -503,12 +503,12 @@ export default function useProductApi(CDR: CordysAxios) {
     updateOpportunityRule,
     switchOpportunityStatus,
     deleteOpportunity,
-    getCluePoolPage,
-    addCluePool,
-    updateCluePool,
-    switchCluePoolStatus,
-    deleteModuleCluePool,
-    noPickCluePool,
+    getLeadPoolPage,
+    addLeadPool,
+    updateLeadPool,
+    switchLeadPoolStatus,
+    deleteModuleLeadPool,
+    noPickLeadPool,
     getCapacityPage,
     updateCapacity,
     addCapacity,
@@ -526,7 +526,7 @@ export default function useProductApi(CDR: CordysAxios) {
     getFormDetailTabStatistic,
     getFieldDeptUerTree,
     getFieldDeptTree,
-    getFieldClueList,
+    getFieldLeadList,
     getFieldContractList,
     getFieldInvoiceList,
     getFieldContractPaymentPlanList,

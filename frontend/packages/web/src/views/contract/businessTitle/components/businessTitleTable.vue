@@ -102,7 +102,7 @@
     getBusinessTitleList,
     revokeBusinessTitle,
   } from '@/api/modules';
-  import { baseFilterConfigList } from '@/config/clue';
+  import { baseFilterConfigList } from '@/config/lead';
   import useModal from '@/hooks/useModal';
   import { getExportColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';

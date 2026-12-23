@@ -59,7 +59,7 @@
   import CrmSelectList from '@/components/business/crm-select-list/index.vue';
   import ChangeDescriptionPopup from '@/components/business/crm-approval/changeDescriptionPopup.vue';
 
-  import { batchTransferClue, batchTransferCustomer, getUserOptions, transferOpt } from '@/api/modules';
+  import { batchTransferCustomer, batchTransferLead, getUserOptions, transferOpt } from '@/api/modules';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
 
   const route = useRoute();
@@ -77,13 +77,13 @@
 
   const loadListApi: Record<string, (data: any) => Promise<any>> = {
     [FormDesignKeyEnum.CUSTOMER]: batchTransferCustomer,
-    [FormDesignKeyEnum.CLUE]: batchTransferClue,
+    [FormDesignKeyEnum.LEAD]: batchTransferLead,
     [FormDesignKeyEnum.BUSINESS]: transferOpt,
   };
 
   const titleMap: Record<string, string> = {
     [FormDesignKeyEnum.CUSTOMER]: t('customer.transferCustomer'),
-    [FormDesignKeyEnum.CLUE]: t('clue.transferClue'),
+    [FormDesignKeyEnum.LEAD]: t('lead.transferLead'),
     [FormDesignKeyEnum.BUSINESS]: t('opportunity.transferOpportunity'),
   };
 

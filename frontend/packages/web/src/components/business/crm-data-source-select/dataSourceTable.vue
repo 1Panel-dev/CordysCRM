@@ -197,7 +197,7 @@
       },
     },
     [FieldDataSourceTypeEnum.PRODUCT]: {},
-    [FieldDataSourceTypeEnum.CLUE]: {},
+    [FieldDataSourceTypeEnum.LEAD]: {},
     [FieldDataSourceTypeEnum.PRICE]: {},
     [FieldDataSourceTypeEnum.QUOTATION]: {
       approvalStatus: (row: QuotationItem) =>
@@ -327,7 +327,7 @@
 
   const defaultInternalNameKeyMap: Record<string, string> = {
     [FormDesignKeyEnum.CUSTOMER]: 'customerName',
-    [FormDesignKeyEnum.CLUE]: 'clueName',
+    [FormDesignKeyEnum.LEAD]: 'clueName',
     [FormDesignKeyEnum.BUSINESS]: 'opportunityName',
     [FormDesignKeyEnum.CONTACT]: 'contactName',
     [FormDesignKeyEnum.PRODUCT]: 'productName',

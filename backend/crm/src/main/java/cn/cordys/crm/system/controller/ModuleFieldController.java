@@ -16,9 +16,6 @@ import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.context.OrganizationContext;
-import cn.cordys.crm.clue.dto.request.CluePageRequest;
-import cn.cordys.crm.clue.dto.response.ClueListResponse;
-import cn.cordys.crm.clue.service.ClueService;
 import cn.cordys.crm.contract.dto.request.BusinessTitlePageRequest;
 import cn.cordys.crm.contract.dto.request.ContractInvoicePageRequest;
 import cn.cordys.crm.contract.dto.request.ContractPageRequest;
@@ -43,6 +40,9 @@ import cn.cordys.crm.customer.service.CustomerService;
 import cn.cordys.crm.form.dto.request.CustomFormDataPageRequest;
 import cn.cordys.crm.form.dto.response.CustomFormDataListResponse;
 import cn.cordys.crm.form.service.CustomFormDataService;
+import cn.cordys.crm.lead.dto.request.LeadPageRequest;
+import cn.cordys.crm.lead.dto.response.LeadListResponse;
+import cn.cordys.crm.lead.service.LeadService;
 import cn.cordys.crm.opportunity.dto.request.OpportunityPageRequest;
 import cn.cordys.crm.opportunity.dto.request.OpportunityQuotationPageRequest;
 import cn.cordys.crm.opportunity.dto.response.OpportunityListResponse;
@@ -112,7 +112,7 @@ public class ModuleFieldController {
     @Resource
     private CustomerContactService customerContactService;
     @Resource
-    private ClueService clueService;
+    private LeadService leadService;
     @Resource
     private OpportunityService opportunityService;
     @Resource
@@ -154,14 +154,14 @@ public class ModuleFieldController {
     }
 
     @PostMapping("/source/lead")
-    @Operation(summary = "分页获取线索")
-    public Pager<List<ClueListResponse>> sourceCluePage(@Valid @RequestBody CluePageRequest request) {
+    @Operation(operationId = "sourceCluePage", summary = "分页获取线索")
+    public Pager<List<LeadListResponse>> sourceLeadPage(@Valid @RequestBody LeadPageRequest request) {
         ConditionFilterUtils.parseCondition(request, FormKey.CLUE.getKey());
         request.setCombineSearch(request.getCombineSearch().convert());
         DeptDataPermissionDTO deptDataPermission = dataScopeService.getDeptDataPermission(SessionUtils.getUserId(),
                 OrganizationContext.getOrganizationId(),
-                InternalUserView.ALL.name(), PermissionConstants.CLUE_MANAGEMENT_READ);
-        return clueService.list(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId(),
+                InternalUserView.ALL.name(), PermissionConstants.LEAD_MANAGEMENT_READ);
+        return leadService.list(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId(),
                 deptDataPermission, true);
     }
 
@@ -377,7 +377,7 @@ public class ModuleFieldController {
     private Pager<?> resolveSourcePage(String source, String body) {
         return switch (source) {
         case "CUSTOMER" -> sourceCustomerPage(JSON.parseObject(body, CustomerPageRequest.class));
-        case "CLUE" -> sourceCluePage(JSON.parseObject(body, CluePageRequest.class));
+        case "CLUE" -> sourceLeadPage(JSON.parseObject(body, LeadPageRequest.class));
         case "CONTACT" -> sourceContactPage(JSON.parseObject(body, CustomerContactPageRequest.class));
         case "OPPORTUNITY" -> sourceOpportunityPage(JSON.parseObject(body, OpportunityPageRequest.class));
         case "PRODUCT" -> sourceProductPage(JSON.parseObject(body, ProductPageRequest.class));

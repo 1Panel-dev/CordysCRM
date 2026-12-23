@@ -13,8 +13,6 @@ import cn.cordys.crm.approval.domain.ApprovalComment;
 import cn.cordys.crm.approval.domain.ApprovalInstance;
 import cn.cordys.crm.approval.mapper.ExtApprovalCommentMapper;
 import cn.cordys.crm.approval.mapper.ExtApprovalTaskMapper;
-import cn.cordys.crm.clue.domain.Clue;
-import cn.cordys.crm.clue.service.PoolClueService;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.service.PoolCustomerService;
 import cn.cordys.crm.follow.domain.FollowUpPlan;
@@ -23,6 +21,8 @@ import cn.cordys.crm.follow.service.FollowUpPlanService;
 import cn.cordys.crm.follow.service.FollowUpRecordService;
 import cn.cordys.crm.form.domain.CustomFormData;
 import cn.cordys.crm.form.service.CustomFormDataService;
+import cn.cordys.crm.lead.domain.Lead;
+import cn.cordys.crm.lead.service.PoolLeadService;
 import cn.cordys.crm.product.domain.ProductPrice;
 import cn.cordys.crm.system.domain.Attachment;
 import cn.cordys.mybatis.BaseMapper;
@@ -63,13 +63,13 @@ class AttachmentPermissionServiceTest {
     private final ResourcePermissionService permissions = mock(ResourcePermissionService.class);
     private final RelatedResourcePermissionService relatedPermissions = mock(RelatedResourcePermissionService.class);
     private final BaseMapper<Customer> customers = mock(BaseMapper.class);
-    private final BaseMapper<Clue> clues = mock(BaseMapper.class);
+    private final BaseMapper<Lead> leads = mock(BaseMapper.class);
     private final BaseMapper<FollowUpRecord> records = mock(BaseMapper.class);
     private final BaseMapper<FollowUpPlan> plans = mock(BaseMapper.class);
     private final BaseMapper<ProductPrice> prices = mock(BaseMapper.class);
     private final BaseMapper<CustomFormData> customData = mock(BaseMapper.class);
     private final PoolCustomerService customerPools = mock(PoolCustomerService.class);
-    private final PoolClueService cluePools = mock(PoolClueService.class);
+    private final PoolLeadService leadPools = mock(PoolLeadService.class);
     private final FollowUpRecordService followRecords = mock(FollowUpRecordService.class);
     private final FollowUpPlanService followPlans = mock(FollowUpPlanService.class);
     private final CustomFormDataService customForms = mock(CustomFormDataService.class);
@@ -86,13 +86,13 @@ class AttachmentPermissionServiceTest {
         ReflectionTestUtils.setField(service, "resourcePermissionService", permissions);
         ReflectionTestUtils.setField(service, "relatedResourcePermissionService", relatedPermissions);
         ReflectionTestUtils.setField(service, "customerMapper", customers);
-        ReflectionTestUtils.setField(service, "clueMapper", clues);
+        ReflectionTestUtils.setField(service, "leadMapper", leads);
         ReflectionTestUtils.setField(service, "followUpRecordMapper", records);
         ReflectionTestUtils.setField(service, "followUpPlanMapper", plans);
         ReflectionTestUtils.setField(service, "productPriceMapper", prices);
         ReflectionTestUtils.setField(service, "customFormDataMapper", customData);
         ReflectionTestUtils.setField(service, "poolCustomerService", customerPools);
-        ReflectionTestUtils.setField(service, "poolClueService", cluePools);
+        ReflectionTestUtils.setField(service, "poolLeadService", leadPools);
         ReflectionTestUtils.setField(service, "followUpRecordService", followRecords);
         ReflectionTestUtils.setField(service, "followUpPlanService", followPlans);
         ReflectionTestUtils.setField(service, "customFormDataService", customForms);
@@ -317,17 +317,17 @@ class AttachmentPermissionServiceTest {
     }
 
     @Test
-    void cluePoolAttachmentsRequirePoolReadPermissionAndMembership() {
+    void leadPoolAttachmentsRequirePoolReadPermissionAndMembership() {
         locate(FormKey.CLUE.getKey());
-        Clue clue = new Clue();
-        clue.setOrganizationId("org");
-        clue.setPoolId("pool");
-        clue.setInSharedPool(true);
-        when(clues.selectByPrimaryKey("resource")).thenReturn(clue);
+        Lead lead = new Lead();
+        lead.setOrganizationId("org");
+        lead.setPoolId("pool");
+        lead.setInSharedPool(true);
+        when(leads.selectByPrimaryKey("resource")).thenReturn(lead);
         assertDoesNotThrow(() -> service.checkPermission(attachment));
-        verify(permissions).checkPermission(PermissionConstants.CLUE_MANAGEMENT_POOL_READ);
-        verify(cluePools).checkPoolMember("pool", "user", "org");
-        doThrow(new GenericException(CrmHttpResultCode.FORBIDDEN)).when(cluePools)
+        verify(permissions).checkPermission(PermissionConstants.LEAD_MANAGEMENT_POOL_READ);
+        verify(leadPools).checkPoolMember("pool", "user", "org");
+        doThrow(new GenericException(CrmHttpResultCode.FORBIDDEN)).when(leadPools)
                 .checkPoolMember("pool", "user", "org");
         assertForbidden();
     }

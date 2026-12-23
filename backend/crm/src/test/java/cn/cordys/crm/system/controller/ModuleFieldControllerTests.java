@@ -1,9 +1,9 @@
 package cn.cordys.crm.system.controller;
 
 import cn.cordys.crm.base.BaseTest;
-import cn.cordys.crm.clue.dto.request.CluePageRequest;
 import cn.cordys.crm.customer.dto.request.CustomerContactPageRequest;
 import cn.cordys.crm.customer.dto.request.CustomerPageRequest;
+import cn.cordys.crm.lead.dto.request.LeadPageRequest;
 import cn.cordys.crm.opportunity.dto.request.OpportunityPageRequest;
 import cn.cordys.crm.product.dto.request.ProductPageRequest;
 import cn.cordys.crm.system.constants.FieldType;
@@ -25,7 +25,7 @@ public class ModuleFieldControllerTests extends BaseTest {
     public static final String BASE_PATH = "/field";
     public static final String DEPT_TREE = "/dept/tree";
     public static final String USER_DEPT_TREE = "/user/dept/tree";
-    public static final String CLUE_SOURCE_DATA = "/source/lead";
+    public static final String LEAD_SOURCE_DATA = "/source/lead";
     public static final String CUSTOMER_SOURCE_DATA = "/source/account";
     public static final String CONTACT_SOURCE_DATA = "/source/contact";
     public static final String OPPORTUNITY_SOURCE_DATA = "/source/opportunity";
@@ -79,11 +79,11 @@ public class ModuleFieldControllerTests extends BaseTest {
 
     @Test
     @Order(5)
-    void testListClueSourceData() throws Exception {
-        CluePageRequest cluePageRequest = new CluePageRequest();
-        cluePageRequest.setCurrent(1);
-        cluePageRequest.setPageSize(10);
-        this.requestPostWithOk(CLUE_SOURCE_DATA, cluePageRequest);
+    void testListLeadSourceData() throws Exception {
+        LeadPageRequest leadPageRequest = new LeadPageRequest();
+        leadPageRequest.setCurrent(1);
+        leadPageRequest.setPageSize(10);
+        this.requestPostWithOk(LEAD_SOURCE_DATA, leadPageRequest);
     }
 
     @Test

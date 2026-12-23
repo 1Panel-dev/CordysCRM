@@ -4,13 +4,13 @@ import { CommonList } from '@lib/shared/models/common';
 import {
   getCustomerOptions,
   getFieldBusinessTitleList,
-  getFieldClueList,
   getFieldContactList,
   getFieldContractList,
   getFieldContractPaymentPlanList,
   getFieldContractPaymentRecordList,
   getFieldCustomerList,
   getFieldInvoiceList,
+  getFieldLeadList,
   getFieldOpportunityList,
   getFieldOrderList,
   getFieldPriceList,
@@ -21,7 +21,7 @@ import {
 
 export const sourceApi: Record<FieldDataSourceTypeEnum, (data: any) => Promise<CommonList<any>>> = {
   [FieldDataSourceTypeEnum.BUSINESS]: getFieldOpportunityList,
-  [FieldDataSourceTypeEnum.CLUE]: getFieldClueList,
+  [FieldDataSourceTypeEnum.LEAD]: getFieldLeadList,
   [FieldDataSourceTypeEnum.CONTACT]: getFieldContactList,
   [FieldDataSourceTypeEnum.CUSTOMER]: getFieldCustomerList,
   [FieldDataSourceTypeEnum.PRODUCT]: getFieldProductList,
@@ -38,7 +38,7 @@ export const sourceApi: Record<FieldDataSourceTypeEnum, (data: any) => Promise<C
 };
 export const formKeyMap: Partial<Record<FieldDataSourceTypeEnum, FormDesignKeyEnum>> = {
   [FieldDataSourceTypeEnum.BUSINESS]: FormDesignKeyEnum.BUSINESS,
-  [FieldDataSourceTypeEnum.CLUE]: FormDesignKeyEnum.CLUE,
+  [FieldDataSourceTypeEnum.LEAD]: FormDesignKeyEnum.LEAD,
   [FieldDataSourceTypeEnum.CONTACT]: FormDesignKeyEnum.CONTACT,
   [FieldDataSourceTypeEnum.CUSTOMER]: FormDesignKeyEnum.CUSTOMER,
   [FieldDataSourceTypeEnum.PRODUCT]: FormDesignKeyEnum.PRODUCT,

@@ -4,11 +4,11 @@ export enum OpportunityRouteEnum {
   OPPORTUNITY_DETAIL = 'opportunityDetail',
 }
 
-export enum ClueRouteEnum {
-  CLUE = 'lead',
-  CLUE_INDEX = 'leadIndex',
-  CLUE_DETAIL = 'leadDetail',
-  CLUE_POOL_DETAIL = 'leadPoolDetail',
+export enum LeadRouteEnum {
+  LEAD = 'lead',
+  LEAD_INDEX = 'leadIndex',
+  LEAD_DETAIL = 'leadDetail',
+  LEAD_POOL_DETAIL = 'leadPoolDetail',
   CONVERT = 'convert',
   MOVE_TO_POOL = 'moveToPool',
 }
@@ -58,7 +58,7 @@ export enum WorkbenchRouteEnum {
 
 export const AppRouteEnum = {
   ...OpportunityRouteEnum,
-  ...ClueRouteEnum,
+  ...LeadRouteEnum,
   ...CustomerRouteEnum,
   ...CommonRouteEnum,
   ...ProductRouteEnum,

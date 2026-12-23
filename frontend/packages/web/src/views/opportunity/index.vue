@@ -30,7 +30,7 @@
 
   import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
-  import { CluePoolItem } from '@lib/shared/models/system/module';
+  import { LeadPoolItem } from '@lib/shared/models/system/module';
 
   import CrmCard from '@/components/pure/crm-card/index.vue';
   import CrmOpportunityTable from './components/opportunityTable.vue';
@@ -67,7 +67,7 @@
     isCustomerReadonly.value = readonly;
   }
 
-  const openSeaOptions = ref<CluePoolItem[]>([]);
+  const openSeaOptions = ref<LeadPoolItem[]>([]);
 
   async function initOpenSeaOptions() {
     if (hasAnyPermission(['CUSTOMER_MANAGEMENT_POOL:READ'])) {

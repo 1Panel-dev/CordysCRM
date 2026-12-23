@@ -41,7 +41,7 @@ export default function useFormReviewAction(options: UseFormReviewActionOptions)
   const createExecute = ref(false);
   const updateExecute = ref(false);
   const approvalFormKeys = [
-    FormDesignKeyEnum.CLUE,
+    FormDesignKeyEnum.LEAD,
     FormDesignKeyEnum.CUSTOMER,
     FormDesignKeyEnum.BUSINESS,
     FormDesignKeyEnum.OPPORTUNITY_QUOTATION,

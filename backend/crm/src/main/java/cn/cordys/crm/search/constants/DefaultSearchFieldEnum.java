@@ -3,8 +3,8 @@ package cn.cordys.crm.search.constants;
 public class DefaultSearchFieldEnum {
 
     // 线索&线索池
-    public static final String CLUE_NAME = "clueName";
-    public static final String CLUE_CONTACT_PHONE = "clueContactPhone";
+    public static final String LEAD_NAME = "clueName";
+    public static final String LEAD_CONTACT_PHONE = "clueContactPhone";
 
     // 客户&公海
     public static final String CUSTOMER_NAME = "customerName";

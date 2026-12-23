@@ -84,7 +84,7 @@
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import ChangeDescriptionPopup from '@/components/business/crm-approval/changeDescriptionPopup.vue';
 
-  import { getReasonConfig, updateClueStatus, updateOptStage } from '@/api/modules';
+  import { getReasonConfig, updateLeadStatus, updateOptStage } from '@/api/modules';
   import { hasAllPermission, hasAnyPermission } from '@/utils/permission';
 
   import { CommonRouteEnum } from '@/enums/routeEnum';
@@ -96,7 +96,7 @@
     label: string;
   }
 
-  export type WorkStageTypeKey = FormDesignKeyEnum.BUSINESS | FormDesignKeyEnum.CLUE;
+  export type WorkStageTypeKey = FormDesignKeyEnum.BUSINESS | FormDesignKeyEnum.LEAD;
 
   const props = defineProps<{
     title: string;
@@ -123,7 +123,7 @@
 
   const updateStageApi = {
     [FormDesignKeyEnum.BUSINESS]: updateOptStage,
-    [FormDesignKeyEnum.CLUE]: updateClueStatus,
+    [FormDesignKeyEnum.LEAD]: updateLeadStatus,
   };
 
   const workflowList = computed<Options[]>(() => {

@@ -19,11 +19,6 @@ import cn.cordys.crm.approval.dto.response.StatusPermissionSettingResponse;
 import cn.cordys.crm.approval.mapper.ExtApprovalCommentMapper;
 import cn.cordys.crm.approval.mapper.ExtApprovalInstanceMapper;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
-import cn.cordys.crm.clue.domain.Clue;
-import cn.cordys.crm.clue.dto.request.ClueTransitionCustomerRequest;
-import cn.cordys.crm.clue.mapper.ExtClueMapper;
-import cn.cordys.crm.clue.service.ClueResourceAccessContextProvider;
-import cn.cordys.crm.clue.service.ClueService;
 import cn.cordys.crm.customer.controller.CustomerContactController;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.domain.CustomerCollaboration;
@@ -41,6 +36,11 @@ import cn.cordys.crm.follow.service.FollowUpPlanResourceAccessContextProvider;
 import cn.cordys.crm.follow.service.FollowUpRecordResourceAccessContextProvider;
 import cn.cordys.crm.form.domain.CustomForm;
 import cn.cordys.crm.form.service.CustomFormService;
+import cn.cordys.crm.lead.domain.Lead;
+import cn.cordys.crm.lead.dto.request.LeadTransitionCustomerRequest;
+import cn.cordys.crm.lead.mapper.ExtLeadMapper;
+import cn.cordys.crm.lead.service.LeadResourceAccessContextProvider;
+import cn.cordys.crm.lead.service.LeadService;
 import cn.cordys.crm.opportunity.domain.Opportunity;
 import cn.cordys.crm.opportunity.domain.OpportunityQuotation;
 import cn.cordys.crm.opportunity.service.OpportunityQuotationResourceAccessContextProvider;
@@ -131,17 +131,17 @@ class ResourcePermissionServiceTest {
     private final BaseMapper<OpportunityQuotation> quotationMapper = mock(BaseMapper.class);
     private final Opportunity opportunity = new Opportunity();
     private final OpportunityQuotation quotation = new OpportunityQuotation();
-    private final ClueResourceAccessContextProvider clues = new ClueResourceAccessContextProvider();
+    private final LeadResourceAccessContextProvider leads = new LeadResourceAccessContextProvider();
     @SuppressWarnings("unchecked")
-    private final BaseMapper<Clue> clueMapper = mock(BaseMapper.class);
+    private final BaseMapper<Lead> leadMapper = mock(BaseMapper.class);
     @SuppressWarnings("unchecked")
     private final BaseMapper<CustomerContact> contactMapper = mock(BaseMapper.class);
-    private final Clue clue = new Clue();
-    private final ClueService conversion = new ClueService();
+    private final Lead lead = new Lead();
+    private final LeadService conversion = new LeadService();
     private final CustomerService customers = mock(CustomerService.class);
     private final CommonNoticeSendService notices = mock(CommonNoticeSendService.class);
-    private final ClueTransitionCustomerRequest conversionRequest = new ClueTransitionCustomerRequest();
-    private final ExtClueMapper extClueMapper = mock(ExtClueMapper.class);
+    private final LeadTransitionCustomerRequest conversionRequest = new LeadTransitionCustomerRequest();
+    private final ExtLeadMapper extLeadMapper = mock(ExtLeadMapper.class);
     private final ExtApprovalCommentMapper commentMentions = mock(ExtApprovalCommentMapper.class);
     private MessageSource previousMessageSource;
     private LocaleContext previousLocaleContext;
@@ -153,8 +153,8 @@ class ResourcePermissionServiceTest {
         ReflectionTestUtils.setField(service, "extApprovalCommentMapper", commentMentions);
         ReflectionTestUtils.setField(opportunities, "opportunityMapper", opportunityMapper);
         ReflectionTestUtils.setField(quotations, "quotationMapper", quotationMapper);
-        ReflectionTestUtils.setField(clues, "clueMapper", clueMapper);
-        register(List.of(opportunities, quotations, clues));
+        ReflectionTestUtils.setField(leads, "leadMapper", leadMapper);
+        register(List.of(opportunities, quotations, leads));
         opportunity.setId("opportunity-id");
         opportunity.setOrganizationId("org");
         opportunity.setOwner("sales");
@@ -170,23 +170,23 @@ class ResourcePermissionServiceTest {
         self.setSelf(true);
         doReturn(self).when(dataScope).getDeptDataPermission("sales", "org", "permission");
         doReturn(self).when(dataScope).getDeptDataPermission("sales", "org",
-                PermissionConstants.CLUE_MANAGEMENT_UPDATE);
-        clue.setId("clue-id");
-        clue.setOrganizationId("org");
-        clue.setOwner("sales");
-        clue.setName("示例线索");
-        clue.setPhone("00000000000");
-        clue.setApprovalStatus("NONE");
-        when(clueMapper.selectByPrimaryKey(clue.getId())).thenReturn(clue);
-        when(clueMapper.selectByIds(List.of(clue.getId()))).thenReturn(List.of(clue));
-        ReflectionTestUtils.setField(conversion, "clueMapper", clueMapper);
-        ReflectionTestUtils.setField(conversion, "extClueMapper", extClueMapper);
+                PermissionConstants.LEAD_MANAGEMENT_UPDATE);
+        lead.setId("clue-id");
+        lead.setOrganizationId("org");
+        lead.setOwner("sales");
+        lead.setName("示例线索");
+        lead.setPhone("00000000000");
+        lead.setApprovalStatus("NONE");
+        when(leadMapper.selectByPrimaryKey(lead.getId())).thenReturn(lead);
+        when(leadMapper.selectByIds(List.of(lead.getId()))).thenReturn(List.of(lead));
+        ReflectionTestUtils.setField(conversion, "leadMapper", leadMapper);
+        ReflectionTestUtils.setField(conversion, "extLeadMapper", extLeadMapper);
         ReflectionTestUtils.setField(conversion, "resourcePermissionService", service);
         ReflectionTestUtils.setField(conversion, "customerService", customers);
         ReflectionTestUtils.setField(conversion, "customerContactMapper", contactMapper);
         ReflectionTestUtils.setField(conversion, "commonNoticeSendService", notices);
         previousMessageSource = (MessageSource) ReflectionTestUtils.getField(Translator.class, "messageSource");
-        conversionRequest.setClueId(clue.getId());
+        conversionRequest.setClueId(lead.getId());
         conversionRequest.setName("示例客户");
         Customer customer = new Customer();
         customer.setId("customer-id");
@@ -194,7 +194,7 @@ class ResourcePermissionServiceTest {
         when(customers.add(conversionRequest, "sales", "org")).thenReturn(customer);
         when(contactMapper.selectListByLambda(any())).thenReturn(List.of(new CustomerContact()));
         // 条件更新命中未转化线索时返回 1, 返回 0 表示已被并发请求抢先转化
-        when(extClueMapper.updateTransitionIfAbsent(eq(clue.getId()), eq("org"), eq(FormKey.CUSTOMER.name()),
+        when(extLeadMapper.updateTransitionIfAbsent(eq(lead.getId()), eq("org"), eq(FormKey.CUSTOMER.name()),
                 eq(customer.getId()), eq("sales"), anyLong())).thenReturn(1);
 
         previousMessageSource = (MessageSource) ReflectionTestUtils.getField(Translator.class, "messageSource");
@@ -686,23 +686,23 @@ class ResourcePermissionServiceTest {
     @ParameterizedTest
     @ValueSource(strings = { "customer-role", "clue-role", "other-owner", "other-org", "missing", "no-owner",
             "blank-id" })
-    void clueConversionRejectsUnauthorizedSourcesBeforeWriting(String deniedReason) {
+    void leadConversionRejectsUnauthorizedSourcesBeforeWriting(String deniedReason) {
         // 客户新增的全部范围不能扩大线索编辑的本人范围。
         DeptDataPermissionDTO all = new DeptDataPermissionDTO();
         all.setAll(true);
         doReturn(all).when(dataScope).getDeptDataPermission("sales", "org",
                 PermissionConstants.CUSTOMER_MANAGEMENT_ADD);
         switch (deniedReason) {
-        case "other-owner" -> clue.setOwner("other-sales");
-        case "other-org" -> clue.setOrganizationId("other-org");
-        case "missing" -> when(clueMapper.selectByPrimaryKey(clue.getId())).thenReturn(null);
-        case "no-owner" -> clue.setOwner(null);
+        case "other-owner" -> lead.setOwner("other-sales");
+        case "other-org" -> lead.setOrganizationId("other-org");
+        case "missing" -> when(leadMapper.selectByPrimaryKey(lead.getId())).thenReturn(null);
+        case "no-owner" -> lead.setOwner(null);
         case "blank-id" -> conversionRequest.setClueId(" ");
         }
         try (MockedStatic<PermissionUtils> roles = mockPermissions()) {
             roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.CUSTOMER_MANAGEMENT_ADD))
                     .thenReturn(!"customer-role".equals(deniedReason));
-            roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.CLUE_MANAGEMENT_UPDATE))
+            roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.LEAD_MANAGEMENT_UPDATE))
                     .thenReturn(!"clue-role".equals(deniedReason));
             assertConversionDenied();
         }
@@ -710,87 +710,87 @@ class ResourcePermissionServiceTest {
 
     @ParameterizedTest
     @CsvSource({ "sales,", "other-sales,", "sales,NONE" })
-    void authorizedClueConversionChecksSourceBeforeCreatingCustomer(String owner, String transitionType) {
-        clue.setOwner(owner);
-        clue.setTransitionType(transitionType);
+    void authorizedLeadConversionChecksSourceBeforeCreatingCustomer(String owner, String transitionType) {
+        lead.setOwner(owner);
+        lead.setTransitionType(transitionType);
         if (!"sales".equals(owner)) {
             DeptDataPermissionDTO all = new DeptDataPermissionDTO();
             all.setAll(true);
             doReturn(all).when(dataScope).getDeptDataPermission("sales", "org",
-                    PermissionConstants.CLUE_MANAGEMENT_UPDATE);
+                    PermissionConstants.LEAD_MANAGEMENT_UPDATE);
         }
         try (MockedStatic<PermissionUtils> roles = mockPermissions()) {
             roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.CUSTOMER_MANAGEMENT_ADD))
                     .thenReturn(true);
-            roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.CLUE_MANAGEMENT_UPDATE))
+            roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.LEAD_MANAGEMENT_UPDATE))
                     .thenReturn(true);
             assertDoesNotThrow(() -> conversion.transitionCustomer(conversionRequest, "sales", "org"));
         }
-        var order = inOrder(dataScope, customers, extClueMapper);
-        order.verify(dataScope).hasDataPermission("sales", "org", owner, PermissionConstants.CLUE_MANAGEMENT_UPDATE);
+        var order = inOrder(dataScope, customers, extLeadMapper);
+        order.verify(dataScope).hasDataPermission("sales", "org", owner, PermissionConstants.LEAD_MANAGEMENT_UPDATE);
         order.verify(customers).add(conversionRequest, "sales", "org");
-        // 转化关系由条件更新写入, 不再直接改内存对象后调用 clueMapper.update
-        order.verify(extClueMapper).updateTransitionIfAbsent(eq(clue.getId()), eq("org"), eq(FormKey.CUSTOMER.name()),
+        // 转化关系由条件更新写入, 不再直接改内存对象后调用 leadMapper.update
+        order.verify(extLeadMapper).updateTransitionIfAbsent(eq(lead.getId()), eq("org"), eq(FormKey.CUSTOMER.name()),
                 eq("customer-id"), eq("sales"), anyLong());
         @SuppressWarnings("unchecked")
         ArgumentCaptor<LambdaQueryWrapper<CustomerContact>> query = ArgumentCaptor.forClass(LambdaQueryWrapper.class);
         verify(contactMapper).selectListByLambda(query.capture());
         assertEquals("org", query.getValue().getParams().get("organization_id_eq"));
-        assertEquals(clue.getPhone(), query.getValue().getParams().get("phone_eq"));
+        assertEquals(lead.getPhone(), query.getValue().getParams().get("phone_eq"));
     }
 
     @Test
-    void clueAllScopeStillRejectsForeignAndIncompleteSelections() {
+    void leadAllScopeStillRejectsForeignAndIncompleteSelections() {
         DeptDataPermissionDTO all = new DeptDataPermissionDTO();
         all.setAll(true);
         doReturn(all).when(dataScope).getDeptDataPermission("sales", "org", "permission");
         withRolePermission(() -> {
             assertDoesNotThrow(() -> single("clue"));
             assertDoesNotThrow(() -> batch("clue"));
-            clue.setOrganizationId("other-org");
+            lead.setOrganizationId("other-org");
             assertThrows(GenericException.class, () -> single("clue"));
             assertThrows(GenericException.class, () -> batch("clue"));
-            clue.setOrganizationId("org");
-            clue.setOwner(null);
+            lead.setOrganizationId("org");
+            lead.setOwner(null);
             assertThrows(GenericException.class, () -> single("clue"));
             assertThrows(GenericException.class, () -> batch("clue"));
-            clue.setOwner("sales");
-            when(clueMapper.selectByIds(List.of(clue.getId(), "missing"))).thenReturn(List.of(clue));
+            lead.setOwner("sales");
+            when(leadMapper.selectByIds(List.of(lead.getId(), "missing"))).thenReturn(List.of(lead));
             assertThrows(GenericException.class, () -> service.checkBatchResourcePermission("permission",
-                    List.of(clue.getId(), "missing"), FormKeyConstants.CLUE, "sales", "org"));
+                    List.of(lead.getId(), "missing"), FormKeyConstants.LEAD, "sales", "org"));
             assertThrows(GenericException.class, () -> service.checkResourcePermission("permission",
-                    clue.getId(), FormKeyConstants.CLUE, "sales", null));
+                    lead.getId(), FormKeyConstants.LEAD, "sales", null));
         });
     }
 
     @ParameterizedTest
     @ValueSource(strings = { "role", "scope", "status" })
-    void approvalTaskCannotReplaceClueConversionPermission(String deniedReason) {
+    void approvalTaskCannotReplaceLeadConversionPermission(String deniedReason) {
         ApprovalTask task = pendingTask("task-id");
         bindApprovalTask(task, pendingInstance(task));
         if ("scope".equals(deniedReason)) {
-            clue.setOwner("other-sales");
+            lead.setOwner("other-sales");
         } else if ("status".equals(deniedReason)) {
-            clue.setApprovalStatus("APPROVING");
+            lead.setApprovalStatus("APPROVING");
             StatusPermissionDTO status = new StatusPermissionDTO();
-            status.setApprovalStatus(clue.getApprovalStatus());
-            status.setPermission(PermissionConstants.CLUE_MANAGEMENT_UPDATE);
+            status.setApprovalStatus(lead.getApprovalStatus());
+            status.setPermission(PermissionConstants.LEAD_MANAGEMENT_UPDATE);
             status.setEnabled(false);
             StatusPermissionSettingResponse setting = new StatusPermissionSettingResponse();
             setting.setStatusPermissions(List.of(status));
             ApprovalFlowService approvals = mock(ApprovalFlowService.class);
-            when(approvals.getStatusPermissionsByFormType(FormKeyConstants.CLUE, "org")).thenReturn(setting);
+            when(approvals.getStatusPermissionsByFormType(FormKeyConstants.LEAD, "org")).thenReturn(setting);
             ReflectionTestUtils.setField(service, "approvalFlowService", approvals);
         }
         withApprovalTaskHeader(task.getId());
         try (MockedStatic<PermissionUtils> roles = mockPermissions()) {
             roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.CUSTOMER_MANAGEMENT_ADD))
                     .thenReturn(true);
-            roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.CLUE_MANAGEMENT_UPDATE))
+            roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.LEAD_MANAGEMENT_UPDATE))
                     .thenReturn(!"role".equals(deniedReason));
             // 审批接口保留待办授权，转换接口必须继续检查普通业务权限。
-            assertDoesNotThrow(() -> service.checkResourcePermission(PermissionConstants.CLUE_MANAGEMENT_UPDATE,
-                    clue.getId(), FormKeyConstants.CLUE, "sales", "org"));
+            assertDoesNotThrow(() -> service.checkResourcePermission(PermissionConstants.LEAD_MANAGEMENT_UPDATE,
+                    lead.getId(), FormKeyConstants.LEAD, "sales", "org"));
             assertConversionDenied();
         } finally {
             RequestContextHolder.resetRequestAttributes();
@@ -805,18 +805,18 @@ class ResourcePermissionServiceTest {
         withApprovalTaskHeader(task.getId());
 
         try (MockedStatic<PermissionUtils> roles = mockPermissions()) {
-            Runnable edit = () -> service.checkResourcePermission(PermissionConstants.CLUE_MANAGEMENT_UPDATE,
-                    clue.getId(), FormKeyConstants.CLUE, "sales", "org");
+            Runnable edit = () -> service.checkResourcePermission(PermissionConstants.LEAD_MANAGEMENT_UPDATE,
+                    lead.getId(), FormKeyConstants.LEAD, "sales", "org");
             assertDoesNotThrow(edit::run);
-            assertTrue(service.canEditDuringApproval(task.getId(), clue.getId(), FormKeyConstants.CLUE,
+            assertTrue(service.canEditDuringApproval(task.getId(), lead.getId(), FormKeyConstants.LEAD,
                     "sales", "org", true));
-            assertFalse(service.canEditDuringApproval(task.getId(), clue.getId(), FormKeyConstants.CUSTOMER,
+            assertFalse(service.canEditDuringApproval(task.getId(), lead.getId(), FormKeyConstants.CUSTOMER,
                     "sales", "org", true));
-            assertFalse(service.canEditDuringApproval(task.getId(), clue.getId(), FormKeyConstants.CLUE,
+            assertFalse(service.canEditDuringApproval(task.getId(), lead.getId(), FormKeyConstants.LEAD,
                     "sales", "other-org", true));
 
             task.setAction("APPROVE");
-            assertFalse(service.canEditDuringApproval(task.getId(), clue.getId(), FormKeyConstants.CLUE,
+            assertFalse(service.canEditDuringApproval(task.getId(), lead.getId(), FormKeyConstants.LEAD,
                     "sales", "org", true));
             assertThrows(GenericException.class, edit::run);
             task.setAction(null);
@@ -833,7 +833,7 @@ class ResourcePermissionServiceTest {
             instance.setApprovalStatus(ApprovalStatus.APPROVED.name());
             assertThrows(GenericException.class, edit::run);
 
-            roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.CLUE_MANAGEMENT_UPDATE))
+            roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.LEAD_MANAGEMENT_UPDATE))
                     .thenReturn(true);
             assertDoesNotThrow(edit::run);
         } finally {
@@ -847,19 +847,19 @@ class ResourcePermissionServiceTest {
         ApprovalInstance instance = pendingInstance(task);
         bindApprovalTask(task, instance);
         // 负责人不是本人且无角色权限位, 只能依赖处理中的待办授权
-        clue.setOwner("other-sales");
+        lead.setOwner("other-sales");
         withApprovalTaskHeader(task.getId());
 
         try (MockedStatic<PermissionUtils> ignored = mockPermissions()) {
-            Runnable check = () -> service.checkResourcePermission(PermissionConstants.CLUE_MANAGEMENT_READ,
-                    clue.getId(), FormKeyConstants.CLUE, "sales", "org");
+            Runnable check = () -> service.checkResourcePermission(PermissionConstants.LEAD_MANAGEMENT_READ,
+                    lead.getId(), FormKeyConstants.LEAD, "sales", "org");
 
-            assertTrue(service.hasApprovalTaskPermission(clue.getId(), "sales"));
+            assertTrue(service.hasApprovalTaskPermission(lead.getId(), "sales"));
             assertDoesNotThrow(check::run);
 
             // 已处理的待办仍可用于查看审批历史关联的业务数据
             task.setStatus(ApprovalStatus.APPROVED.name());
-            assertTrue(service.hasApprovalTaskPermission(clue.getId(), "sales"));
+            assertTrue(service.hasApprovalTaskPermission(lead.getId(), "sales"));
             assertDoesNotThrow(check::run);
 
             // 审批实例已结束
@@ -882,31 +882,31 @@ class ResourcePermissionServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { PermissionConstants.CLUE_MANAGEMENT_DELETE, PermissionConstants.CLUE_MANAGEMENT_TRANSFER,
-            PermissionConstants.CLUE_MANAGEMENT_RECYCLE })
+    @ValueSource(strings = { PermissionConstants.LEAD_MANAGEMENT_DELETE, PermissionConstants.LEAD_MANAGEMENT_TRANSFER,
+            PermissionConstants.LEAD_MANAGEMENT_RECYCLE })
     void approvalTaskCannotAuthorizeDestructiveOperations(String permission) {
         ApprovalTask task = pendingTask("task-id");
         ApprovalInstance instance = pendingInstance(task);
         bindApprovalTask(task, instance);
-        clue.setOwner("other-sales");
+        lead.setOwner("other-sales");
         withApprovalTaskHeader(task.getId());
 
         try (MockedStatic<PermissionUtils> roles = mockPermissions()) {
             // 待办仍可用于审批过程中的查看
-            assertDoesNotThrow(() -> service.checkResourcePermission(PermissionConstants.CLUE_MANAGEMENT_READ,
-                    clue.getId(), FormKeyConstants.CLUE, "sales", "org"));
+            assertDoesNotThrow(() -> service.checkResourcePermission(PermissionConstants.LEAD_MANAGEMENT_READ,
+                    lead.getId(), FormKeyConstants.LEAD, "sales", "org"));
             // 删除/转移/回收等操作不能凭待办 ID 跳过权限位与数据权限
             assertThrows(GenericException.class, () -> service.checkResourcePermission(permission,
-                    clue.getId(), FormKeyConstants.CLUE, "sales", "org"));
+                    lead.getId(), FormKeyConstants.LEAD, "sales", "org"));
 
             // 真正拥有权限的用户不受影响
-            clue.setOwner("sales");
+            lead.setOwner("sales");
             roles.when(() -> PermissionUtils.hasPermission(permission)).thenReturn(true);
             DeptDataPermissionDTO self = new DeptDataPermissionDTO();
             self.setSelf(true);
             doReturn(self).when(dataScope).getDeptDataPermission("sales", "org", permission);
             assertDoesNotThrow(() -> service.checkResourcePermission(permission,
-                    clue.getId(), FormKeyConstants.CLUE, "sales", "org"));
+                    lead.getId(), FormKeyConstants.LEAD, "sales", "org"));
         } finally {
             RequestContextHolder.resetRequestAttributes();
         }
@@ -915,23 +915,23 @@ class ResourcePermissionServiceTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void roleScopeStillAppliesWhenApprovalGrantIsIsolated(boolean taskGrant) {
-        String permission = PermissionConstants.CLUE_MANAGEMENT_READ;
+        String permission = PermissionConstants.LEAD_MANAGEMENT_READ;
         if (taskGrant) {
             ApprovalTask task = pendingTask("task-id");
             bindApprovalTask(task, pendingInstance(task));
             withApprovalTaskHeader(task.getId());
-            permission = PermissionConstants.CLUE_MANAGEMENT_UPDATE;
+            permission = PermissionConstants.LEAD_MANAGEMENT_UPDATE;
         } else {
             bindCommentMention("GET", true);
         }
         String rolePermission = permission;
-        when(relatedPermissions.isIsolatedData(FormKeyConstants.CLUE, clue.getId(), "sales", "org")).thenReturn(true);
+        when(relatedPermissions.isIsolatedData(FormKeyConstants.LEAD, lead.getId(), "sales", "org")).thenReturn(true);
         try (MockedStatic<PermissionUtils> roles = mockPermissions()) {
             Runnable check = () -> service.checkResourcePermission(
-                    rolePermission, clue.getId(), FormKeyConstants.CLUE, "sales", "org");
+                    rolePermission, lead.getId(), FormKeyConstants.LEAD, "sales", "org");
             assertThrows(GenericException.class, check::run);
             roles.when(() -> PermissionUtils.hasPermission(rolePermission)).thenReturn(true);
-            doReturn(true).when(dataScope).hasDataPermission("sales", "org", clue.getOwner(), rolePermission);
+            doReturn(true).when(dataScope).hasDataPermission("sales", "org", lead.getOwner(), rolePermission);
             assertDoesNotThrow(check::run);
         } finally {
             RequestContextHolder.resetRequestAttributes();
@@ -943,10 +943,10 @@ class ResourcePermissionServiceTest {
     void effectiveCommentMentionGrantsOnlyTheMentionedResourceReadWithoutRolePermission(boolean header) {
         bindCommentMention("GET", header);
         try (MockedStatic<PermissionUtils> roles = mockPermissions()) {
-            assertTrue(service.hasApprovalCommentMentionPermission(clue.getId(), "sales", "org"));
-            assertTrue(service.hasApprovalViewPermission(clue.getId(), "sales", "org"));
-            assertDoesNotThrow(() -> service.checkResourcePermission(PermissionConstants.CLUE_MANAGEMENT_READ,
-                    clue.getId(), FormKeyConstants.CLUE, "sales", "org"));
+            assertTrue(service.hasApprovalCommentMentionPermission(lead.getId(), "sales", "org"));
+            assertTrue(service.hasApprovalViewPermission(lead.getId(), "sales", "org"));
+            assertDoesNotThrow(() -> service.checkResourcePermission(PermissionConstants.LEAD_MANAGEMENT_READ,
+                    lead.getId(), FormKeyConstants.LEAD, "sales", "org"));
             roles.verifyNoInteractions();
         }
     }
@@ -1000,7 +1000,7 @@ class ResourcePermissionServiceTest {
         Function<String, List<ChangeLogResponse>> query = switch (formType) {
         case "custom-form-a" -> id -> endpoint.customFormList(formType, id);
         case FormKeyConstants.CUSTOMER -> endpoint::customerList;
-        case FormKeyConstants.CLUE -> endpoint::clueList;
+        case FormKeyConstants.LEAD -> endpoint::leadList;
         case FormKeyConstants.OPPORTUNITY -> endpoint::opportunityList;
         case FormKeyConstants.QUOTATION -> endpoint::quotationList;
         case FormKeyConstants.CONTRACT -> endpoint::contractList;
@@ -1028,36 +1028,36 @@ class ResourcePermissionServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {PermissionConstants.CLUE_MANAGEMENT_UPDATE, PermissionConstants.CLUE_MANAGEMENT_DELETE,
-            PermissionConstants.CLUE_MANAGEMENT_TRANSFER})
+    @ValueSource(strings = {PermissionConstants.LEAD_MANAGEMENT_UPDATE, PermissionConstants.LEAD_MANAGEMENT_DELETE,
+            PermissionConstants.LEAD_MANAGEMENT_TRANSFER})
     void commentMentionCannotAuthorizeWritesEvenOnGetRequests(String permission) {
         bindCommentMention("GET", true);
         try (MockedStatic<PermissionUtils> ignored = mockPermissions()) {
             assertThrows(GenericException.class, () -> service.checkResourcePermission(permission,
-                    clue.getId(), FormKeyConstants.CLUE, "sales", "org"));
+                    lead.getId(), FormKeyConstants.LEAD, "sales", "org"));
         }
         verifyNoInteractions(commentMentions);
     }
 
     @Test
     void checkResourcePermissionWithoutApprovalStatusStillChecksRoleAndDataScope() {
-        clue.setApprovalStatus(ApprovalStatus.APPROVING.name());
+        lead.setApprovalStatus(ApprovalStatus.APPROVING.name());
         StatusPermissionDTO status = new StatusPermissionDTO();
-        status.setApprovalStatus(clue.getApprovalStatus());
-        status.setPermission(PermissionConstants.CLUE_MANAGEMENT_UPDATE);
+        status.setApprovalStatus(lead.getApprovalStatus());
+        status.setPermission(PermissionConstants.LEAD_MANAGEMENT_UPDATE);
         status.setEnabled(false);
         StatusPermissionSettingResponse setting = new StatusPermissionSettingResponse();
         setting.setStatusPermissions(List.of(status));
         ApprovalFlowService approvals = mock(ApprovalFlowService.class);
-        when(approvals.getStatusPermissionsByFormType(FormKeyConstants.CLUE, "org")).thenReturn(setting);
+        when(approvals.getStatusPermissionsByFormType(FormKeyConstants.LEAD, "org")).thenReturn(setting);
         ReflectionTestUtils.setField(service, "approvalFlowService", approvals);
 
         try (MockedStatic<PermissionUtils> roles = mockPermissions()) {
-            roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.CLUE_MANAGEMENT_UPDATE)).thenReturn(true);
+            roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.LEAD_MANAGEMENT_UPDATE)).thenReturn(true);
             assertThrows(GenericException.class, () -> service.checkResourcePermission(
-                    PermissionConstants.CLUE_MANAGEMENT_UPDATE, clue.getId(), FormKeyConstants.CLUE, "sales", "org"));
+                    PermissionConstants.LEAD_MANAGEMENT_UPDATE, lead.getId(), FormKeyConstants.LEAD, "sales", "org"));
             assertDoesNotThrow(() -> service.checkResourcePermissionWithoutApprovalStatus(
-                    PermissionConstants.CLUE_MANAGEMENT_UPDATE, clue.getId(), FormKeyConstants.CLUE, "sales", "org"));
+                    PermissionConstants.LEAD_MANAGEMENT_UPDATE, lead.getId(), FormKeyConstants.LEAD, "sales", "org"));
         }
     }
 
@@ -1065,7 +1065,7 @@ class ResourcePermissionServiceTest {
     @ValueSource(strings = {"unknown", "other-user", "other-org", "other-resource", "no-context", "POST"})
     void rejectsCommentMentionOutsideItsUserOrganizationResourceOrGetContext(String reason) {
         bindCommentMention("POST".equals(reason) ? "POST" : "GET", true);
-        String resourceId = "other-resource".equals(reason) ? "another-resource" : clue.getId();
+        String resourceId = "other-resource".equals(reason) ? "another-resource" : lead.getId();
         String userId = "other-user".equals(reason) ? "other-user" : "sales";
         String orgId = "other-org".equals(reason) ? "other-org" : "org";
         if ("unknown".equals(reason)) {
@@ -1075,8 +1075,8 @@ class ResourcePermissionServiceTest {
         }
         try (MockedStatic<PermissionUtils> ignored = mockPermissions()) {
             assertFalse(service.hasApprovalCommentMentionPermission(resourceId, userId, orgId));
-            assertThrows(GenericException.class, () -> service.checkResourcePermission(PermissionConstants.CLUE_MANAGEMENT_READ,
-                    resourceId, FormKeyConstants.CLUE, userId, orgId));
+            assertThrows(GenericException.class, () -> service.checkResourcePermission(PermissionConstants.LEAD_MANAGEMENT_READ,
+                    resourceId, FormKeyConstants.LEAD, userId, orgId));
         }
     }
 
@@ -1084,15 +1084,15 @@ class ResourcePermissionServiceTest {
     void removingMentionImmediatelyRevokesItsReadGrantAndDoesNotAuthorizeBatchReads() {
         bindCommentMention("GET", true);
         try (MockedStatic<PermissionUtils> ignored = mockPermissions()) {
-            assertDoesNotThrow(() -> service.checkResourcePermission(PermissionConstants.CLUE_MANAGEMENT_READ,
-                    clue.getId(), FormKeyConstants.CLUE, "sales", "org"));
-            assertThrows(GenericException.class, () -> service.checkBatchResourcePermission(PermissionConstants.CLUE_MANAGEMENT_READ,
-                    List.of(clue.getId()), FormKeyConstants.CLUE, "sales", "org"));
+            assertDoesNotThrow(() -> service.checkResourcePermission(PermissionConstants.LEAD_MANAGEMENT_READ,
+                    lead.getId(), FormKeyConstants.LEAD, "sales", "org"));
+            assertThrows(GenericException.class, () -> service.checkBatchResourcePermission(PermissionConstants.LEAD_MANAGEMENT_READ,
+                    List.of(lead.getId()), FormKeyConstants.LEAD, "sales", "org"));
 
             when(commentMentions.selectMentionInstance("mention-id", "sales", "org")).thenReturn(null);
-            assertFalse(service.hasApprovalViewPermission(clue.getId(), "sales", "org"));
-            assertThrows(GenericException.class, () -> service.checkResourcePermission(PermissionConstants.CLUE_MANAGEMENT_READ,
-                    clue.getId(), FormKeyConstants.CLUE, "sales", "org"));
+            assertFalse(service.hasApprovalViewPermission(lead.getId(), "sales", "org"));
+            assertThrows(GenericException.class, () -> service.checkResourcePermission(PermissionConstants.LEAD_MANAGEMENT_READ,
+                    lead.getId(), FormKeyConstants.LEAD, "sales", "org"));
         }
     }
 
@@ -1212,9 +1212,9 @@ class ResourcePermissionServiceTest {
                     () -> service.checkCustomFormChangeLogPermission("form-a", "record", "another-user", "org"));
             assertThrows(GenericException.class,
                     () -> service.checkCustomFormChangeLogPermission("form-a", "record", "sales", "another-org"));
-            instance.setType(FormKeyConstants.CLUE);
+            instance.setType(FormKeyConstants.LEAD);
             assertThrows(GenericException.class,
-                    () -> service.checkCustomFormChangeLogPermission(FormKeyConstants.CLUE, "record", "sales", "org"));
+                    () -> service.checkCustomFormChangeLogPermission(FormKeyConstants.LEAD, "record", "sales", "org"));
         }
     }
 
@@ -1236,19 +1236,19 @@ class ResourcePermissionServiceTest {
         ApprovalInstance instance = bindCommentMention("GET", true);
         instance.setType(FormKeyConstants.CUSTOMER);
         try (MockedStatic<PermissionUtils> ignored = mockPermissions()) {
-            assertFalse(service.hasApprovalViewPermission(clue.getId(), "sales", "org", FormKeyConstants.CLUE));
-            assertThrows(GenericException.class, () -> service.checkResourcePermission(PermissionConstants.CLUE_MANAGEMENT_READ,
-                    clue.getId(), FormKeyConstants.CLUE, "sales", "org"));
+            assertFalse(service.hasApprovalViewPermission(lead.getId(), "sales", "org", FormKeyConstants.LEAD));
+            assertThrows(GenericException.class, () -> service.checkResourcePermission(PermissionConstants.LEAD_MANAGEMENT_READ,
+                    lead.getId(), FormKeyConstants.LEAD, "sales", "org"));
         }
     }
 
     private ApprovalInstance bindCommentMention(String method, boolean header) {
         ApprovalInstance instance = new ApprovalInstance();
         instance.setId("mentioned-instance");
-        instance.setResourceId(clue.getId());
-        instance.setType(FormKeyConstants.CLUE);
+        instance.setResourceId(lead.getId());
+        instance.setType(FormKeyConstants.LEAD);
         when(commentMentions.selectMentionInstance("mention-id", "sales", "org")).thenReturn(instance);
-        MockHttpServletRequest request = new MockHttpServletRequest(method, "/clue/get/" + clue.getId());
+        MockHttpServletRequest request = new MockHttpServletRequest(method, "/clue/get/" + lead.getId());
         if (header) {
             request.addHeader("Approval-Comment-Mention-Id", "mention-id");
         } else {
@@ -1273,8 +1273,8 @@ class ResourcePermissionServiceTest {
     private ApprovalInstance pendingInstance(ApprovalTask task) {
         ApprovalInstance instance = new ApprovalInstance();
         instance.setId(task.getInstanceId());
-        instance.setType(FormKeyConstants.CLUE);
-        instance.setResourceId(clue.getId());
+        instance.setType(FormKeyConstants.LEAD);
+        instance.setResourceId(lead.getId());
         instance.setApprovalStatus(ApprovalStatus.APPROVING.name());
         instance.setCurrentNodeId(task.getNodeId());
         return instance;
@@ -1308,7 +1308,7 @@ class ResourcePermissionServiceTest {
         var code = error.getErrorCode();
         assertTrue(code == CrmHttpResultCode.FORBIDDEN || code == CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR,
                 () -> "Unexpected permission error code: " + code);
-        verifyNoInteractions(customers, contactMapper, notices, extClueMapper);
-        assertNull(clue.getTransitionId());
+        verifyNoInteractions(customers, contactMapper, notices, extLeadMapper);
+        assertNull(lead.getTransitionId());
     }
 }

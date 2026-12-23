@@ -23,9 +23,9 @@
           </n-button>
         </div>
         <div v-else class="flex items-center justify-center">
-          {{ t('clue.moveIntoCluePoolFailedContent1') }}
+          {{ t('lead.moveIntoLeadPoolFailedContent1') }}
           <n-button type="primary" text @click="goConfig(props.reasonKey)">
-            {{ t('clue.moveIntoCluePoolFailedContent2') }}
+            {{ t('lead.moveIntoLeadPoolFailedContent2') }}
           </n-button>
         </div>
       </div>
@@ -81,7 +81,7 @@
       type: 'warning',
       icon: 'iconicon_info_circle_filled',
       color: 'text-[var(--warning-yellow)]',
-      message: 'clue.moveIntoCluePoolFailed',
+      message: 'lead.moveIntoLeadPoolFailed',
     },
     success: {
       type: 'success',
@@ -115,7 +115,7 @@
       openNewPage(SystemRouteEnum.SYSTEM_MODULE, {
         openOpenSeaDrawer: 'Y',
       });
-    } else if (reasonKey === ReasonTypeEnum.CLUE_POOL_RS) {
+    } else if (reasonKey === ReasonTypeEnum.LEAD_POOL_RS) {
       openNewPage(SystemRouteEnum.SYSTEM_MODULE, {
         openCluePoolDrawer: 'Y',
       });

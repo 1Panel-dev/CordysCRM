@@ -142,7 +142,7 @@
   import detail from './detail.vue';
 
   import { batchDeleteCustomFormData, deleteCustomFormData, getCustomFormDataStatistic } from '@/api/modules';
-  import { baseFilterConfigList } from '@/config/clue';
+  import { baseFilterConfigList } from '@/config/lead';
   import { processStatusOptions } from '@/config/process';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
   import useApprovalResourceAction from '@/hooks/useApprovalResourceAction';
@@ -169,7 +169,7 @@
   const emit = defineEmits<{
     (e: 'init'): void;
     (e: 'dataChanged'): void;
-    (e: 'showCountDetail', row: Record<string, any>, type: 'opportunity' | 'clue'): void;
+    (e: 'showCountDetail', row: Record<string, any>, type: 'opportunity' | 'lead'): void;
   }>();
 
   const { t } = useI18n();

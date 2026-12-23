@@ -12,7 +12,6 @@ import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.Translator;
-import cn.cordys.crm.clue.domain.Clue;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.follow.constants.FollowUpCommentTargetType;
 import cn.cordys.crm.follow.domain.Comment;
@@ -23,6 +22,7 @@ import cn.cordys.crm.follow.dto.request.CommentUpdateRequest;
 import cn.cordys.crm.follow.dto.response.CommentMentionUserResponse;
 import cn.cordys.crm.follow.dto.response.CommentResponse;
 import cn.cordys.crm.follow.mapper.ExtCommentMapper;
+import cn.cordys.crm.lead.domain.Lead;
 import cn.cordys.crm.opportunity.domain.Opportunity;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.mybatis.BaseMapper;
@@ -48,7 +48,7 @@ import java.util.stream.Collectors;
 public abstract class BaseCommentService<C extends Comment> {
 
     @Resource
-    private BaseMapper<Clue> clueMapper;
+    private BaseMapper<Lead> leadMapper;
     @Resource
     private BaseMapper<Customer> customerMapper;
     @Resource
@@ -208,13 +208,13 @@ public abstract class BaseCommentService<C extends Comment> {
         updateResourceCommentCount(resourceId, orgId, commentCount);
     }
 
-    protected CommentResourceInfo buildTargetInfo(String followType, String owner, String clueId, String customerId,
+    protected CommentResourceInfo buildTargetInfo(String followType, String owner, String leadId, String customerId,
             String opportunityId) {
         if (Strings.CI.equals(followType, ModuleKey.CLUE.name())) {
-            if (StringUtils.isNotBlank(clueId)) {
-                Clue clue = clueMapper.selectByPrimaryKey(clueId);
-                if (clue != null) {
-                    return new CommentResourceInfo(owner, clue.getName());
+            if (StringUtils.isNotBlank(leadId)) {
+                Lead lead = leadMapper.selectByPrimaryKey(leadId);
+                if (lead != null) {
+                    return new CommentResourceInfo(owner, lead.getName());
                 }
             }
         } else {

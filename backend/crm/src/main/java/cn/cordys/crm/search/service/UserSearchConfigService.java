@@ -52,7 +52,7 @@ public class UserSearchConfigService {
                 throw new GenericException(Translator.get("search.config.limit"));
             }
             switch (key) {
-            case SearchModuleEnum.SEARCH_ADVANCED_CLUE, SearchModuleEnum.SEARCH_ADVANCED_CLUE_POOL ->
+            case SearchModuleEnum.SEARCH_ADVANCED_LEAD, SearchModuleEnum.SEARCH_ADVANCED_LEAD_POOL ->
                 saveSearchFields(value, userId, orgId, FormKey.CLUE.getKey(), key, request);
             case SearchModuleEnum.SEARCH_ADVANCED_CUSTOMER, SearchModuleEnum.SEARCH_ADVANCED_PUBLIC ->
                 saveSearchFields(value, userId, orgId, FormKey.CUSTOMER.getKey(), key, request);
@@ -123,7 +123,7 @@ public class UserSearchConfigService {
         //客户&公海
         buildCustomerFields(FormKey.CUSTOMER.name(), userId, orgId, defaultSearchConfigs);
         //线索&线索池
-        buildClueFields(FormKey.CLUE.name(), userId, orgId, defaultSearchConfigs);
+        buildLeadFields(FormKey.CLUE.name(), userId, orgId, defaultSearchConfigs);
         //商机
         buildOpportunityFields(FormKey.OPPORTUNITY.name(), userId, orgId, defaultSearchConfigs);
         //联系人
@@ -151,17 +151,17 @@ public class UserSearchConfigService {
     /**
      * 线索/线索池默认字段
      */
-    private void buildClueFields(String formKey, String userId, String orgId,
+    private void buildLeadFields(String formKey, String userId, String orgId,
             List<UserSearchConfig> defaultSearchConfigs) {
         ModuleFormConfigDTO businessFormConfig = moduleFormCacheService.getBusinessFormConfig(formKey, orgId);
         businessFormConfig.getFields().forEach(field -> {
-            if (Strings.CI.equals(field.getInternalKey(), DefaultSearchFieldEnum.CLUE_NAME)) {
-                buildDto(field, userId, orgId, SearchModuleEnum.SEARCH_ADVANCED_CLUE, defaultSearchConfigs);
-                buildDto(field, userId, orgId, SearchModuleEnum.SEARCH_ADVANCED_CLUE_POOL, defaultSearchConfigs);
+            if (Strings.CI.equals(field.getInternalKey(), DefaultSearchFieldEnum.LEAD_NAME)) {
+                buildDto(field, userId, orgId, SearchModuleEnum.SEARCH_ADVANCED_LEAD, defaultSearchConfigs);
+                buildDto(field, userId, orgId, SearchModuleEnum.SEARCH_ADVANCED_LEAD_POOL, defaultSearchConfigs);
             }
-            if (Strings.CI.equals(field.getInternalKey(), DefaultSearchFieldEnum.CLUE_CONTACT_PHONE)) {
-                buildDto(field, userId, orgId, SearchModuleEnum.SEARCH_ADVANCED_CLUE, defaultSearchConfigs);
-                buildDto(field, userId, orgId, SearchModuleEnum.SEARCH_ADVANCED_CLUE_POOL, defaultSearchConfigs);
+            if (Strings.CI.equals(field.getInternalKey(), DefaultSearchFieldEnum.LEAD_CONTACT_PHONE)) {
+                buildDto(field, userId, orgId, SearchModuleEnum.SEARCH_ADVANCED_LEAD, defaultSearchConfigs);
+                buildDto(field, userId, orgId, SearchModuleEnum.SEARCH_ADVANCED_LEAD_POOL, defaultSearchConfigs);
             }
         });
     }

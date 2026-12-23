@@ -36,7 +36,7 @@ export default {
   'system.message.settings.category.todo': 'To-dos',
   'system.message.settings.category.follow': 'Follow-ups',
   'system.message.settings.category.customForm': 'Custom form',
-  'system.message.cluePoolMessage': 'Lead pool',
+  'system.message.leadPoolMessage': 'Lead pool',
   'system.message.openSeaMessage': 'Public pool',
   'mine.opportunityMessage': 'Opportunity',
   'mine.userPhoneErrTip': 'Please enter 11-digit phone number',

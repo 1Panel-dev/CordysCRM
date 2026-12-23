@@ -164,12 +164,12 @@
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
 
   import {
-    getClueList,
     getContractList,
     getCustomerContactList,
     getCustomerList,
     getFollowPLanPage,
     getFollowRecordPage,
+    getLeadList,
     getOpportunityList,
   } from '@/api/modules';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
@@ -220,7 +220,7 @@
       contact: getCustomerContactList,
       opportunity: getOpportunityList,
       contract: getContractList,
-      clue: getClueList,
+      lead: getLeadList,
       followRecord: getFollowRecordPage,
       followPlan: getFollowPLanPage,
     },

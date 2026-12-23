@@ -118,9 +118,9 @@
 
   import {
     AppRouteEnum,
-    ClueRouteEnum,
     CustomerRouteEnum,
     DashboardRouteEnum,
+    LeadRouteEnum,
     OpportunityRouteEnum,
     TenderRouteEnum,
     WorkbenchRouteEnum,
@@ -259,9 +259,9 @@
     });
   }
 
-  const isRequiredExportRoute = (key: OpportunityRouteEnum | ClueRouteEnum | CustomerRouteEnum) =>
-    [AppRouteEnum.CLUE_MANAGEMENT, AppRouteEnum.OPPORTUNITY, AppRouteEnum.CUSTOMER].includes(
-      key as OpportunityRouteEnum | ClueRouteEnum | CustomerRouteEnum
+  const isRequiredExportRoute = (key: OpportunityRouteEnum | LeadRouteEnum | CustomerRouteEnum) =>
+    [AppRouteEnum.LEAD_MANAGEMENT, AppRouteEnum.OPPORTUNITY, AppRouteEnum.CUSTOMER].includes(
+      key as OpportunityRouteEnum | LeadRouteEnum | CustomerRouteEnum
     );
 
   async function menuChange(key: string, item: MenuOption) {
@@ -286,7 +286,7 @@
       name = getFirstRouterNameByCurrentRoute(routeItem.name as string) || key;
     }
     await router.push({ name });
-    if (isRequiredExportRoute(key as OpportunityRouteEnum | ClueRouteEnum | CustomerRouteEnum)) {
+    if (isRequiredExportRoute(key as OpportunityRouteEnum | LeadRouteEnum | CustomerRouteEnum)) {
       initExportPop();
     }
     if (!routeItem.name?.toString().includes('system')) {
@@ -445,7 +445,7 @@
 
     const routeName = router.currentRoute.value.matched[0]?.name as
       | OpportunityRouteEnum
-      | ClueRouteEnum
+      | LeadRouteEnum
       | CustomerRouteEnum;
     if (isRequiredExportRoute(routeName)) {
       initExportPop();

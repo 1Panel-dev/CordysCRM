@@ -10,7 +10,7 @@ export default {
   'opportunity.expirationReminder': '到期提醒',
   'opportunity.gotIt': '知道了',
   'opportunity.goMove': '去转移',
-  'opportunity.clueRecoveryRule': '线索回收规则',
+  'opportunity.leadRecoveryRule': '线索回收规则',
   'opportunity.belongDays': '归属天数',
   'opportunity.opportunityStage': '商机阶段',
   'opportunity.updateRuleContentTip': '更新后，更新的关闭规则仅对新产生的数据生效',

@@ -38,7 +38,7 @@ public class ChangeLogService {
 
     private static final Map<String, List<String>> FORM_KEY_MODULES = Map.of(
             FormKey.CUSTOMER.getKey(), List.of(LogModule.CUSTOMER_INDEX, LogModule.CUSTOMER_POOL),
-            FormKey.CLUE.getKey(), List.of(LogModule.CLUE_INDEX, LogModule.CLUE_POOL_INDEX),
+            FormKey.CLUE.getKey(), List.of(LogModule.LEAD_INDEX, LogModule.LEAD_POOL_INDEX),
             FormKey.CONTACT.getKey(), List.of(LogModule.CUSTOMER_CONTACT),
             FormKey.OPPORTUNITY.getKey(), List.of(LogModule.OPPORTUNITY_INDEX),
             FormKey.QUOTATION.getKey(), List.of(LogModule.OPPORTUNITY_QUOTATION),

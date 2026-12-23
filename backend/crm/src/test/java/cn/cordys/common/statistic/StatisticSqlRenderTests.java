@@ -2,7 +2,6 @@ package cn.cordys.common.statistic;
 
 import cn.cordys.common.dto.condition.CombineSearch;
 import cn.cordys.common.dto.condition.FilterDBCondition;
-import cn.cordys.crm.clue.mapper.ExtClueMapper;
 import cn.cordys.crm.contract.mapper.ExtContractInvoiceMapper;
 import cn.cordys.crm.contract.mapper.ExtContractMapper;
 import cn.cordys.crm.contract.mapper.ExtContractPaymentPlanMapper;
@@ -11,6 +10,7 @@ import cn.cordys.crm.customer.mapper.ExtCustomerContactMapper;
 import cn.cordys.crm.customer.mapper.ExtCustomerMapper;
 import cn.cordys.crm.follow.mapper.ExtFollowUpPlanMapper;
 import cn.cordys.crm.follow.mapper.ExtFollowUpRecordMapper;
+import cn.cordys.crm.lead.mapper.ExtLeadMapper;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityMapper;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityQuotationMapper;
 import cn.cordys.crm.order.mapper.ExtOrderMapper;
@@ -59,7 +59,7 @@ class StatisticSqlRenderTests {
      * </p>
      */
     private static final List<Class<?>> MAPPERS = List.of(
-            ExtClueMapper.class,
+            ExtLeadMapper.class,
             ExtCustomerMapper.class,
             ExtCustomerContactMapper.class,
             ExtFollowUpRecordMapper.class,

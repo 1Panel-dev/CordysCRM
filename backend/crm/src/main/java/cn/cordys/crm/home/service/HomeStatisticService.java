@@ -12,15 +12,15 @@ import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.JSON;
 import cn.cordys.context.OrganizationContext;
-import cn.cordys.crm.clue.mapper.ExtClueMapper;
 import cn.cordys.crm.home.constants.HomeStatisticPeriod;
 import cn.cordys.crm.home.dto.request.HomeOppStatisticSearchWrapperRequest;
 import cn.cordys.crm.home.dto.request.HomeStatisticBaseSearchRequest;
 import cn.cordys.crm.home.dto.request.HomeStatisticSearchRequest;
 import cn.cordys.crm.home.dto.request.HomeStatisticSearchWrapperRequest;
-import cn.cordys.crm.home.dto.response.HomeClueStatistic;
+import cn.cordys.crm.home.dto.response.HomeLeadStatistic;
 import cn.cordys.crm.home.dto.response.HomeOpportunityStatistic;
 import cn.cordys.crm.home.dto.response.HomeStatisticSearchResponse;
+import cn.cordys.crm.lead.mapper.ExtLeadMapper;
 import cn.cordys.crm.opportunity.constants.OpportunityStageScenario;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityMapper;
 import cn.cordys.crm.system.domain.OrganizationUser;
@@ -54,7 +54,7 @@ public class HomeStatisticService {
 
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     @Resource
-    private ExtClueMapper extClueMapper;
+    private ExtLeadMapper extLeadMapper;
     @Resource
     private ExtOpportunityMapper extOpportunityMapper;
     @Resource
@@ -66,9 +66,9 @@ public class HomeStatisticService {
     @Resource
     private RoleService roleService;
 
-    public HomeClueStatistic getClueStatistic(HomeStatisticBaseSearchRequest request,
+    public HomeLeadStatistic getLeadStatistic(HomeStatisticBaseSearchRequest request,
             DeptDataPermissionDTO deptDataPermission, String orgId, String userId) {
-        HomeClueStatistic clueStatistic = new HomeClueStatistic();
+        HomeLeadStatistic leadStatistic = new HomeLeadStatistic();
         try {
             for (HomeStatisticPeriod statisticPeriod : HomeStatisticPeriod.values()) {
                 HomeStatisticSearchRequest searchRequest = BeanUtils.copyBean(new HomeStatisticSearchRequest(),
@@ -78,20 +78,20 @@ public class HomeStatisticService {
                         deptDataPermission, orgId, userId);
 
                 // 多线程执行
-                Future<HomeStatisticSearchResponse> getNewClueStatistic = executor
-                        .submit(() -> getStatisticSearchResponse(wrapperRequest, this::getNewClueCount));
+                Future<HomeStatisticSearchResponse> getNewLeadStatistic = executor
+                        .submit(() -> getStatisticSearchResponse(wrapperRequest, this::getNewLeadCount));
 
                 switch (statisticPeriod) {
-                case TODAY -> clueStatistic.setTodayClue(getNewClueStatistic.get());
-                case THIS_WEEK -> clueStatistic.setThisWeekClue(getNewClueStatistic.get());
-                case THIS_MONTH -> clueStatistic.setThisMonthClue(getNewClueStatistic.get());
-                case THIS_YEAR -> clueStatistic.setThisYearClue(getNewClueStatistic.get());
+                case TODAY -> leadStatistic.setTodayClue(getNewLeadStatistic.get());
+                case THIS_WEEK -> leadStatistic.setThisWeekClue(getNewLeadStatistic.get());
+                case THIS_MONTH -> leadStatistic.setThisMonthClue(getNewLeadStatistic.get());
+                case THIS_YEAR -> leadStatistic.setThisYearClue(getNewLeadStatistic.get());
                 }
             }
         } catch (Exception e) {
             log.error(e.getMessage(), e);
         }
-        return clueStatistic;
+        return leadStatistic;
     }
 
     public HomeOpportunityStatistic getOpportunityStatistic(HomeStatisticBaseSearchRequest request,
@@ -142,8 +142,8 @@ public class HomeStatisticService {
     /**
      * 获取新增线索统计
      */
-    public Long getNewClueCount(HomeStatisticSearchWrapperRequest request) {
-        return extClueMapper.selectClueCount(request, false);
+    public Long getNewLeadCount(HomeStatisticSearchWrapperRequest request) {
+        return extLeadMapper.selectLeadCount(request, false);
     }
 
     private HomeStatisticSearchWrapperRequest copyHomeStatisticSearchWrapperRequest(

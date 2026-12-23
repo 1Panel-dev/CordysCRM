@@ -30,7 +30,7 @@ class CollaborationViewDataScopeTest {
                         PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_READ,
                         PermissionConstants.CUSTOMER_MANAGEMENT_UPDATE,
                         PermissionConstants.CONTRACT_UPDATE,
-                        PermissionConstants.CLUE_MANAGEMENT_READ)
+                        PermissionConstants.LEAD_MANAGEMENT_READ)
                         .map(permission -> Arguments.of(view, permission)));
     }
 

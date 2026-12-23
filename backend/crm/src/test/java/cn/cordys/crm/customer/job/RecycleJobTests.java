@@ -1,8 +1,8 @@
 package cn.cordys.crm.customer.job;
 
 import cn.cordys.crm.base.BaseTest;
-import cn.cordys.crm.system.job.listener.CluePoolRecycleListener;
 import cn.cordys.crm.system.job.listener.CustomerPoolRecycleListener;
+import cn.cordys.crm.system.job.listener.LeadPoolRecycleListener;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -22,7 +22,7 @@ public class RecycleJobTests extends BaseTest {
     private CustomerPoolRecycleListener customerPoolRecycleListener;
 
     @Resource
-    private CluePoolRecycleListener cluePoolRecycleListener;
+    private LeadPoolRecycleListener leadPoolRecycleListener;
 
     @Test
     @Order(1)
@@ -40,7 +40,7 @@ public class RecycleJobTests extends BaseTest {
             "/dml/init_clue_recycle_test.sql" }, config = @SqlConfig(encoding = "utf-8", transactionMode = SqlConfig.TransactionMode.ISOLATED), executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
     @Sql(scripts = {
             "/dml/cleanup_clue_recycle_test.sql" }, config = @SqlConfig(encoding = "utf-8", transactionMode = SqlConfig.TransactionMode.ISOLATED), executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
-    public void testClueRecycle() {
-        cluePoolRecycleListener.recycle();
+    public void testLeadRecycle() {
+        leadPoolRecycleListener.recycle();
     }
 }

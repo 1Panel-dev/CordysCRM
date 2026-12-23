@@ -15,11 +15,11 @@ import cn.cordys.crm.approval.dto.response.ApprovalTodoItemResponse;
 import cn.cordys.crm.approval.dto.response.ApprovalTodoTypeCount;
 import cn.cordys.crm.approval.mapper.ExtApprovalCommentMapper;
 import cn.cordys.crm.approval.mapper.ExtApprovalTaskMapper;
-import cn.cordys.crm.clue.domain.Clue;
 import cn.cordys.crm.contract.domain.Contract;
 import cn.cordys.crm.contract.domain.ContractInvoice;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.form.domain.CustomFormData;
+import cn.cordys.crm.lead.domain.Lead;
 import cn.cordys.crm.opportunity.domain.Opportunity;
 import cn.cordys.crm.opportunity.domain.OpportunityQuotation;
 import cn.cordys.crm.order.domain.Order;
@@ -60,7 +60,7 @@ public class ApprovalTodoService {
     @Resource
     private BaseMapper<Opportunity> opportunityMapper;
     @Resource
-    private BaseMapper<Clue> clueMapper;
+    private BaseMapper<Lead> leadMapper;
     @Resource
     private BaseMapper<Customer> customerMapper;
     @Resource
@@ -320,8 +320,8 @@ public class ApprovalTodoService {
         typeResourceIds.forEach((formType, ids) -> {
             List<String> distinctIds = ids.stream().distinct().toList();
             switch (formType) {
-            case CLUE -> resourceNameMap.put(formType, clueMapper.selectByIds(distinctIds).stream()
-                    .collect(Collectors.toMap(Clue::getId, Clue::getName, (prev, next) -> prev)));
+            case CLUE -> resourceNameMap.put(formType, leadMapper.selectByIds(distinctIds).stream()
+                    .collect(Collectors.toMap(Lead::getId, Lead::getName, (prev, next) -> prev)));
             case CUSTOMER -> resourceNameMap.put(formType, customerMapper.selectByIds(distinctIds).stream()
                     .collect(Collectors.toMap(Customer::getId, Customer::getName, (prev, next) -> prev)));
             case OPPORTUNITY -> resourceNameMap.put(formType, opportunityMapper.selectByIds(distinctIds).stream()
@@ -357,7 +357,7 @@ public class ApprovalTodoService {
         }
         // 先按类型收集资源ID，避免对无关类型做多余查询。
         List<String> customerIds = new ArrayList<>();
-        List<String> clueIds = new ArrayList<>();
+        List<String> leadIds = new ArrayList<>();
         for (ApprovalTodoItemResponse item : items) {
             if (StringUtils.isBlank(item.getResourceId())) {
                 continue;
@@ -366,10 +366,10 @@ public class ApprovalTodoService {
             if (formType == ApprovalFormTypeEnum.CUSTOMER) {
                 customerIds.add(item.getResourceId());
             } else if (formType == ApprovalFormTypeEnum.CLUE) {
-                clueIds.add(item.getResourceId());
+                leadIds.add(item.getResourceId());
             }
         }
-        if (customerIds.isEmpty() && clueIds.isEmpty()) {
+        if (customerIds.isEmpty() && leadIds.isEmpty()) {
             return;
         }
 
@@ -377,9 +377,9 @@ public class ApprovalTodoService {
         Map<String, Customer> customerMap = customerIds.isEmpty() ? Collections.<String, Customer>emptyMap()
                 : customerMapper.selectByIds(customerIds.stream().distinct().toList()).stream()
                         .collect(Collectors.toMap(Customer::getId, Function.identity(), (prev, next) -> prev));
-        Map<String, Clue> clueMap = clueIds.isEmpty() ? Collections.<String, Clue>emptyMap()
-                : clueMapper.selectByIds(clueIds.stream().distinct().toList()).stream()
-                        .collect(Collectors.toMap(Clue::getId, Function.identity(), (prev, next) -> prev));
+        Map<String, Lead> leadMap = leadIds.isEmpty() ? Collections.<String, Lead>emptyMap()
+                : leadMapper.selectByIds(leadIds.stream().distinct().toList()).stream()
+                        .collect(Collectors.toMap(Lead::getId, Function.identity(), (prev, next) -> prev));
 
         // 回填标记与池ID。
         for (ApprovalTodoItemResponse item : items) {
@@ -391,10 +391,10 @@ public class ApprovalTodoService {
                     item.setPoolId(customer.getPoolId());
                 }
             } else if (formType == ApprovalFormTypeEnum.CLUE) {
-                Clue clue = clueMap.get(item.getResourceId());
-                if (clue != null) {
-                    item.setInSharedPool(clue.getInSharedPool());
-                    item.setPoolId(clue.getPoolId());
+                Lead lead = leadMap.get(item.getResourceId());
+                if (lead != null) {
+                    item.setInSharedPool(lead.getInSharedPool());
+                    item.setPoolId(lead.getPoolId());
                 }
             }
         }
@@ -458,12 +458,12 @@ public class ApprovalTodoService {
         }
         // 按资源名称模糊匹配资源表，构造资源类型到资源ID的映射。
         Map<ApprovalFormTypeEnum, List<String>> resourceIdsByType = new EnumMap<>(ApprovalFormTypeEnum.class);
-        LambdaQueryWrapper<Clue> clueWrapper = new LambdaQueryWrapper<>();
-        clueWrapper.like(Clue::getName, resourceName);
-        List<String> clueIds = clueMapper.selectListByLambda(clueWrapper).stream()
-                .map(Clue::getId).filter(StringUtils::isNotBlank).toList();
-        if (!clueIds.isEmpty()) {
-            resourceIdsByType.put(ApprovalFormTypeEnum.CLUE, clueIds);
+        LambdaQueryWrapper<Lead> leadWrapper = new LambdaQueryWrapper<>();
+        leadWrapper.like(Lead::getName, resourceName);
+        List<String> leadIds = leadMapper.selectListByLambda(leadWrapper).stream()
+                .map(Lead::getId).filter(StringUtils::isNotBlank).toList();
+        if (!leadIds.isEmpty()) {
+            resourceIdsByType.put(ApprovalFormTypeEnum.CLUE, leadIds);
         }
         LambdaQueryWrapper<Customer> customerWrapper = new LambdaQueryWrapper<>();
         customerWrapper.like(Customer::getName, resourceName);

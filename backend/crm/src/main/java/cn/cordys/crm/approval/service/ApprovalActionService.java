@@ -1843,7 +1843,7 @@ public class ApprovalActionService {
         }
         switch (formKey) {
         case CLUE -> {
-            return LogModule.CLUE_INDEX;
+            return LogModule.LEAD_INDEX;
         }
         case CUSTOMER -> {
             return LogModule.CUSTOMER_INDEX;

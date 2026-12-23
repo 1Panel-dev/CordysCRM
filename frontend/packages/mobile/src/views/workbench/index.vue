@@ -238,9 +238,9 @@
   const keyword = ref('');
   const entryCardList = [
     {
-      icon: 'icon-newClue',
-      label: t('common.newClue'),
-      name: FormDesignKeyEnum.CLUE,
+      icon: 'icon-newLead',
+      label: t('common.newLead'),
+      name: FormDesignKeyEnum.LEAD,
       permission: ['CLUE_MANAGEMENT:ADD'],
     },
     {

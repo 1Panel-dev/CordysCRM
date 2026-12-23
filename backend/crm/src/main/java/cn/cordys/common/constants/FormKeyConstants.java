@@ -10,7 +10,7 @@ import lombok.Getter;
 public class FormKeyConstants {
 
     public static final String ORDER = "order";
-    public static final String CLUE = "clue";
+    public static final String LEAD = "clue";
     public static final String CUSTOMER = "customer";
     public static final String CONTACT = "contact";
     public static final String CONTRACT = "contract";

@@ -14,8 +14,8 @@ export function clearApprovalConfigCache(formKey?: ApprovalConfigKey) {
   // 审批流配置新增、更新、删除、启停后，需要清掉对应业务类型的旧缓存。
   if (formKey) {
     let formKeys = [formKey];
-    if (formKey === FormDesignKeyEnum.CLUE || formKey === FormDesignKeyEnum.CLUE_POOL) {
-      formKeys = [FormDesignKeyEnum.CLUE, FormDesignKeyEnum.CLUE_POOL];
+    if (formKey === FormDesignKeyEnum.LEAD || formKey === FormDesignKeyEnum.LEAD_POOL) {
+      formKeys = [FormDesignKeyEnum.LEAD, FormDesignKeyEnum.LEAD_POOL];
     } else if (formKey === FormDesignKeyEnum.CUSTOMER || formKey === FormDesignKeyEnum.CUSTOMER_OPEN_SEA) {
       formKeys = [FormDesignKeyEnum.CUSTOMER, FormDesignKeyEnum.CUSTOMER_OPEN_SEA];
     }

@@ -56,7 +56,7 @@
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { sleep } from '@lib/shared/method';
   import type { CustomerListItem } from '@lib/shared/models/customer';
-  import { CluePoolItem } from '@lib/shared/models/system/module';
+  import { LeadPoolItem } from '@lib/shared/models/system/module';
 
   import CrmList from '@/components/pure/crm-list/index.vue';
   import CrmListCommonItem, {
@@ -79,7 +79,7 @@
   const crmListRef = ref<InstanceType<typeof CrmList>>();
   const keyword = ref('');
   const activeOpenSea = ref<string | number>('');
-  const openSeaList = ref<CluePoolItem[]>([]);
+  const openSeaList = ref<LeadPoolItem[]>([]);
   const listParams = computed(() => {
     return {
       poolId: activeOpenSea.value,

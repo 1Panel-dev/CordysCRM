@@ -79,7 +79,7 @@
   import useFormCreateTransform from '@/hooks/useFormCreateTransform';
   import useHiddenTab from '@/hooks/useHiddenTab';
 
-  import { ClueRouteEnum, CommonRouteEnum, CustomerRouteEnum } from '@/enums/routeEnum';
+  import { CommonRouteEnum, CustomerRouteEnum, LeadRouteEnum } from '@/enums/routeEnum';
 
   const { t } = useI18n();
   const router = useRouter();
@@ -169,7 +169,7 @@
       permission: ['CUSTOMER_MANAGEMENT:RECYCLE'],
       action: (item: CustomerListItem) => {
         router.push({
-          name: ClueRouteEnum.MOVE_TO_POOL,
+          name: LeadRouteEnum.MOVE_TO_POOL,
           query: {
             id: item.id,
             name: item.name,

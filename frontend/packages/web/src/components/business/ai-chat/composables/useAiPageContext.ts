@@ -1,6 +1,7 @@
 import {
   canReference as hasReferenceAccess,
   toAiReference,
+  toCrmFormKey,
 } from '@lib/shared/ai-chat/composables/useAiReferenceSearch';
 import { useI18n } from '@lib/shared/hooks/useI18n';
 import type { AiEntityType, AiPageContext, AiReference } from '@lib/shared/models/ai';
@@ -184,7 +185,8 @@ export function useAiListContext<Row extends Record<string, unknown>>(
   useContextSource(active, () => {
     if (!canReference(page)) return undefined;
     const query = conditions.value;
-    const view = [...(views.internalViews[page] ?? []), ...(views.customViews[page] ?? [])].find(
+    const formKey = toCrmFormKey(page);
+    const view = [...(views.internalViews[formKey] ?? []), ...(views.customViews[formKey] ?? [])].find(
       ({ id }) => id === query.viewId
     );
     const selectedKeys = toValue(checked);

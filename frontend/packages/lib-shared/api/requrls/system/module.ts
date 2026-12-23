@@ -15,19 +15,19 @@ export const switchOpportunityStatusUrl = '/opportunity-rule/switch'; // 模块-
 export const deleteOpportunityUrl = '/opportunity-rule/delete'; // 模块-商机-删除商机规则
 
 // 模块-线索池
-export const GetCluePoolPageUrl = '/lead-pool/page'; // 分页获取线索池
-export const AddCluePoolUrl = '/lead-pool/add'; // 新增线索池
-export const UpdateCluePoolUrl = '/lead-pool/update'; // 编辑线索池
-export const QuickUpdateCluePoolUrl = '/lead-pool/quick-update'; // 快捷编辑线索池
-export const SwitchCluePoolStatusUrl = '/lead-pool/switch'; // 启用/禁用线索池
-export const DeleteCluePoolUrl = '/lead-pool/delete'; // 删除线索池
-export const NoPickCluePoolUrl = '/lead-pool/no-pick'; // 未领取线索
+export const GetLeadPoolPageUrl = '/lead-pool/page'; // 分页获取线索池
+export const AddLeadPoolUrl = '/lead-pool/add'; // 新增线索池
+export const UpdateLeadPoolUrl = '/lead-pool/update'; // 编辑线索池
+export const QuickUpdateLeadPoolUrl = '/lead-pool/quick-update'; // 快捷编辑线索池
+export const SwitchLeadPoolStatusUrl = '/lead-pool/switch'; // 启用/禁用线索池
+export const DeleteLeadPoolUrl = '/lead-pool/delete'; // 删除线索池
+export const NoPickLeadPoolUrl = '/lead-pool/no-pick'; // 未领取线索
 
 // 模块-线索库容
-export const GetClueCapacityPageUrl = '/lead-capacity/get'; // 获取线索库容规则
-export const AddClueCapacityUrl = '/lead-capacity/add'; // 添加线索库容规则
-export const UpdateClueCapacityUrl = '/lead-capacity/update'; // 更新线索库容规则
-export const DeleteClueCapacityUrl = '/lead-capacity/delete'; // 删除线索库容规则
+export const GetLeadCapacityPageUrl = '/lead-capacity/get'; // 获取线索库容规则
+export const AddLeadCapacityUrl = '/lead-capacity/add'; // 添加线索库容规则
+export const UpdateLeadCapacityUrl = '/lead-capacity/update'; // 更新线索库容规则
+export const DeleteLeadCapacityUrl = '/lead-capacity/delete'; // 删除线索库容规则
 
 // 模块-客户库容
 export const GetCustomerCapacityPageUrl = '/account-capacity/get'; // 获取客户库容
@@ -55,7 +55,7 @@ export const GetFieldProductListUrl = '/field/source/product'; // 获取产品�
 export const GetFieldOpportunityListUrl = '/field/source/opportunity'; // 获取商机列表
 export const GetFieldCustomerListUrl = '/field/source/account'; // 获取客户列表
 export const GetFieldContactListUrl = '/field/source/contact'; // 获取联系人列表
-export const GetFieldClueListUrl = '/field/source/lead'; // 获取线索列表
+export const GetFieldLeadListUrl = '/field/source/lead'; // 获取线索列表
 export const GetFieldContractListUrl = '/field/source/contract'; // 获取合同列表
 export const GetFieldInvoiceListUrl = '/field/source/invoice'; // 获取发票列表
 export const GetFieldContractPaymentPlanListUrl = '/field/source/contract/payment-plan'; // 获取回款计划列表

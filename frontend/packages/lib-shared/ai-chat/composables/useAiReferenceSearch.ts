@@ -1,6 +1,7 @@
 import { computed, onScopeDispose, type Ref, ref, watch } from 'vue';
 
 import { CustomerSearchTypeEnum } from '../../enums/customerEnum';
+import { FormDesignKeyEnum } from '../../enums/formDesignEnum';
 import { ModuleConfigEnum } from '../../enums/moduleEnum';
 import type { AiBusinessContext, AiEntityType, AiReference } from '../../models/ai';
 import type { RequestOptions } from '../../types/axios';
@@ -10,10 +11,15 @@ const permissions: Record<AiEntityType, [ModuleConfigEnum, string]> = {
   contact: [ModuleConfigEnum.CUSTOMER_MANAGEMENT, 'CUSTOMER_MANAGEMENT_CONTACT:READ'],
   opportunity: [ModuleConfigEnum.BUSINESS_MANAGEMENT, 'OPPORTUNITY_MANAGEMENT:READ'],
   contract: [ModuleConfigEnum.CONTRACT, 'CONTRACT:READ'],
-  clue: [ModuleConfigEnum.CLUE_MANAGEMENT, 'CLUE_MANAGEMENT:READ'],
+  lead: [ModuleConfigEnum.LEAD_MANAGEMENT, 'CLUE_MANAGEMENT:READ'],
   followRecord: [ModuleConfigEnum.FOLLOW_MANAGEMENT, 'FOLLOW_RECORD:READ'],
   followPlan: [ModuleConfigEnum.FOLLOW_MANAGEMENT, 'FOLLOW_PLAN:READ'],
 };
+
+// AI 的线索类型已统一为 lead，审批和视图仍按已保存的表单键读取。
+export function toCrmFormKey(type: AiEntityType) {
+  return type === 'lead' ? FormDesignKeyEnum.LEAD : type;
+}
 
 export function canReference(
   type: AiEntityType,
@@ -123,11 +129,12 @@ export function useAiReferenceSearch(
   context: Readonly<Ref<AiBusinessContext | undefined>>,
   queries: Record<AiEntityType, ReferenceQuery>,
   canRead: (type: AiEntityType) => boolean,
-  useApproval: (formType: Ref<AiEntityType>) => ApprovalAccess
+  useApproval: (formType: Readonly<Ref<ReturnType<typeof toCrmFormKey>>>) => ApprovalAccess
 ) {
   const currentType = ref<AiEntityType>('customer');
   const options = computed(() => (Object.keys(permissions) as AiEntityType[]).filter(canRead));
-  const { approvalPermissionReady, initApprovalPermission, hasApprovalScopedPermission } = useApproval(currentType);
+  const formType = computed(() => toCrmFormKey(currentType.value));
+  const { approvalPermissionReady, initApprovalPermission, hasApprovalScopedPermission } = useApproval(formType);
   const keyword = ref('');
   const pageSize = 8;
   const page = ref(1);
@@ -157,7 +164,7 @@ export function useAiReferenceSearch(
     const id = sequence;
     loading.value = true;
     page.value = current;
-    const withApproval = ['customer', 'opportunity', 'contract', 'clue'].includes(type);
+    const withApproval = ['customer', 'opportunity', 'contract', 'lead'].includes(type);
     try {
       const [result] = await Promise.all([
         // 与业务列表共用查询接口，仅在引用选择区内取消过期请求。

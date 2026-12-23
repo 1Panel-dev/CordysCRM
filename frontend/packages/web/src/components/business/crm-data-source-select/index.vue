@@ -93,7 +93,7 @@
     [FieldDataSourceTypeEnum.CONTACT]: 'crmFormDesign.contact',
     [FieldDataSourceTypeEnum.BUSINESS]: 'crmFormDesign.opportunity',
     [FieldDataSourceTypeEnum.PRODUCT]: 'crmFormDesign.product',
-    [FieldDataSourceTypeEnum.CLUE]: 'crmFormDesign.clue',
+    [FieldDataSourceTypeEnum.LEAD]: 'crmFormDesign.clue',
     [FieldDataSourceTypeEnum.CUSTOMER_OPTIONS]: 'crmFormDesign.customer',
     [FieldDataSourceTypeEnum.USER_OPTIONS]: '',
     [FieldDataSourceTypeEnum.PRICE]: 'crmFormCreate.drawer.price',

@@ -257,7 +257,7 @@ public class PersonalCenterService {
         }
 
         // 检查线索模块权限
-        if ((permissions.contains(PermissionConstants.CLUE_MANAGEMENT_READ) || isAdmin)
+        if ((permissions.contains(PermissionConstants.LEAD_MANAGEMENT_READ) || isAdmin)
                 && enabledModules.contains(ModuleKey.CLUE.getKey())) {
             resourceTypes.add(NotificationConstants.Module.CLUE);
         }

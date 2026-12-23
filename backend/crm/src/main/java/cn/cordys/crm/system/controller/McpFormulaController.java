@@ -48,7 +48,7 @@ public class McpFormulaController {
         } else {
             List<String> permissions = switch (key) {
             case CLUE ->
-                List.of(PermissionConstants.CLUE_MANAGEMENT_READ, PermissionConstants.CLUE_MANAGEMENT_POOL_READ);
+                List.of(PermissionConstants.LEAD_MANAGEMENT_READ, PermissionConstants.LEAD_MANAGEMENT_POOL_READ);
             case CUSTOMER -> List.of(PermissionConstants.CUSTOMER_MANAGEMENT_READ,
                     PermissionConstants.CUSTOMER_MANAGEMENT_POOL_READ);
             case CONTACT -> List.of(PermissionConstants.CUSTOMER_MANAGEMENT_READ,

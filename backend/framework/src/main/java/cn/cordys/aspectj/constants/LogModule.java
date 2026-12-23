@@ -68,11 +68,11 @@ public class LogModule {
     /**
      * 线索-线索
      */
-    public static final String CLUE_INDEX = "CLUE_MANAGEMENT_CLUE";
+    public static final String LEAD_INDEX = "CLUE_MANAGEMENT_CLUE";
     /**
      * 线索-线索池
      */
-    public static final String CLUE_POOL_INDEX = "CLUE_MANAGEMENT_POOL";
+    public static final String LEAD_POOL_INDEX = "CLUE_MANAGEMENT_POOL";
 
     /**
      * 客户联系人

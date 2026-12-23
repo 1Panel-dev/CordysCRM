@@ -63,7 +63,7 @@
       <div class="flex items-center gap-[4px] p-[16px]">
         <CrmIcon name="iconicon_info_circle_filled" color="var(--warning-yellow)" width="16px" height="16px" />
         <div class="font-semibold">
-          {{ `${props.resourceType === 'customer' ? t('menu.customer') : t('menu.clue')}${t('common.frozen')}` }}
+          {{ `${props.resourceType === 'customer' ? t('menu.customer') : t('menu.lead')}${t('common.frozen')}` }}
         </div>
       </div>
       <div class="w-full break-words text-left">{{ item.freezeReason }}</div>

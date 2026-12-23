@@ -6,10 +6,10 @@ import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.crm.analytics.dto.request.AnalyticsQueryRequest.View;
-import cn.cordys.crm.clue.service.PoolClueService;
 import cn.cordys.crm.customer.service.PoolCustomerService;
 import cn.cordys.crm.form.mapper.ExtCustomFormDataMapper;
 import cn.cordys.crm.form.service.CustomFormAnalyticsAccessService;
+import cn.cordys.crm.lead.service.PoolLeadService;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.scripting.defaults.DefaultParameterHandler;
 import org.apache.ibatis.session.Configuration;
@@ -47,7 +47,7 @@ class AnalyticsAccessServiceTest {
     private final DataScopeService scopes = mock(DataScopeService.class);
     private final CustomFormAnalyticsAccessService forms = mock(CustomFormAnalyticsAccessService.class);
     private final PoolCustomerService customerPools = mock(PoolCustomerService.class);
-    private final PoolClueService cluePools = mock(PoolClueService.class);
+    private final PoolLeadService leadPools = mock(PoolLeadService.class);
 
     @BeforeEach
     void setup() throws Exception {
@@ -57,7 +57,7 @@ class AnalyticsAccessServiceTest {
         ReflectionTestUtils.setField(service, "dataScopeService", scopes);
         ReflectionTestUtils.setField(service, "customFormAccess", forms);
         ReflectionTestUtils.setField(service, "poolCustomerService", customerPools);
-        ReflectionTestUtils.setField(service, "poolClueService", cluePools);
+        ReflectionTestUtils.setField(service, "poolLeadService", leadPools);
         when(scopes.getDeptDataPermission(anyString(), anyString(), anyString(), anyString()))
                 .thenAnswer(invocation -> {
                     var scope = new DeptDataPermissionDTO();
@@ -119,6 +119,14 @@ class AnalyticsAccessServiceTest {
                 assertDoesNotThrow(access.source()::hasSubtableFields);
             }
         }
+    }
+
+    @Test
+    void leadAnalyticsUsesExistingFormAndStorage() {
+        var source = AnalyticsAccessService.SOURCES.get("clue");
+        assertNotNull(source);
+        assertEquals("clue", source.table());
+        assertFalse(source.hasSubtableFields());
     }
 
     @Test

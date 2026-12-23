@@ -154,7 +154,7 @@
   import { CollaborationType } from '@lib/shared/models/customer';
   import { OpportunityStageConfig } from '@lib/shared/models/opportunity';
   import { OrderItem } from '@lib/shared/models/order';
-  import { CluePoolItem, type FormConfig, type FormViewSize } from '@lib/shared/models/system/module';
+  import { type FormConfig, type FormViewSize, LeadPoolItem } from '@lib/shared/models/system/module';
 
   import CrmCard from '@/components/pure/crm-card/index.vue';
   import CrmDrawer from '@/components/pure/crm-drawer/index.vue';
@@ -494,7 +494,7 @@
     }
   }
 
-  const openSeaOptions = ref<CluePoolItem[]>([]);
+  const openSeaOptions = ref<LeadPoolItem[]>([]);
 
   async function initOpenSeaOptions() {
     if (hasAnyPermission(['CUSTOMER_MANAGEMENT_POOL:READ'])) {

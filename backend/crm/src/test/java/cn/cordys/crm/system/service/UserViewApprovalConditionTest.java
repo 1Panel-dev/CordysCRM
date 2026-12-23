@@ -173,7 +173,7 @@ class UserViewApprovalConditionTest {
 
     @ParameterizedTest
     @CsvSource({ "AND,true", "AND,false", "OR,true", "OR,false" })
-    void clueQueryUsesApprovalConditionWhenFlowIsEnabledOrRecordsAreApproving(String searchMode,
+    void leadQueryUsesApprovalConditionWhenFlowIsEnabledOrRecordsAreApproving(String searchMode,
             boolean flowEnabled) {
         view.setResourceType("CLUE");
         view.setSearchMode(searchMode);

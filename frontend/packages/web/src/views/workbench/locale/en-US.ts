@@ -4,10 +4,10 @@ export default {
   'workbench.duplicateCheck.result': 'Account related',
   'workbench.duplicateCheck.status': 'Duplicate status',
   'workbench.duplicateCheck.relatedOpportunity': 'Related opportunity',
-  'workbench.duplicateCheck.relatedClue': 'Related lead',
-  'workbench.duplicateCheck.relatedClues': 'Lead relations',
+  'workbench.duplicateCheck.relatedLead': 'Related lead',
+  'workbench.duplicateCheck.relatedLeads': 'Lead relations',
   'workbench.duplicateCheck.company': 'company',
-  'workbench.duplicateCheck.clueStage': 'Lead stage',
+  'workbench.duplicateCheck.leadStage': 'Lead stage',
   'workbench.duplicateCheck.noDuplicateCustomers': 'No duplicate accounts',
   'workbench.duplicateCheck.noDuplicateContacts': 'No duplicate contacts',
   'workbench.duplicateCheck.moduleNotEnabled': 'Module not enabled',
@@ -69,7 +69,7 @@ export default {
   'workbench.dataOverview.windOrderConfig': 'Win order',
   'workbench.dataOverview.opportunitySet': 'Opportunity set',
   'workbench.dataOverview.statisticalDimension': 'Dimension',
-  'workbench.dataOverview.clueSet': 'Lead Settings',
+  'workbench.dataOverview.leadSet': 'Lead Settings',
   'workbench.dataOverview.statisticalDimensionTip1':
     'Creator: Counts all leads created by the specified user within the given time period, including those in the lead pool and those converted to customers.',
   'workbench.dataOverview.statisticalDimensionTip2':

@@ -44,11 +44,11 @@ public class ChangeLogController {
     }
 
     @PostMapping("/clue/{resourceId}/list")
-    @CsPermission(value = PermissionConstants.CLUE_MANAGEMENT_READ, resourceId = "{#resourceId}",
-            formType = FormKeyConstants.CLUE, allowChangeLogMention = true)
-    @Operation(summary = "获取线索变更记录")
-    public List<ChangeLogResponse> clueList(@PathVariable String resourceId) {
-        return list(FormKeyConstants.CLUE, resourceId);
+    @CsPermission(value = PermissionConstants.LEAD_MANAGEMENT_READ, resourceId = "{#resourceId}",
+            formType = FormKeyConstants.LEAD, allowChangeLogMention = true)
+    @Operation(operationId = "clueList", summary = "获取线索变更记录")
+    public List<ChangeLogResponse> leadList(@PathVariable String resourceId) {
+        return list(FormKeyConstants.LEAD, resourceId);
     }
 
     @PostMapping("/opportunity/{resourceId}/list")

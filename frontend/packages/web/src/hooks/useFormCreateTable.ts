@@ -33,21 +33,21 @@ export type FormKey =
   | FormDesignKeyEnum.CUSTOMER
   | FormDesignKeyEnum.CONTACT
   | FormDesignKeyEnum.BUSINESS
-  | FormDesignKeyEnum.CLUE
+  | FormDesignKeyEnum.LEAD
   | FormDesignKeyEnum.PRODUCT
   | FormDesignKeyEnum.CUSTOMER_OPEN_SEA
-  | FormDesignKeyEnum.CLUE_POOL
+  | FormDesignKeyEnum.LEAD_POOL
   | FormDesignKeyEnum.CUSTOMER_CONTACT
   | FormDesignKeyEnum.BUSINESS_CONTACT
   | FormDesignKeyEnum.CUSTOMER_OPPORTUNITY
-  | FormDesignKeyEnum.CLUE_TRANSITION_CUSTOMER
+  | FormDesignKeyEnum.LEAD_TRANSITION_CUSTOMER
   | FormDesignKeyEnum.FOLLOW_RECORD
   | FormDesignKeyEnum.FOLLOW_PLAN
-  | FormDesignKeyEnum.SEARCH_ADVANCED_CLUE
+  | FormDesignKeyEnum.SEARCH_ADVANCED_LEAD
   | FormDesignKeyEnum.SEARCH_ADVANCED_CUSTOMER
   | FormDesignKeyEnum.SEARCH_ADVANCED_CONTACT
   | FormDesignKeyEnum.SEARCH_ADVANCED_PUBLIC
-  | FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL
+  | FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL
   | FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY
   | FormDesignKeyEnum.OPPORTUNITY_QUOTATION
   | FormDesignKeyEnum.CONTRACT
@@ -112,19 +112,19 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
     [FormDesignKeyEnum.CUSTOMER_CONTACT]: TableKeyEnum.CUSTOMER_CONTRACT,
     [FormDesignKeyEnum.BUSINESS_CONTACT]: TableKeyEnum.BUSINESS_CONTRACT,
     [FormDesignKeyEnum.BUSINESS]: TableKeyEnum.BUSINESS,
-    [FormDesignKeyEnum.CLUE]: TableKeyEnum.CLUE,
-    [FormDesignKeyEnum.CLUE_POOL]: TableKeyEnum.CLUE_POOL,
+    [FormDesignKeyEnum.LEAD]: TableKeyEnum.LEAD,
+    [FormDesignKeyEnum.LEAD_POOL]: TableKeyEnum.LEAD_POOL,
     [FormDesignKeyEnum.PRODUCT]: TableKeyEnum.PRODUCT,
     [FormDesignKeyEnum.CUSTOMER_OPEN_SEA]: TableKeyEnum.CUSTOMER_OPEN_SEA,
     [FormDesignKeyEnum.CUSTOMER_OPPORTUNITY]: TableKeyEnum.BUSINESS,
-    [FormDesignKeyEnum.CLUE_TRANSITION_CUSTOMER]: undefined,
+    [FormDesignKeyEnum.LEAD_TRANSITION_CUSTOMER]: undefined,
     [FormDesignKeyEnum.FOLLOW_PLAN]: TableKeyEnum.FOLLOW_PLAN,
     [FormDesignKeyEnum.FOLLOW_RECORD]: TableKeyEnum.FOLLOW_RECORD,
-    [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE]: TableKeyEnum.SEARCH_ADVANCED_CLUE,
+    [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD]: TableKeyEnum.SEARCH_ADVANCED_LEAD,
     [FormDesignKeyEnum.SEARCH_ADVANCED_CUSTOMER]: TableKeyEnum.SEARCH_ADVANCED_CUSTOMER,
     [FormDesignKeyEnum.SEARCH_ADVANCED_CONTACT]: TableKeyEnum.SEARCH_ADVANCED_CONTACT,
     [FormDesignKeyEnum.SEARCH_ADVANCED_PUBLIC]: TableKeyEnum.SEARCH_ADVANCED_PUBLIC,
-    [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL]: TableKeyEnum.SEARCH_ADVANCED_CLUE_POOL,
+    [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL]: TableKeyEnum.SEARCH_ADVANCED_LEAD_POOL,
     [FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY]: TableKeyEnum.SEARCH_ADVANCED_OPPORTUNITY,
     [FormDesignKeyEnum.OPPORTUNITY_QUOTATION]: TableKeyEnum.OPPORTUNITY_QUOTATION,
     [FormDesignKeyEnum.CONTRACT]: TableKeyEnum.CONTRACT,
@@ -169,19 +169,19 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
   function getFollowColumn(fields: FormCreateField[]): CrmDataTableColumn[] {
     if (props.formKey === FormDesignKeyEnum.FOLLOW_PLAN || props.formKey === FormDesignKeyEnum.FOLLOW_RECORD) {
       const customerField = fields.find((item) => item.businessKey === 'customerId');
-      const clueField = fields.find((item) => item.businessKey === 'clueId');
+      const leadField = fields.find((item) => item.businessKey === 'clueId');
 
       const baseColumns: CrmDataTableColumn[] = [
         {
-          title: `${customerField?.name}/${clueField?.name}`,
+          title: `${customerField?.name}/${leadField?.name}`,
           width: 200,
           key: 'name',
           render: props.specialRender?.name,
           fixed: 'left',
           sortOrder: false,
           sorter: true,
-          fieldId: (customerField ?? clueField)?.id,
-          filedType: (customerField ?? clueField)?.type,
+          fieldId: (customerField ?? leadField)?.id,
+          filedType: (customerField ?? leadField)?.type,
           columnSelectorDisabled: true,
         },
       ];
@@ -228,7 +228,7 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
             e.type !== FieldTypeEnum.SUB_PRODUCT &&
             !(
               e.businessKey === 'owner' &&
-              [FormDesignKeyEnum.CLUE_POOL, FormDesignKeyEnum.CUSTOMER_OPEN_SEA].includes(props.formKey)
+              [FormDesignKeyEnum.LEAD_POOL, FormDesignKeyEnum.CUSTOMER_OPEN_SEA].includes(props.formKey)
             ) &&
             e.readable &&
             !(isFollowModule && ['clueId', 'customerId'].includes(e.businessKey as string))
@@ -576,13 +576,13 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
           disabled(row) {
             return !!props.disabledSelection?.(row);
           },
-          ...(props.formKey === FormDesignKeyEnum.CLUE
+          ...(props.formKey === FormDesignKeyEnum.LEAD
             ? {
                 selectTooltip: {
                   showTooltip(row) {
                     return props.disabledSelection ? props.disabledSelection(row) : false;
                   },
-                  tooltipText: t('clue.disabledTooltipText'),
+                  tooltipText: t('lead.disabledTooltipText'),
                 },
               }
             : {}),

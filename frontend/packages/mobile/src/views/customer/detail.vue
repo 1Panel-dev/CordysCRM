@@ -204,7 +204,7 @@
   import useUserStore from '@/store/modules/user';
   import { hasAnyPermission } from '@/utils/permission';
 
-  import { ClueRouteEnum, CommonRouteEnum, CustomerRouteEnum } from '@/enums/routeEnum';
+  import { CommonRouteEnum, CustomerRouteEnum, LeadRouteEnum } from '@/enums/routeEnum';
 
   defineOptions({
     name: CustomerRouteEnum.CUSTOMER_DETAIL,
@@ -441,7 +441,7 @@
 
   function handleMoveToPool() {
     router.push({
-      name: ClueRouteEnum.MOVE_TO_POOL,
+      name: LeadRouteEnum.MOVE_TO_POOL,
       query: {
         id: sourceId.value,
         name: sourceName.value,

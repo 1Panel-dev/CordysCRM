@@ -1,5 +1,5 @@
 export default {
-  'crmReasonDrawer.clue': 'Lead move-in reason',
+  'crmReasonDrawer.lead': 'Lead move-in reason',
   'crmReasonDrawer.customer': 'Account move-in reason',
   'crmReasonDrawer.opportunity': 'Lost reason',
   'crmReasonDrawer.setting': 'Setup',

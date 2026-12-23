@@ -20,7 +20,7 @@ import {
   getReasonConfig,
   getUserOptions,
 } from '@/api/modules';
-import { baseFilterConfigList } from '@/config/clue';
+import { baseFilterConfigList } from '@/config/lead';
 import { quotationStatus } from '@/config/opportunity';
 import { processStatusOptions } from '@/config/process';
 import useFormCreateFilter from '@/hooks/useFormCreateAdvanceFilter';
@@ -153,7 +153,7 @@ export default function useConditionFilterConfig(options: {
   }
 
   const formTypeConfigMap: Partial<Record<FormDesignKeyEnum, () => FilterFormItem[]>> = {
-    [FormDesignKeyEnum.CLUE]: () => [
+    [FormDesignKeyEnum.LEAD]: () => [
       createApprovalStatusFilterItem(t('common.approvalStatus')),
       createDepartmentFilterItem(),
       createFollowerFilterItem(),

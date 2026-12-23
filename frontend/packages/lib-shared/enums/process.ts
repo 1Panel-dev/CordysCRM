@@ -83,7 +83,7 @@ export enum ApprovalFieldPermissionModeEnum {
 }
 
 export enum ApprovalResourceTypeEnum {
-  CLUE = 'CLUE',
+  LEAD = 'CLUE',
   CUSTOMER = 'CUSTOMER',
   OPPORTUNITY = 'OPPORTUNITY',
   QUOTATION = 'QUOTATION',

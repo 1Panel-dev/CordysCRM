@@ -147,7 +147,7 @@
   import useLocale from '@lib/shared/locale/useLocale';
   import { characterLimit } from '@lib/shared/method';
   import { ExportTableColumnItem, type SortParams, TableQueryParams } from '@lib/shared/models/common';
-  import { CluePoolItem } from '@lib/shared/models/system/module';
+  import { LeadPoolItem } from '@lib/shared/models/system/module';
 
   import CrmAdvanceFilter from '@/components/pure/crm-advance-filter/index.vue';
   import { FilterForm, FilterFormItem, FilterResult } from '@/components/pure/crm-advance-filter/type';
@@ -219,7 +219,7 @@
   const { openNewPage } = useOpenNewPage();
 
   const openSea = ref<string | number>('');
-  const openSeaOptions = ref<CluePoolItem[]>([]);
+  const openSeaOptions = ref<LeadPoolItem[]>([]);
   const keyword = ref('');
   const drawerVisible = ref(false);
   const openSeaRow = ref<any>({});

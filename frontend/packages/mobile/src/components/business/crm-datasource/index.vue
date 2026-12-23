@@ -98,13 +98,13 @@
   import {
     getBusinessTitleList,
     getCustomerOptions,
-    getFieldClueList,
     getFieldContactList,
     getFieldContractList,
     getFieldContractPaymentPlanList,
     getFieldContractPaymentRecordList,
     getFieldCustomerList,
     getFieldInvoiceList,
+    getFieldLeadList,
     getFieldOpportunityList,
     getFieldOrderList,
     getFieldPriceList,
@@ -161,7 +161,7 @@
     [FieldDataSourceTypeEnum.CONTACT]: 'formCreate.contact',
     [FieldDataSourceTypeEnum.BUSINESS]: 'formCreate.business',
     [FieldDataSourceTypeEnum.PRODUCT]: 'formCreate.product',
-    [FieldDataSourceTypeEnum.CLUE]: 'formCreate.clue',
+    [FieldDataSourceTypeEnum.LEAD]: 'formCreate.lead',
     [FieldDataSourceTypeEnum.CUSTOMER_OPTIONS]: '',
     [FieldDataSourceTypeEnum.USER_OPTIONS]: '',
     [FieldDataSourceTypeEnum.PRICE]: 'formCreate.price',
@@ -176,7 +176,7 @@
 
   const sourceApi: Record<FieldDataSourceTypeEnum, (data: any) => Promise<CommonList<any>>> = {
     [FieldDataSourceTypeEnum.BUSINESS]: getFieldOpportunityList,
-    [FieldDataSourceTypeEnum.CLUE]: getFieldClueList,
+    [FieldDataSourceTypeEnum.LEAD]: getFieldLeadList,
     [FieldDataSourceTypeEnum.CONTACT]: getFieldContactList,
     [FieldDataSourceTypeEnum.CUSTOMER]: getFieldCustomerList,
     [FieldDataSourceTypeEnum.PRODUCT]: getFieldProductList,

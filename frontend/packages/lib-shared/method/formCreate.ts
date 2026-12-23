@@ -1,7 +1,7 @@
 import { FieldDataSourceTypeEnum, FieldTypeEnum, FormDesignKeyEnum } from '../enums/formDesignEnum';
 import { useI18n } from '../hooks/useI18n';
-import type { LeadTransitionCustomerRecordRes } from '../models/clue';
 import type { CommonList, ModuleField } from '../models/common';
+import type { LeadTransitionCustomerRecordRes } from '../models/lead';
 import type { RichTextFieldValue } from '../models/richText';
 import { formatTimeValue, getCityPath, getIndustryPath } from './index';
 import { readRichText } from './richText';

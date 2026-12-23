@@ -46,7 +46,7 @@
   import { TableKeyEnum } from '@lib/shared/enums/tableEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { characterLimit } from '@lib/shared/method';
-  import type { CluePoolItem } from '@lib/shared/models/system/module';
+  import type { LeadPoolItem } from '@lib/shared/models/system/module';
 
   import CrmDrawer from '@/components/pure/crm-drawer/index.vue';
   import CrmTable from '@/components/pure/crm-table/index.vue';
@@ -70,7 +70,7 @@
     required: true,
   });
   const showAddOrEditDrawer = ref<boolean>(false);
-  const currentRow = ref<CluePoolItem>();
+  const currentRow = ref<LeadPoolItem>();
 
   // 增加
   function handleAdd() {
@@ -79,7 +79,7 @@
   }
 
   // 编辑
-  async function handleEdit(row: CluePoolItem) {
+  async function handleEdit(row: LeadPoolItem) {
     currentRow.value = row;
     showAddOrEditDrawer.value = true;
   }
@@ -96,7 +96,7 @@
   }
 
   // 删除
-  async function handleDelete(row: CluePoolItem) {
+  async function handleDelete(row: LeadPoolItem) {
     // 判断是否存在未分配的
     const hasData = await noPick(row.id);
     const title = hasData
@@ -139,7 +139,7 @@
     });
   }
 
-  function handleActionSelect(row: CluePoolItem, actionKey: string) {
+  function handleActionSelect(row: LeadPoolItem, actionKey: string) {
     switch (actionKey) {
       case 'edit':
         handleEdit(row);
@@ -153,7 +153,7 @@
   }
 
   // 切换状态
-  async function handleToggleStatus(row: CluePoolItem) {
+  async function handleToggleStatus(row: LeadPoolItem) {
     const isEnabling = !row.enable;
 
     openModal({
@@ -207,7 +207,7 @@
         },
       ],
       filter: true,
-      render: (row: CluePoolItem) => {
+      render: (row: LeadPoolItem) => {
         return h(NSwitch, {
           value: row.enable,
           onClick: () => {
@@ -236,7 +236,7 @@
       },
     },
     {
-      title: t('module.clue.autoRecycle'),
+      title: t('module.lead.autoRecycle'),
       key: 'auto',
       width: 150,
       sortOrder: false,
@@ -252,7 +252,7 @@
         },
       ],
       filter: true,
-      render: (row: CluePoolItem) => {
+      render: (row: LeadPoolItem) => {
         return row.auto ? t('common.yes') : t('common.no');
       },
     },
@@ -296,7 +296,7 @@
       key: 'operation',
       width: 120,
       fixed: 'right',
-      render: (row: CluePoolItem) =>
+      render: (row: LeadPoolItem) =>
         h(CrmOperationButton, {
           groupList: [
             {

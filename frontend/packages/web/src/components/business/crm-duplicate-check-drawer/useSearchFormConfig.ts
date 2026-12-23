@@ -12,7 +12,7 @@ export default function useSearchFormConfig() {
   // 联系人表单
   const customerContactConfig = [FormDesignKeyEnum.SEARCH_ADVANCED_CONTACT];
   // 线索线索池共用表单
-  const clueConfig = [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE_POOL, FormDesignKeyEnum.SEARCH_ADVANCED_CLUE];
+  const leadConfig = [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD_POOL, FormDesignKeyEnum.SEARCH_ADVANCED_LEAD];
   // 商机表单
   const opportunityConfig = [FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY];
 
@@ -20,7 +20,7 @@ export default function useSearchFormConfig() {
     FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY,
     FormDesignKeyEnum.SEARCH_ADVANCED_CUSTOMER,
     FormDesignKeyEnum.SEARCH_ADVANCED_CONTACT,
-    FormDesignKeyEnum.SEARCH_ADVANCED_CLUE,
+    FormDesignKeyEnum.SEARCH_ADVANCED_LEAD,
   ];
 
   const searchFieldConfigType = [
@@ -35,7 +35,7 @@ export default function useSearchFormConfig() {
   const configMap: Partial<Record<FormDesignKeyEnum, FormDesignKeyEnum[]>> = {
     [FormDesignKeyEnum.CUSTOMER]: customerConfig,
     [FormDesignKeyEnum.CUSTOMER_CONTACT]: customerContactConfig,
-    [FormDesignKeyEnum.CLUE]: clueConfig,
+    [FormDesignKeyEnum.LEAD]: leadConfig,
     [FormDesignKeyEnum.BUSINESS]: opportunityConfig,
   };
 
@@ -43,7 +43,7 @@ export default function useSearchFormConfig() {
     [FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY]: ['OPPORTUNITY_MANAGEMENT:READ'],
     [FormDesignKeyEnum.SEARCH_ADVANCED_CUSTOMER]: ['CUSTOMER_MANAGEMENT:READ', 'CUSTOMER_MANAGEMENT_POOL:READ'],
     [FormDesignKeyEnum.SEARCH_ADVANCED_CONTACT]: ['CUSTOMER_MANAGEMENT_CONTACT:READ'],
-    [FormDesignKeyEnum.SEARCH_ADVANCED_CLUE]: ['CLUE_MANAGEMENT:READ', 'CLUE_MANAGEMENT_POOL:READ'],
+    [FormDesignKeyEnum.SEARCH_ADVANCED_LEAD]: ['CLUE_MANAGEMENT:READ', 'CLUE_MANAGEMENT_POOL:READ'],
   };
 
   const { getFilterListConfig } = useFormCreateAdvanceFilter();

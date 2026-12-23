@@ -31,7 +31,7 @@ export default {
     'menu.quotation': 'Quotation',
     'menu.collapsedOpportunity': 'Opportunity',
     'menu.collapsedProduct': 'Product',
-    'menu.clue': 'Lead',
+    'menu.lead': 'Lead',
     'menu.customer': 'Account',
     'menu.contact': 'Contact',
     'menu.dashboard': 'Dashboard',

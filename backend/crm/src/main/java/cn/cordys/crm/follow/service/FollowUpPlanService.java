@@ -27,8 +27,6 @@ import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.Translator;
 import cn.cordys.context.OrganizationContext;
-import cn.cordys.crm.clue.domain.Clue;
-import cn.cordys.crm.clue.service.PoolClueService;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.service.PoolCustomerService;
 import cn.cordys.crm.follow.constants.FollowUpPlanStatusType;
@@ -44,6 +42,8 @@ import cn.cordys.crm.follow.dto.request.PlanHomeStatisticRequest;
 import cn.cordys.crm.follow.dto.response.FollowUpPlanDetailResponse;
 import cn.cordys.crm.follow.dto.response.FollowUpPlanListResponse;
 import cn.cordys.crm.follow.mapper.ExtFollowUpPlanMapper;
+import cn.cordys.crm.lead.domain.Lead;
+import cn.cordys.crm.lead.service.PoolLeadService;
 import cn.cordys.crm.opportunity.domain.Opportunity;
 import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
@@ -97,7 +97,7 @@ public class FollowUpPlanService extends BaseFollowUpService {
     @Resource
     private PermissionCache permissionCache;
     @Resource
-    private BaseMapper<Clue> clueMapper;
+    private BaseMapper<Lead> leadMapper;
     @Resource
     private BaseMapper<Customer> customerMapper;
     @Resource
@@ -105,7 +105,7 @@ public class FollowUpPlanService extends BaseFollowUpService {
     @Resource
     private PoolCustomerService poolCustomerService;
     @Resource
-    private PoolClueService poolClueService;
+    private PoolLeadService poolLeadService;
     @Resource
     private CommonNoticeSendService commonNoticeSendService;
 
@@ -366,8 +366,8 @@ public class FollowUpPlanService extends BaseFollowUpService {
         List<String> opportunityIds = list.stream().map(FollowUpPlanListResponse::getOpportunityId).toList();
         Map<String, String> opportunityMap = baseService.getOpportunityMap(opportunityIds);
 
-        List<String> clueIds = list.stream().map(FollowUpPlanListResponse::getClueId).toList();
-        Map<String, String> clueMap = baseService.getClueMap(clueIds);
+        List<String> leadIds = list.stream().map(FollowUpPlanListResponse::getClueId).toList();
+        Map<String, String> leadMap = baseService.getLeadMap(leadIds);
 
         list.forEach(planResponse -> {
             // 获取自定义字段
@@ -379,7 +379,7 @@ public class FollowUpPlanService extends BaseFollowUpService {
             planResponse.setContactName(contactMap.get(planResponse.getContactId()));
             planResponse.setCustomerName(customerMap.get(planResponse.getCustomerId()));
             planResponse.setOpportunityName(opportunityMap.get(planResponse.getOpportunityId()));
-            planResponse.setClueName(clueMap.get(planResponse.getClueId()));
+            planResponse.setClueName(leadMap.get(planResponse.getClueId()));
             planResponse.setResourceType(planResponse.getType());
 
             UserResponse userResponse = userDeptMap.get(planResponse.getOwner());
@@ -430,9 +430,9 @@ public class FollowUpPlanService extends BaseFollowUpService {
         optionMap.put(BusinessModuleField.FOLLOW_PLAN_OPPORTUNITY.getBusinessKey(), opportunityOption);
 
         //线索
-        List<OptionDTO> clueOption = moduleFormService.getBusinessFieldOption(buildList,
+        List<OptionDTO> leadOption = moduleFormService.getBusinessFieldOption(buildList,
                 FollowUpPlanListResponse::getClueId, FollowUpPlanListResponse::getClueName);
-        optionMap.put(BusinessModuleField.FOLLOW_PLAN_CLUE.getBusinessKey(), clueOption);
+        optionMap.put(BusinessModuleField.FOLLOW_PLAN_CLUE.getBusinessKey(), leadOption);
 
         response.setOptionMap(optionMap);
 
@@ -522,7 +522,7 @@ public class FollowUpPlanService extends BaseFollowUpService {
             return baseService.getOpportunityMap(List.of(plan.getOpportunityId())).get(plan.getOpportunityId());
         }
         if (StringUtils.isNotBlank(plan.getClueId())) {
-            return baseService.getClueMap(List.of(plan.getClueId())).get(plan.getClueId());
+            return baseService.getLeadMap(List.of(plan.getClueId())).get(plan.getClueId());
         }
         return null;
     }
@@ -612,18 +612,18 @@ public class FollowUpPlanService extends BaseFollowUpService {
         return followUpPlanMapper.selectListByLambda(queryWrapper);
     }
 
-    private List<FollowUpPlan> getByClueIds(List<String> clueIds) {
+    private List<FollowUpPlan> getByLeadIds(List<String> leadIds) {
         LambdaQueryWrapper<FollowUpPlan> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.in(FollowUpPlan::getClueId, clueIds);
+        queryWrapper.in(FollowUpPlan::getClueId, leadIds);
         queryWrapper.eq(FollowUpPlan::getType, FollowUpPlanType.CLUE.name());
         return followUpPlanMapper.selectListByLambda(queryWrapper);
     }
 
-    public void deleteByClueIds(List<String> clueIds) {
-        if (CollectionUtils.isEmpty(clueIds)) {
+    public void deleteByLeadIds(List<String> leadIds) {
+        if (CollectionUtils.isEmpty(leadIds)) {
             return;
         }
-        List<String> ids = getByClueIds(clueIds)
+        List<String> ids = getByLeadIds(leadIds)
                 .stream()
                 .map(FollowUpPlan::getId)
                 .toList();

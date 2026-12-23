@@ -155,7 +155,7 @@
     platFormNameMap,
     platformType,
   } from '@/config/business';
-  import { baseFilterConfigList } from '@/config/clue';
+  import { baseFilterConfigList } from '@/config/lead';
   import useFormCreateAdvanceFilter from '@/hooks/useFormCreateAdvanceFilter';
   import useModal from '@/hooks/useModal';
   import useProgressBar from '@/hooks/useProgressBar';

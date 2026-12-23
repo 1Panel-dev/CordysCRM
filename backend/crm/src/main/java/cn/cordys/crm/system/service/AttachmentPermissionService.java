@@ -12,8 +12,6 @@ import cn.cordys.crm.approval.domain.ApprovalComment;
 import cn.cordys.crm.approval.domain.ApprovalInstance;
 import cn.cordys.crm.approval.mapper.ExtApprovalCommentMapper;
 import cn.cordys.crm.approval.mapper.ExtApprovalTaskMapper;
-import cn.cordys.crm.clue.domain.Clue;
-import cn.cordys.crm.clue.service.PoolClueService;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.service.PoolCustomerService;
 import cn.cordys.crm.follow.domain.FollowUpPlan;
@@ -22,6 +20,8 @@ import cn.cordys.crm.follow.service.FollowUpPlanService;
 import cn.cordys.crm.follow.service.FollowUpRecordService;
 import cn.cordys.crm.form.domain.CustomFormData;
 import cn.cordys.crm.form.service.CustomFormDataService;
+import cn.cordys.crm.lead.domain.Lead;
+import cn.cordys.crm.lead.service.PoolLeadService;
 import cn.cordys.crm.product.domain.ProductPrice;
 import cn.cordys.crm.system.domain.Attachment;
 import cn.cordys.mybatis.BaseMapper;
@@ -53,7 +53,7 @@ public class AttachmentPermissionService {
     @Resource
     private BaseMapper<Customer> customerMapper;
     @Resource
-    private BaseMapper<Clue> clueMapper;
+    private BaseMapper<Lead> leadMapper;
     @Resource
     private BaseMapper<FollowUpRecord> followUpRecordMapper;
     @Resource
@@ -65,7 +65,7 @@ public class AttachmentPermissionService {
     @Resource
     private PoolCustomerService poolCustomerService;
     @Resource
-    private PoolClueService poolClueService;
+    private PoolLeadService poolLeadService;
     @Resource
     private FollowUpRecordService followUpRecordService;
     @Resource
@@ -128,7 +128,7 @@ public class AttachmentPermissionService {
             }
             switch (formKey) {
             case CUSTOMER -> checkCustomer(resourceId, userId, orgId);
-            case CLUE -> checkClue(resourceId, userId, orgId);
+            case CLUE -> checkLead(resourceId, userId, orgId);
             case FOLLOW_RECORD -> checkFollowRecord(resourceId, userId, orgId);
             case FOLLOW_PLAN -> checkFollowPlan(resourceId, userId, orgId);
             default -> resourcePermissionService.checkResourcePermissionWithoutApprovalTask(
@@ -195,18 +195,18 @@ public class AttachmentPermissionService {
                 PermissionConstants.CUSTOMER_MANAGEMENT_READ, resourceId, FormKey.CUSTOMER.getKey(), userId, orgId);
     }
 
-    private void checkClue(String resourceId, String userId, String orgId) {
-        Clue clue = clueMapper.selectByPrimaryKey(resourceId);
-        if (clue == null || !orgId.equals(clue.getOrganizationId())) {
+    private void checkLead(String resourceId, String userId, String orgId) {
+        Lead lead = leadMapper.selectByPrimaryKey(resourceId);
+        if (lead == null || !orgId.equals(lead.getOrganizationId())) {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
-        if (Boolean.TRUE.equals(clue.getInSharedPool())) {
-            resourcePermissionService.checkPermission(PermissionConstants.CLUE_MANAGEMENT_POOL_READ);
-            poolClueService.checkPoolMember(clue.getPoolId(), userId, orgId);
+        if (Boolean.TRUE.equals(lead.getInSharedPool())) {
+            resourcePermissionService.checkPermission(PermissionConstants.LEAD_MANAGEMENT_POOL_READ);
+            poolLeadService.checkPoolMember(lead.getPoolId(), userId, orgId);
             return;
         }
         resourcePermissionService.checkResourcePermissionWithoutApprovalTask(
-                PermissionConstants.CLUE_MANAGEMENT_READ, resourceId, FormKey.CLUE.getKey(), userId, orgId);
+                PermissionConstants.LEAD_MANAGEMENT_READ, resourceId, FormKey.CLUE.getKey(), userId, orgId);
     }
 
     private String getReadPermission(FormKey formKey) {

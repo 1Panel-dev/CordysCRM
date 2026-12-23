@@ -4,9 +4,9 @@ import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.crm.approval.service.ApprovalResourceQueryService;
-import cn.cordys.crm.clue.mapper.ExtClueMapper;
 import cn.cordys.crm.customer.mapper.ExtCustomerContactMapper;
 import cn.cordys.crm.customer.mapper.ExtCustomerMapper;
+import cn.cordys.crm.lead.mapper.ExtLeadMapper;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityMapper;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.dto.response.UserResponse;
@@ -40,7 +40,7 @@ public class BaseService {
     @Resource
     private ExtOpportunityMapper extOpportunityMapper;
     @Resource
-    private ExtClueMapper extClueMapper;
+    private ExtLeadMapper extLeadMapper;
 
     public <T> T setCreateAndUpdateUserName(T object) {
         return userQueryService.setCreateAndUpdateUserName(object);
@@ -177,11 +177,11 @@ public class BaseService {
     /**
      * 线索id与名称映射
      */
-    public Map<String, String> getClueMap(List<String> clueIds) {
-        if (CollectionUtils.isEmpty(clueIds)) {
+    public Map<String, String> getLeadMap(List<String> leadIds) {
+        if (CollectionUtils.isEmpty(leadIds)) {
             return Collections.emptyMap();
         }
-        return extClueMapper.selectOptionByIds(clueIds)
+        return extLeadMapper.selectOptionByIds(leadIds)
                 .stream()
                 .collect(Collectors.toMap(OptionDTO::getIdAsString, OptionDTO::getName));
     }

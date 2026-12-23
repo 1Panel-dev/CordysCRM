@@ -1,9 +1,10 @@
+// 枚举值对应已保存的表单键和联动配置，保留线索的历史取值。
 export enum FormDesignKeyEnum {
-  CLUE = 'clue', // 线索
-  CLUE_TRANSITION_CUSTOMER = 'clueTransitionCustomer', // 转为客户
-  CLUE_POOL = 'cluePool', // 线索池
-  FOLLOW_PLAN_CLUE = 'planClue', // 线索跟进计划
-  FOLLOW_RECORD_CLUE = 'recordClue', // 线索跟进记录
+  LEAD = 'clue', // 线索
+  LEAD_TRANSITION_CUSTOMER = 'clueTransitionCustomer', // 转为客户
+  LEAD_POOL = 'cluePool', // 线索池
+  FOLLOW_PLAN_LEAD = 'planClue', // 线索跟进计划
+  FOLLOW_RECORD_LEAD = 'recordClue', // 线索跟进记录
   CUSTOMER = 'customer', // 客户
   CUSTOMER_OPEN_SEA = 'customerOpenSea', // 公海客户
   CONTACT = 'contact', // 联系人
@@ -36,11 +37,11 @@ export enum FormDesignKeyEnum {
   CUSTOMER_ORDER = 'customerOrder', // 客户下的订单
   CUSTOM_FORM = 'customForm', // 自定义表单
   // 全局搜索
-  SEARCH_ADVANCED_CLUE = 'searchAdvancedClue', // 线索
+  SEARCH_ADVANCED_LEAD = 'searchAdvancedClue', // 线索
   SEARCH_ADVANCED_CUSTOMER = 'searchAdvancedCustomer', // 客户
   SEARCH_ADVANCED_CONTACT = 'searchAdvancedContact', // 联系人
   SEARCH_ADVANCED_PUBLIC = 'searchAdvancedPublic', // 公海
-  SEARCH_ADVANCED_CLUE_POOL = 'searchAdvancedCluePool', // 线索池
+  SEARCH_ADVANCED_LEAD_POOL = 'searchAdvancedCluePool', // 线索池
   SEARCH_ADVANCED_OPPORTUNITY = 'searchAdvancedOpportunity', // 商机
 }
 
@@ -92,7 +93,7 @@ export enum FieldDataSourceTypeEnum {
   CONTACT = 'CONTACT', // 联系人
   BUSINESS = 'OPPORTUNITY', // 商机
   PRODUCT = 'PRODUCT', // 产品
-  CLUE = 'CLUE', // 线索
+  LEAD = 'CLUE', // 线索
   CUSTOMER_OPTIONS = 'CUSTOMER_OPTIONS', // 客户选项
   USER_OPTIONS = 'USER_OPTIONS', // 成员选项
   PRICE = 'PRICE', // 价格表
@@ -106,14 +107,14 @@ export enum FieldDataSourceTypeEnum {
 }
 
 export enum FormLinkScenarioEnum {
-  CLUE_TO_CUSTOMER = 'CLUE_TO_CUSTOMER', // 线索转客户
-  CLUE_TO_OPPORTUNITY = 'CLUE_TO_OPPORTUNITY', // 线索转商机
+  LEAD_TO_CUSTOMER = 'CLUE_TO_CUSTOMER', // 线索转客户
+  LEAD_TO_OPPORTUNITY = 'CLUE_TO_OPPORTUNITY', // 线索转商机
   CUSTOMER_TO_OPPORTUNITY = 'CUSTOMER_TO_OPPORTUNITY', // 客户转商机
-  CLUE_TO_RECORD = 'CLUE_TO_RECORD', // 线索转跟进记录
+  LEAD_TO_RECORD = 'CLUE_TO_RECORD', // 线索转跟进记录
   CUSTOMER_TO_RECORD = 'CUSTOMER_TO_RECORD', // 客户转跟进记录
   OPPORTUNITY_TO_RECORD = 'OPPORTUNITY_TO_RECORD', // 商机转跟进记录
   PLAN_TO_RECORD = 'PLAN_TO_RECORD', // 跟进计划转跟进记录
   CONTRACT_TO_INVOICE = 'CONTRACT_TO_INVOICE', // 合同开票
-  CLUE_TO_CONTACT = 'CLUE_TO_CONTACT', // 线索转联系人
+  LEAD_TO_CONTACT = 'CLUE_TO_CONTACT', // 线索转联系人
   CONTRACT_TO_ORDER = 'CONTRACT_TO_ORDER', // 合同创建订单
 }

@@ -14,18 +14,18 @@ import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.utils.ConditionFilterUtils;
-import cn.cordys.crm.clue.mapper.ExtClueMapper;
 import cn.cordys.crm.customer.domain.CustomerPool;
 import cn.cordys.crm.customer.domain.CustomerPoolRecycleRule;
 import cn.cordys.crm.customer.dto.request.CustomerPageRequest;
 import cn.cordys.crm.customer.mapper.ExtCustomerMapper;
 import cn.cordys.crm.customer.service.CustomerFieldService;
 import cn.cordys.crm.customer.service.CustomerPoolService;
+import cn.cordys.crm.lead.mapper.ExtLeadMapper;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityMapper;
 import cn.cordys.crm.product.domain.Product;
 import cn.cordys.crm.product.mapper.ExtProductMapper;
-import cn.cordys.crm.search.response.advanced.AdvancedClueResponse;
 import cn.cordys.crm.search.response.advanced.AdvancedCustomerResponse;
+import cn.cordys.crm.search.response.advanced.AdvancedLeadResponse;
 import cn.cordys.crm.search.response.advanced.OpportunityRepeatResponse;
 import cn.cordys.crm.search.service.BaseSearchService;
 import cn.cordys.crm.system.constants.DictModule;
@@ -83,7 +83,7 @@ public class AdvancedCustomerSearchService extends BaseSearchService<CustomerPag
     @Resource
     private ExtOpportunityMapper extOpportunityMapper;
     @Resource
-    private ExtClueMapper extClueMapper;
+    private ExtLeadMapper extLeadMapper;
     @Resource
     private ExtProductMapper extProductMapper;
 
@@ -118,10 +118,10 @@ public class AdvancedCustomerSearchService extends BaseSearchService<CustomerPag
         List<String> permissions = extUserRoleMapper.selectPermissionsByUserId(userId);
         // 获取商机和线索的重复数量映射
         Map<String, String> opportunityCounts = getOpportunityCounts(permissions, isAdmin, customers, enabledModules);
-        Map<String, String> clueCounts = getClueCounts(permissions, isAdmin, customers, enabledModules);
+        Map<String, String> leadCounts = getLeadCounts(permissions, isAdmin, customers, enabledModules);
 
         // 检查相关模块是否启用
-        boolean isClueModuleEnabled = enabledModules.contains(ModuleKey.CLUE.getKey());
+        boolean isLeadModuleEnabled = enabledModules.contains(ModuleKey.CLUE.getKey());
         boolean isOpportunityModuleEnabled = enabledModules.contains(ModuleKey.BUSINESS.getKey());
 
         List<String> customerIds = customers.stream().map(AdvancedCustomerResponse::getId)
@@ -192,7 +192,7 @@ public class AdvancedCustomerSearchService extends BaseSearchService<CustomerPag
                         customer.setReasonName(null);
                     } else {
                         customer.setOpportunityCount(parseCount(opportunityCounts.get(customer.getId())));
-                        customer.setClueCount(parseCount(clueCounts.get(customer.getName())));
+                        customer.setClueCount(parseCount(leadCounts.get(customer.getName())));
                         // 获取自定义字段
                         List<BaseModuleFieldValue> customerFields = caseCustomFiledMap.get(customer.getId());
                         customer.setModuleFields(customerFields);
@@ -205,7 +205,7 @@ public class AdvancedCustomerSearchService extends BaseSearchService<CustomerPag
                             customer.getCollectionTime(), customer.getCreateTime()));
                     // 设置模块启用状态
                     customer.setOpportunityModuleEnable(isOpportunityModuleEnabled);
-                    customer.setClueModuleEnable(isClueModuleEnabled);
+                    customer.setClueModuleEnable(isLeadModuleEnabled);
                     customer.setHasPermission(hasPermission);
                     UserDeptDTO userDeptDTO = userDeptMap.get(customer.getOwner());
                     if (userDeptDTO != null) {
@@ -287,13 +287,13 @@ public class AdvancedCustomerSearchService extends BaseSearchService<CustomerPag
      * @param enabledModules 已启用模块列表
      * @return 线索数量映射(客户名称 - > 数量)
      */
-    private Map<String, String> getClueCounts(List<String> permissions,
+    private Map<String, String> getLeadCounts(List<String> permissions,
             boolean isAdmin,
             List<AdvancedCustomerResponse> customers,
             List<String> enabledModules) {
         // 没有线索读取权限且不是管理员返回空map
-        if (!permissions.contains(PermissionConstants.CLUE_MANAGEMENT_READ)
-                && !permissions.contains(PermissionConstants.CLUE_MANAGEMENT_POOL_READ) && !isAdmin) {
+        if (!permissions.contains(PermissionConstants.LEAD_MANAGEMENT_READ)
+                && !permissions.contains(PermissionConstants.LEAD_MANAGEMENT_POOL_READ) && !isAdmin) {
             return Collections.emptyMap();
         }
         // 线索模块未启用返回空map
@@ -306,7 +306,7 @@ public class AdvancedCustomerSearchService extends BaseSearchService<CustomerPag
                 .map(AdvancedCustomerResponse::getName)
                 .toList();
 
-        return extClueMapper.getRepeatCountMap(customerNames).stream()
+        return extLeadMapper.getRepeatCountMap(customerNames).stream()
                 .collect(Collectors.toMap(OptionDTO::getIdAsString, OptionDTO::getName));
     }
 
@@ -320,34 +320,34 @@ public class AdvancedCustomerSearchService extends BaseSearchService<CustomerPag
         return StringUtils.isBlank(count) ? 0 : Integer.parseInt(count);
     }
 
-    private void getProductNames(List<OptionDTO> productOption, List<AdvancedClueResponse> list) {
+    private void getProductNames(List<OptionDTO> productOption, List<AdvancedLeadResponse> list) {
         // 设置产品名称
         Map<String, String> productMap = productOption.stream()
                 .collect(Collectors.toMap(OptionDTO::getIdAsString, OptionDTO::getName));
-        list.forEach(clue -> {
+        list.forEach(lead -> {
             // 设置产品名称
             List<String> productNames = new ArrayList<>();
-            List<String> productIds = clue.getProducts();
+            List<String> productIds = lead.getProducts();
             productIds.forEach(product -> {
                 if (productMap.containsKey(product)) {
                     productNames.add(productMap.get(product));
                 }
             });
-            clue.setProductNameList(productNames);
+            lead.setProductNameList(productNames);
         });
     }
 
-    public List<AdvancedClueResponse> getRepeatClueDetail(RepeatCustomerDetailPageRequest request,
+    public List<AdvancedLeadResponse> getRepeatLeadDetail(RepeatCustomerDetailPageRequest request,
             String organizationId) {
-        List<AdvancedClueResponse> repeatClueList = extClueMapper.getRepeatClueList(request.getName(), organizationId);
-        if (CollectionUtils.isEmpty(repeatClueList)) {
-            return repeatClueList;
+        List<AdvancedLeadResponse> repeatLeadList = extLeadMapper.getRepeatLeadList(request.getName(), organizationId);
+        if (CollectionUtils.isEmpty(repeatLeadList)) {
+            return repeatLeadList;
         }
         List<OptionDTO> productOption = extProductMapper.getOptions(organizationId);
         // 设置产品名称
-        getProductNames(productOption, repeatClueList);
+        getProductNames(productOption, repeatLeadList);
 
-        return repeatClueList;
+        return repeatLeadList;
     }
 
     /**

@@ -2,8 +2,6 @@ package cn.cordys.common.resolver.field;
 
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.JSON;
-import cn.cordys.crm.clue.domain.Clue;
-import cn.cordys.crm.clue.service.ClueService;
 import cn.cordys.crm.contract.domain.BusinessTitle;
 import cn.cordys.crm.contract.domain.Contract;
 import cn.cordys.crm.contract.domain.ContractInvoice;
@@ -20,6 +18,8 @@ import cn.cordys.crm.customer.service.CustomerContactService;
 import cn.cordys.crm.customer.service.CustomerService;
 import cn.cordys.crm.form.domain.CustomFormData;
 import cn.cordys.crm.form.service.CustomFormDataService;
+import cn.cordys.crm.lead.domain.Lead;
+import cn.cordys.crm.lead.service.LeadService;
 import cn.cordys.crm.opportunity.domain.Opportunity;
 import cn.cordys.crm.opportunity.domain.OpportunityQuotation;
 import cn.cordys.crm.opportunity.service.OpportunityQuotationService;
@@ -45,7 +45,7 @@ public class DatasourceMultipleResolver extends AbstractModuleFieldResolver<Data
 
     private static final CustomerService customerService;
     private static final OpportunityService opportunityService;
-    private static final ClueService clueService;
+    private static final LeadService leadService;
     private static final CustomerContactService contactService;
     private static final ProductService productService;
     private static final ProductPriceService productPriceService;
@@ -63,7 +63,7 @@ public class DatasourceMultipleResolver extends AbstractModuleFieldResolver<Data
     static {
         customerService = CommonBeanFactory.getBean(CustomerService.class);
         opportunityService = CommonBeanFactory.getBean(OpportunityService.class);
-        clueService = CommonBeanFactory.getBean(ClueService.class);
+        leadService = CommonBeanFactory.getBean(LeadService.class);
         contactService = CommonBeanFactory.getBean(CustomerContactService.class);
         productService = CommonBeanFactory.getBean(ProductService.class);
         productPriceService = CommonBeanFactory.getBean(ProductPriceService.class);
@@ -111,7 +111,7 @@ public class DatasourceMultipleResolver extends AbstractModuleFieldResolver<Data
         }
 
         if (Strings.CI.equals(datasourceMultipleField.getDataSourceType(), FieldSourceType.CLUE.name())) {
-            return Objects.requireNonNull(clueService).getClueNameByIds(list);
+            return Objects.requireNonNull(leadService).getLeadNameByIds(list);
         }
 
         if (Strings.CI.equals(datasourceMultipleField.getDataSourceType(), FieldSourceType.PRODUCT.name())) {
@@ -189,11 +189,11 @@ public class DatasourceMultipleResolver extends AbstractModuleFieldResolver<Data
         }
 
         if (Strings.CI.equals(field.getDataSourceType(), FieldSourceType.CLUE.name())) {
-            List<Clue> clueList = Objects.requireNonNull(clueService).getClueListByNames(names);
-            if (CollectionUtils.isEmpty(clueList)) {
+            List<Lead> leadList = Objects.requireNonNull(leadService).getLeadListByNames(names);
+            if (CollectionUtils.isEmpty(leadList)) {
                 return StringUtils.EMPTY;
             }
-            Map<String, String> nameMaps = clueList.stream().collect(Collectors.toMap(Clue::getName, Clue::getId));
+            Map<String, String> nameMaps = leadList.stream().collect(Collectors.toMap(Lead::getName, Lead::getId));
             return names.stream()
                     .filter(name -> name != null && nameMaps.containsKey(name))
                     .map(nameMaps::get)
