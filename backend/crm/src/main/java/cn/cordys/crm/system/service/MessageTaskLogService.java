@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.Locale;
 
 @Slf4j
 @Service
@@ -99,7 +100,7 @@ public class MessageTaskLogService extends BaseModuleLogService {
         }
         String text = value.toString();
         if (Strings.CI.equalsAny(text, Boolean.TRUE.toString(), Boolean.FALSE.toString())) {
-            return Translator.get("log.enable." + text.toLowerCase());
+            return Translator.get("log.enable." + text.toLowerCase(Locale.ROOT));
         }
         return text;
     }
@@ -195,7 +196,7 @@ public class MessageTaskLogService extends BaseModuleLogService {
             return json;
         }
         if (StringUtils.isNotBlank(config.getActionTypeConfig())) {
-            return Translator.get("message." + config.getActionTypeConfig().toLowerCase(),
+            return Translator.get("message." + config.getActionTypeConfig().toLowerCase(Locale.ROOT),
                     config.getActionTypeConfig());
         }
         if (config.getScheduleTypeConfig() != null) {

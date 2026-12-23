@@ -42,6 +42,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.Locale;
 
 @Slf4j
 public abstract class BaseSearchService<T extends BasePageRequest, R> {
@@ -494,7 +495,7 @@ public abstract class BaseSearchService<T extends BasePageRequest, R> {
             return returnOpportunityFields;
         }
         List<String> capitalizedList = internalKeyMap.values().stream()
-                .map(s -> s.substring(0, 1).toUpperCase() + s.substring(1))
+                .map(s -> s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1))
                 .toList();
         for (String s : capitalizedList) {
             try {

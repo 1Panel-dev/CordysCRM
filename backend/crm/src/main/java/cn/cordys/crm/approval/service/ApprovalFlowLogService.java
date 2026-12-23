@@ -50,6 +50,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.Locale;
 
 @Service
 @Slf4j
@@ -366,61 +367,61 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
         case "approvalType" -> {
             if (hasOldValue && isValidValue(diff.getOldValue())) {
                 diff.setOldValueName(
-                        Translator.get("approval_flow.approval_type." + diff.getOldValue().toString().toLowerCase()));
+                        Translator.get("approval_flow.approval_type." + diff.getOldValue().toString().toLowerCase(Locale.ROOT)));
             }
             if (hasNewValue && isValidValue(diff.getNewValue())) {
                 diff.setNewValueName(
-                        Translator.get("approval_flow.approval_type." + diff.getNewValue().toString().toLowerCase()));
+                        Translator.get("approval_flow.approval_type." + diff.getNewValue().toString().toLowerCase(Locale.ROOT)));
             }
         }
         case "approverType", "ccType" -> {
             if (hasOldValue && isValidValue(diff.getOldValue())) {
                 diff.setOldValueName(
-                        Translator.get("approval_flow.approver_type." + diff.getOldValue().toString().toLowerCase()));
+                        Translator.get("approval_flow.approver_type." + diff.getOldValue().toString().toLowerCase(Locale.ROOT)));
             }
             if (hasNewValue && isValidValue(diff.getNewValue())) {
                 diff.setNewValueName(
-                        Translator.get("approval_flow.approver_type." + diff.getNewValue().toString().toLowerCase()));
+                        Translator.get("approval_flow.approver_type." + diff.getNewValue().toString().toLowerCase(Locale.ROOT)));
             }
         }
         case "multiApproverMode" -> {
             if (hasOldValue && isValidValue(diff.getOldValue())) {
                 diff.setOldValueName(Translator
-                        .get("approval_flow.multi_approver_mode." + diff.getOldValue().toString().toLowerCase()));
+                        .get("approval_flow.multi_approver_mode." + diff.getOldValue().toString().toLowerCase(Locale.ROOT)));
             }
             if (hasNewValue && isValidValue(diff.getNewValue())) {
                 diff.setNewValueName(Translator
-                        .get("approval_flow.multi_approver_mode." + diff.getNewValue().toString().toLowerCase()));
+                        .get("approval_flow.multi_approver_mode." + diff.getNewValue().toString().toLowerCase(Locale.ROOT)));
             }
         }
         case "emptyApproverAction" -> {
             if (hasOldValue && isValidValue(diff.getOldValue())) {
                 diff.setOldValueName(Translator
-                        .get("approval_flow.empty_approver_action." + diff.getOldValue().toString().toLowerCase()));
+                        .get("approval_flow.empty_approver_action." + diff.getOldValue().toString().toLowerCase(Locale.ROOT)));
             }
             if (hasNewValue && isValidValue(diff.getNewValue())) {
                 diff.setNewValueName(Translator
-                        .get("approval_flow.empty_approver_action." + diff.getNewValue().toString().toLowerCase()));
+                        .get("approval_flow.empty_approver_action." + diff.getNewValue().toString().toLowerCase(Locale.ROOT)));
             }
         }
         case "sameSubmitterAction" -> {
             if (hasOldValue && isValidValue(diff.getOldValue())) {
                 diff.setOldValueName(Translator
-                        .get("approval_flow.same_submitter_action." + diff.getOldValue().toString().toLowerCase()));
+                        .get("approval_flow.same_submitter_action." + diff.getOldValue().toString().toLowerCase(Locale.ROOT)));
             }
             if (hasNewValue && isValidValue(diff.getNewValue())) {
                 diff.setNewValueName(Translator
-                        .get("approval_flow.same_submitter_action." + diff.getNewValue().toString().toLowerCase()));
+                        .get("approval_flow.same_submitter_action." + diff.getNewValue().toString().toLowerCase(Locale.ROOT)));
             }
         }
         case "nodeType" -> {
             if (hasOldValue && isValidValue(diff.getOldValue())) {
                 diff.setOldValueName(
-                        Translator.get("approval_flow.node_type." + diff.getOldValue().toString().toLowerCase()));
+                        Translator.get("approval_flow.node_type." + diff.getOldValue().toString().toLowerCase(Locale.ROOT)));
             }
             if (hasNewValue && isValidValue(diff.getNewValue())) {
                 diff.setNewValueName(
-                        Translator.get("approval_flow.node_type." + diff.getNewValue().toString().toLowerCase()));
+                        Translator.get("approval_flow.node_type." + diff.getNewValue().toString().toLowerCase(Locale.ROOT)));
             }
         }
         case "approverList" -> {
@@ -698,11 +699,11 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
         differ.setColumnName(Translator.get("log.formType"));
         if (isValidValue(differ.getOldValue())) {
             differ.setOldValueName(
-                    Translator.get("approval_flow.form_type." + differ.getOldValue().toString().toLowerCase()));
+                    Translator.get("approval_flow.form_type." + differ.getOldValue().toString().toLowerCase(Locale.ROOT)));
         }
         if (isValidValue(differ.getNewValue())) {
             differ.setNewValueName(
-                    Translator.get("approval_flow.form_type." + differ.getNewValue().toString().toLowerCase()));
+                    Translator.get("approval_flow.form_type." + differ.getNewValue().toString().toLowerCase(Locale.ROOT)));
         }
     }
 
@@ -734,11 +735,11 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
         differ.setColumnName(Translator.get("log.duplicateApproverRule"));
         if (isValidValue(differ.getOldValue())) {
             differ.setOldValueName(Translator
-                    .get("approval_flow.duplicate_approver_rule." + differ.getOldValue().toString().toLowerCase()));
+                    .get("approval_flow.duplicate_approver_rule." + differ.getOldValue().toString().toLowerCase(Locale.ROOT)));
         }
         if (isValidValue(differ.getNewValue())) {
             differ.setNewValueName(Translator
-                    .get("approval_flow.duplicate_approver_rule." + differ.getNewValue().toString().toLowerCase()));
+                    .get("approval_flow.duplicate_approver_rule." + differ.getNewValue().toString().toLowerCase(Locale.ROOT)));
         }
     }
 
@@ -915,7 +916,7 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
                 String operator = condition.has("operator") ? condition.get("operator").asString() : "";
 
                 String fieldName = translateConditionFieldName(nameValue, fieldMap);
-                String operatorName = Translator.get("approval_flow.condition.operator." + operator.toLowerCase(),
+                String operatorName = Translator.get("approval_flow.condition.operator." + operator.toLowerCase(Locale.ROOT),
                         operator);
 
                 StringBuilder sb = new StringBuilder();
@@ -975,15 +976,15 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
         }
         String[] parts = value.split(",");
         if (parts.length == 1) {
-            return Translator.get("approval_flow.condition.dynamics." + parts[0].toLowerCase(), parts[0]);
+            return Translator.get("approval_flow.condition.dynamics." + parts[0].toLowerCase(Locale.ROOT), parts[0]);
         } else if (parts.length >= 3) {
             String dateNumber = parts[1];
             String dateUnit = parts[2];
-            String unitName = Translator.get("approval_flow.condition.dynamics." + dateUnit.toLowerCase(), dateUnit);
+            String unitName = Translator.get("approval_flow.condition.dynamics." + dateUnit.toLowerCase(Locale.ROOT), dateUnit);
             return dateNumber + unitName;
         } else if (parts.length == 2) {
             String dateNumber = parts[0];
-            String unitName = Translator.get("approval_flow.condition.dynamics." + parts[1].toLowerCase(), parts[1]);
+            String unitName = Translator.get("approval_flow.condition.dynamics." + parts[1].toLowerCase(Locale.ROOT), parts[1]);
             return dateNumber + unitName;
         }
         return value;
@@ -1023,7 +1024,7 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
         if ("owner".equals(fieldName)) {
             return translateMemberList(valueNode.asString(""));
         }
-        if (fieldName.toLowerCase().contains("user")) {
+        if (fieldName.toLowerCase(Locale.ROOT).contains("user")) {
             return translateMemberList(valueNode);
         }
         if (fieldName.contains("department")) {
@@ -1034,7 +1035,7 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
         case "invalid" -> translateInvalidValue(valueNode);
         case "approvalStatus" -> {
             String status = valueNode.asString("");
-            yield Translator.get("approval_flow.condition.approval_status." + status.toLowerCase(), status);
+            yield Translator.get("approval_flow.condition.approval_status." + status.toLowerCase(Locale.ROOT), status);
         }
         default -> {
             if (!valueNode.isArray()) {
@@ -1131,7 +1132,7 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
                     String fieldName = field != null ? field.getName()
                             : "[" + Translator.get("module.field.not_exist") + "]";
                     String translatedPermission = Translator
-                            .get("approval_flow.field_permission." + permissionType.toLowerCase(), permissionType);
+                            .get("approval_flow.field_permission." + permissionType.toLowerCase(Locale.ROOT), permissionType);
 
                     parts.add(fieldName + ": " + translatedPermission);
                 }

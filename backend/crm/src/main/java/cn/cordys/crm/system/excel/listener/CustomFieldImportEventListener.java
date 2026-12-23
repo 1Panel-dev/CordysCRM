@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Locale;
 
 /**
  * 自定义字段导入处理器
@@ -95,7 +96,7 @@ public class CustomFieldImportEventListener<T> extends CustomFieldCheckEventList
             Map<Integer, List<CellExtra>> mergeCellMap, Map<Integer, Map<Integer, String>> mergeRowDataMap,
             String importType) {
         this(fields, clazz, currentOrg, operator, fieldTable, fieldTableBlob, consumer, batchSize,
-                mergeCellMap, mergeRowDataMap, importType, clazz.getSimpleName().toLowerCase());
+                mergeCellMap, mergeRowDataMap, importType, clazz.getSimpleName().toLowerCase(Locale.ROOT));
     }
 
     /**

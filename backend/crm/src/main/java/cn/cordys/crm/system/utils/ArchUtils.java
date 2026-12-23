@@ -1,5 +1,7 @@
 package cn.cordys.crm.system.utils;
 
+import java.util.Locale;
+
 public class ArchUtils {
 
     /**
@@ -11,7 +13,7 @@ public class ArchUtils {
             return "unknown";
         }
 
-        arch = arch.toLowerCase();
+        arch = arch.toLowerCase(Locale.ROOT);
 
         if (arch.contains("aarch64") || arch.contains("arm64")) {
             return "arm64";

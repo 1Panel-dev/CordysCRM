@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.Locale;
 
 /**
  * 定时提醒通用解析器
@@ -401,7 +402,7 @@ public class ScheduleReminderResolver {
         if (StringUtils.isBlank(value)) {
             return value;
         }
-        return value.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase();
+        return value.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(Locale.ROOT);
     }
 
     /**

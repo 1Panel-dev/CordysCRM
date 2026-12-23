@@ -40,6 +40,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.Locale;
 
 @Service
 @Transactional(rollbackFor = Exception.class)
@@ -69,7 +70,7 @@ public class SystemModuleLogService extends BaseModuleLogService {
             if (isLinkFormKey(differ.getColumn()) && differ.getColumn().split(LINK_KEY_SPILT).length == 2) {
                 String[] splitKey = differ.getColumn().split(LINK_KEY_SPILT);
                 differ.setColumnName(Translator.get("log." + splitKey[0] + ".link") + "-"
-                        + Translator.get(splitKey[1].toLowerCase()));
+                        + Translator.get(splitKey[1].toLowerCase(Locale.ROOT)));
                 handleLinkFieldsLogDetail(differ);
             }
             if (Strings.CS.equals("module.switch", differ.getColumn())) {

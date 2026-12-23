@@ -57,6 +57,7 @@ import java.util.stream.Collectors;
 
 import static cn.cordys.crm.system.constants.SystemResultCode.INTERNAL_ROLE_PERMISSION;
 import static cn.cordys.crm.system.constants.SystemResultCode.ROLE_EXIST;
+import java.util.Locale;
 
 /**
  * @author jianxing
@@ -445,7 +446,7 @@ public class RoleService {
     public String translateDefaultPermissionName(String permissionId) {
         String[] idSplit = permissionId.split(":");
         String permissionKey = idSplit[idSplit.length - 1];
-        String permissionName = "permission." + permissionKey.toLowerCase();
+        String permissionName = "permission." + permissionKey.toLowerCase(Locale.ROOT);
         return Translator.get(permissionName);
     }
 

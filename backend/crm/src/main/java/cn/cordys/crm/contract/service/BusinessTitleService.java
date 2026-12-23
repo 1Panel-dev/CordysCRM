@@ -87,6 +87,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.Locale;
 
 @Service
 @Transactional(rollbackFor = Exception.class)
@@ -291,10 +292,10 @@ public class BusinessTitleService {
             String newState) {
         LogDTO logDTO = new LogDTO(orgId, id, userId, LogType.APPROVAL, LogModule.CONTRACT_BUSINESS_TITLE, response);
         Map<String, String> oldMap = new HashMap<>();
-        oldMap.put("approvalStatus", Translator.get("contract.approval_status." + state.toLowerCase()));
+        oldMap.put("approvalStatus", Translator.get("contract.approval_status." + state.toLowerCase(Locale.ROOT)));
         logDTO.setOriginalValue(oldMap);
         Map<String, String> newMap = new HashMap<>();
-        newMap.put("approvalStatus", Translator.get("contract.approval_status." + newState.toLowerCase()));
+        newMap.put("approvalStatus", Translator.get("contract.approval_status." + newState.toLowerCase(Locale.ROOT)));
         logDTO.setModifiedValue(newMap);
         return logDTO;
     }

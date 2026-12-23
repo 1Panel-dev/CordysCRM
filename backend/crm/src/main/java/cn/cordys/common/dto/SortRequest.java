@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
+import java.util.Locale;
 
 /**
  * @author jianxing
@@ -28,7 +29,7 @@ public class SortRequest {
         }
 
         // 使用正则表达式将驼峰转换为下划线
-        String underline = camelCase.replaceAll("([A-Z])", "_$1").toLowerCase();
+        String underline = camelCase.replaceAll("([A-Z])", "_$1").toLowerCase(Locale.ROOT);
 
         // 如果开头有下划线，去掉
         if (underline.startsWith("_")) {

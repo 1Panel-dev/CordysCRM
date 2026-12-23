@@ -2673,7 +2673,7 @@ public class ModuleFormService {
      * @return 方法名
      */
     private String capitalizeSetParam(String param) {
-        return "set" + param.substring(0, 1).toUpperCase() + param.substring(1);
+        return "set" + param.substring(0, 1).toUpperCase(Locale.ROOT) + param.substring(1);
     }
 
     /**
@@ -2683,7 +2683,7 @@ public class ModuleFormService {
      * @return 方法名
      */
     private String capitalizeGetParam(String param) {
-        return "get" + param.substring(0, 1).toUpperCase() + param.substring(1);
+        return "get" + param.substring(0, 1).toUpperCase(Locale.ROOT) + param.substring(1);
     }
 
     /**

@@ -47,6 +47,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.Locale;
 
 @Service
 public class ApprovalTodoService {
@@ -411,7 +412,7 @@ public class ApprovalTodoService {
             }
         }
         // 兼容旧值或别名写法。
-        return switch (type.toLowerCase()) {
+        return switch (type.toLowerCase(Locale.ROOT)) {
         case "clue" -> ApprovalFormTypeEnum.CLUE;
         case "customer" -> ApprovalFormTypeEnum.CUSTOMER;
         case "opportunity" -> ApprovalFormTypeEnum.OPPORTUNITY;
@@ -449,7 +450,7 @@ public class ApprovalTodoService {
             // 自定义表单：type 存的是 customFormId，直接用入参原样过滤
             return resourceType;
         }
-        return filterType.name().toLowerCase();
+        return filterType.name().toLowerCase(Locale.ROOT);
     }
 
     private Set<String> loadInstanceIdsByResourceName(String resourceName) {
