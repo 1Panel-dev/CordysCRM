@@ -1,4 +1,4 @@
-import type { AgentChatProgressData, AgentConversationMessage } from '../../models/ai';
+import type { AgentChatProgressData, AgentConversationMessage, AiBusinessContext } from '../../models/ai';
 import type { AiChatAttachment, AiChatFinishReason, AiChatMessage, AiChatMessagePart } from '../types';
 
 type AiChatRole = AiChatMessage['role'];
@@ -16,6 +16,7 @@ type ParsedContentPiece =
 interface HistoryContentItem {
   type?: string;
   text?: string;
+  context?: AiBusinessContext;
   fileId?: string;
   name?: string;
   contentType?: string;
@@ -24,10 +25,11 @@ interface HistoryContentItem {
 
 interface ParsedMessageContent {
   text: string;
+  context?: AiBusinessContext;
   attachments: AiChatAttachment[];
 }
 
-const HISTORY_CONTENT_TYPES = new Set(['text', 'image', 'file']);
+const HISTORY_CONTENT_TYPES = new Set(['text', 'image', 'file', 'context']);
 
 const THINK_START_TAG = '<think>';
 const THINK_END_TAG = '</think>';
@@ -106,7 +108,7 @@ function parseStructuredMessageContent(content: string): ParsedMessageContent | 
     const parsedContent = JSON.parse(content) as unknown;
     const items = Array.isArray(parsedContent) ? parsedContent.filter(isHistoryContentItem) : [];
 
-    if (!items.length) {
+    if (!items.some((item) => item.type !== 'context')) {
       return undefined;
     }
 
@@ -115,6 +117,7 @@ function parseStructuredMessageContent(content: string): ParsedMessageContent | 
         .filter((item) => item.type === 'text' && typeof item.text === 'string')
         .map((item) => item.text)
         .join('\n'),
+      context: items.find((item) => item.type === 'context')?.context,
       attachments: items.map(toHistoryAttachment).filter((item): item is AiChatAttachment => Boolean(item)),
     };
   } catch {
@@ -401,6 +404,7 @@ export function toAiChatMessage(message: AgentConversationMessage, index: number
       runId: message.runId,
       helpful: message.helpful ?? undefined,
       finishReason: toFinishReason(message.status),
+      context: role === 'user' ? parsedContent.context : undefined,
       attachments: parsedContent.attachments,
     },
     parts: toAiChatMessageParts(role, parsedContent),
