@@ -28,5 +28,6 @@ export default {
   'customForm.enableDisabledTip': '仅管理员可操作',
   'customForm.create': '新建表单',
   'customForm.loadFailed': '表单列表加载失败',
+  'customForm.noDataTip': '暂无数据\n请点击上方“+”创建',
   'customForm.tableNoDataTip': '暂无可显示的表单',
 };

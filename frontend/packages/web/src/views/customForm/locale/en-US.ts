@@ -32,5 +32,6 @@ export default {
   'customForm.enableDisabledTip': 'Only administrators can operate this.',
   'customForm.create': 'New form',
   'customForm.loadFailed': 'Failed to load forms',
+  'customForm.noDataTip': 'No forms yet\nClick + to add a form',
   'customForm.tableNoDataTip': 'No forms to display',
 };

@@ -144,7 +144,8 @@
   const collapsed = ref(appStore.getMenuCollapsed);
   const menuValue = ref<string>(AppRouteEnum.SYSTEM_ORG);
   const expandedKeys = ref<string[]>([]);
-  const { forms, activeForm, loadFailed, loading, menuOpen, loadFormList, reset, selectForm } = useCustomFormMenu();
+  const { forms, activeForm, canCreateForm, loadFailed, loading, menuOpen, loadFormList, reset, selectForm } =
+    useCustomFormMenu();
   const personalMenuValue = ref<string>('');
   const personalTab = ref(PersonalEnum.INFO);
   const visitedKey = 'doNotShowPersonalExportAgain';
@@ -351,12 +352,22 @@
       label: () => h(CustomFormMenuItem, { form, collapsed: collapsed.value }),
     }));
     if (!children.length) {
-      let emptyText = 'common.noData';
-      if (loading.value) emptyText = 'message.loadingDefaultTip';
-      if (loadFailed.value) emptyText = 'common.retry';
+      let label: MenuOption['label'] = t('common.noData');
+      if (loadFailed.value) {
+        label = t('common.retry');
+      } else if (loading.value) {
+        label = t('message.loadingDefaultTip');
+      } else if (canCreateForm.value) {
+        label = () =>
+          h(
+            'div',
+            { class: 'custom-form-create-tip whitespace-pre-line text-[12px] leading-[18px]' },
+            t('customForm.noDataTip')
+          );
+      }
       children.push({
         key: 'custom-form-retry',
-        label: t(emptyText),
+        label,
         disabled: !loadFailed.value,
       });
     }
@@ -473,16 +484,11 @@
     font-weight: 500;
     .n-menu-item-content:has(.custom-form-add) {
       padding-right: 12px;
+    }
+    .n-submenu:not(:has(.custom-form-create-tip)) .n-menu-item-content:not(:hover, :focus-within) {
       .custom-form-add {
         opacity: 0;
         pointer-events: none;
-      }
-      &:hover,
-      &:focus-within {
-        .custom-form-add {
-          opacity: 1;
-          pointer-events: auto;
-        }
       }
     }
     .n-menu-item-group-title:has(.custom-form-menu-header) {
