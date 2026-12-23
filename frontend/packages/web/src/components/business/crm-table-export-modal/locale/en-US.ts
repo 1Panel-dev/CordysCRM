@@ -1,0 +1,17 @@
+export default {
+  'exportConfig.label': 'Export preset',
+  'exportConfig.all': 'All fields',
+  'exportConfig.save': 'Save preset',
+  'exportConfig.create': 'Save export preset',
+  'exportConfig.update': 'Update current preset',
+  'exportConfig.saveAs': 'Save as new preset',
+  'exportConfig.modified': 'Unsaved field changes',
+  'exportConfig.restore': 'Restore',
+  'exportConfig.rename': 'Rename export preset',
+  'exportConfig.name': 'Preset name',
+  'exportConfig.placeholder': 'Enter a preset name',
+  'exportConfig.duplicate': 'A preset with this name already exists. Choose a different name.',
+  'exportConfig.deleteTip': 'You will no longer be able to reuse this field selection.',
+  'exportConfig.unavailable': 'No fields in this preset are available. Select fields to continue.',
+  'exportConfig.missing': 'This preset was deleted. All fields are now selected.',
+};

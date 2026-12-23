@@ -1,0 +1,17 @@
+export default {
+  'exportConfig.label': '导出配置',
+  'exportConfig.all': '全部字段',
+  'exportConfig.save': '保存配置',
+  'exportConfig.create': '保存导出配置',
+  'exportConfig.update': '更新当前配置',
+  'exportConfig.saveAs': '另存为新配置',
+  'exportConfig.modified': '当前字段已修改，尚未保存',
+  'exportConfig.restore': '恢复',
+  'exportConfig.rename': '重命名导出配置',
+  'exportConfig.name': '配置名称',
+  'exportConfig.placeholder': '请输入配置名称',
+  'exportConfig.duplicate': '已存在同名配置，请修改名称',
+  'exportConfig.deleteTip': '删除后将无法复用字段选择',
+  'exportConfig.unavailable': '配置中的字段已不可用，请重新选择字段',
+  'exportConfig.missing': '配置已被删除，已切换至全部字段',
+};
