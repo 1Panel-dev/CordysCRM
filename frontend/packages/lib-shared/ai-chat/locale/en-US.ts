@@ -32,7 +32,7 @@ export default {
   'aiChat.short.emptySalesBrief': 'Sales brief',
   'aiChat.short.emptyReceivablesSummary': 'Receivables',
   'aiChat.short.emptyOpportunityStats': 'Opportunities',
-  'aiChat.entity.customer': 'Customer',
+  'aiChat.entity.customer': 'Account',
   'aiChat.entity.contact': 'Contact',
   'aiChat.entity.clue': 'Lead',
   'aiChat.entity.opportunity': 'Opportunity',

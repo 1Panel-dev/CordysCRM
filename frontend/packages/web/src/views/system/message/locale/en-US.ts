@@ -154,7 +154,7 @@ export default {
   'system.message.settings.action.comment': 'Comment',
   'system.message.settings.action.cc': 'CC',
   'system.message.settings.action.event.CLUE_APPROVAL': 'Lead approval',
-  'system.message.settings.action.event.CUSTOMER_APPROVAL': 'Customer approval',
+  'system.message.settings.action.event.CUSTOMER_APPROVAL': 'Account approval',
   'system.message.settings.action.event.CUSTOMER_CONCAT_ADD': 'Contact created',
   'system.message.settings.action.event.CUSTOMER_CONCAT_UPDATE': 'Contact updated',
   'system.message.settings.action.event.CUSTOMER_CONCAT_DELETE': 'Contact deleted',
@@ -216,7 +216,7 @@ export default {
   'system.message.settings.preview.resourceName': 'Resource name',
   'system.message.settings.preview.operator': '“Operator”',
   'system.message.settings.preview.userName': 'User name',
-  'system.message.settings.preview.customerName': 'Customer name',
+  'system.message.settings.preview.customerName': 'Account name',
   'system.message.settings.preview.customReminder':
     'Follow up when {recordName} has "{dateField}" set to "{fieldValue}".',
   'system.message.settings.preview.customCondition':
@@ -253,7 +253,7 @@ export default {
   'system.message.settings.mock.leadAssigned': 'Lead assigned',
   'system.message.settings.mock.leadClaimed': 'Lead claimed',
   'system.message.settings.mock.leadOverdue': 'Lead follow-up overdue',
-  'system.message.settings.mock.customerCreated': 'Customer created',
+  'system.message.settings.mock.customerCreated': 'Account created',
   'system.message.settings.mock.customerToPool': 'Moved to public pool',
   'system.message.settings.mock.opportunityCreated': 'Opportunity created',
   'system.message.settings.mock.contractExpiring': 'Contract expiring soon',
