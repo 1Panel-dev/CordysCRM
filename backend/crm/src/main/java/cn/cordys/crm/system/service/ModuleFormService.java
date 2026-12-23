@@ -18,6 +18,7 @@ import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.resolver.field.TextMultipleResolver;
 import cn.cordys.common.resolver.field.TextResolver;
+import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseResourceFieldService;
 import cn.cordys.common.service.FieldSourceServiceProvider;
 import cn.cordys.common.statistic.StatisticConditionConverter;
@@ -2439,29 +2440,35 @@ public class ModuleFormService {
         }
 
         if (StringUtils.isBlank(field.getTargetFormId())) {
-            throw new GenericException(Translator.getWithArgs("module.form.statistic.target.required", name));
+            throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED,
+                    Translator.getWithArgs("module.form.statistic.target.required", name));
         }
         if (StringUtils.isBlank(field.getRelatedFieldId())) {
-            throw new GenericException(Translator.getWithArgs("module.form.statistic.related.field.required", name));
+            throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED,
+                    Translator.getWithArgs("module.form.statistic.related.field.required", name));
         }
 
         RelatedFormDTO targetForm = relatedFormMap.get(field.getTargetFormId());
         if (targetForm == null) {
-            throw new GenericException(Translator.getWithArgs("module.form.statistic.target.invalid", name));
+            throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED,
+                    Translator.getWithArgs("module.form.statistic.target.invalid", name));
         }
         boolean relatedFieldMatched = targetForm.getSourceTypeFields().stream()
                 .anyMatch(option -> option.getId().equals(field.getRelatedFieldId()));
         if (!relatedFieldMatched) {
-            throw new GenericException(Translator.getWithArgs("module.form.statistic.related.field.invalid", name));
+            throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED,
+                    Translator.getWithArgs("module.form.statistic.related.field.invalid", name));
         }
 
         // COUNT 只统计关联数据条数, 无需被统计字段; SUM / AVG 必须指定可聚合的数值类字段。
         if (field.needStatisticField()) {
             if (StringUtils.isBlank(field.getStatisticFieldId())) {
-                throw new GenericException(Translator.getWithArgs("module.form.statistic.field.required", name));
+                throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED,
+                        Translator.getWithArgs("module.form.statistic.field.required", name));
             }
             if (!isStatisticableField(field.getStatisticFieldId(), field.getTargetFormId(), orgId)) {
-                throw new GenericException(Translator.getWithArgs("module.form.statistic.field.invalid", name));
+                throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED,
+                        Translator.getWithArgs("module.form.statistic.field.invalid", name));
             }
         }
 
