@@ -37,7 +37,12 @@
           </n-tooltip>
         </div>
         <n-radio-group v-model:value="activeRoleId" name="customFormPermissionType">
-          <n-radio-button v-for="item in permissionTabList" :key="item.id" :value="item.id" :label="item.name" />
+          <n-radio-button
+            v-for="item in permissionTabList"
+            :key="item.id"
+            :value="item.id"
+            :label="permissionLabels[item.internalKey] ?? item.name"
+          />
         </n-radio-group>
       </div>
 
@@ -184,6 +189,11 @@
   }
 
   const permissionTabList = ref<CustomFormRoleItem[]>([]);
+  const permissionLabels = computed<Record<string, string>>(() => ({
+    MANAGE_ALL: t('customForm.permission.manageAll'),
+    VIEW_ALL: t('customForm.permission.viewAll'),
+    MANAGE_OWN: t('customForm.permission.addManageOwn'),
+  }));
   const activeRoleId = ref('');
 
   const tableRefreshId = ref(0);
