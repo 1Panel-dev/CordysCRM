@@ -10,6 +10,19 @@
     <CrmAvatar v-if="isUser" :size="40" :is-word="false" class="rounded-[16px]" />
 
     <div class="flex min-w-0 flex-col" :class="isUser ? 'max-w-[calc(100%-48px)] items-end' : 'flex-1 items-start'">
+      <div
+        v-if="isUser && (messageContext?.page || messageContext?.references?.length)"
+        class="mb-[8px] flex max-w-full flex-wrap justify-end gap-[6px]"
+      >
+        <van-tag v-if="messageContext.page" color="var(--primary-7)" text-color="var(--primary-0)" size="large">
+          <span class="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{{ describePage(messageContext) }}</span>
+        </van-tag>
+        <van-tag v-for="item in messageContext.references" :key="referenceKey(item)" plain size="large">
+          <span class="min-w-0 whitespace-normal [overflow-wrap:anywhere]">
+            {{ t('aiChat.entity.' + item.type) }} · {{ referenceLabel(item, messageContext.references ?? []) }}
+          </span>
+        </van-tag>
+      </div>
       <AiMobileAttachmentList
         v-if="messageAttachments.length"
         class="mb-[8px] max-w-full"
@@ -148,8 +161,10 @@
     type AiChatThoughtStatus,
     getAiChatMessageCopyText,
     hasRenderableAiChatContent,
+    useAiBusiness,
     useAiChatRuntime,
   } from '@lib/shared/ai-chat';
+  import { referenceKey, referenceLabel } from '@lib/shared/ai-chat/composables/useAiReferenceSearch';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { formatThousands } from '@lib/shared/method';
 
@@ -173,6 +188,7 @@
 
   const { t } = useI18n();
   const runtime = useAiChatRuntime();
+  const { describePage } = useAiBusiness(runtime);
   const { selectedModel } = useAiModelOptions();
 
   const isUser = computed(() => props.message.role === 'user');
@@ -236,6 +252,7 @@
   const tokenUsageText = computed(() =>
     typeof props.message.metadata?.tokens === 'number' ? formatThousands(props.message.metadata.tokens) : ''
   );
+  const messageContext = computed(() => props.message.metadata?.context);
   const messageAttachments = computed(() => props.message.metadata?.attachments ?? []);
   const messageMcps = computed(() => props.message.metadata?.mcps ?? []);
 
