@@ -113,23 +113,19 @@
 
 <style scoped lang="less">
   .custom-form-menu-item {
-    .custom-form-drag {
+    // 保留操作按钮占位，避免鼠标移出时名称宽度变化，导致省略提示无法关闭。
+    .custom-form-drag,
+    .form-actions {
       visibility: hidden;
     }
     .form-actions {
-      display: none;
+      display: flex;
       line-height: 1;
-      &.form-actions-open {
-        display: flex;
-      }
     }
-    &:hover {
-      .custom-form-drag {
-        visibility: visible;
-      }
-      .form-actions {
-        display: flex;
-      }
+    &:hover .custom-form-drag,
+    &:hover .form-actions,
+    .form-actions-open {
+      visibility: visible;
     }
   }
   :global(.n-dropdown .custom-form-menu-item) {
