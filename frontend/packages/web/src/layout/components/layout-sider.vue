@@ -382,7 +382,8 @@
   const selectedMenuKey = computed(() => (activeForm.value ? formMenuKey(activeForm.value.id) : menuValue.value));
 
   function getDropdownMenuProps(_: MenuOption | undefined, options: MenuOption[]) {
-    return options[0]?.key === AppRouteEnum.CUSTOM_FORM_INDEX ? { style: 'max-height: 70vh; overflow-y: auto' } : {};
+    // 空字符串等同于声明 scrollable 属性，只滚动列表，避免裁剪挂在菜单根节点的操作浮层。
+    return options[0]?.key === AppRouteEnum.CUSTOM_FORM_INDEX ? { scrollable: '', style: 'max-height: 70vh' } : {};
   }
 
   function getMenuIcon(e: AppRouteRecordRaw) {
