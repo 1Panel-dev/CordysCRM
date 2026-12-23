@@ -66,7 +66,6 @@ public class CustomTemplateWriteHandler implements RowWriteHandler, SheetWriteHa
     private final List<String> multiples = new ArrayList<>();
     private final Map<Integer, List<String>> validationOptionMap = new HashMap<>();
     private final int totalColumns;
-    private boolean hasReferenceColumns;
     private Sheet mainSheet;
     private Drawing<?> drawingPatriarch;
     /**
@@ -84,16 +83,14 @@ public class CustomTemplateWriteHandler implements RowWriteHandler, SheetWriteHa
         for (BaseField field : importFields) {
             if (field instanceof SubField subField && CollectionUtils.isNotEmpty(subField.getSubFields())) {
                 for (BaseField f : subField.getSubFields()) {
-                    if (!BaseField.canImport(f)) {
-                        continue;
-                    }
-                    if (StringUtils.isEmpty(f.getResourceFieldId())) {
+                    if (StringUtils.isEmpty(f.getResourceFieldId()) && f.canImport(f)) {
                         downOffSet.add(index);
-                        setExtra(f, index);
+                        setExtra(f, index++);
                     } else {
-                        hasReferenceColumns = true;
+                        if (f.canImport(f)) {
+                            index++;
+                        }
                     }
-                    index++;
                 }
                 centerCells.add(subField.getName());
                 continue;
@@ -125,15 +122,9 @@ public class CustomTemplateWriteHandler implements RowWriteHandler, SheetWriteHa
         Sheet sheet = writeSheetHolder.getSheet();
         if (Strings.CS.equals(sheet.getSheetName(), Translator.get(SheetKey.COMMENT))) {
             Row row1 = sheet.createRow(0);
-            row1.setHeightInPoints(hasReferenceColumns ? 140 : 80);
+            row1.setHeightInPoints(80);
             Cell cell1 = row1.createCell(0);
-            String instruction = Translator.get("sheet.instruction");
-            if (hasReferenceColumns) {
-                instruction += Translator.get("sheet.instruction.reference");
-                // 列数少时也为合并的须知单元格留出足够的换行宽度。
-                sheet.setDefaultColumnWidth(Math.max(sheet.getDefaultColumnWidth(), 140 / totalColumns));
-            }
-            cell1.setCellValue(instruction);
+            cell1.setCellValue(Translator.get("sheet.instruction"));
             sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, totalColumns - 1));
             CellStyle style = writeWorkbookHolder.getWorkbook().createCellStyle();
             style.setWrapText(true);
