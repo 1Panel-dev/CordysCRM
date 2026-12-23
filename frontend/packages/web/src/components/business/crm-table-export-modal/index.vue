@@ -3,124 +3,132 @@
     v-model:show="show"
     :title="t('common.export')"
     :width="800"
+    :loading="loading || config.busy"
+    :mask-closable="!loading"
+    :close-on-esc="!loading"
     :show-back="false"
-    closable
+    :closable="!loading"
     :ok-text="t('common.export')"
     :ok-disabled="!form.fileName.trim().length || !selectedList.length"
     @confirm="confirmHandler"
     @cancel="closeHandler"
   >
-    <n-alert v-if="props.showApprovalTip" type="warning" class="mb-[16px]">
-      <template #icon>
-        <CrmIcon type="iconicon_info_circle_filled" :size="20" />
-      </template>
-      {{ props.showApprovalTip }}
-    </n-alert>
-    <n-form
-      ref="formRef"
-      :model="form"
-      :rules="{
-        fileName: [
-          {
-            required: true,
-            message: t('common.nameNotNull'),
-          },
-          {
-            validator,
-          },
-        ],
-      }"
-      label-placement="left"
-      label-width="auto"
-      require-mark-placement="left"
-      class="hidden-feedback min-w-[350px]"
-    >
-      <n-form-item path="fileName" :label="t('common.name')" required>
-        <n-input-group>
-          <n-input v-model:value="form.fileName" type="text" :maxlength="50" :placeholder="t('common.pleaseInput')" />
-          <n-input-group-label>.xlsx</n-input-group-label>
-        </n-input-group>
-        <div class="mt-[2px] text-[12px] text-[var(--text-n4)]"> {{ t('common.exportTaskTip') }} </div>
-      </n-form-item>
-    </n-form>
+    <div class="flex h-full flex-col">
+      <n-alert v-if="props.showApprovalTip" type="warning" class="mb-[16px]">
+        <template #icon>
+          <CrmIcon type="iconicon_info_circle_filled" :size="20" />
+        </template>
+        {{ props.showApprovalTip }}
+      </n-alert>
+      <n-form
+        ref="formRef"
+        :model="form"
+        :rules="{
+          fileName: [
+            {
+              required: true,
+              message: t('common.nameNotNull'),
+            },
+            {
+              validator,
+            },
+          ],
+        }"
+        label-placement="left"
+        label-width="auto"
+        require-mark-placement="left"
+        class="hidden-feedback min-w-[350px]"
+      >
+        <n-form-item path="fileName" :label="t('common.name')" required>
+          <n-input-group>
+            <n-input v-model:value="form.fileName" type="text" :maxlength="50" :placeholder="t('common.pleaseInput')" />
+            <n-input-group-label>.xlsx</n-input-group-label>
+          </n-input-group>
+          <div class="mt-[2px] text-[12px] text-[var(--text-n4)]"> {{ t('common.exportTaskTip') }} </div>
+        </n-form-item>
+        <n-form-item :label="t('exportConfig.label')" :show-feedback="false" class="mb-[16px]">
+          <ExportConfigSelector :config="config" />
+        </n-form-item>
+      </n-form>
 
-    <div class="flex overflow-hidden" :class="props.showApprovalTip ? 'h-[calc(100%-148px)]' : 'h-[calc(100%-78px)]'">
-      <div class="flex flex-[1.5] flex-col overflow-hidden border border-[var(--text-n8)]">
-        <div class="flex items-center bg-[var(--text-n9)] px-[16px] py-[8px]">
-          <n-checkbox :checked="isCheckedAll" :indeterminate="indeterminate" @update:checked="handleChangeAll">
-            <span class="font-semibold">
-              {{ t('common.optionalFields') }}
-              <span class="text-[var(--text-n4)]">({{ allList.length }})</span>
+      <div class="flex flex-1 overflow-hidden">
+        <div class="flex flex-[1.5] flex-col overflow-hidden border border-[var(--text-n8)]">
+          <div class="flex items-center bg-[var(--text-n9)] px-[16px] py-[8px]">
+            <n-checkbox :checked="isCheckedAll" :indeterminate="indeterminate" @update:checked="handleChangeAll">
+              <span class="font-semibold">
+                {{ t('common.optionalFields') }}
+                <span class="text-[var(--text-n4)]">({{ allList.length }})</span>
+              </span>
+            </n-checkbox>
+          </div>
+
+          <n-scrollbar>
+            <FieldSection
+              v-if="systemList.length"
+              :selected-ids="selectedSystemIds"
+              :items="systemList"
+              :title="t('common.systemFields')"
+              @select-part="(ids) => updateSelectedList(ids, systemList)"
+              @select-item="selectItem"
+            />
+
+            <FieldSection
+              v-if="customList.length"
+              :selected-ids="selectedCustomIds"
+              :items="customList"
+              :title="t('common.formFields')"
+              @select-part="(ids) => updateSelectedList(ids, customList)"
+              @select-item="selectItem"
+            />
+
+            <FieldSection
+              v-if="showFieldList.length"
+              :selected-ids="selectedShowFieldIds"
+              :items="showFieldList"
+              :title="t('common.showFields')"
+              @select-part="(ids) => updateSelectedList(ids, showFieldList)"
+              @select-item="selectItem"
+            />
+          </n-scrollbar>
+        </div>
+
+        <div class="flex flex-1 flex-col overflow-hidden border border-l-0 border-[var(--text-n8)]">
+          <div class="flex items-center justify-between bg-[var(--text-n9)] px-[16px]">
+            <span class="py-[8px] font-semibold">
+              {{ t('common.selectedFields') }}
+              <span class="text-[var(--text-n4)]">({{ selectedList.length }})</span>
             </span>
-          </n-checkbox>
-        </div>
+            <n-button text type="primary" @click="handleReset">
+              {{ t('common.clear') }}
+            </n-button>
+          </div>
 
-        <n-scrollbar>
-          <FieldSection
-            v-if="systemList.length"
-            v-model:selected-ids="selectedSystemIds"
-            :items="systemList"
-            :title="t('common.systemFields')"
-            @select-part="(ids) => updateSelectedList(ids, systemList)"
-            @select-item="(meta) => selectItem(ColumnTypeEnum.SYSTEM, meta)"
-          />
-
-          <FieldSection
-            v-if="customList.length"
-            v-model:selected-ids="selectedCustomIds"
-            :items="customList"
-            :title="t('common.formFields')"
-            @select-part="(ids) => updateSelectedList(ids, customList)"
-            @select-item="(meta) => selectItem(ColumnTypeEnum.CUSTOM, meta)"
-          />
-
-          <FieldSection
-            v-if="showFieldList.length"
-            v-model:selected-ids="selectedShowFieldIds"
-            :items="showFieldList"
-            :title="t('common.showFields')"
-            @select-part="(ids) => updateSelectedList(ids, showFieldList)"
-            @select-item="(meta) => selectItem(ColumnTypeEnum.SHOW_FIELD, meta)"
-          />
-        </n-scrollbar>
-      </div>
-
-      <div class="flex flex-1 flex-col overflow-hidden border border-l-0 border-[var(--text-n8)]">
-        <div class="flex items-center justify-between bg-[var(--text-n9)] px-[16px]">
-          <span class="py-[8px] font-semibold">
-            {{ t('common.selectedFields') }}
-            <span class="text-[var(--text-n4)]">({{ selectedList.length }})</span>
-          </span>
-          <n-button text type="primary" @click="handleReset">
-            {{ t('common.clear') }}
-          </n-button>
-        </div>
-
-        <n-scrollbar>
-          <VueDraggable v-model="selectedList" ghost-class="ghost" handle=".select-item" class="m-[16px]">
-            <div
-              v-for="element in selectedList"
-              :key="element.key"
-              class="select-item mb-[8px] flex items-center justify-between rounded bg-[var(--text-n9)] px-[8px] py-[6px]"
-            >
-              <div class="flex items-center">
-                <CrmIcon type="iconicon_move" class="mr-[4px] cursor-move text-[var(--text-n4)]" :size="12" />
-                <n-tooltip>
-                  <template #trigger>
+          <n-scrollbar>
+            <VueDraggable v-model="selectedList" ghost-class="ghost" handle=".select-item" class="m-[16px]">
+              <div
+                v-for="element in selectedList"
+                :key="element.key"
+                class="select-item mb-[8px] flex items-center justify-between rounded bg-[var(--text-n9)] px-[8px] py-[6px]"
+              >
+                <div class="flex items-center">
+                  <CrmIcon type="iconicon_move" class="mr-[4px] cursor-move text-[var(--text-n4)]" :size="12" />
+                  <n-tooltip>
+                    <template #trigger>
+                      {{ element.title }}
+                    </template>
                     {{ element.title }}
-                  </template>
-                  {{ element.title }}
-                </n-tooltip>
-              </div>
+                  </n-tooltip>
+                </div>
 
-              <n-button text size="small" @click="removeSelectedField(element.key)">
-                <template #icon>
-                  <CrmIcon type="iconicon_close" class="text-[var(--text-n4)]" />
-                </template>
-              </n-button>
-            </div>
-          </VueDraggable>
-        </n-scrollbar>
+                <n-button text size="small" @click="removeSelectedField(element.key)">
+                  <template #icon>
+                    <CrmIcon type="iconicon_close" class="text-[var(--text-n4)]" />
+                  </template>
+                </n-button>
+              </div>
+            </VueDraggable>
+          </n-scrollbar>
+        </div>
       </div>
     </div>
   </CrmDrawer>
@@ -151,6 +159,7 @@
 
   import CrmDrawer from '@/components/pure/crm-drawer/index.vue';
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
+  import ExportConfigSelector from './components/exportConfigSelector.vue';
   import FieldSection from './components/fieldSection.vue';
 
   import {
@@ -278,27 +287,20 @@
   );
   const allList = computed(() => [...systemList.value, ...customList.value, ...showFieldList.value]);
 
-  // 已选
-  const selectedList = ref<ExportTableColumnItem[]>([]);
-
-  const { getSelectedListByCache, saveSelectedListCache } = useExportFieldCache({
-    type: computed(() => props.type),
-    customFormId: computed(() => props.customFormId),
-    columns: allList,
-  });
+  const { config, selectedList, storageKey, recordExport } = useExportFieldCache(props, show, allList);
 
   watch(
-    () => show.value,
-    async (newVal) => {
-      if (newVal) {
+    [show, storageKey],
+    ([visible]) => {
+      if (visible) {
         const typeString = props.type === 'customForm' ? props.customFormTypeString : typeStringMap[props.type];
         form.value.fileName = `${dayjs().format('YYYYMMDD-HHmmss')}-${typeString}`;
-        selectedList.value = await getSelectedListByCache();
       }
-    }
+    },
+    { immediate: true }
   );
 
-  const updateSelectedList = (ids: string[], sourceList: any[]) => {
+  const updateSelectedList = (ids: string[], sourceList: ExportTableColumnItem[]) => {
     const newItems = sourceList.filter((item) => ids.includes(item.key));
     const remainingItems = selectedList.value.filter((item) => !sourceList.some((src) => src.key === item.key));
     selectedList.value = [...remainingItems, ...newItems];
@@ -316,18 +318,16 @@
     selectedList.value.filter((e) => e.columnType === ColumnTypeEnum.SHOW_FIELD).map((e) => e.key)
   );
 
-  function selectItem(columnType: ColumnTypeEnum, meta: { actionType: 'check' | 'uncheck'; value: string | number }) {
+  const removeSelectedField = (id: string) => {
+    selectedList.value = selectedList.value.filter((item) => item.key !== id);
+  };
+
+  function selectItem(meta: { actionType: 'check' | 'uncheck'; value: string | number }) {
     if (meta.actionType === 'check') {
-      // 添加选中的项
-      const itemToAdd = (columnType === ColumnTypeEnum.SYSTEM ? systemList.value : customList.value).find(
-        (i) => i.key === meta.value
-      );
-      if (itemToAdd) {
-        selectedList.value.push(itemToAdd);
-      }
+      const item = allList.value.find((column) => column.key === meta.value);
+      if (item) selectedList.value = [...selectedList.value, item];
     } else {
-      // 移除取消选中的项
-      selectedList.value = selectedList.value.filter((item) => item.key !== meta.value);
+      removeSelectedField(String(meta.value));
     }
   }
 
@@ -344,10 +344,6 @@
     selectedList.value = [];
   };
 
-  const removeSelectedField = (id: string) => {
-    selectedList.value = selectedList.value.filter((item) => item.key !== id);
-  };
-
   const handleChangeAll = (value: boolean | (string | number | boolean)[]) => {
     if (value) {
       selectedList.value = allList.value;
@@ -358,7 +354,6 @@
 
   function closeHandler() {
     formRef.value?.restoreValidation();
-    handleReset();
   }
 
   const exportAllApiMap = {
@@ -403,9 +398,11 @@
 
   function confirmHandler() {
     formRef.value?.validate(async (error) => {
-      if (!error) {
+      if (!error && !loading.value && !config.busy) {
         try {
           loading.value = true;
+          const key = storageKey.value;
+          const { activeId } = config;
           const exportApi = props.isExportAll ? exportAllApiMap[props.type] : exportSelectedApiMap[props.type];
           await exportApi({
             ...props.params,
@@ -413,7 +410,7 @@
             fileName: form.value.fileName.trim(),
             headList: selectedList.value,
           });
-          await saveSelectedListCache(selectedList.value);
+          await recordExport(key, activeId);
           form.value.fileName = '';
           show.value = false;
           message.success(t('common.exportTaskCreate'));
