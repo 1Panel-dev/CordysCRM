@@ -483,7 +483,7 @@
 <style lang="less">
   .crm-layout-sider {
     font-weight: 500;
-    .n-menu-item-content:has(.custom-form-add) {
+    .n-menu-item-content:has(> .n-menu-item-content__arrow) {
       padding-right: 12px;
     }
     .n-submenu:not(:has(.custom-form-create-tip)) .n-menu-item-content:not(:hover, :focus-within) {
