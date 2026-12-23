@@ -32,7 +32,7 @@
       :hide-child-tag="props.hideChildTag"
       :status="props.feedback ? 'error' : undefined"
       @delete="emit('delete', $event)"
-      @change="($event, source, fields) => emit('change', $event, source, fields)"
+      @change="handleSelectionChange"
     />
   </n-form-item>
 </template>
@@ -78,6 +78,12 @@
   const value = defineModel<(string | number)[]>('value', {
     default: [],
   });
+
+  let selectionVersion = 0;
+  function handleSelectionChange(ids: (string | number)[], rows: Record<string, any>[], fields?: FormCreateField[]) {
+    selectionVersion += 1;
+    emit('change', ids, rows, fields);
+  }
 
   function normalizeSelectedIds(defaultValue?: string | number | (string | number)[]) {
     let defaultIds: (string | number)[] = [];
@@ -147,6 +153,7 @@
     () => props.fieldConfig.initialOptions,
     async (val) => {
       if (!props.needInitDetail && !props.isSubTableField && !props.isSubTableRender && val?.length === 1) {
+        const version = selectionVersion;
         if (fieldList.value.length === 0) {
           await initFormConfig();
         }
@@ -156,6 +163,8 @@
           customFormId: isCustomForm.value ? (dataSourceType.value as string | undefined) : undefined,
         });
         await loadList();
+        // 联动可能重建同一记录的选项，按 ID 判断是否已改选，避免丢弃仍有效的补全结果。
+        if (version !== selectionVersion || val[0].id !== props.fieldConfig.initialOptions?.[0]?.id) return;
         const selectedIds = normalizeSelectedIds(props.fieldConfig.defaultValue);
         const newRows = propsRes.value.data.filter((item) => selectedIds.includes(item.id));
         const fallbackRows = val.filter((item) => selectedIds.includes(item.id));
@@ -163,7 +172,8 @@
         // 如果补全请求未查到目标项，仍需保留初始化值，避免出现先带入后被清空的问题
         const mergedRows = [...newRows, ...fallbackRows.filter((item) => !newRows.some((row) => row.id === item.id))];
         value.value = selectedIds;
-        emit('change', value.value, mergedRows, fieldList.value);
+        // 父组件尚未回传新的 v-model 值，联动直接使用本次选中的 ID。
+        emit('change', selectedIds, mergedRows, fieldList.value);
       } else if (val?.some((e) => e.isFormLinkFilled)) {
         // 这里将表单联动填充的初始化选项 emit 出去，触发 change  让数据源显示字段回显
         emit('change', value.value, val, fieldList.value);

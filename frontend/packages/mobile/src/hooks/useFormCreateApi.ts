@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import { FieldTypeEnum, FormDesignKeyEnum, type FormLinkScenarioEnum } from '@lib/shared/enums/formDesignEnum';
 import { useI18n } from '@lib/shared/hooks/useI18n';
 import { getCityPath, safeFractionConvert, sleep } from '@lib/shared/method';
+import clearUnrelatedFollowIds from '@lib/shared/method/follow';
 import {
   dataSourceTypes,
   departmentTypes,
@@ -46,6 +47,21 @@ export interface FormCreateApiProps {
   linkScenario?: Ref<FormLinkScenarioEnum | undefined>; // 关联表单场景
   customFormId?: Ref<string | undefined>;
   isDatasource?: boolean; // 是否数据源表单配置
+}
+
+// 同一表单可能有多个字段引用同一数据源，并发请求相同的配置接口会互相取消。
+const pendingDatasourceConfigs = new Map<string, ReturnType<typeof getDatasourceFieldConfig>>();
+
+function loadDatasourceConfig(...params: Parameters<typeof getDatasourceFieldConfig>) {
+  const key = JSON.stringify(params);
+  const pending = pendingDatasourceConfigs.get(key);
+  if (pending) return pending;
+
+  const request = getDatasourceFieldConfig(...params).finally(() => {
+    pendingDatasourceConfigs.delete(key);
+  });
+  pendingDatasourceConfigs.set(key, request);
+  return request;
 }
 
 export default function useFormCreateApi(props: FormCreateApiProps) {
@@ -278,6 +294,16 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
     },
   ];
 
+  // 显示字段跟随所属数据源，等所有控制规则判断完成后再同步。
+  function syncDisplayFieldVisibility(field: FormCreateField) {
+    if (!field.showFields?.length) return;
+    fieldList.value.forEach((item) => {
+      if (item.resourceFieldId === field.id) {
+        item.show = field.show;
+      }
+    });
+  }
+
   function initFormShowControl() {
     // 读取整个显隐控制映射
     Object.keys(fieldShowControlMap.value).forEach((fieldId) => {
@@ -299,6 +325,7 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
             }
           }
         }
+        syncDisplayFieldVisibility(field);
       }
     });
   }
@@ -330,27 +357,12 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
           // 处理显示规则
           if (fieldShowControlMap.value[fieldId][ruleId].includes(value)) {
             field.show = true;
-            if (field.showFields?.length) {
-              // 显示数据源字段也显示该数据源的显示字段
-              fieldList.value.forEach((f) => {
-                if (f.resourceFieldId === field.id) {
-                  f.show = true;
-                }
-              });
-            }
             break; // 满足显示规则就停止，因为只需要满足一个规则字段即显示
           } else {
             field.show = false;
-            if (field.showFields?.length) {
-              // 隐藏数据源字段也隐藏该数据源的显示字段
-              fieldList.value.forEach((f) => {
-                if (f.resourceFieldId === field.id) {
-                  f.show = false;
-                }
-              });
-            }
           }
         }
+        syncDisplayFieldVisibility(field);
       }
     });
   }
@@ -585,6 +597,10 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
    * 处理业务表单的特殊字段在特定场景下的初始化默认值
    */
   function specialFormFieldInit(field: FormCreateField) {
+    // 显示字段的值来自关联记录，切换显隐时不能套用源字段的默认值。
+    if (field.resourceFieldId) {
+      return { defaultValue: undefined, initialOptions: field.initialOptions };
+    }
     if (
       [FormDesignKeyEnum.FOLLOW_PLAN_CUSTOMER, FormDesignKeyEnum.FOLLOW_RECORD_CUSTOMER].includes(props.formKey) &&
       props.sourceId?.value
@@ -842,9 +858,7 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
         props.formKey === FormDesignKeyEnum.CUSTOM_FORM &&
         Boolean(props.otherSaveParams?.approvalTaskId || props.otherSaveParams?.commentMentionId);
       const api =
-        props.isDatasource || isCustomFormApprovalDetail
-          ? getDatasourceFieldConfig
-          : getFormConfigApiMap[props.formKey];
+        props.isDatasource || isCustomFormApprovalDetail ? loadDatasourceConfig : getFormConfigApiMap[props.formKey];
       if (props.formKey === FormDesignKeyEnum.CUSTOM_FORM) {
         const res = await api(
           props.customFormId?.value ?? '',
@@ -901,6 +915,7 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
           });
         }
       });
+      clearUnrelatedFollowIds(props.formKey, params);
       let res;
       if (props.sourceId?.value && props.needInitDetail) {
         res = await updateFormApi[props.formKey](params);

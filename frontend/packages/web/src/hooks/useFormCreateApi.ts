@@ -11,6 +11,7 @@ import {
 } from '@lib/shared/enums/formDesignEnum';
 import { useI18n } from '@lib/shared/hooks/useI18n';
 import { formatTimeValue, getCityPath, getIndustryPath, safeFractionConvert } from '@lib/shared/method';
+import clearUnrelatedFollowIds from '@lib/shared/method/follow';
 import {
   dataSourceTypes,
   departmentTypes,
@@ -1613,6 +1614,7 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
       if (needModuleFormConfigParamsType.includes(props.formKey.value)) {
         params.moduleFormConfigDTO = moduleFormConfig.value;
       }
+      clearUnrelatedFollowIds(props.formKey.value, params);
       let res;
       if (props.sourceId?.value && props.needInitDetail?.value) {
         res = await updateFormApi[props.formKey.value](params);

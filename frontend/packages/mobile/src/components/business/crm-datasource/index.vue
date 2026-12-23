@@ -88,8 +88,10 @@
 <script setup lang="ts">
   import { FieldRule } from 'vant';
 
+  import { OperatorEnum } from '@lib/shared/enums/commonEnum';
   import { FieldDataSourceTypeEnum, FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import { getDataSourceFormKey, isCustomDataSourceType, transformData } from '@lib/shared/method/formCreate';
   import type { CommonList } from '@lib/shared/models/common';
 
   import CrmPageWrapper from '@/components/pure/crm-page-wrapper/index.vue';
@@ -113,7 +115,7 @@
     getUserOptions,
   } from '@/api/modules';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
-  import { getDataSourceFormKey, isCustomDataSourceType, transformData } from '@lib/shared/method/formCreate';
+
   import { dataSourceFilterFormKeyMap } from '@cordys/web/src/components/business/crm-form-create/config';
   import type { FormCreateField } from '@cordys/web/src/components/business/crm-form-create/types';
 
@@ -130,6 +132,7 @@
     disabledSelection?: (item: Record<string, any>) => boolean;
     class?: string;
     listParams?: Record<string, any>;
+    initialRowId?: string | number;
   }>();
   const emit = defineEmits<{
     (
@@ -240,6 +243,34 @@
       checked: pickerSelectedRows.value.some((row) => row.id === item.id),
     };
   }
+
+  // 详情带入的选项只有 ID 和名称，字段配置加载后按手动选择的方式补齐显示字段。
+  watch([() => props.initialRowId, fieldList], async ([id, fields], _, onCleanup) => {
+    const listApi = props.dataSourceType && sourceApi[props.dataSourceType];
+    if (!id || !fields.length || !listApi) return;
+
+    let cancelled = false;
+    onCleanup(() => {
+      cancelled = true;
+    });
+    try {
+      const { list, optionMap } = await listApi({
+        ...props.listParams,
+        filters: [{ name: 'id', operator: OperatorEnum.EQUALS, value: id }],
+        current: 1,
+        pageSize: 1,
+      });
+      const row = list.find((item) => item.id === id);
+      if (cancelled || !row || selectedRows.value[0]?.id !== id) return;
+
+      const rows = [selectListTransform(row, optionMap)];
+      if (!showPicker.value) selectedRows.value = rows;
+      emit('change', value.value, rows, fields);
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.log(error);
+    }
+  });
 
   function search() {
     crmSelectListRef.value?.filterListByKeyword('name');
