@@ -223,29 +223,30 @@
         res = await getFieldDisplayList(formKey.value as FormDesignKeyEnum);
       }
 
+      const displayFields = res.fields.filter(
+        (item) =>
+          item.readable &&
+          (!props.isSubTableField || ![FieldTypeEnum.DIVIDER, FieldTypeEnum.RICH_TEXT].includes(item.type))
+      );
       let fieldColumns: DisplayFieldItem[] = [];
       if (isBusinessTitleSource.value) {
-        fieldColumns = res.fields
-          .filter((item) => item.readable)
-          .map((item) => ({
-            ...item,
-            key: item.id,
-            title: t(item.name),
-            columnType: ColumnTypeEnum.CUSTOM,
-            name: t(item.name),
-            type: FieldTypeEnum.INPUT,
-            fieldWidth: 1,
-            showLabel: true,
-          }));
+        fieldColumns = displayFields.map((item) => ({
+          ...item,
+          key: item.id,
+          title: t(item.name),
+          columnType: ColumnTypeEnum.CUSTOM,
+          name: t(item.name),
+          type: FieldTypeEnum.INPUT,
+          fieldWidth: 1,
+          showLabel: true,
+        }));
       } else {
-        fieldColumns = res.fields
-          .filter((item) => item.readable)
-          .map((item) => ({
-            key: item.id,
-            title: item.name,
-            columnType: item.subTableFieldId ? ColumnTypeEnum.SUB_TABLE : ColumnTypeEnum.CUSTOM,
-            ...item,
-          }));
+        fieldColumns = displayFields.map((item) => ({
+          key: item.id,
+          title: item.name,
+          columnType: item.subTableFieldId ? ColumnTypeEnum.SUB_TABLE : ColumnTypeEnum.CUSTOM,
+          ...item,
+        }));
       }
 
       customList.value = fieldColumns.filter((item) => item.columnType === ColumnTypeEnum.CUSTOM);

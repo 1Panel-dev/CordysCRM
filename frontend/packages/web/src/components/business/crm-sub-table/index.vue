@@ -168,6 +168,7 @@
     }
     switch (field.type) {
       case FieldTypeEnum.INPUT_NUMBER:
+      case FieldTypeEnum.STATISTIC:
         return formatNumberValueToString(value, field);
       case FieldTypeEnum.FORMULA:
         if (field.formulaResultFormat === 'number') {
@@ -325,7 +326,7 @@
       const showFields = props.subFields.filter((f) => f.resourceFieldId === field.id);
       const targetSource = source.filter((e) => !e.parentId).find((e) => val.includes(e.id)); // 子表格数据源是单选，所以目标数据源只有一个
       showFields.forEach((sf) => {
-        let fieldVal: string | string[] = '';
+        let fieldVal: string | number | string[] = '';
         if (targetSource) {
           let sourceFieldVal = '';
           if (getFieldItemId(sf) === 'approvalStatus') {
@@ -357,7 +358,10 @@
           row[sf.id] = fieldVal.join(',');
         } else if (sf.type === FieldTypeEnum.FORMULA) {
           row[sf.id] = formatFormulaResultValue(fieldVal, sf);
-        } else if (sf.type === FieldTypeEnum.INPUT_NUMBER && typeof fieldVal === 'number') {
+        } else if (
+          [FieldTypeEnum.INPUT_NUMBER, FieldTypeEnum.STATISTIC].includes(sf.type) &&
+          typeof fieldVal === 'number'
+        ) {
           row[sf.id] = formatNumberValueToString(fieldVal, sf) ?? null;
         } else {
           row[sf.id] = fieldVal;

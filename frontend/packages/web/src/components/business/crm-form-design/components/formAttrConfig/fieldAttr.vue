@@ -2053,18 +2053,50 @@
   });
 
   const statisticRelatedForms = ref<FormDetailTabOption[]>([]);
+  // 引用统计字段的关联关系属于数据源表单，单独加载，避免覆盖当前表单的选项。
+  const referencedStatisticFormId = computed(() => {
+    const field = fieldConfig.value;
+    if (field?.type !== FieldTypeEnum.STATISTIC || !field.resourceFieldId) return;
+    const fields = parentField.value?.subFields ?? list.value;
+    const sourceType = fields.find((item) => item.id === field.resourceFieldId)?.dataSourceType;
+    if (sourceType) {
+      return formKeyMap[sourceType as FieldDataSourceTypeEnum] ?? sourceType;
+    }
+  });
+  const referencedRelatedForms = ref<FormDetailTabOption[]>([]);
+  watch(
+    referencedStatisticFormId,
+    async (formId) => {
+      referencedRelatedForms.value = [];
+      if (!formId) return;
+      try {
+        const forms = await getFormDetailTabOptions(formId);
+        if (referencedStatisticFormId.value === formId) {
+          referencedRelatedForms.value = forms || [];
+        }
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.log(error);
+      }
+    },
+    { immediate: true }
+  );
+
+  const activeStatisticForms = computed(() =>
+    fieldConfig.value?.resourceFieldId ? referencedRelatedForms.value : statisticRelatedForms.value
+  );
   const statisticTargetFormOptions = computed<SelectOption[]>(() => {
-    return statisticRelatedForms.value
+    return activeStatisticForms.value
       .filter((form) => form.sourceTypeFields.length > 0)
       .map((form) => ({ label: form.name, value: form.id }));
   });
   const statisticTargetForms = computed(() =>
-    statisticRelatedForms.value.map((form) => ({ id: form.id, name: form.name }))
+    activeStatisticForms.value.map((form) => ({ id: form.id, name: form.name }))
   );
 
   // 当前表单作为数据源字段在统计表单中的所有字段
   const statisticRelatedFieldOptions = computed<SelectOption[]>(() => {
-    const targetForm = statisticRelatedForms.value.find((form) => form.id === fieldConfig.value.targetFormId);
+    const targetForm = activeStatisticForms.value.find((form) => form.id === fieldConfig.value.targetFormId);
     return (targetForm?.sourceTypeFields || []).map((field) => ({ label: field.name, value: field.id }));
   });
 
@@ -2085,6 +2117,7 @@
         }));
       if (
         fieldConfig.value.isNew &&
+        !fieldConfig.value.resourceFieldId &&
         ((fieldConfig.value.statisticFieldId &&
           !statisticFieldOptions.value.some((item) => item.value === fieldConfig.value.statisticFieldId)) ||
           fieldConfig.value.statisticFieldId === undefined)
@@ -2108,6 +2141,7 @@
   }
 
   function initDefaultStatisticTargetForm() {
+    if (fieldConfig.value?.resourceFieldId) return;
     if (
       fieldConfig.value?.type === FieldTypeEnum.STATISTIC &&
       fieldConfig.value.isNew &&
