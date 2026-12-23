@@ -9,6 +9,7 @@ import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.InternalUser;
 import cn.cordys.common.dto.condition.FilterCondition;
 import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.BeanUtils;
@@ -207,20 +208,17 @@ public class MessageNotificationService {
      */
     @OperationLog(module = LogModule.SYSTEM_MESSAGE_MESSAGE, type = LogType.ADD, operator = "{#userId}")
     public void add(MessageAddRequest request, String userId, String orgId) {
-        checkNameUnique(orgId, request.getTaskType(), request.getName(), null);
+        String taskType = resolveTaskType(request.getType(), request.getTaskType(), request.getFormType(), orgId);
+        checkNameUnique(orgId, taskType, request.getName(), null);
         String taskId = IDGenerator.nextStr();
         String event = StringUtils.defaultIfBlank(
                 resolveActionEvent(request.getTriggerType(), request.getConfig()), "CUSTOM_EVENT_" + taskId);
-        Long nextPos = getNextPos(orgId, request.getTaskType());
+        Long nextPos = getNextPos(orgId, taskType);
         MessageTask task = new MessageTask();
         task.setId(taskId);
         task.setEvent(event);
         task.setName(request.getName());
-        if (Strings.CI.equals("CUSTOM", request.getType())) {
-            task.setTaskType(request.getFormType());
-        } else {
-            task.setTaskType(request.getTaskType());
-        }
+        task.setTaskType(taskType);
         task.setSysEnable(false);
         task.setOrganizationId(orgId);
         task.setTemplate(request.getTemplate());
@@ -252,6 +250,41 @@ public class MessageNotificationService {
                 .resourceId(task.getId())
                 .build());
 
+    }
+
+    private String resolveTaskType(String type, String taskType, String formType, String orgId) {
+        if ("SYSTEM".equals(type) && isSystemTaskForm(taskType, formType)) {
+            return taskType;
+        }
+        // 快捷编辑渠道或接收人时，前端用 CUSTOM_FORM 表示自定义分类，实际分组按表单 ID 保存。
+        if ("CUSTOM".equals(type) && StringUtils.isNotBlank(formType)
+                && Strings.CS.equalsAny(taskType, formType, NotificationConstants.Module.CUSTOM_FORM)) {
+            CustomForm form = customFormMapper.selectByPrimaryKey(formType);
+            if (form != null && Strings.CS.equals(orgId, form.getOrganizationId())) {
+                return formType;
+            }
+        }
+        throw invalidTaskForm();
+    }
+
+    private boolean isSystemTaskForm(String taskType, String formType) {
+        return switch (taskType) {
+            case NotificationConstants.Module.CLUE, NotificationConstants.Module.ORDER,
+                 NotificationConstants.Module.APPROVAL -> taskType.equals(formType);
+            case NotificationConstants.Module.CUSTOMER -> Strings.CS.equalsAny(formType, taskType, "CUSTOMER_CONTACT");
+            case NotificationConstants.Module.OPPORTUNITY ->
+                    Strings.CS.equalsAny(formType, taskType, "OPPORTUNITY_QUOTATION");
+            case NotificationConstants.Module.CONTRACT ->
+                    Strings.CS.equalsAny(formType, taskType, "CONTRACT_PAYMENT", "CONTRACT_RECORD", "CONTRACT_INVOICE");
+            case NotificationConstants.Module.FOLLOW_UP ->
+                    Strings.CS.equalsAny(formType, "FOLLOW_UP_RECORD", "FOLLOW_UP_PLAN");
+            case null, default -> false;
+        };
+    }
+
+    private GenericException invalidTaskForm() {
+        return new GenericException(CrmHttpResultCode.VALIDATE_FAILED,
+                Map.of("formType", Translator.get("module.form.illegal")));
     }
 
     private Long getNextPos(String orgId, String taskType) {
@@ -289,7 +322,17 @@ public class MessageNotificationService {
     @OperationLog(module = LogModule.SYSTEM_MESSAGE_MESSAGE, type = LogType.UPDATE, operator = "{#userId}")
     public void update(MessageUpdateRequest request, String userId, String orgId) {
         MessageTask oldTask = messageTaskMapper.selectByPrimaryKey(request.getId());
-        String taskType = StringUtils.isNotBlank(request.getTaskType()) ? request.getTaskType() : oldTask.getTaskType();
+        if (oldTask == null || !Strings.CS.equals(orgId, oldTask.getOrganizationId())) {
+            throw new GenericException(CrmHttpResultCode.NOT_FOUND);
+        }
+        String type = request.getType() == null ? oldTask.getType() : request.getType();
+        String formType = request.getFormType() == null ? oldTask.getFormType() : request.getFormType();
+        String requestedTaskType = request.getTaskType() == null ? oldTask.getTaskType() : request.getTaskType();
+        String taskType = resolveTaskType(type, requestedTaskType, formType, orgId);
+        if (!Strings.CS.equals(type, oldTask.getType()) || !Strings.CS.equals(taskType, oldTask.getTaskType())
+                || (oldTask.getFormType() != null && !Strings.CS.equals(formType, oldTask.getFormType()))) {
+            throw invalidTaskForm();
+        }
         checkNameUnique(orgId, taskType, request.getName(), request.getId());
         MessageTaskConfig oldConfig = messageTaskConfigMapper.selectListByLambda(
                 new LambdaQueryWrapper<MessageTaskConfig>()
@@ -300,7 +343,9 @@ public class MessageNotificationService {
         if (request.getScopeId() != null) {
             task.setScopeId(JSON.toJSONString(request.getScopeId()));
         }
-        task.setTaskType(oldTask.getTaskType());
+        task.setTaskType(taskType);
+        task.setType(type);
+        task.setFormType(formType);
         task.setUpdateTime(System.currentTimeMillis());
         task.setUpdateUser(userId);
         String event = resolveActionEvent(request.getTriggerType(), request.getConfig());
