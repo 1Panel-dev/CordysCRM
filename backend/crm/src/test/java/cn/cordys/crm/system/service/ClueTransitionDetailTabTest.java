@@ -3,6 +3,7 @@ package cn.cordys.crm.system.service;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.system.constants.FieldSourceType;
@@ -111,6 +112,25 @@ class ClueTransitionDetailTabTest {
     }
 
     @Test
+    void rejectsStaleReferencesOnSaveButSkipsThemOnRead() {
+        FormDetailTab tab = new FormDetailTab();
+        tab.setName("失效关联");
+        tab.setRelatedForm(new OptionDTO("deleted-form", "已删除表单"));
+        tab.setRelatedField(new OptionDTO("field", "关联字段"));
+        FormProp prop = new FormProp();
+        prop.setDetailTabs(List.of(tab));
+
+        GenericException error = assertThrows(GenericException.class,
+                () -> service.validateAndResolveDetailTabs(FormKey.CLUE.getKey(), ORG_ID, prop));
+        assertEquals(CrmHttpResultCode.VALIDATE_FAILED, error.getErrorCode());
+        assertEquals("关联表单或关联字段无效", error.getMessage());
+
+        service.resolveDetailTabs(FormKey.CLUE.getKey(), ORG_ID, prop);
+        assertFalse(prop.getDetailTabs().contains(tab));
+        assertTrue(transitionTab(prop).getEnable());
+    }
+
+    @Test
     void rejectsTransitionTabWithModifiedRelation() {
         FormProp prop = new FormProp();
         FormDetailTab tab = new FormDetailTab();
@@ -120,13 +140,15 @@ class ClueTransitionDetailTabTest {
         prop.setDetailTabs(List.of(tab));
         tab.setRelatedForm(new OptionDTO(FormKey.CUSTOMER.getKey(), "客户"));
 
-        assertThrows(GenericException.class,
+        GenericException formError = assertThrows(GenericException.class,
                 () -> service.validateAndResolveDetailTabs(FormKey.CLUE.getKey(), ORG_ID, prop));
+        assertEquals(CrmHttpResultCode.VALIDATE_FAILED, formError.getErrorCode());
 
         tab.setRelatedForm(null);
         tab.setRelatedField(new OptionDTO("changed-field", "关联字段"));
-        assertThrows(GenericException.class,
+        GenericException fieldError = assertThrows(GenericException.class,
                 () -> service.validateAndResolveDetailTabs(FormKey.CLUE.getKey(), ORG_ID, prop));
+        assertEquals(CrmHttpResultCode.VALIDATE_FAILED, fieldError.getErrorCode());
     }
 
     @ParameterizedTest

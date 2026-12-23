@@ -18,6 +18,7 @@ import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.resolver.field.TextMultipleResolver;
 import cn.cordys.common.resolver.field.TextResolver;
+import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseResourceFieldService;
 import cn.cordys.common.service.FieldSourceServiceProvider;
 import cn.cordys.common.statistic.StatisticConditionConverter;
@@ -729,7 +730,8 @@ public class ModuleFormService {
 
     private FormDetailTab resolveChangeLogDetailTab(FormDetailTab tab, boolean strict) {
         if (strict && (tab.getRelatedForm() != null || tab.getRelatedField() != null)) {
-            throw new GenericException(Translator.get("module.form.detail_tab.system.readonly"));
+            throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED,
+                    Translator.get("module.form.detail_tab.system.readonly"));
         }
         tab.setRelatedForm(null);
         tab.setRelatedField(null);
@@ -769,7 +771,8 @@ public class ModuleFormService {
         if (strict && (!Objects.equals(getOptionId(tab.getRelatedForm()), internalTab.getRelatedFormKey())
                 || !Objects.equals(getOptionId(tab.getRelatedField()),
                         relatedField == null ? null : relatedField.getId()))) {
-            throw new GenericException(Translator.get("module.form.detail_tab.system.readonly"));
+            throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED,
+                    Translator.get("module.form.detail_tab.system.readonly"));
         }
 
         tab.setRelatedForm(relatedForm == null ? null
@@ -796,7 +799,8 @@ public class ModuleFormService {
     private FormDetailTab invalidDetailTab(boolean strict) {
         // 保存时严格拒绝非法引用；读取历史配置时忽略已被删除的表单或字段，保证配置接口可用。
         if (strict) {
-            throw new GenericException(Translator.get("module.form.detail_tab.relation.invalid"));
+            throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED,
+                    Translator.get("module.form.detail_tab.relation.invalid"));
         }
         return null;
     }
