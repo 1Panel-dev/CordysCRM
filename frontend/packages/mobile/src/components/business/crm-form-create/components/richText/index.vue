@@ -33,7 +33,8 @@
       @image="selectImages"
       @collapse="collapse"
     />
-    <input ref="fileInput" type="file" :accept="imageTypes.join(',')" multiple hidden @change="onFiles" />
+    <!-- 微信、企业微信内使用通用图片类型唤起相册多选，具体格式由 insertImages 逐张校验。 -->
+    <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="onFiles" />
     <van-action-sheet
       :show="!!removeImage"
       teleport="body"
@@ -91,12 +92,10 @@
     failedCount,
     serialize,
     insertImages,
-    imageTypes,
     finishUploadedImages,
     handleImagePaste,
   } = useRichTextContent({
     imageView: VueNodeViewRenderer(ImageNode),
-    imageTypes: ['image/jpeg', 'image/png', 'image/bmp', 'image/webp'],
     approvalTaskId: () => props.approvalTaskId,
     newLineAfterImages: true,
     upload: async (file) => {

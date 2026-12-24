@@ -34,7 +34,7 @@ export default {
   'formCreate.richText.retryUpload': 'Upload failed. Tap to retry.',
   'formCreate.richText.uploadFailed': 'Image upload failed. Tap to retry or press and hold to delete.',
   'formCreate.richText.waitForUpload': 'Images are uploading. Please wait and try again.',
-  'formCreate.richText.invalidImage': 'Unsupported image format. Choose a JPG, PNG, BMP or WebP image.',
+  'formCreate.richText.invalidImage': 'Unsupported image format. Choose a JPG, PNG, GIF, BMP or WebP image.',
   'formCreate.richText.text': 'Text formatting',
   'formCreate.richText.paragraph': 'Paragraph formatting',
   'formCreate.richText.body': 'Body',

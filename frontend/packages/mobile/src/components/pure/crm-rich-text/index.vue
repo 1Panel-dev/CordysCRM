@@ -1,5 +1,5 @@
 <template>
-  <div class="crm-rich-text">
+  <div class="crm-rich-text" @copy="copySelection">
     <slot><RichTextContent /></slot>
   </div>
 </template>
@@ -14,6 +14,44 @@
 
   const props = defineProps<{ value?: unknown; approvalTaskId?: string }>();
   const doc = computed(() => readRichText(props.value));
+
+  function copySelection(event: ClipboardEvent) {
+    // 编辑器插槽由 Tiptap 自行复制，跨字段选区保留浏览器的默认行为。
+    if (!doc.value || event.defaultPrevented || !event.clipboardData) return;
+    const root = event.currentTarget as HTMLElement;
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return;
+    const range = selection.getRangeAt(0);
+    const ancestor = range.commonAncestorContainer;
+    if (!root.contains(ancestor)) return;
+
+    // cloneContents 不包含公共祖先，补回选区外层的文字标记、段落和列表。
+    const fragment = range.cloneContents();
+    let parent = ancestor instanceof Element ? ancestor : ancestor.parentElement;
+    while (parent && parent !== root) {
+      const wrapper = parent.cloneNode(false);
+      wrapper.appendChild(fragment);
+      fragment.appendChild(wrapper);
+      parent = parent.parentElement;
+    }
+    const content = document.createElement('div');
+    content.appendChild(fragment);
+    // 仅保留编辑器识别的图片路径和宽度，不复制临时 blob 地址、加载状态或重试按钮。
+    content.querySelectorAll('span[data-rich-text-image-src]').forEach((image) => image.replaceChildren());
+    const first = content.firstElementChild;
+    if (!first) return;
+    // 普通单段可在光标处行内粘贴，带布局的段落和列表按完整块粘贴。
+    const inline =
+      content.childElementCount === 1 &&
+      first instanceof HTMLParagraphElement &&
+      !first.dataset.indent &&
+      !first.style.textAlign &&
+      !first.style.lineHeight;
+    first.setAttribute('data-pm-slice', inline ? '1 1 []' : '0 0 []');
+    event.clipboardData.setData('text/plain', selection.toString());
+    event.clipboardData.setData('text/html', content.innerHTML);
+    event.preventDefault();
+  }
 
   function applyMark(content: VNodeChild, mark: RichTextMark): VNodeChild {
     switch (mark?.type) {
@@ -56,7 +94,8 @@
         return h(
           tag,
           {
-            style: {
+            'data-indent': indent || undefined,
+            'style': {
               textAlign,
               lineHeight,
               marginInlineStart: `${Math.min(8, Math.max(0, Number(indent) || 0)) * 2}em`,
@@ -76,15 +115,18 @@
       case 'listItem':
         return h('li', children);
       case 'taskList':
-        return h('ul', { class: 'task-list' }, children);
+        return h('ul', { 'data-type': 'taskList' }, children);
       case 'taskItem':
-        return h('li', [
+        return h('li', { 'data-type': 'taskItem', 'data-checked': node.attrs?.checked === true }, [
           h('input', { type: 'checkbox', disabled: true, checked: node.attrs?.checked === true }),
           h('div', children),
         ]);
       case 'image': {
         const { src, width, alt } = node.attrs ?? {};
-        return src ? h(RichTextImage, { src, width, alt, approvalTaskId: props.approvalTaskId }) : null;
+        if (!src) return null;
+        return h('span', { 'data-rich-text-image-src': src, width }, [
+          h(RichTextImage, { src, width, alt, approvalTaskId: props.approvalTaskId }),
+        ]);
       }
       default:
         return children;
@@ -111,12 +153,10 @@
     :deep(ol) {
       list-style: decimal;
     }
-    :deep(.task-list),
     :deep(ul[data-type='taskList']) {
       padding-inline-start: 0;
       list-style: none;
     }
-    :deep(.task-list > li),
     :deep(ul[data-type='taskList'] > li) {
       display: flex;
       align-items: baseline;
