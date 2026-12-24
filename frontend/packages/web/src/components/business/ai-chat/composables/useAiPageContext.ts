@@ -2,6 +2,7 @@ import { cloneDeep, isEqual } from 'lodash-es';
 
 import {
   canReference as hasReferenceAccess,
+  isFollowUp,
   toAiReference,
   toCrmFormKey,
 } from '@lib/shared/ai-chat/composables/useAiReferenceSearch';
@@ -16,6 +17,8 @@ import type { CrmDataTableColumn } from '@/components/pure/crm-table/type';
 import useAppStore from '@/store/modules/app';
 import useViewStore from '@/store/modules/view';
 import { hasPermission } from '@/utils/permission';
+
+import { useFollowListConditions } from './useAiFollowConditions';
 
 export function canReference(type: AiEntityType) {
   return hasReferenceAccess(type, hasPermission, useAppStore().moduleConfigList);
@@ -141,6 +144,11 @@ export function useAiListContext<Row extends Record<string, unknown>>(
     ({ sort, pageSize }, last) => {
       if (sort !== last.sort || pageSize !== last.pageSize) previous.clear();
       requestedConditions.value = cloneDeep(conditions.value);
+      const { viewId } = requestedConditions.value;
+      if (viewId && isFollowUp(page) && active() && canReference(page)) {
+        const lists = useFollowListConditions();
+        lists.value = { ...lists.value, [page]: { ...requestedConditions.value, viewId } };
+      }
     },
     { flush: 'sync' }
   );

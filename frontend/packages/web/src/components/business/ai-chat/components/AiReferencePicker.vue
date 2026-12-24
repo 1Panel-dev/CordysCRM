@@ -127,6 +127,9 @@
           {{ t('aiChat.pickerCount', { count: selected.length, limit: referenceLimit }) }}
           <span v-if="full" class="text-[var(--warning-0)]">{{ t('aiChat.pickerFull') }}</span>
         </div>
+        <span v-if="isFollowUp(currentType) && !loading && !failed" class="text-[12px] text-[var(--text-n2)]">
+          {{ t('crmPagination.total', { count: total }) }}
+        </span>
         <n-pagination
           v-if="total > pageSize"
           simple
@@ -152,6 +155,7 @@
 
   import { useAiBusiness } from '@lib/shared/ai-chat';
   import {
+    isFollowUp,
     referenceKey,
     referenceLabel,
     referenceLimit,
@@ -174,6 +178,7 @@
   } from '@/api/modules';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
 
+  import { useAiFollowConditions } from '../composables/useAiFollowConditions';
   import { canReference } from '../composables/useAiPageContext';
 
   defineProps<{ below?: boolean }>();
@@ -225,7 +230,8 @@
       followPlan: getFollowPLanPage,
     },
     canReference,
-    (formType) => useApprovalOperation({ formType, dataActionMap: {} })
+    (formType) => useApprovalOperation({ formType, dataActionMap: {} }),
+    useAiFollowConditions()
   );
 
   const currentLabel = computed(() => t(`aiChat.entity.${currentType.value}`));

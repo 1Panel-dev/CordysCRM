@@ -29,6 +29,10 @@ function getViewApiArgs(type: ViewType, customFormId?: string, ...args: unknown[
   return type === FormDesignKeyEnum.CUSTOM_FORM ? [customFormId, ...args] : args;
 }
 
+export function resolveActiveView(views: ViewItem[], lastId: string | null) {
+  return views.find((item) => item.enable && item.id === lastId) ?? views.find((item) => item.enable && item.fixed);
+}
+
 // 视图
 const useViewStore = defineStore('view', {
   state: () => ({
@@ -126,7 +130,7 @@ const useViewStore = defineStore('view', {
       }
       return internalConditionsMap[tabName] ?? [];
     },
-    async loadInternalViews(type: ViewType, internalList: TabPaneProps[], customFormId?: string) {
+    async buildInternalViews(type: ViewType, internalList: TabPaneProps[], customFormId?: string) {
       const userStore = useUserStore();
 
       const key = this.getViewKey(type, customFormId);
@@ -179,10 +183,14 @@ const useViewStore = defineStore('view', {
           ),
       ];
       // admin 不显示部门视图
-      const views =
-        userStore.userInfo.id === 'admin'
-          ? merged.filter((item) => item.id !== CustomerSearchTypeEnum.DEPARTMENT)
-          : merged;
+      return userStore.userInfo.id === 'admin'
+        ? merged.filter((item) => item.id !== CustomerSearchTypeEnum.DEPARTMENT)
+        : merged;
+    },
+
+    async loadInternalViews(type: ViewType, internalList: TabPaneProps[], customFormId?: string) {
+      const key = this.getViewKey(type, customFormId);
+      const views = await this.buildInternalViews(type, internalList, customFormId);
       this.internalViews[key] = views;
       await this.setInternalViews(key, views);
     },

@@ -67,7 +67,6 @@ import type {
   UpdateFollowPlanStatusParams,
 } from '@lib/shared/models/customer';
 import type {
-  FollowCommentItem,
   FollowCommentListParams,
   FollowCommentPageResult,
   SaveFollowCommentParams,
@@ -93,8 +92,8 @@ export default function useFollowApi(CDR: CordysAxios) {
   }
 
   // 获取tab显隐藏
-  function getFollowRecordTab() {
-    return CDR.get<CustomerTabHidden>({ url: GetFollowRecordTabUrl });
+  function getFollowRecordTab(options?: RequestOptions) {
+    return CDR.get<CustomerTabHidden>({ url: GetFollowRecordTabUrl }, options);
   }
 
   function deleteFollowRecord(id: string) {
@@ -147,8 +146,8 @@ export default function useFollowApi(CDR: CordysAxios) {
   }
 
   // 获取tab显隐藏
-  function getFollowPlanTab() {
-    return CDR.get<CustomerTabHidden>({ url: GetFollowPlanTabUrl });
+  function getFollowPlanTab(options?: RequestOptions) {
+    return CDR.get<CustomerTabHidden>({ url: GetFollowPlanTabUrl }, options);
   }
 
   function deleteFollowPlan(id: string) {
@@ -233,8 +232,8 @@ export default function useFollowApi(CDR: CordysAxios) {
     return CDR.post({ url: UpdateFollowRecordViewUrl, data });
   }
 
-  function getFollowRecordViewList() {
-    return CDR.get<ViewItem[]>({ url: GetFollowRecordViewListUrl });
+  function getFollowRecordViewList(options?: RequestOptions) {
+    return CDR.get<ViewItem[]>({ url: GetFollowRecordViewListUrl }, options);
   }
 
   function getFollowRecordViewDetail(id: string) {
@@ -266,8 +265,8 @@ export default function useFollowApi(CDR: CordysAxios) {
     return CDR.post({ url: UpdateFollowPlanViewUrl, data });
   }
 
-  function getFollowPlanViewList() {
-    return CDR.get<ViewItem[]>({ url: GetFollowPlanViewListUrl });
+  function getFollowPlanViewList(options?: RequestOptions) {
+    return CDR.get<ViewItem[]>({ url: GetFollowPlanViewListUrl }, options);
   }
 
   function getFollowPlanViewDetail(id: string) {

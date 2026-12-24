@@ -49,8 +49,8 @@ export default function useHiddenTab(type?: TabType, customFormId?: string) {
     [FormDesignKeyEnum.CONTACT]: getCustomerContactTab,
     [FormDesignKeyEnum.BUSINESS]: getOptTab,
     [FormDesignKeyEnum.LEAD]: getLeadTab,
-    [FormDesignKeyEnum.FOLLOW_PLAN]: getFollowPlanTab,
-    [FormDesignKeyEnum.FOLLOW_RECORD]: getFollowRecordTab,
+    [FormDesignKeyEnum.FOLLOW_PLAN]: () => getFollowPlanTab(),
+    [FormDesignKeyEnum.FOLLOW_RECORD]: () => getFollowRecordTab(),
     [FormDesignKeyEnum.CONTRACT]: getContractTab,
     [FormDesignKeyEnum.CONTRACT_PAYMENT]: getPaymentPlanTab,
     [FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD]: getPaymentRecordTab,
@@ -283,6 +283,15 @@ export default function useHiddenTab(type?: TabType, customFormId?: string) {
 
   const tabList = ref<TabPaneProps[]>([]);
 
+  function getVisibleTabs({ all, dept }: CustomerTabHidden) {
+    if (!type) return [];
+    return tabListMap[type].filter((e) => {
+      if (e.name === 'ALL') return !!all;
+      if (e.name === 'DEPARTMENT') return !!dept;
+      return true;
+    });
+  }
+
   async function initTab() {
     try {
       if (!type) return;
@@ -290,13 +299,7 @@ export default function useHiddenTab(type?: TabType, customFormId?: string) {
       const typeValue = type as keyof typeof tabApiMap;
       const tabApi = tabApiMap[typeValue];
       if (tabApi) {
-        const result = await tabApi(customFormId);
-        const { all, dept } = result;
-        tabList.value = tabListMap[typeValue].filter((e) => {
-          if (e.name === 'ALL') return !!all;
-          if (e.name === 'DEPARTMENT') return !!dept;
-          return true;
-        }) as TabPaneProps[];
+        tabList.value = getVisibleTabs(await tabApi(customFormId));
       } else {
         tabList.value = tabListMap[type];
       }
@@ -310,5 +313,6 @@ export default function useHiddenTab(type?: TabType, customFormId?: string) {
   return {
     tabList,
     initTab,
+    getVisibleTabs,
   };
 }
