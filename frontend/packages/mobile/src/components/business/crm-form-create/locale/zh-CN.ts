@@ -34,7 +34,7 @@ export default {
   'formCreate.richText.retryUpload': '上传失败，点击重试',
   'formCreate.richText.uploadFailed': '有图片上传失败，请点击重试或长按删除',
   'formCreate.richText.waitForUpload': '图片正在上传，请稍后再试',
-  'formCreate.richText.invalidImage': '图片格式不支持，请选择 JPG、PNG、BMP 或 WebP 图片',
+  'formCreate.richText.invalidImage': '图片格式不支持，请选择 JPG、PNG、GIF、BMP 或 WebP 图片',
   'formCreate.richText.text': '文字格式',
   'formCreate.richText.paragraph': '段落格式',
   'formCreate.richText.body': '正文',
