@@ -178,6 +178,7 @@
     advancedOriginalForm?: FilterForm;
     poolId?: string | number;
     routeName?: string;
+    initialViewsReady?: Promise<void>;
   }>();
 
   const emit = defineEmits<{
@@ -216,10 +217,14 @@
 
   const { tabList, initTab } = useHiddenTab(props.type, props.customFormId);
 
-  async function loadViews() {
-    await initTab();
-    await viewStore.loadInternalViews(viewType.value, tabList.value as TabPaneProps[], props.customFormId);
-    await viewStore.loadCustomViews(viewType.value, props.customFormId);
+  async function loadViews(initialViewsReady?: Promise<void>) {
+    if (initialViewsReady) {
+      await initialViewsReady;
+    } else {
+      await initTab();
+      await viewStore.loadInternalViews(viewType.value, tabList.value as TabPaneProps[], props.customFormId);
+      await viewStore.loadCustomViews(viewType.value, props.customFormId);
+    }
     await nextTick();
     const lastTab = await viewStore.getActiveView(viewKey.value);
     const nextTab = lastTab && sortData.value.some((item) => item.id === lastTab) ? lastTab : tags.value[0]?.id;
@@ -229,7 +234,7 @@
     if (props.customFormId && (!changed || !nextTab)) emit('refreshTableData');
   }
 
-  onMounted(loadViews);
+  onMounted(() => loadViews(props.initialViewsReady));
   defineExpose({ loadViews });
 
   watch(

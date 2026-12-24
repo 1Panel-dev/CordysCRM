@@ -494,7 +494,7 @@
     return Math.ceil(textWidth + iconSpace + 32);
   }
 
-  async function initColumn() {
+  async function loadColumns() {
     const specialColumnsKeys = [SpecialColumnEnum.DRAG, SpecialColumnEnum.SELECTION, SpecialColumnEnum.ORDER];
     const hasSelectedColumn = props.columns.find((e) => e.type === SpecialColumnEnum.SELECTION);
     const hasOrderColumn = props.columns.find((e) => e.key === SpecialColumnEnum.ORDER);
@@ -695,6 +695,12 @@
     });
   }
 
+  let columnsReady: Promise<void>;
+  function initColumn() {
+    columnsReady = loadColumns();
+    return columnsReady;
+  }
+
   const displayAggregateValues = computed<AggregateValues | undefined>(() => {
     if (props.notShowTable || !checkedRowKeys.value.length || !summaryGroups.value.length) {
       return props.aggregateValues;
@@ -881,10 +887,10 @@
     emit('sorterChange', !sorter?.order ? {} : { name: sorter.columnKey as string, type: sortOrder });
   }
 
-  async function setColumnSort(viewId: string) {
-    // 切换视图column有变化（如切到协作视图）的时候，会执行initColumn，initColumn后再设置排序
-    setTimeout(async () => {
+  async function setColumnSort(viewId: string, options?: { waitForColumns?: boolean; isCurrent?: () => boolean }) {
+    const restoreSort = async () => {
       const sortObj = await viewStore.getViewSort(realTableKey.value, viewId);
+      if (options?.isCurrent && !options.isCurrent()) return;
       if (sortObj && Object.keys(sortObj).length) {
         handleSorterChange({
           columnKey: sortObj.name as string,
@@ -894,7 +900,15 @@
       } else {
         handleSorterChange();
       }
-    }, 300);
+    };
+    if (options?.waitForColumns) {
+      await nextTick();
+      await columnsReady;
+      await restoreSort();
+    } else {
+      // 切换视图时可能重新生成列，保留原有的延迟恢复逻辑。
+      setTimeout(restoreSort, 300);
+    }
   }
 
   const hasFinished = ref(false);
