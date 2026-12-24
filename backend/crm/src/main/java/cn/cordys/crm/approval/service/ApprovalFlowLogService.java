@@ -259,6 +259,7 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
         propertyNames.put("name", "log.nodeName");
         propertyNames.put("nodeType", "log.nodeType");
         propertyNames.put("approvalType", "log.approvalType");
+        propertyNames.put("autoApprovalComment", "log.autoApprovalComment");
         propertyNames.put("approverType", "log.approverType");
         propertyNames.put("approverList", "log.approverList");
         propertyNames.put("multiApproverMode", "log.multiApproverMode");
