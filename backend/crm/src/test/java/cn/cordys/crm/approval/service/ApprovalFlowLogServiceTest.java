@@ -19,8 +19,8 @@ class ApprovalFlowLogServiceTest {
     @ValueSource(strings = { "", "   ", "null" })
     void skipsBlankTypesWhenClearingCcAndSettingApprover(String blankType) {
         JsonDifferenceDTO nodes = new JsonDifferenceDTO();
-        nodes.setOldValue(List.of(Map.of("number", "PN017", "ccType", "SUPERIOR", "approverType", blankType)));
-        nodes.setNewValue(List.of(Map.of("number", "PN017", "ccType", blankType, "approverType", "MEMBER")));
+        nodes.setOldValue(List.of(Map.of("number", "NODE017", "ccType", "SUPERIOR", "approverType", blankType)));
+        nodes.setNewValue(List.of(Map.of("number", "NODE017", "ccType", blankType, "approverType", "MEMBER")));
 
         try (var translator = mockStatic(Translator.class, invocation -> invocation.getArgument(0))) {
             List<JsonDifferenceDTO> changes = ReflectionTestUtils.invokeMethod(new ApprovalFlowLogService(),
