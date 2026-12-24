@@ -1,5 +1,11 @@
 <template>
-  <n-popover class="!p-0" :show-arrow="false" :disabled="popoverDisabled" @update:show="handlePopoverShow">
+  <n-popover
+    ref="popoverRef"
+    class="!p-0"
+    :show-arrow="false"
+    :disabled="popoverDisabled"
+    @update:show="handlePopoverShow"
+  >
     <template #trigger>
       <slot>
         <CrmApprovalStatus :status="props.status" :class="{ 'cursor-pointer': !popoverDisabled }" />
@@ -33,7 +39,7 @@
 </template>
 
 <script setup lang="ts">
-  import { NButton, NPopover, NScrollbar, NSpin } from 'naive-ui';
+  import { NButton, NPopover, NScrollbar, NSpin, PopoverInst } from 'naive-ui';
 
   import { ProcessStatusEnum } from '@lib/shared/enums/process';
   import { useI18n } from '@lib/shared/hooks/useI18n';
@@ -67,6 +73,7 @@
 
   const { t } = useI18n();
 
+  const popoverRef = ref<PopoverInst>();
   const loading = ref(false);
   const approvers = ref<ApproverItem[]>([]);
   const activeApproverId = ref('');
@@ -101,6 +108,14 @@
     if (!show) return;
     initDetail();
   }
+
+  watch(
+    [approvers, activeApproverId],
+    () => {
+      popoverRef.value?.syncPosition();
+    },
+    { flush: 'post' }
+  );
 
   watch(
     () => props.sourceId,
