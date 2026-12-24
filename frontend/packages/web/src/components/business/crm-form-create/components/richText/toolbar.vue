@@ -1,28 +1,14 @@
 <template>
-  <div
-    class="flex flex-wrap items-center gap-x-[2px] gap-y-[4px] border-b border-[var(--text-n7)] p-[8px]"
-    role="group"
-    :aria-label="label('toolbar')"
-  >
-    <span class="crm-rich-text-group-end inline-flex">
-      <n-dropdown :to="expanded ? false : undefined" trigger="click" :options="insertOptions" @select="selectInsert">
-        <n-button quaternary size="small" aria-haspopup="menu" @mousedown.prevent>
-          <template #icon>
-            <CrmIcon type="iconicon_add_circle" :size="16" />
-          </template>
-          {{ label('insert') }}
-        </n-button>
-      </n-dropdown>
-    </span>
+  <DefineTools>
     <template v-for="group in buttonGroups" :key="group[0].id">
       <span
-        v-for="(action, index) in group"
+        v-for="(action, index) in group === formattingActions ? group.slice(quickActions.length) : group"
         :key="action.id"
         class="inline-flex"
         :class="{ 'crm-rich-text-group-end': group !== formattingActions && index === group.length - 1 }"
       >
         <RichTextToolbarButton
-          :inline="expanded"
+          :inline="inlineTools"
           :label="label(action.id)"
           :active="action.active?.()"
           :disabled="action.disabled?.()"
@@ -34,14 +20,14 @@
       </span>
       <template v-if="group === formattingActions">
         <ColorPalette
-          :inline="expanded"
+          :inline="inlineTools"
           :label="label('textColor')"
           :value="editor.getAttributes('textStyle').color"
           @change="setTextColor"
         />
         <span class="crm-rich-text-group-end inline-flex">
           <ColorPalette
-            :inline="expanded"
+            :inline="inlineTools"
             :label="label('highlight')"
             :value="editor.getAttributes('highlight').color"
             highlight
@@ -50,11 +36,11 @@
         </span>
       </template>
     </template>
-    <n-tooltip v-for="menu in menus" :key="menu.id" :to="expanded ? false : undefined" :delay="350" placement="top">
+    <n-tooltip v-for="menu in menus" :key="menu.id" :to="inlineTools ? false : undefined" :delay="350" placement="top">
       <template #trigger>
         <span class="inline-flex">
           <n-dropdown
-            :to="expanded ? false : undefined"
+            :to="inlineTools ? false : undefined"
             trigger="click"
             :options="menu.options"
             :value="menu.value"
@@ -70,6 +56,61 @@
       </template>
       {{ label(menu.id) }}
     </n-tooltip>
+  </DefineTools>
+  <div
+    ref="toolbar"
+    class="flex flex-wrap items-center gap-x-[2px] gap-y-[4px] border-b border-[var(--text-n7)]"
+    :class="compact ? 'justify-between p-[4px]' : 'p-[8px]'"
+    role="group"
+    :aria-label="label('toolbar')"
+  >
+    <span class="inline-flex" :class="{ 'crm-rich-text-group-end': !compact }">
+      <n-dropdown :to="expanded ? false : undefined" trigger="click" :options="insertOptions" @select="selectInsert">
+        <n-button
+          quaternary
+          size="small"
+          :class="{ 'w-[28px] !px-0': compact }"
+          :aria-label="label('insert')"
+          :title="compact ? label('insert') : undefined"
+          aria-haspopup="menu"
+          @mousedown.prevent
+        >
+          <CrmIcon type="iconicon_add_circle" :size="16" />
+          <span v-if="!compact" class="ml-[6px]">{{ label('insert') }}</span>
+        </n-button>
+      </n-dropdown>
+    </span>
+    <template v-if="compact">
+      <RichTextToolbarButton
+        v-for="action in quickActions"
+        :key="action.id"
+        :label="label(action.id)"
+        :active="action.active?.()"
+        :icon="action.icon"
+        :symbol="action.symbol"
+        :symbol-class="action.symbolClass"
+        @click="run(action.command)"
+      />
+      <n-popover trigger="click" placement="bottom-start">
+        <template #trigger>
+          <n-button
+            quaternary
+            size="small"
+            class="w-[28px] !px-0"
+            :aria-label="t('common.more')"
+            :title="t('common.more')"
+            aria-haspopup="dialog"
+            @mousedown.prevent
+          >
+            <CrmIcon type="iconicon_more" :size="16" />
+          </n-button>
+        </template>
+        <div class="flex w-[320px] max-w-[80vw] flex-wrap items-center gap-x-[2px] gap-y-[4px]">
+          <Tools />
+        </div>
+      </n-popover>
+    </template>
+    <Tools v-else />
     <RichTextToolbarButton
       :inline="expanded"
       :label="label(expanded ? 'exitFullscreen' : 'fullscreen')"
@@ -145,7 +186,18 @@
 </template>
 
 <script setup lang="ts">
-  import { type DropdownOption, NButton, NDropdown, NInput, NModal, NSpace, NTooltip, useMessage } from 'naive-ui';
+  import { createReusableTemplate, useElementSize } from '@vueuse/core';
+  import {
+    type DropdownOption,
+    NButton,
+    NDropdown,
+    NInput,
+    NModal,
+    NPopover,
+    NSpace,
+    NTooltip,
+    useMessage,
+  } from 'naive-ui';
 
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { changeIndent } from '@lib/shared/hooks/useRichTextContent';
@@ -165,6 +217,11 @@
   const showLink = ref(false);
   const linkText = ref('');
   const linkUrl = ref('');
+  const [DefineTools, Tools] = createReusableTemplate();
+  const toolbar = ref<HTMLElement>();
+  const { width } = useElementSize(toolbar, undefined, { box: 'border-box' });
+  const compact = computed(() => !props.expanded && width.value > 0 && width.value < 280);
+  const inlineTools = computed(() => props.expanded || compact.value);
 
   type Command = (chain: ChainedCommands) => ChainedCommands;
   type ToolbarAction = {
@@ -208,6 +265,12 @@
       command: (chain) => chain.toggleStrike(),
     },
   ];
+  // 每个按钮含间距占 30px，预留插入、更多和全屏三个位置。
+  const quickActions = computed(() => {
+    if (!compact.value) return [];
+    const count = Math.floor((width.value - 8) / 30) - 3;
+    return textActions.slice(0, Math.max(0, count));
+  });
   const formattingActions: ToolbarAction[] = [
     ...textActions,
     {
