@@ -593,12 +593,13 @@
   }
 
   onMounted(() => {
+    if (props.detailTabResourceId) {
+      searchData();
+      return;
+    }
     if (route.query.id) {
       activeSourceId.value = String(route.query.id);
       showDetailDrawer.value = true;
-    }
-    if (props.detailTabResourceId) {
-      searchData();
     }
   });
 
