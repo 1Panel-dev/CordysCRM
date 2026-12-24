@@ -1,6 +1,6 @@
 <template>
   <CrmStageBoard
-    :key="props.viewId"
+    :key="`${props.viewId}-${queryVersion}`"
     ref="boardRef"
     :stages="stageConfig?.stageConfigList || []"
     :keyword="keyword"
@@ -112,8 +112,15 @@
   }
 
   const boardRef = ref<InstanceType<typeof CrmStageBoard>>();
-  function refresh() {
-    boardRef.value?.refresh();
+  // 切换搜索条件时隔离旧请求，普通刷新保留看板滚动位置。
+  const queryVersion = ref(0);
+  watch([() => props.keyword, () => props.advanceFilter?.conditions, () => props.advanceFilter?.searchMode], () => {
+    queryVersion.value += 1;
+  });
+  async function refresh() {
+    const currentBoard = boardRef.value;
+    await nextTick();
+    if (currentBoard === boardRef.value) currentBoard?.refresh();
   }
   function refreshList() {
     emit('change');

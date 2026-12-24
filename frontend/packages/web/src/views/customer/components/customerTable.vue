@@ -3,7 +3,7 @@
     ref="crmTableRef"
     v-model:checked-row-keys="checkedRowKeys"
     v-bind="propsRes"
-    :aggregate-values="canAggregate ? aggregateValues : undefined"
+    :aggregate-values="canAggregate ? currentAggregateValues : undefined"
     class="crm-customer-table"
     :columns="propsRes.columns"
     :not-show-table-filter="isAdvancedSearchMode"
@@ -40,7 +40,7 @@
           type="primary"
           ghost
           class="n-btn-outline-primary"
-          :disabled="propsRes.data.length === 0"
+          :disabled="exportAllDisabled"
           @click="handleExportAllClick"
         >
           {{ t('common.exportAll') }}
@@ -617,6 +617,7 @@
 
   const { useTableRes, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
     formKey: props.formKey,
+    keepLatestQuery: isCustomerList,
     tableKey: props.tableKey,
     detailTabResourceId: props.detailTabResourceId,
     detailTabPageFormId: props.detailTabPageFormId,
@@ -754,11 +755,19 @@
     if (!canAggregate.value || !tableQueryParams.value.current) return undefined;
     return getCustomerStatistic({ ...listConditions.value, aggregateFields });
   });
+  const currentAggregateValues = computed(() =>
+    tableQueryParams.value.viewId === activeTab.value ? aggregateValues.value : {}
+  );
 
   watch(tableQueryParams, ({ current }) => {
     if (current === 1) getStatistic();
   });
 
+  const exportAllDisabled = computed(
+    () =>
+      !propsRes.value.data.length ||
+      (isCustomerList && (propsRes.value.loading || tableQueryParams.value.viewId !== activeTab.value))
+  );
   const exportParams = computed(() => {
     return {
       ...tableQueryParams.value,
@@ -841,10 +850,12 @@
 
   function refreshCurrentView() {
     // 编辑视图、生成图表也可能切换视图，此时由 activeTab 监听器恢复排序后查询。
-    if (!activeTab.value || tableQueryParams.value.viewId === activeTab.value) searchData();
+    if (listConditions.value.viewId === activeTab.value) searchData();
   }
 
   function handleGeneratedChart(res: FilterResult, form: FilterForm) {
+    keyword.value = '';
+    isAdvancedSearchMode.value = true;
     advancedOriginalForm.value = form;
     setAdvanceFilter(res);
     tableAdvanceFilterRef.value?.setAdvancedFilter(res, true);
@@ -855,6 +866,7 @@
 
   function viewChartCallBack(params: ViewChartResult) {
     const { viewId, formModel, filterResult } = params;
+    isAdvancedSearchMode.value = true;
     tableAdvanceFilterRef.value?.initFormModal(formModel, true);
     setAdvanceFilter(filterResult);
     if (viewId) activeTab.value = viewId;
@@ -867,15 +879,11 @@
     if (val !== activeTab.value) return;
     setLoadListParams({ keyword: keyword.value, viewId: val });
 
-    // loadList 在加载中会忽略新请求，切换视图时只为最后一次选择恢复排序并查询。
     let stale = false;
-    const restoreSort = () => crmTableRef.value?.setColumnSort(val, { waitForColumns: true, isCurrent: () => !stale });
-    const stop = propsRes.value.loading ? watch(() => propsRes.value.loading, restoreSort, { once: true }) : undefined;
     onCleanup(() => {
       stale = true;
-      stop?.();
     });
-    if (!stop) restoreSort();
+    crmTableRef.value?.setColumnSort(val, { waitForColumns: true, isCurrent: () => !stale });
   });
 
   watch(

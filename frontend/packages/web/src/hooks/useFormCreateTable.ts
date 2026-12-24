@@ -70,6 +70,7 @@ export interface FormCreateTableProps {
   operationColumn?: CrmDataTableColumn;
   specialRender?: Record<string, (row: any) => void>;
   showPagination?: boolean;
+  keepLatestQuery?: boolean;
   excludeFieldIds?: string[]; // 规避某些字段的文字替换
   permission?: string[]; // 表格勾选的权限
   readonly?: boolean;
@@ -644,6 +645,7 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
       defaultAggregateFields,
       hiddenColumnKeys: props.showApprovalStatus?.value ? [] : ['approvalStatus'],
       contextQueryParams: props.detailTabQuery,
+      keepLatestQuery: props.keepLatestQuery,
     },
     (item, originalData) => {
       const moduleFields: ModuleField[] = item.moduleFields ?? [];

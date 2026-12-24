@@ -22,7 +22,7 @@ export const getOptHomeConditions = (
   timeField: string,
   homeDetailKey: string,
   stages: StageConfigItem[] = []
-): FilterResult => {
+): FilterResult | null => {
   const depIds = getSessionStorageTempState<Record<string, string[]>>('homeData', true)?.[homeDetailKey];
 
   const timeFiledKeyMap: Record<string, string> = {
@@ -44,7 +44,7 @@ export const getOptHomeConditions = (
   ];
 
   // 添加阶段过滤条件
-  if (successStage && status === successStage.id) {
+  if (successStage && (status === 'SUCCESS' || status === successStage.id)) {
     // 成功阶段
     conditions.push({
       value: [successStage.id],
@@ -62,6 +62,9 @@ export const getOptHomeConditions = (
       multipleValue: true,
       type: FieldTypeEnum.SELECT_MULTIPLE,
     });
+  } else if (status) {
+    // 按阶段下钻时，缺少配置不能退化为查询全部商机。
+    return null;
   }
 
   // 添加部门过滤条件
