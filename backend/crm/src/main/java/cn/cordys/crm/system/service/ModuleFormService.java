@@ -3067,6 +3067,7 @@ public class ModuleFormService {
      * <p>
      * 只处理 {@link InternalDetailTab} 中声明过的父表单，并复用详情标签解析逻辑补全当前组织实际的
      * 关联表单和字段。已有合法标签会被保留，缺失的内置标签按枚举顺序补回。
+     * 写回时将内置标签排在自定义标签之前，保留各组内的相对顺序。
      * </p>
      */
     public void initInternalDetailTabs() {
@@ -3110,6 +3111,7 @@ public class ModuleFormService {
                     tab.setName(internalTabNames.get(tab.getInternalKey()));
                 }
             });
+            formProp.getDetailTabs().sort(Comparator.comparing(tab -> StringUtils.isBlank(tab.getInternalKey())));
             formBlob.setProp(JSON.toJSONString(formProp));
             moduleFormBlobMapper.updateById(formBlob);
         }
