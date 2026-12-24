@@ -16,6 +16,28 @@ import static org.mockito.Mockito.mockStatic;
 class ApprovalFlowLogServiceTest {
 
     @ParameterizedTest
+    @ValueSource(strings = { "AUTO_PASS", "AUTO_REJECT" })
+    void logsAutomaticApprovalCommentChanges(String approvalType) {
+        JsonDifferenceDTO nodes = new JsonDifferenceDTO();
+        nodes.setOldValue(List.of(Map.of("number", "NODE002", "approvalType", approvalType,
+                "autoApprovalComment", "原审批意见")));
+        nodes.setNewValue(List.of(Map.of("number", "NODE002", "approvalType", approvalType,
+                "autoApprovalComment", "新审批意见")));
+
+        try (var translator = mockStatic(Translator.class, invocation -> invocation.getArgument(0))) {
+            List<JsonDifferenceDTO> changes = ReflectionTestUtils.invokeMethod(new ApprovalFlowLogService(),
+                    "handleNodesDifference", nodes);
+
+            assertEquals(1, changes.size());
+            JsonDifferenceDTO change = changes.getFirst();
+            assertEquals("approval_flow.log.process_setup-NODE002-log.autoApprovalComment", change.getColumnName());
+            assertEquals("modified", change.getType());
+            assertEquals("原审批意见", change.getOldValueName());
+            assertEquals("新审批意见", change.getNewValueName());
+        }
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = { "", "   ", "null" })
     void skipsBlankTypesWhenClearingCcAndSettingApprover(String blankType) {
         JsonDifferenceDTO nodes = new JsonDifferenceDTO();
