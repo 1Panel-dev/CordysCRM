@@ -1,5 +1,6 @@
 package cn.cordys.common.service;
 
+import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
@@ -108,6 +109,14 @@ public class BaseService {
 
     public <T> void handleAddLog(T resource, List<BaseModuleFieldValue> moduleFields) {
         resourceLogService.handleAddLog(resource, moduleFields);
+    }
+
+    /**
+     * 为没有 name 属性的资源补充日志名称，保留新增时生成的资源 ID 和字段快照。
+     */
+    public <T> void handleAddLog(T resource, List<BaseModuleFieldValue> moduleFields, String resourceName) {
+        resourceLogService.handleAddLog(resource, moduleFields);
+        OperationLogContext.getContext().setResourceName(resourceName);
     }
 
     public <T> void handleAddLogWithResourceName(T resource, List<BaseModuleFieldValue> moduleFields) {
