@@ -1,6 +1,7 @@
 import { useTabStatus } from 'vant';
 
 import type { AiChatAttachment } from '@lib/shared/ai-chat';
+import { describeListScope } from '@lib/shared/ai-chat/composables/useAiBusiness';
 import { toAiReference } from '@lib/shared/ai-chat/composables/useAiReferenceSearch';
 import type { AiEntityType, AiPageContext } from '@lib/shared/models/ai';
 
@@ -53,13 +54,14 @@ export function useAiMobileList(
     // 只带入当前列表成功加载的查询，输入中的搜索词和未成功的筛选不作为上下文。
     const query = list.value?.loadedQuery;
     if (!query) return { page, listFilter: { all: [], any: [], incomplete: true } };
-    const view = tabList.value.find((item) => item.name === query.viewId)?.tab;
-    const term = typeof query.keyword === 'string' ? query.keyword.trim() : '';
-    const filters = [view, term && `“${term}”`].filter(Boolean).join(' · ');
+    const viewId = typeof query.viewId === 'string' ? query.viewId.trim() || undefined : undefined;
+    const keyword = typeof query.keyword === 'string' ? query.keyword.trim() || undefined : undefined;
+    const view = tabList.value.find((item) => item.name === viewId)?.tab;
+    const filters = describeListScope({ viewId, keyword }, view);
     return {
       page,
-      viewId: typeof query.viewId === 'string' ? query.viewId.trim() || undefined : undefined,
-      keyword: term || undefined,
+      viewId,
+      keyword,
       filters: filters.length > 1000 ? `${filters.slice(0, 999)}…` : filters || undefined,
     };
   });

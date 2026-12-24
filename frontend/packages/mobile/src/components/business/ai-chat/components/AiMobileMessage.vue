@@ -14,9 +14,7 @@
         v-if="isUser && (messageContext?.page || messageContext?.references?.length)"
         class="mb-[8px] flex max-w-full flex-wrap justify-end gap-[6px]"
       >
-        <van-tag v-if="messageContext.page" color="var(--primary-7)" text-color="var(--primary-0)" size="large">
-          <span class="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{{ describePage(messageContext) }}</span>
-        </van-tag>
+        <AiMobilePageTag v-if="messageContext.page" :context="messageContext" />
         <van-tag v-for="item in messageContext.references" :key="referenceKey(item)" plain size="large">
           <span class="min-w-0 whitespace-normal [overflow-wrap:anywhere]">
             {{ t('aiChat.entity.' + item.type) }} · {{ referenceLabel(item, messageContext.references ?? []) }}
@@ -161,7 +159,6 @@
     type AiChatThoughtStatus,
     getAiChatMessageCopyText,
     hasRenderableAiChatContent,
-    useAiBusiness,
     useAiChatRuntime,
   } from '@lib/shared/ai-chat';
   import { referenceKey, referenceLabel } from '@lib/shared/ai-chat/composables/useAiReferenceSearch';
@@ -176,6 +173,7 @@
   import AiMobileTextBlock from '../blocks/AiMobileTextBlock.vue';
   import AiMobileThoughtBlock from '../blocks/AiMobileThoughtBlock.vue';
   import AiMobileAttachmentList from './AiMobileAttachmentList.vue';
+  import AiMobilePageTag from './AiMobilePageTag.vue';
 
   import { cancelAgentChatFeedback, dislikeAgentChat, likeAgentChat } from '@/api/modules';
 
@@ -188,7 +186,6 @@
 
   const { t } = useI18n();
   const runtime = useAiChatRuntime();
-  const { describePage } = useAiBusiness(runtime);
   const { selectedModel } = useAiModelOptions();
 
   const isUser = computed(() => props.message.role === 'user');

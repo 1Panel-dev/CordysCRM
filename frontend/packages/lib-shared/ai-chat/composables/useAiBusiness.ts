@@ -5,6 +5,17 @@ import type { AiBusinessContext } from '../../models/ai';
 import type { AiChatRuntime } from '../runtime/types';
 import { useAiChatRuntime } from '../runtime/useAiChatRuntime';
 
+export function describeListScope(query: Pick<AiBusinessContext, 'viewId' | 'keyword'>, viewName?: string) {
+  const { t } = useI18n();
+  const { viewId, keyword } = query;
+  return [
+    viewId && viewId !== 'ALL' && (viewName || t('aiContext.view', { name: viewId })),
+    keyword && t('aiContext.keyword', { keyword }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 export default function useAiBusiness(runtime: AiChatRuntime = useAiChatRuntime()) {
   const { t } = useI18n();
   const { pageContext, omitPage, references, selectedMcps } = runtime.state;
