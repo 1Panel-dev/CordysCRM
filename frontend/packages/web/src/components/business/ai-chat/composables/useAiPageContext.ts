@@ -1,3 +1,5 @@
+import { cloneDeep, isEqual } from 'lodash-es';
+
 import {
   canReference as hasReferenceAccess,
   toAiReference,
@@ -130,22 +132,15 @@ export function useAiListContext<Row extends Record<string, unknown>>(
   type Selection = { pageNumber: number; record: AiReference };
   let previous = new Map<string, Selection>();
 
-  // 新搜索、筛选和单行刷新都会更新 listConditions，普通翻页则保持不变。
-  // 等 useTable 以新条件发出请求并完成加载后，再读取表格，防止旧结果套用新筛选。
-  const queryCurrent = ref(true);
-  watch(
-    conditions,
-    () => {
-      previous.clear();
-      queryCurrent.value = false;
-    },
-    { deep: true, flush: 'sync' }
-  );
+  // 加载中重复搜索时，useTable 可能跳过新请求。按发起查询时的条件快照判断结果是否仍适用。
+  const requestedConditions = shallowRef<TableQueryParams>();
+  const queryCurrent = computed(() => isEqual(conditions.value, requestedConditions.value));
+  watch(conditions, () => previous.clear(), { deep: true, flush: 'sync' });
   watch(
     tableQueryParams,
     ({ sort, pageSize }, last) => {
       if (sort !== last.sort || pageSize !== last.pageSize) previous.clear();
-      queryCurrent.value = true;
+      requestedConditions.value = cloneDeep(conditions.value);
     },
     { flush: 'sync' }
   );
