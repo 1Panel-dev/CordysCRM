@@ -17,6 +17,8 @@ import type { PaginationProps } from 'naive-ui';
 type UseTableProps<T> = Partial<CrmTableProps<T>> & {
   // 每次分页请求都必须携带的上下文参数，不受搜索、筛选等交互参数覆盖。
   contextQueryParams?: TableQueryParams;
+  // 查询条件变化时允许新请求取代旧请求，滚动追加和单行刷新仍串行处理。
+  keepLatestQuery?: boolean;
 };
 
 const tableStore = useTableStore();
@@ -32,7 +34,7 @@ export default function useTable<T>(
     originalData?: CommonList<CrmTableDataItem<T>>
   ) => CrmTableDataItem<T> | any
 ) {
-  const { contextQueryParams, ...tableProps } = props || {};
+  const { contextQueryParams, keepLatestQuery, ...tableProps } = props || {};
   const defaultProps: CrmTableProps<T> = {
     bordered: false,
     loading: false, // 加载效果
@@ -79,7 +81,17 @@ export default function useTable<T>(
 
   // 设置请求参数
   const loadListParams = ref<TableQueryParams>({});
+  const sortItem = ref<SortParams>(); // 排序
+  let latestRequest = 0;
   function setLoadListParams(params?: TableQueryParams) {
+    if (keepLatestQuery && loadListParams.value.viewId !== params?.viewId) {
+      // 等待新视图恢复排序期间，旧请求也不能再更新表格。
+      latestRequest += 1;
+      setLoading(false);
+      propsRes.value.data = [];
+      if (propsRes.value.crmPagination) propsRes.value.crmPagination.itemCount = 0;
+      sortItem.value = undefined;
+    }
     loadListParams.value = params || {};
     if (propsRes.value.crmPagination) {
       propsRes.value.crmPagination.page = 1;
@@ -138,17 +150,12 @@ export default function useTable<T>(
   }));
   const tableQueryParams = ref<TableQueryParams>({}); // 表格请求参数集合
 
-  const sortItem = ref<SortParams>(); // 排序
   const paginationType = ref<PaginationType>(); // 分页类型
 
   function resetSortAndFilter() {
     sortItem.value = undefined;
     filterItem.value = [];
     setPagination(1);
-  }
-
-  async function getPaginationType(tableKey: TableKeyEnum | string) {
-    paginationType.value = await tableStore.getTablePaginationType(tableKey);
   }
 
   function processRecordItem(
@@ -172,12 +179,18 @@ export default function useTable<T>(
     refreshId: string | number | undefined = undefined,
     _tableKey?: TableKeyEnum | string
   ) {
-    if (!loadListFunc || propsRes.value.loading) return;
+    if (!loadListFunc) return;
+    const append = isPageChange && paginationType.value === 'scrollPagination';
+    if (propsRes.value.loading && (!keepLatestQuery || append || refreshId !== undefined)) return;
+    const request = ++latestRequest;
     setLoading(true);
-    await getPaginationType(_tableKey || (propsRes.value.tableKey as TableKeyEnum));
     try {
+      const type = await tableStore.getTablePaginationType(_tableKey || (propsRes.value.tableKey as TableKeyEnum));
+      const pagination = propsRes.value.showPagination ? await getPaginationParams() : {};
+      if (request !== latestRequest) return;
+      paginationType.value = type;
       tableQueryParams.value = {
-        ...(!propsRes.value.showPagination ? {} : await getPaginationParams()),
+        ...pagination,
         sort: sortItem.value,
         ...listConditions.value,
       };
@@ -192,6 +205,7 @@ export default function useTable<T>(
         ...tableQueryParams.value,
         current: refreshId ? refreshPage : tableQueryParams.value.current,
       });
+      if (request !== latestRequest) return;
       if (props?.isReturnNativeResponse) {
         code.value = res.data.code;
       }
@@ -236,6 +250,7 @@ export default function useTable<T>(
         // 解决分页数据不足一页时不能触发滚动的问题
         nextTick(() => {
           if (
+            request !== latestRequest ||
             (data.list || data).length === 0 ||
             (propsRes.value.crmPagination?.itemCount &&
               propsRes.value.crmPagination?.page &&
@@ -261,7 +276,9 @@ export default function useTable<T>(
         });
       }
     } catch (error: any) {
+      if (request !== latestRequest) return;
       propsRes.value.data = [];
+      if (keepLatestQuery) setPagination(1, 0);
       // eslint-disable-next-line no-console
       console.error(error);
       if (props?.isReturnNativeResponse) {
@@ -269,7 +286,7 @@ export default function useTable<T>(
       }
       throw error;
     } finally {
-      setLoading(false);
+      if (request === latestRequest) setLoading(false);
     }
   }
 
@@ -277,6 +294,7 @@ export default function useTable<T>(
   const propsEvent = ref({
     // 分页触发
     pageChange: async (page: number) => {
+      if (keepLatestQuery && propsRes.value.loading && paginationType.value === 'scrollPagination') return;
       setPagination(page);
       await loadList(true);
     },
@@ -292,13 +310,12 @@ export default function useTable<T>(
       loadList();
     },
     // 排序触发
-    sorterChange: async (sortObj: SortParams, expectedViewId?: string) => {
-      // 如果有视图，就存储表头排序
+    sorterChange: async (sortObj: SortParams) => {
       if (propsRes.value.tableKey && loadListParams.value.viewId) {
-        await viewStore.setViewSort(propsRes.value.tableKey, loadListParams.value.viewId, sortObj);
+        // 允许新查询替换旧查询的列表立即应用排序，避免等缓存写完后再影响其他视图。
+        const saved = viewStore.setViewSort(propsRes.value.tableKey, loadListParams.value.viewId, sortObj);
+        if (!keepLatestQuery) await saved;
       }
-      // 保存排序期间可能已经切换视图，避免用旧排序查询新视图。
-      if (expectedViewId && expectedViewId !== loadListParams.value.viewId) return;
       sortItem.value = sortObj;
       setPagination(1);
       loadList();

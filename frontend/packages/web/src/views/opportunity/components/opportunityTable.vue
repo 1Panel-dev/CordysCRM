@@ -1,5 +1,10 @@
 <template>
+  <div v-if="homeConditions === null" class="flex h-full items-center justify-center gap-[12px]">
+    {{ t('api.responseError') }}
+    <n-button :loading="stageLoading" @click="initStageConfig">{{ t('common.retry') }}</n-button>
+  </div>
   <CrmTable
+    v-else
     ref="crmTableRef"
     v-model:checked-row-keys="checkedRowKeys"
     v-bind="propsRes"
@@ -15,7 +20,7 @@
     @aggregate-fields-change="setAggregateFields"
     @page-change="propsEvent.pageChange"
     @page-size-change="propsEvent.pageSizeChange"
-    @sorter-change="propsEvent.sorterChange($event, activeTab)"
+    @sorter-change="propsEvent.sorterChange"
     @filter-change="filterChange"
     @batch-action="handleBatchAction"
     @refresh="searchData"
@@ -105,7 +110,7 @@
     <template v-if="activeShowType === 'billboard' && listConditions.viewId" #other>
       <billboard
         ref="billboardRef"
-        :keyword="keyword"
+        :keyword="listConditions.keyword"
         :view-id="activeTab"
         :advance-filter="advanceFilter"
         :enable-approval="enableApproval"
@@ -293,12 +298,16 @@
   const tableRemoveRefreshId = ref('');
 
   const stageConfig = ref<OpportunityStageConfig>();
+  const stageLoading = ref(false);
   async function initStageConfig() {
+    stageLoading.value = true;
     try {
       stageConfig.value = await getOpportunityStageConfig();
     } catch (error) {
       // eslint-disable-next-line no-console
       console.log(error);
+    } finally {
+      stageLoading.value = false;
     }
   }
   const successStage = computed(() =>
@@ -716,6 +725,7 @@
 
   const { useTableRes, customFieldsFilterConfig, reasonOptions, fieldList } = await useFormCreateTable({
     formKey: props.formKey,
+    keepLatestQuery: isOpportunityList,
     tableKey: props.tableKey,
     detailTabResourceId: props.detailTabResourceId,
     detailTabPageFormId: props.detailTabPageFormId,
@@ -888,6 +898,12 @@
   const crmTableRef = ref<InstanceType<typeof CrmTable>>();
   const billboardRef = ref<InstanceType<typeof billboard>>();
 
+  function refreshBillboard() {
+    billboardTotalCount.value = 0;
+    billboardRef.value?.refresh();
+    getStatistic();
+  }
+
   const isAdvancedSearchMode = ref(false);
   const advancedOriginalForm = ref<FilterForm | undefined>();
   function handleAdvSearch(filter: FilterResult, isAdvancedMode: boolean, originalForm?: FilterForm) {
@@ -896,8 +912,7 @@
     advancedOriginalForm.value = originalForm;
     setAdvanceFilter(filter);
     if (activeShowType.value === 'billboard') {
-      billboardRef.value?.refresh();
-      getStatistic();
+      refreshBillboard();
     } else {
       loadList();
       getStatistic();
@@ -935,8 +950,7 @@
       customerId: props.sourceId,
     });
     if (activeShowType.value === 'billboard') {
-      billboardRef.value?.refresh();
-      getStatistic();
+      refreshBillboard();
     } else {
       loadList(false, refreshId);
       getStatistic();
@@ -964,6 +978,8 @@
   }
 
   function handleGeneratedChart(res: FilterResult, form: FilterForm) {
+    keyword.value = '';
+    isAdvancedSearchMode.value = true;
     advancedOriginalForm.value = form;
     setAdvanceFilter(res);
     tableAdvanceFilterRef.value?.setAdvancedFilter(res, true);
@@ -983,25 +999,32 @@
     });
   }
 
-  function setHomePageParams() {
-    const { dim, status, timeField, key } = route.query;
-    if (!dim || !timeField || !key) return;
-    const conditionParams = getOptHomeConditions(
+  const homeQuery = route.query;
+  const homeConditions = computed(() => {
+    const { dim, status, timeField, key } = homeQuery;
+    if (!isOpportunityList || !dim || !timeField || !key) return undefined;
+    return getOptHomeConditions(
       dim as string,
       status as string,
       timeField as string,
       key as string,
       stageConfig.value?.stageConfigList
     );
-    setAdvanceFilter(conditionParams);
-    activeTab.value = route.query.type === 'SELF' ? route.query.type : useStore.getScopedValue;
-    tableAdvanceFilterRef.value?.setAdvancedFilter(conditionParams, true);
+  });
+
+  function setHomePageParams() {
+    if (!homeConditions.value) return;
+    isAdvancedSearchMode.value = true;
+    setAdvanceFilter(homeConditions.value);
+    activeTab.value = homeQuery.type === 'SELF' ? homeQuery.type : useStore.getScopedValue;
+    tableAdvanceFilterRef.value?.setAdvancedFilter(homeConditions.value, true);
   }
 
   const { initTableViewChartParams } = useViewChartParams();
 
   function viewChartCallBack(params: ViewChartResult) {
     const { viewId, formModel, filterResult } = params;
+    isAdvancedSearchMode.value = true;
     tableAdvanceFilterRef.value?.initFormModal(formModel, true);
     setAdvanceFilter(filterResult);
     if (viewId) activeTab.value = viewId;
@@ -1022,15 +1045,11 @@
     setLoadListParams({ keyword: keyword.value, viewId: val, customerId: props.sourceId });
     getStatistic();
 
-    // 表格加载期间会忽略新请求，等上一次加载结束后只恢复当前视图的排序。
     let stale = false;
-    const restoreSort = () => crmTableRef.value?.setColumnSort(val, { waitForColumns: true, isCurrent: () => !stale });
-    const stop = propsRes.value.loading ? watch(() => propsRes.value.loading, restoreSort, { once: true }) : undefined;
     onCleanup(() => {
       stale = true;
-      stop?.();
     });
-    if (!stop) restoreSort();
+    crmTableRef.value?.setColumnSort(val, { waitForColumns: true, isCurrent: () => !stale });
   });
 
   watch(
@@ -1151,8 +1170,7 @@
 
     checkedRowKeys.value = checkedRowKeys.value.filter((key) => key !== id);
     if (activeShowType.value === 'billboard') {
-      billboardRef.value?.refresh();
-      getStatistic();
+      refreshBillboard();
       return;
     }
     propsRes.value.data = propsRes.value.data.filter((item) => item.id !== id);

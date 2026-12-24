@@ -21,7 +21,7 @@
           :type="activeTab === tag.id ? 'primary' : 'default'"
           theme="light"
           custom-class="cursor-pointer"
-          @click="handleChangeActive(tag.id)"
+          @click="selectTag(tag.id)"
         >
           {{ tag.name }}
         </CrmTag>
@@ -193,9 +193,14 @@
   const internalViews = computed<ViewItem[]>(() => viewStore.internalViews[viewKey.value] ?? []);
   const customViews = computed<ViewItem[]>(() => viewStore.customViews[viewKey.value] ?? []);
   const allViews = computed(() => [...internalViews.value, ...customViews.value]);
+  const selectImmediately = computed(
+    () => viewType.value === FormDesignKeyEnum.CUSTOMER || viewType.value === FormDesignKeyEnum.BUSINESS
+  );
 
   async function handleChangeActive(id: string, refreshTable?: boolean) {
+    const previousTab = activeTab.value;
     await viewStore.loadCustomViews(viewType.value, props.customFormId);
+    if (selectImmediately.value && previousTab !== activeTab.value) return;
     if (id) {
       activeTab.value = id;
     }
@@ -203,6 +208,13 @@
       emit('refreshTableData');
     }
   }
+
+  function selectTag(id: string) {
+    // 固定标签和下拉菜单使用同一份视图列表，避免慢请求覆盖后一次选择。
+    if (selectImmediately.value) activeTab.value = id;
+    else handleChangeActive(id);
+  }
+
   async function handleDeleteOrDisable(id: string) {
     await viewStore.loadCustomViews(viewType.value, props.customFormId);
     if (activeTab.value === id) {
@@ -218,6 +230,7 @@
   const { tabList, initTab } = useHiddenTab(props.type, props.customFormId);
 
   async function loadViews(initialViewsReady?: Promise<void>) {
+    const previousTab = activeTab.value;
     if (initialViewsReady) {
       await initialViewsReady;
     } else {
@@ -227,6 +240,12 @@
     }
     await nextTick();
     const lastTab = await viewStore.getActiveView(viewKey.value);
+    if (
+      selectImmediately.value &&
+      previousTab !== activeTab.value &&
+      sortData.value.some((item) => item.id === activeTab.value)
+    )
+      return;
     const nextTab = lastTab && sortData.value.some((item) => item.id === lastTab) ? lastTab : tags.value[0]?.id;
     const changed = nextTab !== activeTab.value;
     activeTab.value = nextTab;

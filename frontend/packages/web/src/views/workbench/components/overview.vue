@@ -25,9 +25,7 @@
           <countPopover :value="defaultLeadData[dim].value" :unit="defaultLeadData[dim].unit">
             <div
               :class="`cell-value count ${
-                hasLeadPermission && params.userField === 'OWNER'
-                  ? 'cursor-pointer text-[var(--primary-8)]'
-                  : 'text-[var(--text-n4)]'
+                canOpenDetail(defaultLeadData[dim]) ? 'cursor-pointer text-[var(--primary-8)]' : 'text-[var(--text-n4)]'
               }`"
               @click="goDetail(dim, defaultLeadData[dim])"
             >
@@ -58,7 +56,7 @@
             <countPopover :value="item.value" :unit="item.unit">
               <div
                 :class="`count ${
-                  hasOptPermission ? 'cursor-pointer text-[var(--primary-8)]' : 'text-[var(--text-n4)]'
+                  canOpenDetail(item) ? 'cursor-pointer text-[var(--primary-8)]' : 'text-[var(--text-n4)]'
                 }`"
                 @click="goDetail(dim, item)"
               >
@@ -74,7 +72,7 @@
               </div>
               <div
                 :class="`flex items-center ${
-                  hasOptPermission ? 'cursor-pointer  text-[var(--info-blue)]' : 'text-[var(--text-n4)]'
+                  canOpenDetail(item, 'AFOOT') ? 'cursor-pointer text-[var(--info-blue)]' : 'text-[var(--text-n4)]'
                 }`"
                 @click="goDetail(dim, { ...item, status: 'AFOOT' })"
               >
@@ -100,7 +98,7 @@
             <countPopover :value="item.value" :unit="item.unit">
               <div
                 :class="`count ${
-                  hasOptPermission ? ' cursor-pointer  text-[var(--primary-8)]' : 'text-[var(--text-n4)]'
+                  canOpenDetail(item) ? 'cursor-pointer text-[var(--primary-8)]' : 'text-[var(--text-n4)]'
                 }`"
                 @click="goDetail(dim, item)"
               >
@@ -110,10 +108,7 @@
                 <div class="unit">{{ abbreviateNumber(item.value, item.unit).unit }}</div>
               </div>
             </countPopover>
-            <div
-              v-if="overviewStore.homeOverviewConfig[userStore.userInfo.id]?.priorPeriodEnable"
-              class="analytics-last-time"
-            >
+            <div v-if="appliedParams?.priorPeriodEnable" class="analytics-last-time">
               <div class="one-line-text text-[var(--text-n2)]">
                 {{ dateKeyPriorPeriodTitleMap[dim] }}
               </div>
@@ -141,18 +136,12 @@
 </template>
 
 <script setup lang="ts">
-  import { ref } from 'vue';
   import { NSpin } from 'naive-ui';
 
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { abbreviateNumber, getGenerateId } from '@lib/shared/method';
   import { setSessionStorageTempState } from '@lib/shared/method/local-storage';
-  import {
-    FollowOptStatisticDetail,
-    GetHomeStatisticParams,
-    HomeLeadStatisticDetail,
-    HomeWinOrderDetail,
-  } from '@lib/shared/models/home';
+  import { GetHomeStatisticParams } from '@lib/shared/models/home';
 
   import categoryCard from './categoryCard.vue';
   import countPopover from './countPopover.vue';
@@ -164,44 +153,43 @@
     getHomeSuccessOptStatistic,
   } from '@/api/modules';
   import useOpenNewPage from '@/hooks/useOpenNewPage';
-  import { useUserStore } from '@/store';
-  import useOverviewStore from '@/store/modules/overview';
   import { hasAnyPermission } from '@/utils/permission';
 
   import { AppRouteEnum } from '@/enums/routeEnum';
 
-  const overviewStore = useOverviewStore();
-  const userStore = useUserStore();
   const { openNewPage } = useOpenNewPage();
 
   const { t } = useI18n();
 
-  const props = defineProps<{
-    params: GetHomeStatisticParams;
-  }>();
+  const appliedParams = shallowRef<GetHomeStatisticParams>();
+  const loading = ref(false);
 
   const headerList = [
     {
       title: t('workbench.dataOverview.today'),
       icon: 'iconicon_jin',
       key: 'today',
+      period: 'today',
     },
     {
       title: t('workbench.dataOverview.thisWeek'),
       icon: 'iconicon_7',
       key: 'week',
+      period: 'thisWeek',
     },
     {
       title: t('workbench.dataOverview.thisMonth'),
       icon: 'iconicon_30',
       key: 'month',
+      period: 'thisMonth',
     },
     {
       title: t('workbench.dataOverview.thisYear'),
       icon: 'iconicon_365',
       key: 'year',
+      period: 'thisYear',
     },
-  ];
+  ] as const;
 
   const dateKey = computed<string[]>(() => headerList.map((e) => e.key));
 
@@ -218,8 +206,7 @@
   const defaultLeadData = ref<Record<string, any>>({});
 
   const createLeadBlock = () => ({
-    value: hasLeadPermission.value ? 0 : '-',
-    priorPeriodCompareRate: hasLeadPermission.value ? 0 : '-',
+    value: '-',
     routeName: AppRouteEnum.LEAD_MANAGEMENT_LEAD,
     hasPermission: hasLeadPermission.value,
     unit: t('workbench.dataOverview.countUnit'),
@@ -229,18 +216,16 @@
   const createOpportunityBlock = () => ({
     newOpportunity: {
       title: t('workbench.dataOverview.followingOrder'),
-      value: hasOptPermission.value ? 0 : '-',
-      priorPeriodCompareRate: hasOptPermission.value ? 0 : '-',
-      underway: hasOptPermission.value ? 0 : '-',
+      value: '-',
+      underway: '-',
       routeName: AppRouteEnum.OPPORTUNITY_OPT,
       hasPermission: hasOptPermission.value,
       unit: t('workbench.dataOverview.countUnit'),
     },
     newOpportunityAmount: {
       title: t('workbench.dataOverview.amount'),
-      value: hasOptPermission.value ? 0 : '-',
-      priorPeriodCompareRate: hasOptPermission.value ? 0 : '-',
-      underway: hasOptPermission.value ? 0 : '-',
+      value: '-',
+      underway: '-',
       routeName: AppRouteEnum.OPPORTUNITY_OPT,
       hasPermission: hasOptPermission.value,
       unit: t('workbench.dataOverview.amountUnit'),
@@ -251,8 +236,8 @@
   const createWinOrderBlock = () => ({
     successOpportunity: {
       title: t('workbench.dataOverview.winOrderUnit'),
-      value: hasOptPermission.value ? 0 : '-',
-      priorPeriodCompareRate: hasOptPermission.value ? 0 : '-',
+      value: '-',
+      priorPeriodCompareRate: '-',
       routeName: AppRouteEnum.OPPORTUNITY_OPT,
       status: 'SUCCESS',
       hasPermission: hasOptPermission.value,
@@ -260,8 +245,8 @@
     },
     successOpportunityAmount: {
       title: t('workbench.dataOverview.winAmount'),
-      value: hasOptPermission.value ? 0 : '-',
-      priorPeriodCompareRate: hasOptPermission.value ? 0 : '-',
+      value: '-',
+      priorPeriodCompareRate: '-',
       routeName: AppRouteEnum.OPPORTUNITY_OPT,
       status: 'SUCCESS',
       hasPermission: hasOptPermission.value,
@@ -283,10 +268,15 @@
     return Math.abs(Number(priorPeriodCompareRate.toFixed(2)));
   };
 
+  function canOpenDetail(item: Record<string, any>, status = item.status) {
+    if (loading.value || !appliedParams.value?.searchType || !item.hasPermission) return false;
+    if (item.routeName === AppRouteEnum.LEAD_MANAGEMENT_LEAD && appliedParams.value.userField !== 'OWNER') return false;
+    return Number.isFinite(status === 'AFOOT' ? item.underway : item.value);
+  }
+
   function goDetail(dim: string, item: Record<string, any>) {
-    const { searchType, deptIds, timeField, userField, winOrderTimeField } = props.params;
-    if (!item.hasPermission || (userField === 'CREATE_USER' && item.routeName === AppRouteEnum.LEAD_MANAGEMENT_LEAD))
-      return;
+    if (!appliedParams.value || !canOpenDetail(item)) return;
+    const { searchType, deptIds, timeField, winOrderTimeField } = appliedParams.value;
     const homeKey = 'homeData';
     sessionStorage.removeItem(homeKey);
     const key = getGenerateId();
@@ -347,17 +337,8 @@
         userField,
       });
       if (requestId !== latestRequestId) return;
-      Object.keys(defaultLeadData.value).forEach((k) => {
-        const resultArr: string[] = Object.keys(result);
-        const leadKey: string | undefined = resultArr.find((e) =>
-          e.toLocaleUpperCase().includes(k.toLocaleUpperCase())
-        );
-        if (leadKey) {
-          defaultLeadData.value[k] = {
-            ...defaultLeadData.value[k],
-            ...result[leadKey as keyof HomeLeadStatisticDetail],
-          };
-        }
+      headerList.forEach(({ key, period }) => {
+        Object.assign(defaultLeadData.value[key], result[`${period}Clue` as const]);
       });
     } catch (error) {
       // eslint-disable-next-line no-console
@@ -365,33 +346,25 @@
     }
   }
 
-  async function initOptDetail(params: GetHomeStatisticParams, requestId: number) {
+  async function initOptDetail(params: GetHomeStatisticParams, requestId: number, underway = false) {
     if (!hasAnyPermission(['OPPORTUNITY_MANAGEMENT:READ'])) return;
     try {
       // 只有赢单区展示上期对比，商机和进行中商机只查本期。
       const optParams = { ...params, priorPeriodEnable: false };
-      const [result, underway] = await Promise.all([
-        getHomeFollowOpportunity(optParams),
-        getHomeOpportunityUnderwayStatistic(optParams),
-      ]);
+      const query = underway ? getHomeOpportunityUnderwayStatistic : getHomeFollowOpportunity;
+      const result = await query(optParams);
       if (requestId !== latestRequestId) return;
-      Object.keys(defaultOpportunityData.value).forEach((k) => {
-        const resultArr: string[] = Object.keys(result);
-        const optKeys: string[] = resultArr.filter((e) => e.toLocaleUpperCase().includes(k.toLocaleUpperCase()));
-        if (optKeys?.length) {
-          const [newKey, amountKey] = optKeys;
-          defaultOpportunityData.value[k] = {
-            newOpportunity: {
-              ...defaultOpportunityData.value[k].newOpportunity,
-              ...result[newKey as keyof FollowOptStatisticDetail],
-              underway: underway[newKey as keyof FollowOptStatisticDetail].value,
-            },
-            newOpportunityAmount: {
-              ...defaultOpportunityData.value[k].newOpportunityAmount,
-              ...result[amountKey as keyof FollowOptStatisticDetail],
-              underway: underway[amountKey as keyof FollowOptStatisticDetail].value,
-            },
-          };
+      headerList.forEach(({ key, period }) => {
+        const { newOpportunity, newOpportunityAmount } = defaultOpportunityData.value[key];
+        const count = result[`${period}Opportunity` as const];
+        const amount = result[`${period}OpportunityAmount` as const];
+        // 总量和进行中独立回填，一方失败时保留另一方的数据。
+        if (underway) {
+          newOpportunity.underway = count?.value ?? '-';
+          newOpportunityAmount.underway = amount?.value ?? '-';
+        } else {
+          Object.assign(newOpportunity, count);
+          Object.assign(newOpportunityAmount, amount);
         }
       });
     } catch (error) {
@@ -411,38 +384,28 @@
         timeField: winOrderTimeField,
       });
       if (requestId !== latestRequestId) return;
-      Object.keys(defaultWinOrderData.value).forEach((k) => {
-        const resultArr: string[] = Object.keys(result);
-        const optKeys: string[] = resultArr.filter((e) => e.toLocaleUpperCase().includes(k.toLocaleUpperCase()));
-        if (optKeys?.length) {
-          const [newKey, amountKey] = optKeys;
-          defaultWinOrderData.value[k] = {
-            successOpportunity: {
-              ...defaultWinOrderData.value[k].successOpportunity,
-              ...result[newKey as keyof HomeWinOrderDetail],
-            },
-            successOpportunityAmount: {
-              ...defaultWinOrderData.value[k].successOpportunityAmount,
-              ...result[amountKey as keyof HomeWinOrderDetail],
-            },
-          };
-        }
+      headerList.forEach(({ key, period }) => {
+        const { successOpportunity, successOpportunityAmount } = defaultWinOrderData.value[key];
+        Object.assign(successOpportunity, result[`${period}Opportunity` as const]);
+        Object.assign(successOpportunityAmount, result[`${period}OpportunityAmount` as const]);
       });
     } catch (error) {
       // eslint-disable-next-line no-console
       console.log(error);
     }
   }
-  const loading = ref(false);
+
   async function initHomeStatistic(params: GetHomeStatisticParams) {
     latestRequestId += 1;
     const requestId = latestRequestId;
+    appliedParams.value = params;
     initDefaultData();
     try {
       loading.value = true;
       await Promise.all([
         initLeadDetail(params, requestId),
         initOptDetail(params, requestId),
+        initOptDetail(params, requestId, true),
         initSuccessOptDetail(params, requestId),
       ]);
     } catch (error) {

@@ -856,7 +856,9 @@
     }
   );
 
+  let sortRevision = 0;
   function handleSorterChange(sorter?: DataTableSortState) {
+    sortRevision += 1;
     currentColumns.value.forEach((column) => {
       if (column.sortOrder === undefined) return;
       if (!sorter) {
@@ -888,8 +890,11 @@
   }
 
   async function setColumnSort(viewId: string, options?: { waitForColumns?: boolean; isCurrent?: () => boolean }) {
+    const revision = sortRevision;
     const restoreSort = async () => {
       const sortObj = await viewStore.getViewSort(realTableKey.value, viewId);
+      // 等待列或缓存时用户已经手动排序，优先保留用户的选择。
+      if (options?.waitForColumns && revision !== sortRevision) return;
       if (options?.isCurrent && !options.isCurrent()) return;
       if (sortObj && Object.keys(sortObj).length) {
         handleSorterChange({

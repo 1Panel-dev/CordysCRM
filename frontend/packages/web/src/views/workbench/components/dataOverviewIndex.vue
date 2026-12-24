@@ -25,6 +25,7 @@
         >
           <template #trigger>
             <n-button
+              :disabled="!params.searchType"
               :ghost="popoverVisible"
               :type="popoverVisible ? 'primary' : 'default'"
               class="outline--secondary px-[8px]"
@@ -96,13 +97,13 @@
             </div>
           </div>
         </n-popover>
-        <n-button type="default" class="outline--secondary px-[8px]" @click="refresh">
+        <n-button type="default" class="outline--secondary px-[8px]" :loading="initializing" @click="refresh">
           <CrmIcon class="text-[var(--text-n1)]" type="iconicon_refresh" :size="16" />
         </n-button>
       </div>
     </div>
     <n-scrollbar x-scrollable>
-      <overview ref="overviewRef" :params="params" />
+      <overview ref="overviewRef" />
     </n-scrollbar>
   </CrmCard>
 </template>
@@ -204,13 +205,25 @@
 
   const overviewRef = ref<InstanceType<typeof overview>>();
 
-  function refresh() {
-    if (disposed || !hasToken() || !params.value.searchType) return;
-    overviewRef.value?.initHomeStatistic(params.value);
+  async function initDimType() {
+    const config = await overviewStore.loadWinOrderConfig();
+    if (disposed || !hasToken()) return;
+    const { timeField, priorPeriodEnable, userField, winOrderTimeField } = config;
+    params.value = {
+      ...params.value,
+      timeField,
+      priorPeriodEnable,
+      userField,
+      winOrderTimeField,
+    };
   }
 
-  async function initDepartList() {
+  const initializing = ref(false);
+  async function initOverview() {
+    initializing.value = true;
     try {
+      await initDimType();
+      if (disposed || !hasToken()) return;
       const result = await getHomeDepartmentTree();
       if (disposed || !hasToken()) return;
       originDepartmentOptions.value = result;
@@ -230,11 +243,22 @@
       } else {
         params.value.deptIds = [];
       }
-      refresh();
     } catch (error) {
       // eslint-disable-next-line no-console
       console.log(error);
+    } finally {
+      initializing.value = false;
     }
+  }
+
+  async function refresh() {
+    if (disposed || !hasToken() || initializing.value) return;
+    if (!params.value.searchType) {
+      await initOverview();
+      if (disposed || !hasToken() || !params.value.searchType) return;
+    }
+    // 设置面板直接编辑 params，统计与明细只使用本次刷新的条件。
+    overviewRef.value?.initHomeStatistic({ ...params.value, deptIds: [...params.value.deptIds] });
   }
 
   function changeHandler(
@@ -307,19 +331,6 @@
     ];
   });
 
-  async function initDimType() {
-    const config = await overviewStore.loadWinOrderConfig();
-    if (disposed || !hasToken()) return;
-    const { timeField, priorPeriodEnable, userField, winOrderTimeField } = config;
-    params.value = {
-      ...params.value,
-      timeField,
-      priorPeriodEnable,
-      userField,
-      winOrderTimeField,
-    };
-  }
-
   let endTimeFieldRequested = false;
   async function loadEndTimeFieldName() {
     if (endTimeFieldRequested || disposed || !hasToken() || !hasAnyPermission(['OPPORTUNITY_MANAGEMENT:READ'])) return;
@@ -340,7 +351,6 @@
   const hasChange = ref(false);
   function handleUpdateShow(show: boolean) {
     if (show) {
-      initDimType();
       loadEndTimeFieldName();
       return;
     }
@@ -360,11 +370,7 @@
     hasChange.value = true;
   }
 
-  onMounted(async () => {
-    await initDimType();
-    // 登出或切页后，异步初始化不能继续发起旧页面的业务请求。
-    if (!disposed && hasToken()) initDepartList();
-  });
+  onMounted(refresh);
 </script>
 
 <style lang="less" scoped>
