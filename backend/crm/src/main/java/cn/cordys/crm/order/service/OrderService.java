@@ -589,9 +589,8 @@ public class OrderService implements ApprovalResourceHandler {
         Map<String, String> nameMap = permittedOrders.stream()
                 .collect(Collectors.toMap(Order::getId, Order::getName));
 
-        ApprovalResourceService approvalResourceService = CommonBeanFactory.getBean(ApprovalResourceService.class);
-        List<String> approvalIds = approvalResourceService.batchDeleteTriggerApproval(
-                permittedIds, FormKey.ORDER, orgId, userId, nameMap);
+        List<String> approvalIds = Objects.requireNonNull(CommonBeanFactory.getBean(ApprovalResourceService.class))
+                .batchDeleteTriggerApproval( permittedIds, FormKey.ORDER, orgId, userId, nameMap);
         List<String> deleteIds = approvalIds.isEmpty()
                 ? permittedIds
                 : permittedIds.stream().filter(id -> !approvalIds.contains(id)).toList();
