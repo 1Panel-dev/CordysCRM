@@ -64,28 +64,31 @@
                 </div>
                 <div v-else class="break-words">
                   <template v-for="(part, index) in getMessageContentParts(item)" :key="index">
-                    <n-tooltip v-if="part.isResourceName && isResourceNameClickable(item)" :delay="300">
+                    <n-tooltip v-if="part.isResourceName" :delay="300">
                       <template #trigger>
                         <n-button
-                          class="!h-auto max-w-full !p-0"
+                          v-if="isResourceNameClickable(item)"
+                          tag="span"
+                          role="button"
+                          :aria-label="part.text"
+                          class="message-resource-link !p-0"
                           type="primary"
                           text
                           @click.stop="openResourceDetail(item)"
+                          @keydown.enter.stop.prevent="openResourceDetail(item)"
+                          @keydown.space.stop.prevent="openResourceDetail(item)"
                         >
-                          <span class="message-resource-name">{{ part.text }}</span>
+                          <span class="message-resource-name">
+                            {{ truncateTextByWidth(part.text, resourceNameMaxWidth) }}
+                          </span>
                         </n-button>
+                        <span v-else class="message-resource-name">
+                          {{ truncateTextByWidth(part.text, resourceNameMaxWidth) }}
+                        </span>
                       </template>
                       {{ part.text }}
                     </n-tooltip>
-                    <n-tooltip v-else-if="part.isResourceName" :delay="300">
-                      <template #trigger>
-                        <span class="message-resource-name">{{ part.text }}</span>
-                      </template>
-                      {{ part.text }}
-                    </n-tooltip>
-                    <span v-else>
-                      {{ part.text }}
-                    </span>
+                    <span v-else>{{ part.text }}</span>
                   </template>
                 </div>
                 <n-button
@@ -136,6 +139,7 @@
   import { ApprovalListTypeEnum } from '@lib/shared/enums/process';
   import { SystemMessageStatusEnum, SystemMessageTypeEnum } from '@lib/shared/enums/systemEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import { truncateTextByWidth } from '@lib/shared/method/dom';
   import type { MessageCenterItem, MessageCenterSubsetParams } from '@lib/shared/models/system/message';
 
   import CrmList from '@/components/pure/crm-list/index.vue';
@@ -532,6 +536,8 @@
     );
   }
 
+  const resourceNameMaxWidth = 300;
+
   function getMessageContentParts(item: MessageCenterItem) {
     const content = getMessageContent(item);
     const resourceName = item.resourceName?.trim();
@@ -653,14 +659,17 @@
           color: var(--text-n4);
         }
       }
+      .message-resource-link {
+        display: inline;
+        line-height: inherit;
+        white-space: normal;
+        :deep(.n-button__content) {
+          display: inline;
+        }
+      }
       .message-resource-name {
-        display: inline-block;
-        overflow: hidden;
         padding: 0 4px;
-        max-width: min(300px, 100%);
-        text-overflow: ellipsis;
-        vertical-align: bottom;
-        white-space: nowrap;
+        word-break: break-all;
       }
       .set-read-button {
         opacity: 0;
