@@ -28,6 +28,14 @@
             :style="{ width: `${item.fieldWidth * 100}%` }"
             @click="() => handleItemClick(item)"
           >
+            <CrmIcon
+              v-if="hasRequiredDefaultConflict(item)"
+              type="iconicon_error_circle"
+              :size="16"
+              color="var(--error-red)"
+              class="!absolute left-0 top-0"
+              :aria-label="t('crmFormDesign.requiredDefaultConflict', { name: item.name })"
+            />
             <div
               v-if="
                 ![FieldTypeEnum.SERIAL_NUMBER, FieldTypeEnum.SUB_PRICE, FieldTypeEnum.SUB_PRODUCT].includes(
@@ -130,6 +138,7 @@
   import dataTable from './dataTable.vue';
 
   import { resolveFieldId } from '../../crm-formula-editor/utils';
+  import { hasRequiredDefaultConflict } from '../fieldValidation';
 
   const props = defineProps<{
     formConfig: FormConfig;

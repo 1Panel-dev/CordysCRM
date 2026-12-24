@@ -332,4 +332,10 @@ export default {
   'crmFormDesign.allCalculationTip': '(Large quantity, long calculation time)',
   'crmFormDesign.calculationByRange': 'Calculate by Data Range',
   'crmFormDesign.requiredFieldAttrNotEmpty': 'Required field attribute cannot be empty',
+  'crmFormDesign.requiredDefaultTip': 'This required field is read-only. Set a default value or select Editable.',
+  'crmFormDesign.requiredEditableTip': 'This required field cannot have a default value. Select Editable.',
+  'crmFormDesign.noDefaultTip': 'This field cannot have a default value. Select Editable or clear Required.',
+  'crmFormDesign.requiredDefaultConflict': 'Cannot save. “{name}” is required and read-only but has no default value.',
+  'crmFormDesign.requiredDefaultConflicts':
+    '{count} required fields are read-only and have no default value. Check the marked fields.',
 };

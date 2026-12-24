@@ -41,6 +41,14 @@
             }"
             @click.stop="() => handleItemClick(item)"
           >
+            <CrmIcon
+              v-if="hasRequiredDefaultConflict(item)"
+              type="iconicon_error_circle"
+              :size="16"
+              color="var(--error-red)"
+              class="!absolute left-0 top-0"
+              :aria-label="t('crmFormDesign.requiredDefaultConflict', { name: item.name })"
+            />
             <div
               v-if="(!item.resourceFieldId && !item.businessKey) || !item.businessKey || item.resourceFieldId"
               class="crm-form-design--composition-item-tools--subtable"
@@ -116,6 +124,8 @@
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import CrmFormCreateComponents from '@/components/business/crm-form-create/components';
   import { FormCreateField } from '@/components/business/crm-form-create/types';
+
+  import { hasRequiredDefaultConflict } from '../fieldValidation';
 
   const props = defineProps<{
     formConfig: FormConfig;

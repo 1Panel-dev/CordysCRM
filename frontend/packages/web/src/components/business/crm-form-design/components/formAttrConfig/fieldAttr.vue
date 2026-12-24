@@ -232,7 +232,11 @@
           </n-radio-button>
         </n-radio-group>
       </div> -->
-      <div v-if="fieldConfig.options" class="crm-form-design-config-item">
+      <div
+        v-if="fieldConfig.options"
+        class="crm-form-design-config-item"
+        :class="{ 'default-value-error': defaultConflict && canSetDefault }"
+      >
         <div class="crm-form-design-config-item-title">
           {{ t('crmFormDesign.option') }}
         </div>
@@ -924,26 +928,9 @@
       <!-- 电话 End -->
       <!-- 默认值 -->
       <div
-        v-if="
-          (!fieldConfig.options || fieldConfig.options.length === 0) &&
-          ![
-            FieldTypeEnum.DIVIDER,
-            FieldTypeEnum.PICTURE,
-            FieldTypeEnum.LOCATION,
-            FieldTypeEnum.PHONE,
-            FieldTypeEnum.INPUT_MULTIPLE,
-            FieldTypeEnum.DATA_SOURCE,
-            FieldTypeEnum.DATA_SOURCE_MULTIPLE,
-            FieldTypeEnum.SERIAL_NUMBER,
-            FieldTypeEnum.LINK,
-            FieldTypeEnum.ATTACHMENT,
-            FieldTypeEnum.FORMULA,
-            FieldTypeEnum.SUB_PRICE,
-            FieldTypeEnum.SUB_PRODUCT,
-            FieldTypeEnum.STATISTIC,
-          ].includes(fieldConfig.type)
-        "
+        v-if="!fieldConfig.options?.length && supportsDefaultValue(fieldConfig.type)"
         class="crm-form-design-config-item"
+        :class="{ 'default-value-error': defaultConflict && canSetDefault }"
       >
         <div class="flex items-center justify-between">
           <div class="crm-form-design-config-item-title">{{ t('crmFormDesign.defaultValue') }}</div>
@@ -996,6 +983,7 @@
           :disabled="fieldConfig.disabledProps?.includes('defaultValue') || !!fieldConfig.resourceFieldId"
           :fieldConfig="{
             ...fieldConfig,
+            editable: canSetDefault,
             placeholder: t('common.pleaseInput'),
           }"
           path=""
@@ -1010,6 +998,7 @@
           :disabled="fieldConfig.disabledProps?.includes('defaultValue') || !!fieldConfig.resourceFieldId"
           :fieldConfig="{
             ...fieldConfig,
+            editable: canSetDefault,
             rules: [],
           }"
           path=""
@@ -1474,6 +1463,15 @@
         >
           {{ t('crmFormDesign.editable') }}
         </n-checkbox>
+        <div
+          v-if="defaultConflict"
+          ref="permissionError"
+          role="alert"
+          tabindex="-1"
+          class="text-[12px] text-[var(--error-red)]"
+        >
+          {{ defaultConflictTip }}
+        </div>
       </div>
       <!-- 字段权限 End -->
       <!-- 移动端 -->
@@ -1767,6 +1765,7 @@
     previewSerialNumberDate,
   } from '@/api/modules';
 
+  import { hasRequiredDefaultConflict, supportsDefaultValue } from '../../fieldValidation';
   import { SelectOption } from 'naive-ui/es/select/src/interface';
 
   const props = defineProps<{
@@ -1778,6 +1777,25 @@
 
   const fieldConfig = defineModel<FormCreateField>('field', {
     default: null,
+  });
+
+  const permissionError = ref<HTMLElement>();
+  defineExpose({ permissionError });
+
+  const defaultConflict = computed(() => fieldConfig.value && hasRequiredDefaultConflict(fieldConfig.value));
+  const canSetDefault = computed(() => {
+    const field = fieldConfig.value;
+    return (
+      !field.resourceFieldId &&
+      supportsDefaultValue(field.type) &&
+      !field.disabledProps?.includes(field.options?.length ? 'options' : 'defaultValue')
+    );
+  });
+  const defaultConflictTip = computed(() => {
+    if (canSetDefault.value) return t('crmFormDesign.requiredDefaultTip');
+    return fieldConfig.value.disabledProps?.includes('rules.required')
+      ? t('crmFormDesign.requiredEditableTip')
+      : t('crmFormDesign.noDefaultTip');
   });
 
   const list = defineModel<FormCreateField[]>('fieldList', {
@@ -2626,6 +2644,11 @@
 </script>
 
 <style lang="less" scoped>
+  .default-value-error {
+    border-radius: var(--border-radius-small);
+    outline: 1px solid var(--error-red);
+    outline-offset: 4px;
+  }
   .crm-form-design-divider-wrapper {
     padding: 16px;
     border: 1px solid var(--text-n7);
