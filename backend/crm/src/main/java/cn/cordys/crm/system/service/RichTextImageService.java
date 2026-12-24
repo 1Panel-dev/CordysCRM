@@ -176,6 +176,7 @@ public class RichTextImageService {
                         String mime = switch (reader.getFormatName().toLowerCase(java.util.Locale.ROOT)) {
                             case "jpeg", "jpg" -> "image/jpeg";
                             case "png" -> "image/png";
+                            case "gif" -> "image/gif";
                             case "webp" -> "image/webp";
                             case "bmp" -> "image/bmp";
                             default -> throw new GenericException("Unsupported rich text image format");

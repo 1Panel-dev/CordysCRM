@@ -71,7 +71,7 @@ class RichTextImageServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({ "png, 1", "png, 0", "bmp, 1" })
+    @CsvSource({ "png, 1", "png, 0", "bmp, 1", "gif, 1" })
     void uploadChecksRecordPermissionAndRequiresActiveLease(String format, int updatedRows) throws IOException {
         ModuleForm form = prepareUploadForm("contract", "org");
         ResourcePermissionService permissions = mock(ResourcePermissionService.class);
