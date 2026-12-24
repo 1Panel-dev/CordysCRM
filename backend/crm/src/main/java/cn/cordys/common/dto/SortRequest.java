@@ -2,6 +2,7 @@ package cn.cordys.common.dto;
 
 import cn.cordys.common.utils.SqlInjectionChecker;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.Locale;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -28,7 +29,7 @@ public class SortRequest {
         }
 
         // 使用正则表达式将驼峰转换为下划线
-        String underline = camelCase.replaceAll("([A-Z])", "_$1").toLowerCase();
+        String underline = camelCase.replaceAll("([A-Z])", "_$1").toLowerCase(Locale.ROOT);
 
         // 如果开头有下划线，去掉
         if (underline.startsWith("_")) {
