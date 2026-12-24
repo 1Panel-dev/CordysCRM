@@ -1,6 +1,7 @@
 package cn.cordys.crm.approval.controller;
 
 import cn.cordys.common.pager.Pager;
+import cn.cordys.crm.approval.dto.request.ApprovalTaskPageRequest;
 import cn.cordys.crm.approval.dto.request.ApprovalTodoPageRequest;
 import cn.cordys.crm.approval.dto.response.ApprovalTodoItemResponse;
 import cn.cordys.crm.approval.service.ApprovalTodoService;
@@ -28,14 +29,14 @@ public class ApprovalTodoController {
 
     @PostMapping("/pending/page")
     @Operation(summary = "审核代办-当前用户待审核资源分页", description = "返回值：Pager<List<ApprovalTodoItemResponse>>")
-    public Pager<List<ApprovalTodoItemResponse>> todo(@Validated @RequestBody ApprovalTodoPageRequest request) {
+    public Pager<List<ApprovalTodoItemResponse>> todo(@Validated @RequestBody ApprovalTaskPageRequest request) {
         return approvalTodoService.getTodoPage(request, SessionUtils.getUserId());
     }
 
     @PostMapping("/processed/page")
     @Operation(summary = "审核代办-当前用户已处理审批分页", description = "返回值：Pager<List<ApprovalTodoItemResponse>>")
     public Pager<List<ApprovalTodoItemResponse>> processedPage(
-            @Validated @RequestBody ApprovalTodoPageRequest request) {
+            @Validated @RequestBody ApprovalTaskPageRequest request) {
         return approvalTodoService.getProcessedPage(request, SessionUtils.getUserId());
     }
 

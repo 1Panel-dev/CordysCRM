@@ -6,6 +6,8 @@ import cn.cordys.crm.approval.dto.response.ApprovalTodoItemResponse;
 import cn.cordys.crm.approval.dto.response.ApprovalTodoTypeCount;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.List;
+
 /**
  * 审批任务扩展Mapper
  */
@@ -31,14 +33,18 @@ public interface ExtApprovalTaskMapper {
     /**
      * 分页查询待我审批任务，按创建时间和ID倒序。
      */
-    java.util.List<ApprovalTodoItemResponse> selectPendingTasks(@Param("approverId") String approverId,
+    List<ApprovalTodoItemResponse> selectPendingTasks(@Param("approverId") String approverId,
             @Param("pendingStatus") String pendingStatus,
             @Param("resourceType") String resourceType,
-            @Param("resourceName") String resourceName);
+            @Param("resourceName") String resourceName,
+            @Param("taskIds") List<String> taskIds,
+            @Param("organizationId") String organizationId);
 
-    java.util.List<ApprovalTodoItemResponse> selectProcessedTasks(@Param("approverId") String approverId,
+    List<ApprovalTodoItemResponse> selectProcessedTasks(@Param("approverId") String approverId,
             @Param("resourceType") String resourceType,
-            @Param("keyword") String keyword);
+            @Param("keyword") String keyword,
+            @Param("taskIds") List<String> taskIds,
+            @Param("organizationId") String organizationId);
 
     java.util.List<ApprovalTodoItemResponse> selectInitiatedTasks(@Param("submitterId") String submitterId,
             @Param("resourceType") String resourceType,

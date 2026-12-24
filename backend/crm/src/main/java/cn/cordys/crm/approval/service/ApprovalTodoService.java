@@ -10,6 +10,7 @@ import cn.cordys.crm.approval.constants.ApprovalStatus;
 import cn.cordys.crm.approval.constants.ApprovalTaskType;
 import cn.cordys.crm.approval.domain.ApprovalInstance;
 import cn.cordys.crm.approval.domain.ApprovalTask;
+import cn.cordys.crm.approval.dto.request.ApprovalTaskPageRequest;
 import cn.cordys.crm.approval.dto.request.ApprovalTodoPageRequest;
 import cn.cordys.crm.approval.dto.response.ApprovalTodoItemResponse;
 import cn.cordys.crm.approval.dto.response.ApprovalTodoTypeCount;
@@ -60,11 +61,7 @@ public class ApprovalTodoService {
     private ApprovalFlowService approvalFlowService;
 
     public Pager<List<ApprovalTodoItemResponse>> getTodoPage(ApprovalTodoPageRequest request, String userId) {
-        return queryTaskPage(request, userId, (type, keyword) -> {
-            List<ApprovalTodoItemResponse> items = extApprovalTaskMapper.selectPendingTasks(
-                    userId, ApprovalState.APPROVING.getId(), type, keyword);
-            return items.isEmpty() ? Collections.emptyList() : items;
-        });
+        return queryApproverPage(request, userId, true);
     }
 
     /**
@@ -99,8 +96,23 @@ public class ApprovalTodoService {
     }
 
     public Pager<List<ApprovalTodoItemResponse>> getProcessedPage(ApprovalTodoPageRequest request, String userId) {
-        return queryTaskPage(request, userId,
-                (type, keyword) -> extApprovalTaskMapper.selectProcessedTasks(userId, type, keyword));
+        return queryApproverPage(request, userId, false);
+    }
+
+    /**
+     * 精确查询只允许当前组织内本人可见的任务。在开启分页前核实组织，缺少范围时不得回退到普通列表。
+     */
+    private Pager<List<ApprovalTodoItemResponse>> queryApproverPage(ApprovalTodoPageRequest request, String userId,
+            boolean pending) {
+        List<String> taskIds = request instanceof ApprovalTaskPageRequest taskPage ? taskPage.getTaskIds() : null;
+        String orgId = taskIds == null || StringUtils.isBlank(userId) ? null : OrganizationContext.getOrganizationId();
+        if (taskIds != null && (taskIds.isEmpty() || StringUtils.isBlank(orgId))) {
+            return emptyPage(request);
+        }
+        return queryTaskPage(request, userId, (type, keyword) -> pending
+                ? extApprovalTaskMapper.selectPendingTasks(userId, ApprovalState.APPROVING.getId(), type, keyword,
+                        taskIds, orgId)
+                : extApprovalTaskMapper.selectProcessedTasks(userId, type, keyword, taskIds, orgId));
     }
 
     public Pager<List<ApprovalTodoItemResponse>> getInitiatedPage(ApprovalTodoPageRequest request, String userId) {

@@ -59,6 +59,30 @@ class ApprovalTodoPendingSqlTest {
     }
 
     @Test
+    void exactLookupBindsTaskIdsWithinCurrentUserAndOrganizationForBothLists() {
+        var parameters = Map.of("approverId", "approver-a", "pendingStatus", "APPROVING",
+                "organizationId", "org-a", "taskIds", List.of("task-a", "task-b"));
+        for (String query : List.of("selectPendingTasks", "selectProcessedTasks")) {
+            BoundSql sql = configuration.getMappedStatement(ExtApprovalTaskMapper.class.getName() + "." + query)
+                    .getBoundSql(parameters);
+            String text = sql.getSql().replaceAll("\\s+", " ");
+            assertTrue(text.contains("at.approver_id = ? AND afv.organization_id = ? AND at.id IN ( ? , ? )"));
+            assertTrue(text.contains("at.status AS approvalTaskStatus"));
+            assertTrue(text.contains("ai.approval_status AS dataResult"));
+            assertTrue(text.contains("approver.name AS approvalName"));
+            assertTrue(text.contains("approver.id = at.approver_id"));
+            assertTrue(text.contains("an.name AS approvalNodeName"));
+            assertTrue(text.contains("an.id = at.node_id AND an.flow_version_id = ai.flow_version_id"));
+            if ("selectPendingTasks".equals(query)) {
+                assertPendingScope(sql);
+            } else {
+                assertTrue(text.contains("at.status NOT IN ('APPROVING','NONE','REVOKED')"));
+                assertTrue(text.contains("at.action IS NOT NULL"));
+            }
+        }
+    }
+
+    @Test
     void pendingCountExcludesRevokedInstancesAcrossAllResourceTypes() {
         Map<String, Object> parameters = Map.of("approverId", "approver-a", "pendingStatus", "APPROVING");
         BoundSql sql = configuration.getMappedStatement(ExtApprovalTaskMapper.class.getName() + ".countPendingGroupByType")
