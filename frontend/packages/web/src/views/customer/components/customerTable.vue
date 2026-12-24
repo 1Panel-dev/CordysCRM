@@ -63,11 +63,12 @@
         v-if="!props.hiddenAdvanceFilter && !props.detailTabResourceId"
         v-model:active-tab="activeTab"
         :type="FormDesignKeyEnum.CUSTOMER"
+        :initial-views-ready="initialViewsReady"
         :custom-fields-config-list="customFieldsFilterConfig"
         :filter-config-list="filterConfigList"
         :advanced-original-form="advancedOriginalForm"
         :route-name="CustomerRouteEnum.CUSTOMER_INDEX"
-        @refresh-table-data="searchData"
+        @refresh-table-data="refreshCurrentView"
         @generated-chart="handleGeneratedChart"
       />
     </template>
@@ -141,7 +142,7 @@
 
 <script setup lang="ts">
   import { useRoute } from 'vue-router';
-  import { DataTableRowKey, NButton, useMessage } from 'naive-ui';
+  import { DataTableRowKey, NButton, TabPaneProps, useMessage } from 'naive-ui';
 
   import { FieldTypeEnum, FormDesignKeyEnum, FormLinkScenarioEnum } from '@lib/shared/enums/formDesignEnum';
   import { ModuleConfigEnum, ReasonTypeEnum } from '@lib/shared/enums/moduleEnum';
@@ -189,11 +190,13 @@
   import useApprovalResourceAction from '@/hooks/useApprovalResourceAction';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
+  import useHiddenTab from '@/hooks/useHiddenTab';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
   import useTableAggregate from '@/hooks/useTableAggregate';
   import useUpdateReviewChange from '@/hooks/useUpdateReviewChange';
   import useViewChartParams, { STORAGE_VIEW_CHART_KEY, ViewChartResult } from '@/hooks/useViewChartParams';
+  import useViewStore from '@/store/modules/view';
   import { getExportColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';
 
@@ -596,6 +599,20 @@
     }
   }
 
+  async function prepareCustomerViews() {
+    const type = FormDesignKeyEnum.CUSTOMER;
+    const viewStore = useViewStore();
+    const { tabList, initTab } = useHiddenTab(type);
+    await Promise.all([
+      initTab().then(() => viewStore.loadInternalViews(type, tabList.value as TabPaneProps[])),
+      viewStore.loadCustomViews(type),
+    ]);
+  }
+
+  // 仅客户列表提前加载视图，和审批、表单配置并行；关联表格和高级搜索不需要视图。
+  const isCustomerList =
+    props.formKey === FormDesignKeyEnum.CUSTOMER && !props.detailTabResourceId && !props.hiddenAdvanceFilter;
+  const initialViewsReady = isCustomerList ? prepareCustomerViews() : undefined;
   await initApprovalPermission();
 
   const { useTableRes, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
@@ -822,36 +839,44 @@
     });
   }
 
+  function refreshCurrentView() {
+    // 编辑视图、生成图表也可能切换视图，此时由 activeTab 监听器恢复排序后查询。
+    if (!activeTab.value || tableQueryParams.value.viewId === activeTab.value) searchData();
+  }
+
   function handleGeneratedChart(res: FilterResult, form: FilterForm) {
     advancedOriginalForm.value = form;
     setAdvanceFilter(res);
     tableAdvanceFilterRef.value?.setAdvancedFilter(res, true);
-    searchData();
+    refreshCurrentView();
   }
 
-  const { initTableViewChartParams, getChartViewId } = useViewChartParams();
+  const { initTableViewChartParams } = useViewChartParams();
 
   function viewChartCallBack(params: ViewChartResult) {
     const { viewId, formModel, filterResult } = params;
     tableAdvanceFilterRef.value?.initFormModal(formModel, true);
     setAdvanceFilter(filterResult);
-    activeTab.value = viewId;
+    if (viewId) activeTab.value = viewId;
   }
 
-  watch(
-    () => activeTab.value,
-    (val) => {
-      if (val) {
-        checkedRowKeys.value = [];
-        setLoadListParams({
-          keyword: keyword.value,
-          viewId: getChartViewId() ?? activeTab.value,
-        });
-        initTableViewChartParams(viewChartCallBack);
-        crmTableRef.value?.setColumnSort(val);
-      }
-    }
-  );
+  watch(activeTab, (val, _, onCleanup) => {
+    if (!val) return;
+    checkedRowKeys.value = [];
+    initTableViewChartParams(viewChartCallBack);
+    if (val !== activeTab.value) return;
+    setLoadListParams({ keyword: keyword.value, viewId: val });
+
+    // loadList 在加载中会忽略新请求，切换视图时只为最后一次选择恢复排序并查询。
+    let stale = false;
+    const restoreSort = () => crmTableRef.value?.setColumnSort(val, { waitForColumns: true, isCurrent: () => !stale });
+    const stop = propsRes.value.loading ? watch(() => propsRes.value.loading, restoreSort, { once: true }) : undefined;
+    onCleanup(() => {
+      stale = true;
+      stop?.();
+    });
+    if (!stop) restoreSort();
+  });
 
   watch(
     () => tableRefreshId.value,
