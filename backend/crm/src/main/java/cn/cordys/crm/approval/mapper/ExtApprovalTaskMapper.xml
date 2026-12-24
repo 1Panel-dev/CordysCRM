@@ -46,6 +46,22 @@
         )
     </select>
 
+    <!-- 精确筛选复用原有待办和已处理状态条件，同时限定审批人和组织，不允许只按任务 ID 读。 -->
+    <sql id="approverTaskScope">
+        LEFT JOIN sys_user u ON u.id = ai.submitter_id
+        <if test="taskIds != null">
+            LEFT JOIN sys_user approver ON approver.id = at.approver_id
+        </if>
+        WHERE at.approver_id = #{approverId}
+        <if test="taskIds != null">
+            AND afv.organization_id = #{organizationId}
+            AND at.id IN
+            <foreach collection="taskIds" item="taskId" open="(" close=")" separator=",">
+                #{taskId}
+            </foreach>
+        </if>
+    </sql>
+
     <select id="selectPendingTasks" resultType="cn.cordys.crm.approval.dto.response.ApprovalTodoItemResponse">
         SELECT
         ai.resource_id AS resourceId,
@@ -60,6 +76,10 @@
         at.node_id AS approvalNodeId,
         an.name AS approvalNodeName,
         an.number AS approvalNodeNumber,
+        <if test="taskIds != null">
+            at.status AS approvalTaskStatus,
+            approver.name AS approvalName,
+        </if>
         at.instance_id AS approvalInstanceId,
         at.approver_id AS approvalId,
         afv.flow_id AS approvalFlowId,
@@ -68,8 +88,7 @@
         INNER JOIN approval_instance ai ON ai.id = at.instance_id
         INNER JOIN approval_flow_version afv ON afv.id = ai.flow_version_id
         LEFT JOIN approval_node an ON an.id = at.node_id AND an.flow_version_id = ai.flow_version_id
-        LEFT JOIN sys_user u ON u.id = ai.submitter_id
-        WHERE at.approver_id = #{approverId}
+        <include refid="approverTaskScope"/>
         AND at.status = #{pendingStatus}
         AND at.type != 'CC'
         AND ai.approval_status not in ('APPROVED','UNAPPROVED','REVOKED')
@@ -95,6 +114,11 @@
         ai.execute_time,
         at.id AS approvalTaskId,
         at.node_id AS approvalNodeId,
+        <if test="taskIds != null">
+            an.name AS approvalNodeName,
+            at.status AS approvalTaskStatus,
+            approver.name AS approvalName,
+        </if>
         at.instance_id AS approvalInstanceId,
         at.approver_id AS approvalId,
         afv.flow_id AS approvalFlowId,
@@ -102,8 +126,10 @@
         FROM approval_task at
         INNER JOIN approval_instance ai ON ai.id = at.instance_id
         INNER JOIN approval_flow_version afv ON afv.id = ai.flow_version_id
-        LEFT JOIN sys_user u ON u.id = ai.submitter_id
-        WHERE at.approver_id = #{approverId}
+        <if test="taskIds != null">
+            LEFT JOIN approval_node an ON an.id = at.node_id AND an.flow_version_id = ai.flow_version_id
+        </if>
+        <include refid="approverTaskScope"/>
         AND at.status NOT IN ('APPROVING','NONE','REVOKED')
         AND at.action IS NOT NULL
         <if test="resourceType != null and resourceType != ''">

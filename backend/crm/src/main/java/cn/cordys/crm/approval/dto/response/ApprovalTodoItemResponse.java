@@ -1,5 +1,6 @@
 package cn.cordys.crm.approval.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -30,11 +31,15 @@ public class ApprovalTodoItemResponse {
     @Schema(description = "审批操作")
     private String approvalOperation;
 
-    @Schema(description = "数据结果")
+    @Schema(description = "审批实例状态")
     private String dataResult;
 
     @Schema(description = "审批任务ID")
     private String approvalTaskId;
+
+    @Schema(description = "审批任务状态，按任务 ID 精确查询时返回")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String approvalTaskStatus;
 
     @Schema(description = "评论@关系ID，仅评论@我的待办返回")
     private String commentMentionId;
@@ -48,7 +53,7 @@ public class ApprovalTodoItemResponse {
     @Schema(description = "审批节点ID")
     private String approvalNodeId;
 
-    @Schema(description = "审批任务所属节点名称，加签任务返回宿主节点名称，仅待我审批列表返回")
+    @Schema(description = "审批任务所属节点名称，加签任务返回宿主节点名称，待我审批列表和按任务 ID 精确查询时返回")
     private String approvalNodeName;
 
     @Schema(description = "审批任务所属节点编号，加签任务返回宿主节点编号，仅待我审批列表返回")
@@ -59,6 +64,10 @@ public class ApprovalTodoItemResponse {
 
     @Schema(description = "审批人ID")
     private String approvalId;
+
+    @Schema(description = "审批人姓名，按任务 ID 精确查询时返回")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String approvalName;
 
     @Schema(description = "审批流ID")
     private String approvalFlowId;

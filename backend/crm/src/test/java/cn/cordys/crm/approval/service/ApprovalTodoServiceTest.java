@@ -3,6 +3,7 @@ package cn.cordys.crm.approval.service;
 import cn.cordys.common.pager.Pager;
 import cn.cordys.common.util.Translator;
 import cn.cordys.context.OrganizationContext;
+import cn.cordys.crm.approval.dto.request.ApprovalTaskPageRequest;
 import cn.cordys.crm.approval.dto.request.ApprovalTodoPageRequest;
 import cn.cordys.crm.approval.dto.response.ApprovalTodoItemResponse;
 import cn.cordys.crm.approval.mapper.ExtApprovalCommentMapper;
@@ -11,6 +12,7 @@ import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.mybatis.BaseMapper;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
+import jakarta.validation.Validation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +22,7 @@ import org.mockito.MockMakers;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -56,6 +59,46 @@ class ApprovalTodoServiceTest {
     }
 
     @Test
+    void exactTaskFilterIsOptionalAndRequiresOneToOneHundredDistinctIds() {
+        ApprovalTaskPageRequest request = new ApprovalTaskPageRequest();
+        request.setCurrent(1);
+        request.setPageSize(100);
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            var validator = factory.getValidator();
+            assertTrue(validator.validate(request).isEmpty());
+            for (int count : List.of(0, 1, 100, 101)) {
+                request.setTaskIds(IntStream.range(0, count).mapToObj(String::valueOf).toList());
+                assertEquals(count == 1 || count == 100, validator.validate(request).isEmpty());
+            }
+            request.setTaskIds(List.of("task-a", "task-a"));
+            assertEquals(1, validator.validate(request).size());
+            request.setTaskIds(List.of(" "));
+            assertEquals(1, validator.validate(request).size());
+        }
+    }
+
+    @Test
+    void exactTaskPagesRequireCurrentOrganizationAndKeepApproverScope() {
+        ApprovalTaskPageRequest request = new ApprovalTaskPageRequest();
+        request.setCurrent(1);
+        request.setPageSize(100);
+        request.setTaskIds(List.of("task-a", "task-b"));
+        try (var organization = mockStatic(OrganizationContext.class);
+                var translator = mockStatic(Translator.class, invocation -> invocation.getArgument(0))) {
+            assertTrue(service.getTodoPage(request, "user-a").getList().isEmpty());
+            assertTrue(service.getProcessedPage(request, "user-a").getList().isEmpty());
+            verifyNoInteractions(taskMapper);
+            assertNull(PageHelper.getLocalPage());
+
+            organization.when(OrganizationContext::getOrganizationId).thenReturn("org-a");
+            service.getTodoPage(request, "user-a");
+            service.getProcessedPage(request, "user-a");
+            verify(taskMapper).selectPendingTasks("user-a", "APPROVING", null, null, request.getTaskIds(), "org-a");
+            verify(taskMapper).selectProcessedTasks("user-a", null, null, request.getTaskIds(), "org-a");
+        }
+    }
+
+    @Test
     void taskPagesSkipQueriesForBlankUsers() {
         ApprovalTodoPageRequest request = new ApprovalTodoPageRequest();
         request.setCurrent(2);
@@ -78,7 +121,7 @@ class ApprovalTodoServiceTest {
         request.setCurrent(3);
         request.setPageSize(5);
         request.setKeyword("  ");
-        when(taskMapper.selectPendingTasks("user-a", "APPROVING", null, null)).thenAnswer(invocation -> {
+        when(taskMapper.selectPendingTasks("user-a", "APPROVING", null, null, null, null)).thenAnswer(invocation -> {
             PageHelper.getLocalPage().setTotal(8);
             return List.of();
         });
@@ -106,7 +149,7 @@ class ApprovalTodoServiceTest {
         customer.setId("customer-a");
         customer.setInSharedPool(true);
         customer.setPoolId("pool-a");
-        when(taskMapper.selectProcessedTasks("user-a", "customer", "客户")).thenReturn(List.of(item));
+        when(taskMapper.selectProcessedTasks("user-a", "customer", "客户", null, null)).thenReturn(List.of(item));
         when(customerMapper.selectByIds(List.of("customer-a"))).thenReturn(List.of(customer));
 
         var result = service.getProcessedPage(request, "user-a").getList().getFirst();

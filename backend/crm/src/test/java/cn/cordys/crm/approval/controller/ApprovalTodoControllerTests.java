@@ -22,6 +22,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 class ApprovalTodoControllerTests extends BaseTest {
@@ -42,6 +44,11 @@ class ApprovalTodoControllerTests extends BaseTest {
         return "/approval-todo";
     }
 
+    private void assertOriginalResponse(MvcResult result) throws Exception {
+        jsonPath("$.data.list[*].approvalName").doesNotHaveJsonPath().match(result);
+        jsonPath("$.data.list[*].approvalTaskStatus").doesNotHaveJsonPath().match(result);
+    }
+
     @Sql(scripts = {
             "/dml/init_approval_todo_list_test.sql" }, config = @SqlConfig(encoding = "utf-8", transactionMode = SqlConfig.TransactionMode.ISOLATED), executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
 
@@ -54,6 +61,7 @@ class ApprovalTodoControllerTests extends BaseTest {
         request.put("resourceType", "ALL");
 
         MvcResult mvcResult = requestPostWithOkAndReturn(TODO_LIST, request);
+        assertOriginalResponse(mvcResult);
         Pager<List<ApprovalTodoItemResponse>> pager = getPageResult(mvcResult, ApprovalTodoItemResponse.class);
         Assertions.assertNotNull(pager);
         Assertions.assertEquals(2, pager.getTotal());
@@ -62,6 +70,14 @@ class ApprovalTodoControllerTests extends BaseTest {
                 .allMatch(item -> Strings.CS.equals("APPROVING", item.getApprovalOperation())));
         Assertions.assertTrue(pager.getList().stream()
                 .noneMatch(item -> Strings.CS.equals("node_contract_old", item.getApprovalNodeId())));
+
+        request.put("taskIds", List.of("todo_list_task_contract", "todo_list_task_old_node"));
+        var filtered = getPageResult(requestPostWithOkAndReturn(TODO_LIST, request), ApprovalTodoItemResponse.class);
+        Assertions.assertEquals(1, filtered.getTotal());
+        var task = filtered.getList().getFirst();
+        Assertions.assertEquals("todo_list_task_contract", task.getApprovalTaskId());
+        Assertions.assertEquals("APPROVING", task.getApprovalTaskStatus());
+        Assertions.assertNotNull(task.getApprovalName());
     }
 
     @Sql(scripts = {
@@ -93,6 +109,7 @@ class ApprovalTodoControllerTests extends BaseTest {
         request.put("pageSize", 10);
 
         MvcResult mvcResult = requestPostWithOkAndReturn(PROCESSED_PAGE, request);
+        assertOriginalResponse(mvcResult);
         Pager<List<ApprovalTodoItemResponse>> pager = getPageResult(mvcResult, ApprovalTodoItemResponse.class);
 
         Assertions.assertNotNull(pager);
@@ -100,6 +117,23 @@ class ApprovalTodoControllerTests extends BaseTest {
         Assertions.assertEquals(4, pager.getList().size());
         Assertions.assertTrue(pager.getList().stream()
                 .anyMatch(item -> Strings.CS.equals("todo_processed_resource_001", item.getResourceId())));
+
+        var secondPage = requestPostWithOkAndReturn(PROCESSED_PAGE,
+                Map.of("current", 2, "pageSize", 1, "keyword", "Todo Processed"));
+        assertOriginalResponse(secondPage);
+        var original = getPageResult(secondPage, ApprovalTodoItemResponse.class);
+        Assertions.assertEquals(4, original.getTotal());
+        Assertions.assertEquals(1, original.getList().size());
+        Assertions.assertEquals("todo_processed_task_003", original.getList().getFirst().getApprovalTaskId());
+
+        request.put("taskIds", List.of("todo_processed_task_001"));
+        var filtered = getPageResult(requestPostWithOkAndReturn(PROCESSED_PAGE, request), ApprovalTodoItemResponse.class);
+        Assertions.assertEquals(1, filtered.getTotal());
+        var task = filtered.getList().getFirst();
+        Assertions.assertEquals("todo_processed_task_001", task.getApprovalTaskId());
+        Assertions.assertEquals("APPROVED", task.getApprovalTaskStatus());
+        Assertions.assertEquals("APPROVED", task.getDataResult());
+        Assertions.assertNotNull(task.getApprovalName());
     }
 
     @Sql(scripts = {
@@ -112,6 +146,7 @@ class ApprovalTodoControllerTests extends BaseTest {
         request.put("pageSize", 10);
 
         MvcResult mvcResult = requestPostWithOkAndReturn(INITIATED_PAGE, request);
+        assertOriginalResponse(mvcResult);
         Pager<List<ApprovalTodoItemResponse>> pager = getPageResult(mvcResult, ApprovalTodoItemResponse.class);
 
         Assertions.assertNotNull(pager);
@@ -127,6 +162,7 @@ class ApprovalTodoControllerTests extends BaseTest {
         request.put("pageSize", 10);
 
         MvcResult mvcResult = requestPostWithOkAndReturn(CC_PAGE, request);
+        assertOriginalResponse(mvcResult);
         Pager<List<ApprovalTodoItemResponse>> pager = getPageResult(mvcResult, ApprovalTodoItemResponse.class);
 
         Assertions.assertNotNull(pager);
