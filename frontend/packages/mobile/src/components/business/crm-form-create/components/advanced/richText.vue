@@ -6,14 +6,14 @@
     :label="fieldConfig.showLabel ? fieldConfig.name : ''"
     :name="fieldConfig.id"
     :model-value="fieldValue"
-    :rules="required ? [{ required: true, message: placeholder }] : []"
+    :rules="required ? [{ required: true, message: requiredMessage }] : []"
     @click="open"
     @keydown.enter.self.prevent="open"
     @keydown.space.self.prevent="open"
   >
     <template #input>
       <span v-if="editable && !hasContent" class="text-[var(--text-n4)]">{{
-        fieldConfig.placeholder || placeholder
+        fieldConfig.placeholder || t('formCreate.richText.placeholder')
       }}</span>
       <CrmRichText v-else :value="value" :approval-task-id="approvalTaskId" />
     </template>
@@ -22,6 +22,7 @@
     v-if="editing && editable"
     :value="value"
     :label="fieldConfig.name"
+    :placeholder="fieldConfig.placeholder"
     :upload-params="uploadParams"
     :approval-task-id="approvalTaskId"
     @close="editing = false"
@@ -57,7 +58,7 @@
     () => props.fieldConfig.editable && props.fieldConfig.readable && !props.fieldConfig.resourceFieldId
   );
   const required = computed(() => props.fieldConfig.rules.some((rule) => rule.key === FieldRuleEnum.REQUIRED));
-  const placeholder = computed(() => t('formCreate.richText.required', { name: props.fieldConfig.name }));
+  const requiredMessage = computed(() => t('formCreate.richText.required', { name: props.fieldConfig.name }));
   const nodes = computed(() => readRichText(value.value)?.content ?? []);
 
   // 分割线可以展示，但与 Web 一致，单独一条分割线不能满足必填校验。

@@ -26,6 +26,7 @@ export default {
   'formCreate.richText.required': '请输入{name}',
   'formCreate.richText.done': '完成',
   'formCreate.richText.placeholder': '请输入内容',
+  'formCreate.richText.editorPlaceholder': '输入内容，可直接粘贴图片或截图',
   'formCreate.richText.discard': '放弃本次修改？',
   'formCreate.richText.discardTip': '退出后，未保存的内容将丢失。',
   'formCreate.richText.continueEditing': '继续编辑',
