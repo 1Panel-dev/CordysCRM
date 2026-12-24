@@ -1,5 +1,6 @@
 import { cloneDeep, isEqual } from 'lodash-es';
 
+import { describeListScope } from '@lib/shared/ai-chat/composables/useAiBusiness';
 import {
   canReference as hasReferenceAccess,
   isFollowUp,
@@ -150,7 +151,6 @@ function describeFilters(
   const combined: FilterResult = query.combineSearch ?? {};
   const filters: ConditionsItem[] = query.filters ?? [];
   return [
-    query.keyword && t('aiContext.keyword', { keyword: query.keyword }),
     ...(Array.isArray(filters) ? filters.map(describe) : []),
     Array.isArray(combined.conditions) &&
       combined.conditions.map(describe).join(combined.searchMode === 'OR' ? ' OR ' : ' AND '),
@@ -240,7 +240,7 @@ export function useAiListContext<Row extends Record<string, unknown>>(
       selectedKeys.length > MAX_SELECTED && t('aiContext.limited', { count: selectedKeys.length, limit: MAX_SELECTED }),
       selected.value.length < Math.min(selectedKeys.length, MAX_SELECTED) &&
         t('aiContext.incomplete', { count: selected.value.length }),
-      query.viewId && query.viewId !== 'ALL' && (view?.name || t('aiContext.view', { name: query.viewId })),
+      describeListScope(query, view?.name),
       ...describeFilters(query, table.value.columns),
     ]
       .filter(Boolean)

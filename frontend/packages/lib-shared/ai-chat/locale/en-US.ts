@@ -1,4 +1,6 @@
 export default {
+  'aiContext.view': 'View {name}',
+  'aiContext.keyword': 'Keyword {keyword}',
   'aiChat.welcome': 'What would you like to do?',
   'aiChat.comparisonScale': 'Bars are relative to the highest value in this column',
   'aiChat.scopeCount': '{count} records referenced',

@@ -1,4 +1,6 @@
 export default {
+  'aiContext.view': '视图 {name}',
+  'aiContext.keyword': '关键词 {keyword}',
   'aiChat.welcome': '想先处理什么？',
   'aiChat.comparisonScale': '条形长度按本列最大值等比显示',
   'aiChat.scopeCount': '已引用 {count} 条记录',

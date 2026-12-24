@@ -18,16 +18,7 @@
         <van-button v-if="omitPage && pageContext" size="mini" @click="omitPage = false">{{
           t('aiChat.restorePage')
         }}</van-button>
-        <van-tag
-          v-else-if="pageContext"
-          closeable
-          color="var(--primary-7)"
-          text-color="var(--primary-0)"
-          size="large"
-          @close="omitPage = true"
-        >
-          <span class="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{{ describePage(pageContext) }}</span>
-        </van-tag>
+        <AiMobilePageTag v-else-if="pageContext" :context="pageContext" closeable @close="omitPage = true" />
         <van-tag
           v-for="(item, index) in references"
           :key="item.type + ':' + item.id"
@@ -186,6 +177,7 @@
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import AiMobileAttachmentList from './AiMobileAttachmentList.vue';
+  import AiMobilePageTag from './AiMobilePageTag.vue';
   import AiMobileReferencePicker from './AiMobileReferencePicker.vue';
 
   import { uploadAgentChatFile } from '@/api/modules';
@@ -215,7 +207,6 @@
     references,
     context,
     omitPage,
-    describePage,
     pageDetail,
     suggestions,
     usePrompt,
