@@ -79,10 +79,14 @@ class BaseCommentServiceTest {
     void recordCommentWithoutReplyOrMentionNotifiesOwner() {
         recordService("owner").add(request, "operator", "org-a");
 
+        assertOwnerNotice(NotificationConstants.Event.FOLLOW_UP_RECORD_COMMENT);
+    }
+
+    private void assertOwnerNotice(String action) {
         assertEquals(1, sent.size());
         NoticeSendContext context = sent.getFirst();
         assertEquals(NotificationConstants.Module.FOLLOW_UP, context.getTaskType());
-        assertEquals(NotificationConstants.Event.FOLLOW_UP_RECORD_COMMENT, context.getAction());
+        assertEquals(action, context.getAction());
         assertEquals(Map.of("owner", "owner"), context.getNewValues());
         assertEquals("客户甲", context.getResourceName());
         assertEquals("resource-a", context.getResourceId());
@@ -122,10 +126,10 @@ class BaseCommentServiceTest {
 
         recordService("owner").add(request, "operator", "org-a");
 
-        assertEquals(3, sent.size());
-        find(NotificationConstants.Event.FOLLOW_UP_RECORD_COMMENT);
-        find(NotificationConstants.Event.FOLLOW_UP_RECORD_COMMENT_REPALY);
-        find(NotificationConstants.Event.FOLLOW_UP_RECORD_COMMENT_MENTIONED);
+        assertEquals(List.of(NotificationConstants.Event.FOLLOW_UP_RECORD_COMMENT,
+                NotificationConstants.Event.FOLLOW_UP_RECORD_COMMENT_REPALY,
+                NotificationConstants.Event.FOLLOW_UP_RECORD_COMMENT_MENTIONED),
+                sent.stream().map(NoticeSendContext::getAction).toList());
     }
 
     @Test
@@ -139,17 +143,7 @@ class BaseCommentServiceTest {
     void planCommentNotifiesOwner() {
         planService().add(request, "operator", "org-a");
 
-        assertEquals(1, sent.size());
-        NoticeSendContext context = sent.getFirst();
-        assertEquals(NotificationConstants.Module.FOLLOW_UP, context.getTaskType());
-        assertEquals(NotificationConstants.Event.FOLLOW_UP_PLAN_COMMENT, context.getAction());
-        assertEquals(Map.of("owner", "owner"), context.getNewValues());
-        assertEquals("客户甲", context.getResourceName());
-        assertEquals("resource-a", context.getResourceId());
-        assertEquals("operator", context.getOperatorId());
-        assertEquals("org-a", context.getOrganizationId());
-        assertTrue(context.isExcludeSelf());
-        assertTrue(context.isEventOnly());
+        assertOwnerNotice(NotificationConstants.Event.FOLLOW_UP_PLAN_COMMENT);
     }
 
     @Test

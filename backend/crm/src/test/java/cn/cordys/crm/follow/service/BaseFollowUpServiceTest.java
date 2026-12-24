@@ -2,6 +2,7 @@ package cn.cordys.crm.follow.service;
 
 import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.PermissionConstants;
+import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
@@ -18,8 +19,12 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -40,6 +45,18 @@ class BaseFollowUpServiceTest {
         ReflectionTestUtils.setField(service, "resourcePermissionService", permissions);
         ReflectionTestUtils.setField(service, "relatedResourcePermissionService", relatedPermissions);
         ReflectionTestUtils.setField(service, "customerMapper", customers);
+    }
+
+    @Test
+    void 通知名称覆盖同名字段且不修改原列表() {
+        List<BaseModuleFieldValue> fields = List.of(new BaseModuleFieldValue("name", "原名称"));
+        List<BaseModuleFieldValue> noticeFields = service.withResourceName(fields, "关联名称");
+
+        assertEquals("关联名称", service.buildNoticeValues(null, noticeFields).get("name"));
+        assertEquals("原名称", fields.getFirst().getFieldValue());
+        assertSame(fields, service.withResourceName(fields, "  "));
+        assertNull(service.withResourceName(null, null));
+        assertEquals(List.of(new BaseModuleFieldValue("name", "关联名称")), service.withResourceName(null, "关联名称"));
     }
 
     @ParameterizedTest

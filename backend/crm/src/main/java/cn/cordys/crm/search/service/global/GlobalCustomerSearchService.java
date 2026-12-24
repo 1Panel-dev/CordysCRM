@@ -21,7 +21,6 @@ import cn.cordys.crm.search.domain.SearchFieldMaskConfig;
 import cn.cordys.crm.search.domain.UserSearchConfig;
 import cn.cordys.crm.search.response.global.GlobalCustomerResponse;
 import cn.cordys.crm.search.service.BaseSearchService;
-import cn.cordys.crm.system.constants.FieldType;
 import cn.cordys.crm.system.constants.SystemResultCode;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
@@ -100,9 +99,7 @@ public class GlobalCustomerSearchService extends BaseSearchService<BasePageReque
             }
         } else {
             //设置默认查询属性
-            FilterCondition nameCondition = getFilterCondition("name", keyword,
-                    FilterCondition.CombineConditionOperator.CONTAINS.toString(), FieldType.INPUT.toString());
-            conditions.add(nameCondition);
+            conditions.add(defaultNameCondition(keyword));
         }
         if (CollectionUtils.isEmpty(conditions)) {
             Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());

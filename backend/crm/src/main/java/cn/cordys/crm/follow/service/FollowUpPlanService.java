@@ -65,7 +65,6 @@ import org.apache.commons.lang3.Strings;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -516,15 +515,6 @@ public class FollowUpPlanService extends BaseFollowUpService {
 
     private String getFollowUpName(FollowUpPlan plan) {
         return getFollowUpName(plan.getType(), plan.getCustomerId(), plan.getOpportunityId(), plan.getClueId());
-    }
-
-    private List<BaseModuleFieldValue> withResourceName(List<BaseModuleFieldValue> moduleFields, String resourceName) {
-        if (StringUtils.isBlank(resourceName)) {
-            return moduleFields;
-        }
-        List<BaseModuleFieldValue> fields = moduleFields == null ? new ArrayList<>() : new ArrayList<>(moduleFields);
-        fields.add(new BaseModuleFieldValue("name", resourceName));
-        return fields;
     }
 
     /**

@@ -25,6 +25,7 @@ import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
+import cn.cordys.common.utils.FieldValueMatcher;
 import cn.cordys.crm.approval.constants.ApprovalAction;
 import cn.cordys.crm.approval.constants.ApprovalFormTypeEnum;
 import cn.cordys.crm.approval.constants.ApprovalNodeTypeEnum;
@@ -169,7 +170,7 @@ public class ApprovalFlowService {
     /**
      * 范围大小
      */
-    public static final int RANGE_SIZE = 2;
+    public static final int RANGE_SIZE = FieldValueMatcher.RANGE_SIZE;
     /**
      * 审批流导出权限
      */
@@ -1347,49 +1348,14 @@ public class ApprovalFlowService {
             for (Object listValue : listValues) {
                 if (listValue instanceof Map<?, ?> map) {
                     Object subFileValue = map.get(getFieldIdForSubFieldId(fieldName));
-                    boolean match = matchFieldValue(subFileValue, expectedValue, operator);
-                    if (match) {
+                    if (FieldValueMatcher.matches(subFileValue, expectedValue, operator)) {
                         return true;
                     }
                 }
             }
             return false;
         } else {
-            return matchFieldValue(actualValue, expectedValue, operator);
-        }
-    }
-
-    private boolean matchFieldValue(Object actualValue, Object expectedValue,
-            FilterCondition.CombineConditionOperator operator) {
-        // 处理空值判断操作符
-        if (operator == FilterCondition.CombineConditionOperator.EMPTY) {
-            return actualValue == null;
-        }
-        if (operator == FilterCondition.CombineConditionOperator.NOT_EMPTY) {
-            return actualValue != null;
-        }
-
-        if (actualValue == null) {
-            return false;
-        }
-
-        try {
-            return switch (operator) {
-            case EQUALS -> matchEquals(actualValue, expectedValue);
-            case NOT_EQUALS -> !matchEquals(actualValue, expectedValue);
-            case CONTAINS -> matchContains(actualValue, expectedValue);
-            case NOT_CONTAINS -> !matchContains(actualValue, expectedValue);
-            case IN -> matchIn(actualValue, expectedValue);
-            case NOT_IN -> !matchIn(actualValue, expectedValue);
-            case GT -> matchCompare(actualValue, expectedValue) > 0;
-            case LT -> matchCompare(actualValue, expectedValue) < 0;
-            case GE -> matchCompare(actualValue, expectedValue) >= 0;
-            case LE -> matchCompare(actualValue, expectedValue) <= 0;
-            case BETWEEN -> matchBetween(actualValue, expectedValue);
-            default -> false;
-            };
-        } catch (Exception e) {
-            return false;
+            return FieldValueMatcher.matches(actualValue, expectedValue, operator);
         }
     }
 
@@ -1411,69 +1377,6 @@ public class ApprovalFlowService {
             }
         }
         return fieldId;
-    }
-
-    /**
-     * 等于匹配
-     */
-    private boolean matchEquals(Object actualValue, Object expectedValue) {
-        if (actualValue instanceof List<?> actualList && expectedValue instanceof List<?> expectedList) {
-            return actualList.equals(expectedList);
-        }
-        return Objects.equals(actualValue, expectedValue);
-    }
-
-    /**
-     * 包含匹配
-     */
-    private boolean matchContains(Object actualValue, Object expectedValue) {
-        String actualStr = String.valueOf(actualValue);
-        String expectedStr = String.valueOf(expectedValue);
-        return actualStr.contains(expectedStr);
-    }
-
-    /**
-     * IN 匹配（实际值在期望值列表中）
-     */
-    private boolean matchIn(Object actualValue, Object expectedValue) {
-        if (expectedValue instanceof List<?> expectedList) {
-            if (actualValue instanceof List<?> actualList) {
-                // 多值匹配：交集非空
-                return actualList.stream().anyMatch(expectedList::contains);
-            }
-            return expectedList.contains(actualValue);
-        }
-        return false;
-    }
-
-    /**
-     * 比较匹配（用于数字或日期比较）
-     */
-    private int matchCompare(Object actualValue, Object expectedValue) {
-        if (actualValue instanceof Number actualNum && expectedValue instanceof Number expectedNum) {
-            return Double.compare(actualNum.doubleValue(), expectedNum.doubleValue());
-        }
-        // 尝试转换为数字比较
-        try {
-            double actual = Double.parseDouble(String.valueOf(actualValue));
-            double expected = Double.parseDouble(String.valueOf(expectedValue));
-            return Double.compare(actual, expected);
-        } catch (NumberFormatException e) {
-            // 字符串比较
-            return String.valueOf(actualValue).compareTo(String.valueOf(expectedValue));
-        }
-    }
-
-    /**
-     * BETWEEN 匹配（实际值在范围内）
-     */
-    private boolean matchBetween(Object actualValue, Object expectedValue) {
-        if (expectedValue instanceof List<?> rangeList && rangeList.size() == RANGE_SIZE) {
-            Object min = rangeList.getFirst();
-            Object max = rangeList.getLast();
-            return matchCompare(actualValue, min) >= 0 && matchCompare(actualValue, max) <= 0;
-        }
-        return false;
     }
 
     /**

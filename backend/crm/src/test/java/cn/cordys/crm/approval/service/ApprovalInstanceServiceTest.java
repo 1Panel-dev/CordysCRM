@@ -1,7 +1,6 @@
 package cn.cordys.crm.approval.service;
 
 import cn.cordys.common.uid.impl.DefaultUidGenerator;
-import cn.cordys.common.uid.worker.WorkerIdAssigner;
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.crm.approval.constants.ApprovalAddSignType;
 import cn.cordys.crm.approval.constants.ApprovalStatus;
@@ -18,6 +17,7 @@ import cn.cordys.crm.approval.dto.ApprovalInstanceDetail;
 import cn.cordys.crm.approval.dto.ApprovalRecordNode;
 import cn.cordys.crm.approval.dto.ApprovalTaskNode;
 import cn.cordys.crm.approval.dto.response.ApprovalNodeApproverResponse;
+import cn.cordys.crm.base.TestUidGenerators;
 import cn.cordys.crm.system.domain.Attachment;
 import cn.cordys.crm.system.service.UserExtendService;
 import cn.cordys.mybatis.BaseMapper;
@@ -285,9 +285,7 @@ class ApprovalInstanceServiceTest {
 
         ApplicationContext previousContext = (ApplicationContext) ReflectionTestUtils.getField(CommonBeanFactory.class,
                 "context");
-        DefaultUidGenerator generator = new DefaultUidGenerator();
-        ReflectionTestUtils.setField(generator, "workerIdAssigner", (WorkerIdAssigner) () -> 1L);
-        generator.init();
+        DefaultUidGenerator generator = TestUidGenerators.create();
         ApplicationContext context = mock(ApplicationContext.class);
         when(context.getBean(DefaultUidGenerator.class)).thenReturn(generator);
         new CommonBeanFactory().setApplicationContext(context);

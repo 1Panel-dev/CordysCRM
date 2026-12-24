@@ -123,9 +123,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
+ * 管理模块表单配置，为业务查询、导入导出和审批提供字段元数据与字段值。
+ *
  * @author song-cc-rock
  */
 @Service
@@ -2174,16 +2177,23 @@ public class ModuleFormService {
             return null;
         }
 
-        List<BaseField> fields = allFields
-                .stream()
-                .filter(f -> StringUtils.isEmpty(f.getResourceFieldId()) && BaseField.canImport(f))
-                .toList();
+        List<BaseField> fields = allFields.stream().filter(ModuleFormService::canImportDirectField).toList();
+        return buildImportHeads(fields, BaseField::canImport);
+    }
 
+    private static boolean canImportDirectField(BaseField field) {
+        return StringUtils.isEmpty(field.getResourceFieldId()) && BaseField.canImport(field);
+    }
+
+    /**
+     * 按已筛选的主表字段生成表头。普通导入保留子表引用列并标记，公海和线索池导入跳过这些列。
+     */
+    private List<List<String>> buildImportHeads(List<BaseField> fields, Predicate<BaseField> includeSubField) {
         List<List<String>> heads = new ArrayList<>();
         fields.forEach(field -> {
             if (field instanceof SubField subField && CollectionUtils.isNotEmpty(subField.getSubFields())) {
                 subField.getSubFields().forEach(f -> {
-                    if (!BaseField.canImport(f)) {
+                    if (!includeSubField.test(f)) {
                         return;
                     }
                     List<String> head = new ArrayList<>();
@@ -3528,122 +3538,67 @@ public class ModuleFormService {
     }
 
     /**
-     * 获取业务数据详情
-     *
-     * @param formKey    表单Key
-     * @param resourceId 资源ID
-     * @return 通用的条件值
+     * 获取审批条件使用的业务详情字段值。
      */
-    @SuppressWarnings({ "unchecked", "rawtypes" })
     public List<BaseModuleFieldValue> compressResourceDetail(String formKey, String resourceId) {
-        List<BaseModuleFieldValue> fvs = new ArrayList<>();
-        Object resourceDetail = fieldSourceServiceProvider.safeGetSimpleById(formKey, resourceId);
-        if (resourceDetail == null) {
-            return fvs;
-        }
-        Map<String, Object> detailMap = JSON.MAPPER.convertValue(resourceDetail, Map.class);
-        if (org.apache.commons.collections.MapUtils.isEmpty(detailMap)) {
-            return fvs;
-        }
-
-        detailMap.forEach((k, v) -> {
-            if (Strings.CI.equals(BaseResourceFieldService.DETAIL_FIELD_PARAM_NAME, k)) {
-                List<Map> moduleFieldValues = (List<Map>) v;
-                if (org.apache.commons.collections.CollectionUtils.isNotEmpty(moduleFieldValues)) {
-                    for (Map mfv : moduleFieldValues) {
-                        BaseModuleFieldValue bfv = new BaseModuleFieldValue();
-                        bfv.setFieldId(mfv.get("fieldId").toString());
-                        bfv.setFieldValue(mfv.get("fieldValue"));
-                        fvs.add(bfv);
-                    }
-                }
-            } else {
-                BaseModuleFieldValue bfv = new BaseModuleFieldValue();
-                bfv.setFieldId(k);
-                bfv.setFieldValue(v);
-                fvs.add(bfv);
-            }
-        });
-
-        return fvs;
+        return flattenResourceDetail(fieldSourceServiceProvider.safeGetSimpleById(formKey, resourceId));
     }
 
-    @SuppressWarnings({ "unchecked", "rawtypes" })
+    /**
+     * 获取审批回调使用的引用字段值。
+     */
     public List<BaseModuleFieldValue> compressResourceRefDetail(String formKey, String resourceId) {
-        List<BaseModuleFieldValue> fvs = new ArrayList<>();
-        Object resourceDetail = fieldSourceServiceProvider.safeGetFieldsById(formKey, resourceId);
+        return flattenResourceDetail(fieldSourceServiceProvider.safeGetFieldsById(formKey, resourceId));
+    }
+
+    /**
+     * 按详情原有顺序展开自定义字段，保留同名字段和空值。查不到资源时返回可追加的空列表。
+     */
+    @SuppressWarnings("unchecked")
+    private List<BaseModuleFieldValue> flattenResourceDetail(Object resourceDetail) {
+        List<BaseModuleFieldValue> values = new ArrayList<>();
         if (resourceDetail == null) {
-            return fvs;
+            return values;
         }
-        Map<String, Object> detailMap = JSON.MAPPER.convertValue(resourceDetail, Map.class);
-        if (org.apache.commons.collections.MapUtils.isEmpty(detailMap)) {
-            return fvs;
+        Map<String, Object> detail = JSON.MAPPER.convertValue(resourceDetail, Map.class);
+        if (MapUtils.isEmpty(detail)) {
+            return values;
         }
-
-        detailMap.forEach((k, v) -> {
-            if (Strings.CI.equals(BaseResourceFieldService.DETAIL_FIELD_PARAM_NAME, k)) {
-                List<Map> moduleFieldValues = (List<Map>) v;
-                if (org.apache.commons.collections.CollectionUtils.isNotEmpty(moduleFieldValues)) {
-                    for (Map mfv : moduleFieldValues) {
-                        BaseModuleFieldValue bfv = new BaseModuleFieldValue();
-                        bfv.setFieldId(mfv.get("fieldId").toString());
-                        bfv.setFieldValue(mfv.get("fieldValue"));
-                        fvs.add(bfv);
-                    }
+        detail.forEach((key, value) -> {
+            if (!Strings.CI.equals(BaseResourceFieldService.DETAIL_FIELD_PARAM_NAME, key)) {
+                values.add(new BaseModuleFieldValue(key, value));
+                return;
+            }
+            List<Map<String, Object>> fields = (List<Map<String, Object>>) value;
+            if (CollectionUtils.isNotEmpty(fields)) {
+                for (Map<String, Object> field : fields) {
+                    values.add(new BaseModuleFieldValue(field.get("fieldId").toString(), field.get("fieldValue")));
                 }
-            } else {
-                BaseModuleFieldValue bfv = new BaseModuleFieldValue();
-                bfv.setFieldId(k);
-                bfv.setFieldValue(v);
-                fvs.add(bfv);
             }
         });
-
-        return fvs;
+        return values;
     }
 
+    /**
+     * 公海和线索池的导入表头与导入字段共用主表筛选规则，子表也排除引用列。
+     */
     public List<List<String>> getCustomImportHeadsNoRefAndOwner(String formKey, String orgId) {
-        List<BaseField> allFields = getAllFields(formKey, orgId);
-        if (CollectionUtils.isEmpty(allFields)) {
-            return null;
-        }
-
-        List<BaseField> fields = allFields
-                .stream()
-                .filter(f -> StringUtils.isEmpty(f.getResourceFieldId()) && BaseField.canImport(f)
-                        && !Strings.CI.equals(f.getBusinessKey(), BusinessModuleField.CLUE_OWNER.getBusinessKey()))
-                .toList();
-
-        List<List<String>> heads = new ArrayList<>();
-        fields.forEach(field -> {
-            if (field instanceof SubField subField && CollectionUtils.isNotEmpty(subField.getSubFields())) {
-                subField.getSubFields().forEach(f -> {
-                    if (StringUtils.isNotEmpty(f.getResourceFieldId()) || !BaseField.canImport(f)) {
-                        return;
-                    }
-                    List<String> head = new ArrayList<>();
-                    head.add(field.getName());
-                    head.add(f.getName());
-                    heads.add(head);
-                });
-            } else {
-                heads.add(new ArrayList<>(Collections.singletonList(field.getName())));
-            }
-        });
-        return heads;
+        List<BaseField> fields = getAllCustomImportFieldsNoOwner(formKey, orgId);
+        return fields == null ? null : buildImportHeads(fields, ModuleFormService::canImportDirectField);
     }
 
+    /**
+     * 无表单字段时返回 null，已有字段但全部被过滤时返回空列表。
+     */
     public List<BaseField> getAllCustomImportFieldsNoOwner(String formKey, String orgId) {
         List<BaseField> allFields = getAllFields(formKey, orgId);
         if (CollectionUtils.isEmpty(allFields)) {
             return null;
         }
 
-        return allFields
-                .stream()
-                .filter(f -> StringUtils.isEmpty(f.getResourceFieldId()) && BaseField.canImport(f)
-                        && !Strings.CI.equals(f.getBusinessKey(), BusinessModuleField.CLUE_OWNER.getBusinessKey()))
+        return allFields.stream()
+                .filter(ModuleFormService::canImportDirectField)
+                .filter(f -> !Strings.CI.equals(f.getBusinessKey(), BusinessModuleField.CLUE_OWNER.getBusinessKey()))
                 .toList();
     }
-
 }

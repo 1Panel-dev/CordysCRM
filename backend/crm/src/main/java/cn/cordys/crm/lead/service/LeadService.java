@@ -21,7 +21,6 @@ import cn.cordys.common.dto.RolePermissionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.common.dto.chart.ChartResult;
 import cn.cordys.common.exception.GenericException;
-import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.PermissionCache;
@@ -110,7 +109,6 @@ import cn.cordys.crm.system.constants.FieldType;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.constants.message.TemplateEnum;
-import cn.cordys.crm.system.constants.SheetKey;
 import cn.cordys.crm.system.domain.Dict;
 import cn.cordys.crm.system.dto.DictConfigDTO;
 import cn.cordys.crm.system.dto.field.base.BaseField;
@@ -123,10 +121,10 @@ import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
 import cn.cordys.crm.system.dto.response.BatchAffectResponse;
 import cn.cordys.crm.system.dto.response.ImportResponse;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
+import cn.cordys.crm.system.excel.CustomFieldExcelReader;
+import cn.cordys.crm.system.excel.CustomFieldImportTemplate;
 import cn.cordys.crm.system.excel.CustomImportAfterDoConsumer;
-import cn.cordys.crm.system.excel.handler.CustomHeadColWidthStyleStrategy;
-import cn.cordys.crm.system.excel.handler.CustomTemplateWriteHandler;
-import cn.cordys.crm.system.excel.listener.CustomFieldCheckEventListener;
+import cn.cordys.crm.system.excel.ResourceImportBatch;
 import cn.cordys.crm.system.excel.listener.CustomFieldImportEventListener;
 import cn.cordys.crm.system.mapper.ExtUserMapper;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
@@ -138,10 +136,8 @@ import cn.cordys.crm.system.service.ModuleFormService;
 import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
-import cn.cordys.excel.utils.EasyExcelExporter;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
-import cn.idev.excel.FastExcelFactory;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import cn.cordys.security.SessionUtils;
@@ -152,17 +148,13 @@ import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
-import org.apache.ibatis.session.ExecutorType;
-import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
-import org.mybatis.spring.SqlSessionUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -171,7 +163,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * @author jianxing
@@ -201,6 +192,8 @@ public class LeadService implements ApprovalResourceHandler {
     private OpportunityService opportunityService;
     @Resource
     private LeadFieldService leadFieldService;
+    @Resource
+    private LeadListService leadListService;
     @Resource
     private BaseChartService baseChartService;
     @Resource
@@ -312,59 +305,14 @@ public class LeadService implements ApprovalResourceHandler {
         return moduleFormCacheService.getBusinessFormConfig(FormKey.CLUE.getKey(), orgId);
     }
 
+    /**
+     * 原地补充线索列表及审批信息。没有原因 ID 时保留查询结果中的原因名称。
+     */
     public List<LeadListResponse> buildListData(List<LeadListResponse> list, String orgId) {
         if (CollectionUtils.isEmpty(list)) {
             return list;
         }
-        List<String> leadIds = list.stream().map(LeadListResponse::getId)
-                .collect(Collectors.toList());
-
-        Map<String, List<BaseModuleFieldValue>> caseCustomFiledMap = leadFieldService.getResourceFieldMap(leadIds,
-                true);
-
-        List<String> ownerIds = list.stream()
-                .map(LeadListResponse::getOwner)
-                .distinct()
-                .toList();
-
-        List<String> followerIds = list.stream()
-                .map(LeadListResponse::getFollower)
-                .distinct()
-                .toList();
-        List<String> createUserIds = list.stream()
-                .map(LeadListResponse::getCreateUser)
-                .distinct()
-                .toList();
-        List<String> updateUserIds = list.stream()
-                .map(LeadListResponse::getUpdateUser)
-                .distinct()
-                .toList();
-        List<String> userIds = Stream.of(ownerIds, followerIds, createUserIds, updateUserIds)
-                .flatMap(Collection::stream)
-                .distinct()
-                .toList();
-        Map<String, String> userNameMap = baseService.getUserNameMap(userIds);
-
-        // 获取负责人线索池信息
-        Map<String, LeadPool> ownersDefaultPoolMap = leadPoolService.getOwnersDefaultPoolMap(ownerIds, orgId);
-        List<String> poolIds = ownersDefaultPoolMap.values().stream().map(LeadPool::getId).distinct().toList();
-        Map<String, LeadPoolRecycleRule> recycleRuleMap;
-        if (CollectionUtils.isEmpty(poolIds)) {
-            recycleRuleMap = Map.of();
-        } else {
-            LambdaQueryWrapper<LeadPoolRecycleRule> recycleRuleWrapper = new LambdaQueryWrapper<>();
-            recycleRuleWrapper.in(LeadPoolRecycleRule::getPoolId, poolIds);
-            List<LeadPoolRecycleRule> recycleRules = recycleRuleMapper.selectListByLambda(recycleRuleWrapper);
-            recycleRuleMap = recycleRules.stream()
-                    .collect(Collectors.toMap(LeadPoolRecycleRule::getPoolId, rule -> rule));
-        }
-
-        Map<String, UserDeptDTO> userDeptMap = baseService.getUserDeptMapByUserIds(ownerIds, orgId);
-
-        // 线索池原因
-        DictConfigDTO dictConf = dictService.getDictConf(DictModule.CLUE_POOL_RS.name(), orgId);
-        List<Dict> dictList = dictConf.getDictList();
-        Map<String, String> dictMap = dictList.stream().collect(Collectors.toMap(Dict::getId, Dict::getName));
+        var data = leadListService.load(list, orgId);
 
         // 审批中才需要提审人与首节点是否已通过, 其余状态不查审批实例, 统一留空
         List<String> approvingResourceIds = list.stream()
@@ -375,31 +323,13 @@ public class LeadService implements ApprovalResourceHandler {
         Map<String, String> submitterIdMap = baseService.getApprovingResourceSubmitterIds(approvingResourceIds);
 
         list.forEach(leadListResponse -> {
-            // 获取自定义字段
-            List<BaseModuleFieldValue> leadFields = caseCustomFiledMap.get(leadListResponse.getId());
-            leadListResponse.setModuleFields(leadFields);
-
-            // 设置回收公海
-            LeadPool reservePool = ownersDefaultPoolMap.get(leadListResponse.getOwner());
-            leadListResponse.setRecyclePoolName(reservePool != null ? reservePool.getName() : null);
-            // 计算剩余归属天数
-            leadListResponse.setReservedDays(leadPoolService.calcReservedDay(reservePool,
-                    reservePool != null ? recycleRuleMap.get(reservePool.getId()) : null,
-                    leadListResponse.getCollectionTime(), leadListResponse.getCreateTime()));
-
-            UserDeptDTO userDeptDTO = userDeptMap.get(leadListResponse.getOwner());
-            if (userDeptDTO != null) {
-                leadListResponse.setDepartmentId(userDeptDTO.getDeptId());
-                leadListResponse.setDepartmentName(userDeptDTO.getDeptName());
-            }
-            leadListResponse.setFollowerName(userNameMap.get(leadListResponse.getFollower()));
-            leadListResponse.setCreateUserName(userNameMap.get(leadListResponse.getCreateUser()));
-            leadListResponse.setUpdateUserName(userNameMap.get(leadListResponse.getUpdateUser()));
-            leadListResponse.setOwnerName(userNameMap.get(leadListResponse.getOwner()));
+            leadListResponse.setModuleFields(data.fields().get(leadListResponse.getId()));
+            leadListResponse.setRecyclePoolName(data.recyclePoolName(leadListResponse.getOwner()));
+            leadListService.fillCommon(leadListResponse, data);
             leadListResponse.setFirstApproved(firstNodeApprovedMap.get(leadListResponse.getId()));
             leadListResponse.setSubmitterId(submitterIdMap.get(leadListResponse.getId()));
             if (StringUtils.isNotBlank(leadListResponse.getReasonId())) {
-                leadListResponse.setReasonName(dictMap.get(leadListResponse.getReasonId()));
+                leadListResponse.setReasonName(data.reasonNames().get(leadListResponse.getReasonId()));
             }
         });
 
@@ -1680,12 +1610,8 @@ public class LeadService implements ApprovalResourceHandler {
      * @param response 响应
      */
     public void downloadImportTpl(HttpServletResponse response, String currentOrg) {
-        new EasyExcelExporter().exportMultiSheetTplWithSharedHandler(response,
-                moduleFormService.getCustomImportHeadsNoRef(FormKey.CLUE.getKey(), currentOrg),
-                Translator.get("clue.import_tpl.name"), Translator.get(SheetKey.DATA), Translator.get(SheetKey.COMMENT),
-                new CustomTemplateWriteHandler(
-                        moduleFormService.getAllCustomImportFields(FormKey.CLUE.getKey(), currentOrg)),
-                new CustomHeadColWidthStyleStrategy());
+        CustomFieldImportTemplate.STANDARD.write(response, moduleFormService, FormKey.CLUE.getKey(), currentOrg,
+                Translator.get("clue.import_tpl.name"));
     }
 
     /**
@@ -1696,10 +1622,15 @@ public class LeadService implements ApprovalResourceHandler {
      * @return 导入检查信息
      */
     public ImportResponse importPreCheck(MultipartFile file, String importType, String currentOrg) {
-        if (file == null) {
-            throw new GenericException(Translator.get("file_cannot_be_null"));
+        CustomFieldExcelReader.requireFile(file);
+        try {
+            List<BaseField> fields = moduleFormService.getAllCustomImportFields(FormKey.CLUE.getKey(), currentOrg);
+            return new CustomFieldExcelReader(file)
+                    .check(fields, "clue", "clue_field", currentOrg, importType);
+        } catch (Exception e) {
+            log.error("lead import pre-check error: {}", e.getMessage());
+            throw new GenericException(e.getMessage());
         }
-        return checkImportExcel(file, importType, currentOrg);
     }
 
     /**
@@ -1714,6 +1645,9 @@ public class LeadService implements ApprovalResourceHandler {
     public ImportResponse realImport(MultipartFile file, ImportRequest request, String currentOrg, String currentUser) {
         try {
             List<BaseField> fields = moduleFormService.getAllFields(FormKey.CLUE.getKey(), currentOrg);
+            var importBatch = new ResourceImportBatch<>(sqlSessionFactory,
+                    leadFieldMapper, LeadField::new,
+                    leadFieldBlobMapper, LeadFieldBlob::new);
             CustomImportAfterDoConsumer<Lead, BaseResourceSubField> afterDo = (leads, leadFields, leadFieldBlobs) -> {
                 List<LogDTO> logs = new ArrayList<>();
                 ImportType importType = EnumUtils.valueOf(ImportType.class, request.getImportType());
@@ -1733,10 +1667,7 @@ public class LeadService implements ApprovalResourceHandler {
                                             lead.getName()));
                         });
                         leadMapper.batchInsert(leads);
-                        leadFieldMapper.batchInsert(
-                                leadFields.stream().map(field -> BeanUtils.copyBean(new LeadField(), field)).toList());
-                        leadFieldBlobMapper.batchInsert(leadFieldBlobs.stream()
-                                .map(field -> BeanUtils.copyBean(new LeadFieldBlob(), field)).toList());
+                        importBatch.insertFields(leadFields, leadFieldBlobs);
                         // 日志
                         logService.batchAdd(logs);
                     }
@@ -1755,59 +1686,12 @@ public class LeadService implements ApprovalResourceHandler {
                         Map<String, List<BaseModuleFieldValue>> originFieldValueMap = leadFieldService
                                 .getResourceFieldMap(ids, true);
 
-                        List<LeadField> insertField = new ArrayList<>();
-                        List<LeadFieldBlob> insertFieldBlob = new ArrayList<>();
-                        SqlSession sqlSession = sqlSessionFactory.openSession(ExecutorType.BATCH);
-                        ExtLeadMapper leadBatchMapper = sqlSession.getMapper(ExtLeadMapper.class);
-                        CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
-                        //更新
-                        if (CollectionUtils.isNotEmpty(leads)) {
-                            leads.forEach(lead -> {
-                                lead.setInSharedPool(false);
-                                leadBatchMapper.updateLead(lead);
-                            });
-                        }
-
-                        if (CollectionUtils.isNotEmpty(leadFields)) {
-                            List<LeadField> fieldList = leadFieldMapper
-                                    .selectByIds(leadFields.stream().map(BaseResourceSubField::getId).toList());
-                            Map<String, LeadField> fieldMap = fieldList.stream()
-                                    .collect(Collectors.toMap(LeadField::getId, Function.identity()));
-                            leadFields.forEach(leadField -> {
-                                if (fieldMap.containsKey(leadField.getId())) {
-                                    commonMapper.updateCustomerField("clue_field", leadField);
-                                } else {
-                                    insertField.add(BeanUtils.copyBean(new LeadField(), leadField));
-                                }
-                            });
-                        }
-
-                        if (CollectionUtils.isNotEmpty(leadFieldBlobs)) {
-                            List<LeadFieldBlob> blobList = leadFieldBlobMapper
-                                    .selectByIds(leadFieldBlobs.stream().map(BaseResourceSubField::getId).toList());
-                            Map<String, LeadFieldBlob> blobMap = blobList.stream()
-                                    .collect(Collectors.toMap(LeadFieldBlob::getId, Function.identity()));
-                            leadFieldBlobs.forEach(leadFieldBlob -> {
-                                if (blobMap.containsKey(leadFieldBlob.getId())) {
-                                    commonMapper.updateCustomerField("clue_field_blob", leadFieldBlob);
-                                } else {
-                                    insertFieldBlob.add(BeanUtils.copyBean(new LeadFieldBlob(), leadFieldBlob));
-                                }
-                            });
-                        }
-
-                        sqlSession.flushStatements();
-                        SqlSessionUtils.closeSqlSession(sqlSession, sqlSessionFactory);
-
-                        if (CollectionUtils.isNotEmpty(insertField)) {
-                            leadFieldMapper.batchInsert(insertField);
-                        }
-                        if (CollectionUtils.isNotEmpty(insertFieldBlob)) {
-                            leadFieldBlobMapper.batchInsert(insertFieldBlob);
-                        }
-
-                        SqlSession currentSession = SqlSessionUtils.getSqlSession(sqlSessionFactory);
-                        currentSession.clearCache();
+                        importBatch.update(ExtLeadMapper.class,
+                                batchMapper -> leads.forEach(lead -> {
+                                    lead.setInSharedPool(false);
+                                    batchMapper.updateLead(lead);
+                                }),
+                                leadFields, leadFieldBlobs);
 
                         Map<String, Lead> modifiedLeadMaps = leadMapper.selectByIds(ids).stream()
                                 .collect(Collectors.toMap(Lead::getId, Function.identity()));
@@ -1820,15 +1704,8 @@ public class LeadService implements ApprovalResourceHandler {
                             Lead modifiedDate = modifiedLeadMaps.get(id);
                             baseService.handleUpdateLog(originDate, modifiedDate, originFieldValueMap.get(id),
                                     modifiedFieldValueMap.get(id), id, modifiedDate.getName());
-                            LogContextInfo contextInfo = OperationLogContext.getContext();
-                            if (contextInfo != null) {
-                                LogDTO logDTO = new LogDTO(currentOrg, id, currentUser, LogType.UPDATE,
-                                        LogModule.LEAD_INDEX, modifiedDate.getName());
-                                logDTO.setOriginalValue(contextInfo.getOriginalValue());
-                                logDTO.setModifiedValue(contextInfo.getModifiedValue());
-                                logs.add(logDTO);
-                                OperationLogContext.clear();
-                            }
+                            ResourceImportBatch.appendUpdateLog(logs, currentOrg, id, currentUser,
+                                    LogModule.LEAD_INDEX, modifiedDate.getName());
                         });
                         logService.batchAdd(logs);
                     }
@@ -1839,35 +1716,10 @@ public class LeadService implements ApprovalResourceHandler {
                     Lead.class, currentOrg, currentUser,
                     "clue_field", "clue_field_blob", afterDo, 2000, null, null, request.getImportType(),
                     FormKey.CLUE.getKey());
-            FastExcelFactory.read(file.getInputStream(), eventListener).headRowNumber(1).ignoreEmptyRow(true).sheet()
-                    .doRead();
-            return ImportResponse.builder().errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccessCount()).failCount(eventListener.getErrList().size()).build();
+            return new CustomFieldExcelReader(file).importData(eventListener);
         } catch (Exception e) {
             log.error("lead import error: ", e);
             throw new GenericException("导入异常，请检查文件数据！" + e);
-        }
-    }
-
-    /**
-     * 检查导入的文件
-     *
-     * @param file       文件
-     * @param currentOrg 当前组织
-     * @return 检查信息
-     */
-    private ImportResponse checkImportExcel(MultipartFile file, String importType, String currentOrg) {
-        try {
-            List<BaseField> fields = moduleFormService.getAllCustomImportFields(FormKey.CLUE.getKey(), currentOrg);
-            CustomFieldCheckEventListener eventListener = new CustomFieldCheckEventListener(fields, "clue",
-                    "clue_field", currentOrg, importType);
-            FastExcelFactory.read(file.getInputStream(), eventListener).headRowNumber(1).ignoreEmptyRow(true).sheet()
-                    .doRead();
-            return ImportResponse.builder().errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccess()).failCount(eventListener.getErrList().size()).build();
-        } catch (Exception e) {
-            log.error("lead import pre-check error: {}", e.getMessage());
-            throw new GenericException(e.getMessage());
         }
     }
 

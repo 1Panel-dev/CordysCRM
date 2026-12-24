@@ -8,7 +8,6 @@ import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.dto.BasePageRequest;
-import cn.cordys.common.dto.condition.CombineSearch;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.BeanUtils;
@@ -28,8 +27,6 @@ import cn.cordys.crm.lead.dto.request.LeadPoolAddRequest;
 import cn.cordys.crm.lead.dto.request.LeadPoolUpdateRequest;
 import cn.cordys.crm.lead.mapper.ExtLeadPoolMapper;
 import cn.cordys.crm.system.constants.RecycleConditionColumnKey;
-import cn.cordys.crm.system.constants.RecycleConditionOperator;
-import cn.cordys.crm.system.constants.RecycleConditionScopeKey;
 import cn.cordys.crm.system.domain.User;
 import cn.cordys.crm.system.dto.RuleConditionDTO;
 import cn.cordys.crm.system.dto.field.base.BaseField;
@@ -54,6 +51,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+/**
+ * 管理线索池及其领取和回收规则。
+ */
 @Service
 @Transactional(rollbackFor = Exception.class)
 public class LeadPoolService {
@@ -132,7 +132,9 @@ public class LeadPoolService {
             LeadPoolRecycleRule leadPoolRecycleRule = recycleRuleMap.get(pool.getId());
             BeanUtils.copyBean(recycleRule, leadPoolRecycleRule);
             recycleRule.setConditions(JSON.parseArray(leadPoolRecycleRule.getCondition(), RuleConditionDTO.class));
-            delOldTime(recycleRule);
+            recycleRule.getConditions().stream()
+                    .filter(condition -> RecycleConditionColumnKey.STORAGE_TIME.equals(condition.getColumn()))
+                    .forEach(RecycleConditionUtils::normalizeLegacyDynamicTime);
             pool.setPickRule(pickRule);
             pool.setRecycleRule(recycleRule);
 
@@ -149,26 +151,6 @@ public class LeadPoolService {
         });
 
         return pools;
-    }
-
-    private void delOldTime(LeadPoolRecycleRuleDTO recycleRule) {
-        recycleRule.getConditions().forEach(condition -> {
-            if (Strings.CS.equals(condition.getColumn(), RecycleConditionColumnKey.STORAGE_TIME)
-                    && Strings.CS.equals(condition.getOperator(), RecycleConditionOperator.DYNAMICS.name())) {
-                String[] split = condition.getValue().split(",");
-                if (StringUtils.isNotBlank(condition.getValue()) && split.length == 2) {
-                    String dateValue = split[0];
-                    String dateUnit = split[1];
-                    dateUnit = switch (dateUnit) {
-                    case "day" -> "BEFORE_DAY";
-                    case "month" -> "BEFORE_MONTH";
-                    case "week" -> "BEFORE_WEEK";
-                    default -> dateUnit;
-                    };
-                    condition.setValue("CUSTOM," + dateValue + "," + dateUnit);
-                }
-            }
-        });
     }
 
     public List<LeadPoolFieldConfigDTO> getLeadPoolFieldConfigs(List<BaseField> fields, Set<String> hiddenFieldIds) {
@@ -494,35 +476,9 @@ public class LeadPoolService {
      * @return 是否符合回收规则
      */
     public boolean checkRecycled(Lead lead, LeadPoolRecycleRule recycleRule) {
-        boolean allMatch = Strings.CS.equals(CombineSearch.SearchMode.AND.name(), recycleRule.getOperator());
-        List<RuleConditionDTO> conditions = JSON.parseArray(recycleRule.getCondition(), RuleConditionDTO.class);
-        if (allMatch) {
-            return conditions.stream().allMatch(condition -> matchTime(condition, lead));
-        } else {
-            return conditions.stream().anyMatch(condition -> matchTime(condition, lead));
-        }
-    }
-
-    /**
-     * 是否匹配时间规则
-     *
-     * @param condition 规则
-     * @param lead      线索
-     * @return 是否匹配
-     */
-    private boolean matchTime(RuleConditionDTO condition, Lead lead) {
-        if (Strings.CS.equals(condition.getColumn(), RecycleConditionColumnKey.STORAGE_TIME)) {
-            if (condition.getScope().contains(RecycleConditionScopeKey.CREATED)) {
-                return RecycleConditionUtils.matchTime(condition, lead.getCreateTime());
-            } else if (condition.getScope().contains(RecycleConditionScopeKey.PICKED)) {
-                return RecycleConditionUtils.matchTime(condition, lead.getCollectionTime());
-            } else {
-                return RecycleConditionUtils.matchTime(condition, lead.getCreateTime())
-                        || RecycleConditionUtils.matchTime(condition, lead.getCollectionTime());
-            }
-        } else {
-            return RecycleConditionUtils.matchTime(condition, lead.getFollowTime());
-        }
+        return RecycleConditionUtils.matchesRule(recycleRule.getOperator(), recycleRule.getCondition(),
+                condition -> RecycleConditionUtils.matchPoolTime(condition, lead.getCreateTime(),
+                        lead.getCollectionTime(), lead.getFollowTime()));
     }
 
     public void checkPermission(String id, String userId, String orgId) {

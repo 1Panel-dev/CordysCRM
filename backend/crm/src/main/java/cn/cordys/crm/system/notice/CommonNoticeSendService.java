@@ -10,6 +10,7 @@ import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.ServletUtils;
 import cn.cordys.common.util.TimeUtils;
 import cn.cordys.common.util.Translator;
+import cn.cordys.common.utils.FieldValueMatcher;
 import cn.cordys.crm.approval.domain.ApprovalInstance;
 import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.domain.CustomerPool;
@@ -98,7 +99,6 @@ public class CommonNoticeSendService {
     @Resource
     private BaseMapper<ModuleField> moduleFieldMapper;
 
-    private static final int RANGE_SIZE = 2;
     private static final String OWNER_FIELD = "owner";
     private static final String CREATE_USER_FIELD = "createUser";
     private static final String POOL_ID_FIELD = "poolId";
@@ -419,7 +419,7 @@ public class CommonNoticeSendService {
             Map<String, Object> oldValues, Map<String, Object> newValues) {
         return conditions.stream()
                 .filter(FilterCondition::valid)
-                .anyMatch(condition -> matchCompare(oldValues.get(condition.getName()),
+                .anyMatch(condition -> FieldValueMatcher.compare(oldValues.get(condition.getName()),
                         newValues.get(condition.getName())) != 0);
     }
 
@@ -962,81 +962,6 @@ public class CommonNoticeSendService {
         } catch (IllegalArgumentException e) {
             return false;
         }
-        return matchValue(actualValue, condition.getCombineValue(), operator);
+        return FieldValueMatcher.matches(actualValue, condition.getCombineValue(), operator);
     }
-
-    private boolean matchValue(Object actualValue, Object expectedValue,
-            FilterCondition.CombineConditionOperator operator) {
-        if (operator == FilterCondition.CombineConditionOperator.EMPTY) {
-            return actualValue == null;
-        }
-        if (operator == FilterCondition.CombineConditionOperator.NOT_EMPTY) {
-            return actualValue != null;
-        }
-        if (actualValue == null) {
-            return false;
-        }
-        try {
-            return switch (operator) {
-                case EQUALS -> matchEquals(actualValue, expectedValue);
-                case NOT_EQUALS -> !matchEquals(actualValue, expectedValue);
-                case CONTAINS -> matchContains(actualValue, expectedValue);
-                case NOT_CONTAINS -> !matchContains(actualValue, expectedValue);
-                case IN -> matchIn(actualValue, expectedValue);
-                case NOT_IN -> !matchIn(actualValue, expectedValue);
-                case GT -> matchCompare(actualValue, expectedValue) > 0;
-                case LT -> matchCompare(actualValue, expectedValue) < 0;
-                case GE -> matchCompare(actualValue, expectedValue) >= 0;
-                case LE -> matchCompare(actualValue, expectedValue) <= 0;
-                case BETWEEN -> matchBetween(actualValue, expectedValue);
-                default -> false;
-            };
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    private boolean matchEquals(Object actualValue, Object expectedValue) {
-        if (actualValue instanceof List<?> actualList && expectedValue instanceof List<?> expectedList) {
-            return actualList.equals(expectedList);
-        }
-        return Objects.equals(actualValue, expectedValue);
-    }
-
-    private boolean matchContains(Object actualValue, Object expectedValue) {
-        return String.valueOf(actualValue).contains(String.valueOf(expectedValue));
-    }
-
-    private boolean matchIn(Object actualValue, Object expectedValue) {
-        if (expectedValue instanceof List<?> expectedList) {
-            if (actualValue instanceof List<?> actualList) {
-                return actualList.stream().anyMatch(expectedList::contains);
-            }
-            return expectedList.contains(actualValue);
-        }
-        return false;
-    }
-
-    private int matchCompare(Object actualValue, Object expectedValue) {
-        if (actualValue instanceof Number actualNum && expectedValue instanceof Number expectedNum) {
-            return Double.compare(actualNum.doubleValue(), expectedNum.doubleValue());
-        }
-        try {
-            double actual = Double.parseDouble(String.valueOf(actualValue));
-            double expected = Double.parseDouble(String.valueOf(expectedValue));
-            return Double.compare(actual, expected);
-        } catch (NumberFormatException e) {
-            return String.valueOf(actualValue).compareTo(String.valueOf(expectedValue));
-        }
-    }
-
-    private boolean matchBetween(Object actualValue, Object expectedValue) {
-        if (expectedValue instanceof List<?> rangeList && rangeList.size() == RANGE_SIZE) {
-            Object min = rangeList.getFirst();
-            Object max = rangeList.getLast();
-            return matchCompare(actualValue, min) >= 0 && matchCompare(actualValue, max) <= 0;
-        }
-        return false;
-    }
-
 }

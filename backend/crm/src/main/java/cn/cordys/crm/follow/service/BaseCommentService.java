@@ -24,12 +24,15 @@ import cn.cordys.crm.follow.dto.response.CommentResponse;
 import cn.cordys.crm.follow.mapper.ExtCommentMapper;
 import cn.cordys.crm.lead.domain.Lead;
 import cn.cordys.crm.opportunity.domain.Opportunity;
+import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
+import cn.cordys.crm.system.notice.common.NoticeSendContext;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
+import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,7 +45,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
- * 资源评论通用业务。子类仅提供资源类型、评论表 Mapper 和资源权限校验。
+ * 跟进计划与记录共用的评论、权限校验和通知流程。子类负责读写对应的跟进资源与评论表。
  */
 @Transactional(rollbackFor = Exception.class)
 public abstract class BaseCommentService<C extends Comment> {
@@ -56,7 +59,7 @@ public abstract class BaseCommentService<C extends Comment> {
     @Resource
     private ExtCommentMapper extCommentMapper;
     @Resource
-    protected CommonNoticeSendService commonNoticeSendService;
+    private CommonNoticeSendService commonNoticeSendService;
     @Resource
     private RelatedResourcePermissionService relatedResourcePermissionService;
     @Resource
@@ -127,7 +130,7 @@ public abstract class BaseCommentService<C extends Comment> {
         saveMentionUsers(comment.getId(), request.getMentionedUserIds());
         updateCommentCount(request.getResourceId(), orgId);
 
-        sendCommentAddedNotifications(resourceInfo, request.getResourceId(), request.getReplyToUserId(),
+        sendCommentNotices(resourceInfo, request.getResourceId(), request.getReplyToUserId(),
                 request.getMentionedUserIds(), userId, orgId);
 
         // 设置日志上下文
@@ -141,17 +144,37 @@ public abstract class BaseCommentService<C extends Comment> {
     }
 
     /**
-     * 新增评论后的通知发送。默认不发送, 子类按需覆写为按新版消息任务配置发送
+     * 新增和编辑评论都按负责人、被回复人、被提及人的顺序独立发送事件。
      */
-    protected void sendCommentAddedNotifications(CommentResourceInfo resourceInfo, String resourceId,
+    private void sendCommentNotices(CommentResourceInfo resourceInfo, String resourceId,
             String replyToUserId, List<String> mentionedUserIds, String operator, String orgId) {
+        FollowUpCommentTargetType target = getTargetType();
+        if (StringUtils.isNotBlank(resourceInfo.owner())) {
+            sendCommentNotice(target.getCommentEvent(), resourceId, resourceInfo, operator, orgId,
+                    NoticeSendContext.builder().newValues(Map.of("owner", resourceInfo.owner())));
+        }
+        if (StringUtils.isNotBlank(replyToUserId)) {
+            sendCommentNotice(target.getReplyEvent(), resourceId, resourceInfo, operator, orgId,
+                    NoticeSendContext.builder().replyToUserId(replyToUserId));
+        }
+        if (CollectionUtils.isNotEmpty(mentionedUserIds)) {
+            sendCommentNotice(target.getMentionEvent(), resourceId, resourceInfo, operator, orgId,
+                    NoticeSendContext.builder().mentionedUserIds(mentionedUserIds));
+        }
     }
 
-    /**
-     * 编辑评论后的通知发送。默认不发送, 子类按需覆写为按新版消息任务配置发送
-     */
-    protected void sendCommentUpdatedNotifications(CommentResourceInfo resourceInfo, String resourceId,
-            String replyToUserId, List<String> mentionedUserIds, String operator, String orgId) {
+    private void sendCommentNotice(String event, String resourceId, CommentResourceInfo resourceInfo,
+            String operator, String orgId, NoticeSendContext.NoticeSendContextBuilder builder) {
+        commonNoticeSendService.sendNoticeByConfig(builder
+                .taskType(NotificationConstants.Module.FOLLOW_UP)
+                .action(event)
+                .operatorId(operator)
+                .organizationId(orgId)
+                .resourceId(resourceId)
+                .resourceName(resourceInfo.name())
+                .excludeSelf(true)
+                .eventOnly(true)
+                .build());
     }
 
     public C update(CommentUpdateRequest request, String userId, String orgId) {
@@ -164,7 +187,7 @@ public abstract class BaseCommentService<C extends Comment> {
         replaceMentionUsers(comment.getId(), request.getMentionedUserIds());
 
         CommentResourceInfo resourceInfo = getNoticeResource(comment.getResourceId(), orgId);
-        sendCommentUpdatedNotifications(resourceInfo, comment.getResourceId(), comment.getReplyToUserId(),
+        sendCommentNotices(resourceInfo, comment.getResourceId(), comment.getReplyToUserId(),
                 request.getMentionedUserIds(), userId, orgId);
 
         // 设置日志上下文

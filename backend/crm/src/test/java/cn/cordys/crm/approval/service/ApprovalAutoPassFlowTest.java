@@ -2,7 +2,6 @@ package cn.cordys.crm.approval.service;
 
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.uid.impl.DefaultUidGenerator;
-import cn.cordys.common.uid.worker.WorkerIdAssigner;
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
@@ -27,6 +26,7 @@ import cn.cordys.crm.approval.dto.response.ApprovalNodeApproverResponse;
 import cn.cordys.crm.approval.dto.response.ApprovalNodeResponse;
 import cn.cordys.crm.approval.mapper.ExtApprovalInstanceMapper;
 import cn.cordys.crm.approval.mapper.ExtApprovalResourceSnapshotMapper;
+import cn.cordys.crm.base.TestUidGenerators;
 import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.domain.OrganizationUser;
 import cn.cordys.crm.system.domain.User;
@@ -116,9 +116,7 @@ class ApprovalAutoPassFlowTest {
         messages.addMessage("auto.approval.passed", LocaleContextHolder.getLocale(), "自动通过");
         messages.addMessage("auto.approval.rejected", LocaleContextHolder.getLocale(), "自动拒绝");
         ReflectionTestUtils.setField(Translator.class, "messageSource", messages);
-        generator = new DefaultUidGenerator();
-        ReflectionTestUtils.setField(generator, "workerIdAssigner", (WorkerIdAssigner) () -> 1L);
-        generator.init();
+        generator = TestUidGenerators.create();
     }
 
     @AfterAll

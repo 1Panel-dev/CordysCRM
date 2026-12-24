@@ -1,10 +1,12 @@
 package cn.cordys.crm.approval.service;
 
 import cn.cordys.common.pager.Pager;
+import cn.cordys.common.util.Translator;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.approval.dto.request.ApprovalTodoPageRequest;
 import cn.cordys.crm.approval.dto.response.ApprovalTodoItemResponse;
 import cn.cordys.crm.approval.mapper.ExtApprovalCommentMapper;
+import cn.cordys.crm.approval.mapper.ExtApprovalTaskMapper;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.mybatis.BaseMapper;
 import com.github.pagehelper.Page;
@@ -33,6 +35,7 @@ class ApprovalTodoServiceTest {
 
     private ApprovalTodoService service;
     private ExtApprovalCommentMapper mapper;
+    private ExtApprovalTaskMapper taskMapper;
     private BaseMapper<Customer> customerMapper;
 
     @BeforeEach
@@ -40,14 +43,89 @@ class ApprovalTodoServiceTest {
     void setUp() {
         service = new ApprovalTodoService();
         mapper = mock(ExtApprovalCommentMapper.class);
+        taskMapper = mock(ExtApprovalTaskMapper.class);
         customerMapper = mock(BaseMapper.class);
         ReflectionTestUtils.setField(service, "extApprovalCommentMapper", mapper);
+        ReflectionTestUtils.setField(service, "extApprovalTaskMapper", taskMapper);
         ReflectionTestUtils.setField(service, "customerMapper", customerMapper);
     }
 
     @AfterEach
     void clearPage() {
         PageHelper.clearPage();
+    }
+
+    @Test
+    void taskPagesSkipQueriesForBlankUsers() {
+        ApprovalTodoPageRequest request = new ApprovalTodoPageRequest();
+        request.setCurrent(2);
+        request.setPageSize(7);
+
+        for (var page : List.of(service.getTodoPage(request, null), service.getProcessedPage(request, ""),
+                service.getInitiatedPage(request, " "), service.getCcPage(request, null))) {
+            assertTrue(page.getList().isEmpty());
+            assertEquals(0, page.getTotal());
+            assertEquals(2, page.getCurrent());
+            assertEquals(7, page.getPageSize());
+        }
+        assertNull(PageHelper.getLocalPage());
+        verifyNoInteractions(taskMapper, mapper, customerMapper);
+    }
+
+    @Test
+    void pendingPagePreservesTotalOnEmptyPageAndFiltersApprovingTasks() {
+        ApprovalTodoPageRequest request = new ApprovalTodoPageRequest();
+        request.setCurrent(3);
+        request.setPageSize(5);
+        request.setKeyword("  ");
+        when(taskMapper.selectPendingTasks("user-a", "APPROVING", null, null)).thenAnswer(invocation -> {
+            PageHelper.getLocalPage().setTotal(8);
+            return List.of();
+        });
+
+        try (var translator = mockStatic(Translator.class, invocation -> invocation.getArgument(0))) {
+            var result = service.getTodoPage(request, "user-a");
+
+            assertTrue(result.getList().isEmpty());
+            assertEquals(8, result.getTotal());
+            assertEquals(3, result.getCurrent());
+            assertEquals(5, result.getPageSize());
+            verifyNoInteractions(customerMapper);
+        }
+    }
+
+    @Test
+    void processedPageNormalizesFiltersAndFillsSharedPool() {
+        ApprovalTodoPageRequest request = new ApprovalTodoPageRequest();
+        request.setResourceType("CUSTOMER");
+        request.setKeyword("  客户  ");
+        ApprovalTodoItemResponse item = new ApprovalTodoItemResponse();
+        item.setResourceType("customer");
+        item.setResourceId("customer-a");
+        Customer customer = new Customer();
+        customer.setId("customer-a");
+        customer.setInSharedPool(true);
+        customer.setPoolId("pool-a");
+        when(taskMapper.selectProcessedTasks("user-a", "customer", "客户")).thenReturn(List.of(item));
+        when(customerMapper.selectByIds(List.of("customer-a"))).thenReturn(List.of(customer));
+
+        var result = service.getProcessedPage(request, "user-a").getList().getFirst();
+
+        assertTrue(result.getInSharedPool());
+        assertEquals("pool-a", result.getPoolId());
+    }
+
+    @Test
+    void initiatedAndCcPagesUseTheirOwnQueriesAndPreserveCustomFormIds() {
+        ApprovalTodoPageRequest request = new ApprovalTodoPageRequest();
+        request.setResourceType("customForm-A");
+        request.setKeyword(" 申请 ");
+
+        service.getInitiatedPage(request, "user-a");
+        service.getCcPage(request, "user-b");
+
+        verify(taskMapper).selectInitiatedTasks("user-a", "customForm-A", "申请");
+        verify(taskMapper).selectCcTasks("user-b", "customForm-A", "申请");
     }
 
     @ParameterizedTest

@@ -99,9 +99,7 @@ public class GlobalCustomerPoolSearchService extends BaseSearchService<BasePageR
             }
         } else {
             //设置默认查询属性
-            FilterCondition nameCondition = getFilterCondition("name", keyword,
-                    FilterCondition.CombineConditionOperator.CONTAINS.toString(), FieldType.INPUT.toString());
-            conditions.add(nameCondition);
+            conditions.add(defaultNameCondition(keyword));
         }
         if (CollectionUtils.isEmpty(conditions)) {
             Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());

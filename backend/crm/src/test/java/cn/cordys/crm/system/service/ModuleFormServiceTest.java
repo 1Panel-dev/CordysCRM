@@ -2,11 +2,13 @@ package cn.cordys.crm.system.service;
 
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.ExportHeadDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.response.handler.ResultResponseBodyAdvice;
 import cn.cordys.common.response.result.CrmHttpResultCode;
+import cn.cordys.common.service.FieldSourceServiceProvider;
 import cn.cordys.common.uid.SerialNumGenerator;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
@@ -48,8 +50,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -564,6 +568,65 @@ class ModuleFormServiceTest {
         assertDoesNotThrow(() -> service.preCheckForFieldSave(formKey, fields, "org"));
         fields.removeFirst();
         assertThrows(GenericException.class, () -> service.preCheckForFieldSave(formKey, fields, "org"));
+    }
+
+    @Test
+    void approvalDetailsKeepTheirOwnDataSourceAndFieldOrder() {
+        ModuleFormService service = new ModuleFormService();
+        FieldSourceServiceProvider provider = mock(FieldSourceServiceProvider.class);
+        ReflectionTestUtils.setField(service, "fieldSourceServiceProvider", provider);
+        String formKey = FormKey.CONTRACT.getKey();
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("name", "合同");
+        detail.put("ModuleFields", List.of(Map.of("fieldId", "name", "fieldValue", List.of("选项")),
+                Map.of("fieldId", 42)));
+        detail.put("owner", null);
+        when(provider.safeGetSimpleById(formKey, "id")).thenReturn(detail);
+        when(provider.safeGetFieldsById(formKey, "id")).thenReturn(Map.of("moduleFields",
+                List.of(Map.of("fieldId", "ref", "fieldValue", "引用值"))));
+
+        assertEquals(List.of(new BaseModuleFieldValue("name", "合同"),
+                        new BaseModuleFieldValue("name", List.of("选项")),
+                        new BaseModuleFieldValue("42", null), new BaseModuleFieldValue("owner", null)),
+                service.compressResourceDetail(formKey, "id"));
+        assertEquals(List.of(new BaseModuleFieldValue("ref", "引用值")),
+                service.compressResourceRefDetail(formKey, "id"));
+        assertTrue(service.compressResourceDetail(formKey, "missing").isEmpty());
+        assertTrue(service.compressResourceRefDetail(formKey, "missing").isEmpty());
+    }
+
+    @Test
+    void poolImportExcludesOwnerAndSubtableReferencesWhileRegularImportKeepsThem() {
+        ModuleFormService service = spy(new ModuleFormService());
+        String formKey = FormKey.CLUE.getKey();
+        InputField owner = readableInput("负责人");
+        owner.setBusinessKey(BusinessModuleField.CLUE_OWNER.getBusinessKey());
+        InputField reference = readableInput("单价");
+        reference.setResourceFieldId("product");
+        SubField sub = new SubField();
+        sub.setType("SUB_PRODUCT");
+        sub.setName("明细");
+        sub.setReadable(true);
+        sub.setSubFields(List.of(readableInput("数量"), reference));
+        doReturn(List.of(owner, sub)).when(service).getAllFields(formKey, "org");
+
+        assertEquals(List.of(List.of("负责人"), List.of("明细", "数量"), List.of("明细", "单价🔗")),
+                service.getCustomImportHeadsNoRef(formKey, "org"));
+        assertEquals(List.of(List.of("明细", "数量")), service.getCustomImportHeadsNoRefAndOwner(formKey, "org"));
+        assertEquals(List.of(sub), service.getAllCustomImportFieldsNoOwner(formKey, "org"));
+
+        doReturn(List.of(owner)).when(service).getAllFields(formKey, "org");
+        assertTrue(service.getCustomImportHeadsNoRefAndOwner(formKey, "org").isEmpty());
+        doReturn(List.of()).when(service).getAllFields(formKey, "org");
+        assertNull(service.getCustomImportHeadsNoRefAndOwner(formKey, "org"));
+    }
+
+    private static InputField readableInput(String name) {
+        InputField field = new InputField();
+        field.setType("INPUT");
+        field.setName(name);
+        field.setReadable(true);
+        return field;
     }
 
     @Test

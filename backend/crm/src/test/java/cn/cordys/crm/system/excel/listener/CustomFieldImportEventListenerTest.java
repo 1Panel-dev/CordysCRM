@@ -5,6 +5,7 @@ import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.resolver.field.TextResolver;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.CommonBeanFactory;
+import cn.cordys.crm.base.TestUidGenerators;
 import cn.cordys.crm.form.domain.CustomFormData;
 import cn.cordys.crm.product.service.ProductPriceService;
 import cn.cordys.crm.system.constants.ImportType;
@@ -62,7 +63,7 @@ class CustomFieldImportEventListenerTest {
         when(prices.getPriceData("P", "103", "4")).thenReturn(Set.of("S4"));
         when(prices.getPriceBlobData("P", "104", "[\"红色\",\"轻型\"]")).thenReturn(Set.of("S1"));
         var saved = new ArrayList<BaseResourceSubField>();
-        try (var beans = mockStatic(CommonBeanFactory.class); var generator = mockStatic(IDGenerator.class);
+        try (var beans = mockStatic(CommonBeanFactory.class); var generator = TestUidGenerators.mockIds(beans);
                 var resolvers = mockStatic(ModuleFieldResolverFactory.class, CALLS_REAL_METHODS)) {
             beans.when(() -> CommonBeanFactory.getBean(ProductPriceService.class)).thenReturn(prices);
             generator.when(IDGenerator::nextStr).thenReturn("id");

@@ -8,7 +8,6 @@ import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.dto.BasePageRequest;
-import cn.cordys.common.dto.condition.CombineSearch;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.uid.IDGenerator;
@@ -28,9 +27,6 @@ import cn.cordys.crm.customer.dto.CustomerPoolRecycleRuleDTO;
 import cn.cordys.crm.customer.dto.request.CustomerPoolAddRequest;
 import cn.cordys.crm.customer.dto.request.CustomerPoolUpdateRequest;
 import cn.cordys.crm.customer.mapper.ExtCustomerPoolMapper;
-import cn.cordys.crm.system.constants.RecycleConditionColumnKey;
-import cn.cordys.crm.system.constants.RecycleConditionOperator;
-import cn.cordys.crm.system.constants.RecycleConditionScopeKey;
 import cn.cordys.crm.system.domain.User;
 import cn.cordys.crm.system.dto.RuleConditionDTO;
 import cn.cordys.crm.system.dto.field.base.BaseField;
@@ -41,7 +37,6 @@ import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import jakarta.annotation.Resource;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +50,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+/**
+ * 管理客户公海及其领取和回收规则。
+ */
 @Service
 @Transactional(rollbackFor = Exception.class)
 public class CustomerPoolService {
@@ -134,7 +132,7 @@ public class CustomerPoolService {
             CustomerPoolRecycleRule customerPoolRecycleRule = recycleRuleMap.get(pool.getId());
             BeanUtils.copyBean(recycleRule, customerPoolRecycleRule);
             recycleRule.setConditions(JSON.parseArray(customerPoolRecycleRule.getCondition(), RuleConditionDTO.class));
-            delOldTime(recycleRule);
+            recycleRule.getConditions().forEach(RecycleConditionUtils::normalizeLegacyDynamicTime);
             pool.setPickRule(pickRule);
             pool.setRecycleRule(recycleRule);
 
@@ -151,25 +149,6 @@ public class CustomerPoolService {
         });
 
         return pools;
-    }
-
-    private void delOldTime(CustomerPoolRecycleRuleDTO recycleRule) {
-        recycleRule.getConditions().forEach(condition -> {
-            if (Strings.CS.equals(condition.getOperator(), RecycleConditionOperator.DYNAMICS.name())) {
-                String[] split = condition.getValue().split(",");
-                if (StringUtils.isNotBlank(condition.getValue()) && split.length == 2) {
-                    String dateValue = split[0];
-                    String dateUnit = split[1];
-                    dateUnit = switch (dateUnit) {
-                    case "day" -> "BEFORE_DAY";
-                    case "month" -> "BEFORE_MONTH";
-                    case "week" -> "BEFORE_WEEK";
-                    default -> dateUnit;
-                    };
-                    condition.setValue("CUSTOM," + dateValue + "," + dateUnit);
-                }
-            }
-        });
     }
 
     public List<CustomerPoolFieldConfigDTO> getFieldConfigs(List<BaseField> fields, Set<String> hiddenFieldIds) {
@@ -479,34 +458,8 @@ public class CustomerPoolService {
      * @return 是否回收
      */
     public boolean checkRecycled(Customer customer, CustomerPoolRecycleRule recycleRule) {
-        boolean allMatch = Strings.CS.equals(CombineSearch.SearchMode.AND.name(), recycleRule.getOperator());
-        List<RuleConditionDTO> conditions = JSON.parseArray(recycleRule.getCondition(), RuleConditionDTO.class);
-        if (allMatch) {
-            return conditions.stream().allMatch(condition -> matchTime(condition, customer));
-        } else {
-            return conditions.stream().anyMatch(condition -> matchTime(condition, customer));
-        }
-    }
-
-    /**
-     * 是否匹配时间规则
-     *
-     * @param condition 规则
-     * @param customer  客户
-     * @return 是否匹配
-     */
-    private boolean matchTime(RuleConditionDTO condition, Customer customer) {
-        if (Strings.CS.equals(condition.getColumn(), RecycleConditionColumnKey.STORAGE_TIME)) {
-            if (condition.getScope().contains(RecycleConditionScopeKey.CREATED)) {
-                return RecycleConditionUtils.matchTime(condition, customer.getCreateTime());
-            } else if (condition.getScope().contains(RecycleConditionScopeKey.PICKED)) {
-                return RecycleConditionUtils.matchTime(condition, customer.getCollectionTime());
-            } else {
-                return RecycleConditionUtils.matchTime(condition, customer.getCreateTime())
-                        || RecycleConditionUtils.matchTime(condition, customer.getCollectionTime());
-            }
-        } else {
-            return RecycleConditionUtils.matchTime(condition, customer.getFollowTime());
-        }
+        return RecycleConditionUtils.matchesRule(recycleRule.getOperator(), recycleRule.getCondition(),
+                condition -> RecycleConditionUtils.matchPoolTime(condition, customer.getCreateTime(),
+                        customer.getCollectionTime(), customer.getFollowTime()));
     }
 }

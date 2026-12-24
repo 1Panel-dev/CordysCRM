@@ -15,15 +15,8 @@ import cn.cordys.crm.approval.dto.response.ApprovalTodoItemResponse;
 import cn.cordys.crm.approval.dto.response.ApprovalTodoTypeCount;
 import cn.cordys.crm.approval.mapper.ExtApprovalCommentMapper;
 import cn.cordys.crm.approval.mapper.ExtApprovalTaskMapper;
-import cn.cordys.crm.contract.domain.Contract;
-import cn.cordys.crm.contract.domain.ContractInvoice;
 import cn.cordys.crm.customer.domain.Customer;
-import cn.cordys.crm.form.domain.CustomFormData;
 import cn.cordys.crm.lead.domain.Lead;
-import cn.cordys.crm.opportunity.domain.Opportunity;
-import cn.cordys.crm.opportunity.domain.OpportunityQuotation;
-import cn.cordys.crm.order.domain.Order;
-import cn.cordys.crm.system.domain.User;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import com.github.pagehelper.Page;
@@ -36,18 +29,18 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * 按当前用户的审批角色查询任务和统计数量，并在业务资源删除后清理待办。
+ */
 @Service
 public class ApprovalTodoService {
 
@@ -56,23 +49,9 @@ public class ApprovalTodoService {
     @Resource
     private BaseMapper<ApprovalInstance> approvalInstanceMapper;
     @Resource
-    private BaseMapper<User> userMapper;
-    @Resource
-    private BaseMapper<Opportunity> opportunityMapper;
-    @Resource
     private BaseMapper<Lead> leadMapper;
     @Resource
     private BaseMapper<Customer> customerMapper;
-    @Resource
-    private BaseMapper<OpportunityQuotation> quotationMapper;
-    @Resource
-    private BaseMapper<Contract> contractMapper;
-    @Resource
-    private BaseMapper<Order> orderMapper;
-    @Resource
-    private BaseMapper<ContractInvoice> invoiceMapper;
-    @Resource
-    private BaseMapper<CustomFormData> customFormDataMapper;
     @Resource
     private ExtApprovalTaskMapper extApprovalTaskMapper;
     @Resource
@@ -81,33 +60,11 @@ public class ApprovalTodoService {
     private ApprovalFlowService approvalFlowService;
 
     public Pager<List<ApprovalTodoItemResponse>> getTodoPage(ApprovalTodoPageRequest request, String userId) {
-        // 在未登录场景下直接返回空分页数据。
-        if (StringUtils.isBlank(userId)) {
-            return new Pager<>(Collections.<ApprovalTodoItemResponse>emptyList(), 0, request.getPageSize(),
-                    request.getCurrent());
-        }
-
-        // 解析资源类型过滤参数，支持 ALL 或具体类型（标准表单或自定义表单 customFormId）。
-        ApprovalFormTypeEnum filterType = parseFilterType(request.getResourceType());
-        if (!isAllType(request.getResourceType()) && filterType == null) {
-            return new Pager<>(Collections.<ApprovalTodoItemResponse>emptyList(), 0, request.getPageSize(),
-                    request.getCurrent());
-        }
-
-        // 分页查询当前用户待审批任务，并在数据库侧按创建时间倒序返回。
-        Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
-        List<ApprovalTodoItemResponse> items = extApprovalTaskMapper.selectPendingTasks(
-                userId,
-                ApprovalState.APPROVING.getId(),
-                resolveResourceTypeFilter(filterType, request.getResourceType()),
-                StringUtils.trimToNull(request.getKeyword()));
-        if (items.isEmpty()) {
-            return PageUtils.setPageInfo(page, Collections.<ApprovalTodoItemResponse>emptyList());
-        }
-
-        fillSharedPoolInfo(items);
-        // 返回分页待办列表。
-        return PageUtils.setPageInfo(page, items);
+        return queryTaskPage(request, userId, (type, keyword) -> {
+            List<ApprovalTodoItemResponse> items = extApprovalTaskMapper.selectPendingTasks(
+                    userId, ApprovalState.APPROVING.getId(), type, keyword);
+            return items.isEmpty() ? Collections.emptyList() : items;
+        });
     }
 
     /**
@@ -142,81 +99,54 @@ public class ApprovalTodoService {
     }
 
     public Pager<List<ApprovalTodoItemResponse>> getProcessedPage(ApprovalTodoPageRequest request, String userId) {
-        // 在未登录场景下直接返回空分页数据。
-        if (StringUtils.isBlank(userId)) {
-            return new Pager<>(Collections.<ApprovalTodoItemResponse>emptyList(), 0, request.getPageSize(),
-                    request.getCurrent());
-        }
-        // 解析资源类型过滤参数，支持 ALL 或具体类型。
-        ApprovalFormTypeEnum filterType = parseFilterType(request.getResourceType());
-        if (!isAllType(request.getResourceType()) && filterType == null) {
-            return new Pager<>(Collections.<ApprovalTodoItemResponse>emptyList(), 0, request.getPageSize(),
-                    request.getCurrent());
-        }
-        // 分页查询当前用户已处理任务，并按更新时间倒序返回最新处理记录。
-        Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
-        String keyword = StringUtils.trimToNull(request.getKeyword());
-        List<ApprovalTodoItemResponse> items = extApprovalTaskMapper.selectProcessedTasks(
-                userId,
-                resolveResourceTypeFilter(filterType, request.getResourceType()),
-                keyword);
-        fillSharedPoolInfo(items);
-        return PageUtils.setPageInfo(page, items);
+        return queryTaskPage(request, userId,
+                (type, keyword) -> extApprovalTaskMapper.selectProcessedTasks(userId, type, keyword));
     }
 
     public Pager<List<ApprovalTodoItemResponse>> getInitiatedPage(ApprovalTodoPageRequest request, String userId) {
-        // 在未登录场景下直接返回空分页数据。
-        if (StringUtils.isBlank(userId)) {
-            return new Pager<>(Collections.<ApprovalTodoItemResponse>emptyList(), 0, request.getPageSize(),
-                    request.getCurrent());
-        }
-        // 解析资源类型过滤参数，支持 ALL 或具体类型。
-        ApprovalFormTypeEnum filterType = parseFilterType(request.getResourceType());
-        if (!isAllType(request.getResourceType()) && filterType == null) {
-            return new Pager<>(Collections.<ApprovalTodoItemResponse>emptyList(), 0, request.getPageSize(),
-                    request.getCurrent());
-        }
-
-        // 分页查询当前用户发起的审批实例，并按更新时间倒序返回。
-        Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
-        String keyword = StringUtils.trimToNull(request.getKeyword());
-        List<ApprovalTodoItemResponse> items = extApprovalTaskMapper.selectInitiatedTasks(
-                userId,
-                resolveResourceTypeFilter(filterType, request.getResourceType()),
-                keyword);
-        fillSharedPoolInfo(items);
-        // 返回分页结果，分页元信息沿用 PageHelper 查询结果。
-        return PageUtils.setPageInfo(page, items);
+        return queryTaskPage(request, userId,
+                (type, keyword) -> extApprovalTaskMapper.selectInitiatedTasks(userId, type, keyword));
     }
 
     public Pager<List<ApprovalTodoItemResponse>> getCcPage(ApprovalTodoPageRequest request, String userId) {
-        // 在未登录场景下直接返回空分页数据。
-        if (StringUtils.isBlank(userId)) {
-            return new Pager<>(Collections.<ApprovalTodoItemResponse>emptyList(), 0, request.getPageSize(),
-                    request.getCurrent());
-        }
-        // 解析资源类型过滤参数，支持 ALL 或具体类型。
-        ApprovalFormTypeEnum filterType = parseFilterType(request.getResourceType());
-        if (!isAllType(request.getResourceType()) && filterType == null) {
-            return new Pager<>(Collections.<ApprovalTodoItemResponse>emptyList(), 0, request.getPageSize(),
-                    request.getCurrent());
-        }
+        return queryTaskPage(request, userId,
+                (type, keyword) -> extApprovalTaskMapper.selectCcTasks(userId, type, keyword));
+    }
 
-        // 分页查询抄送给当前用户的任务记录，并按更新时间倒序返回。
-        Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
+    /**
+     * 统一处理审批任务的筛选和分页。回调只查询当前页，避免公海信息查询先消耗 PageHelper 的分页参数。
+     *
+     * @param request 当前页码、页大小及筛选条件
+     * @param userId 当前用户，未登录时不执行查询
+     * @param query 按资源类型和关键词查询相应的任务列表
+     * @return 保留原查询总数并回填公海、线索池信息的分页结果
+     */
+    private Pager<List<ApprovalTodoItemResponse>> queryTaskPage(ApprovalTodoPageRequest request, String userId,
+            BiFunction<String, String, List<ApprovalTodoItemResponse>> query) {
+        if (StringUtils.isBlank(userId)) {
+            return emptyPage(request);
+        }
+        String resourceType = request.getResourceType();
+        ApprovalFormTypeEnum filterType = parseFilterType(resourceType);
+        if (!isAllType(resourceType) && filterType == null) {
+            return emptyPage(request);
+        }
+        String type = resolveResourceTypeFilter(filterType, resourceType);
         String keyword = StringUtils.trimToNull(request.getKeyword());
-        List<ApprovalTodoItemResponse> items = extApprovalTaskMapper.selectCcTasks(
-                userId,
-                resolveResourceTypeFilter(filterType, request.getResourceType()),
-                keyword);
+        Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
+        List<ApprovalTodoItemResponse> items = query.apply(type, keyword);
         fillSharedPoolInfo(items);
         return PageUtils.setPageInfo(page, items);
+    }
+
+    private Pager<List<ApprovalTodoItemResponse>> emptyPage(ApprovalTodoPageRequest request) {
+        return new Pager<>(Collections.emptyList(), 0, request.getPageSize(), request.getCurrent());
     }
 
     public Pager<List<ApprovalTodoItemResponse>> getMentionPage(ApprovalTodoPageRequest request, String userId) {
         String organizationId = StringUtils.isBlank(userId) ? null : OrganizationContext.getOrganizationId();
         if (StringUtils.isAnyBlank(userId, organizationId)) {
-            return new Pager<>(Collections.<ApprovalTodoItemResponse>emptyList(), 0, request.getPageSize(), request.getCurrent());
+            return emptyPage(request);
         }
         ApprovalFormTypeEnum filterType = parseFilterType(request.getResourceType());
         Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
@@ -287,62 +217,6 @@ public class ApprovalTodoService {
                 .eq(ApprovalTask::getStatus, ApprovalStatus.APPROVING);
         taskWrapper.nq(ApprovalTask::getType, ApprovalTaskType.CC);
         approvalTaskMapper.deleteByLambda(taskWrapper);
-    }
-
-    private Map<String, String> loadSubmitterNameMap(List<ApprovalInstance> instances) {
-        // 提取申请人ID并去重。
-        List<String> submitterIds = instances.stream()
-                .map(ApprovalInstance::getSubmitterId)
-                .filter(StringUtils::isNotBlank)
-                .distinct()
-                .toList();
-        if (submitterIds.isEmpty()) {
-            return Collections.emptyMap();
-        }
-        // 批量查询申请人名称映射。
-        return userMapper.selectByIds(submitterIds).stream()
-                .collect(Collectors.toMap(User::getId, User::getName, (prev, next) -> prev));
-    }
-
-    private Map<ApprovalFormTypeEnum, Map<String, String>> loadResourceNameMap(List<ApprovalInstance> instances) {
-        // 先按资源类型分组收集资源ID。
-        Map<ApprovalFormTypeEnum, List<String>> typeResourceIds = new EnumMap<>(ApprovalFormTypeEnum.class);
-        for (ApprovalInstance instance : instances) {
-            ApprovalFormTypeEnum formType = parseFormType(instance.getType());
-            if (formType == null || StringUtils.isBlank(instance.getResourceId())) {
-                continue;
-            }
-            typeResourceIds.computeIfAbsent(formType, key -> new ArrayList<>()).add(instance.getResourceId());
-        }
-
-        // 按类型批量查询名称并构造统一映射。
-        Map<ApprovalFormTypeEnum, Map<String, String>> resourceNameMap = new EnumMap<>(ApprovalFormTypeEnum.class);
-        typeResourceIds.forEach((formType, ids) -> {
-            List<String> distinctIds = ids.stream().distinct().toList();
-            switch (formType) {
-            case CLUE -> resourceNameMap.put(formType, leadMapper.selectByIds(distinctIds).stream()
-                    .collect(Collectors.toMap(Lead::getId, Lead::getName, (prev, next) -> prev)));
-            case CUSTOMER -> resourceNameMap.put(formType, customerMapper.selectByIds(distinctIds).stream()
-                    .collect(Collectors.toMap(Customer::getId, Customer::getName, (prev, next) -> prev)));
-            case OPPORTUNITY -> resourceNameMap.put(formType, opportunityMapper.selectByIds(distinctIds).stream()
-                    .collect(Collectors.toMap(Opportunity::getId, Opportunity::getName, (prev, next) -> prev)));
-            case QUOTATION -> resourceNameMap.put(formType, quotationMapper.selectByIds(distinctIds).stream()
-                    .collect(Collectors.toMap(OpportunityQuotation::getId, OpportunityQuotation::getName,
-                            (prev, next) -> prev)));
-            case CONTRACT -> resourceNameMap.put(formType, contractMapper.selectByIds(distinctIds).stream()
-                    .collect(Collectors.toMap(Contract::getId, Contract::getName, (prev, next) -> prev)));
-            case ORDER -> resourceNameMap.put(formType, orderMapper.selectByIds(distinctIds).stream()
-                    .collect(Collectors.toMap(Order::getId, Order::getName, (prev, next) -> prev)));
-            case INVOICE -> resourceNameMap.put(formType, invoiceMapper.selectByIds(distinctIds).stream()
-                    .collect(Collectors.toMap(ContractInvoice::getId, ContractInvoice::getName, (prev, next) -> prev)));
-            case CUSTOM_FORM -> resourceNameMap.put(formType, customFormDataMapper.selectByIds(distinctIds).stream()
-                    .collect(Collectors.toMap(CustomFormData::getId, CustomFormData::getName, (prev, next) -> prev)));
-            default -> {
-                // 无对应资源表，忽略
-            }
-            }
-        });
-        return resourceNameMap;
     }
 
     /**
@@ -451,156 +325,4 @@ public class ApprovalTodoService {
         }
         return filterType.name().toLowerCase();
     }
-
-    private Set<String> loadInstanceIdsByResourceName(String resourceName) {
-        if (StringUtils.isBlank(resourceName)) {
-            return null;
-        }
-        // 按资源名称模糊匹配资源表，构造资源类型到资源ID的映射。
-        Map<ApprovalFormTypeEnum, List<String>> resourceIdsByType = new EnumMap<>(ApprovalFormTypeEnum.class);
-        LambdaQueryWrapper<Lead> leadWrapper = new LambdaQueryWrapper<>();
-        leadWrapper.like(Lead::getName, resourceName);
-        List<String> leadIds = leadMapper.selectListByLambda(leadWrapper).stream()
-                .map(Lead::getId).filter(StringUtils::isNotBlank).toList();
-        if (!leadIds.isEmpty()) {
-            resourceIdsByType.put(ApprovalFormTypeEnum.CLUE, leadIds);
-        }
-        LambdaQueryWrapper<Customer> customerWrapper = new LambdaQueryWrapper<>();
-        customerWrapper.like(Customer::getName, resourceName);
-        List<String> customerIds = customerMapper.selectListByLambda(customerWrapper).stream()
-                .map(Customer::getId).filter(StringUtils::isNotBlank).toList();
-        if (!customerIds.isEmpty()) {
-            resourceIdsByType.put(ApprovalFormTypeEnum.CUSTOMER, customerIds);
-        }
-        LambdaQueryWrapper<Opportunity> opportunityWrapper = new LambdaQueryWrapper<>();
-        opportunityWrapper.like(Opportunity::getName, resourceName);
-        List<String> opportunityIds = opportunityMapper.selectListByLambda(opportunityWrapper).stream()
-                .map(Opportunity::getId).filter(StringUtils::isNotBlank).toList();
-        if (!opportunityIds.isEmpty()) {
-            resourceIdsByType.put(ApprovalFormTypeEnum.OPPORTUNITY, opportunityIds);
-        }
-        LambdaQueryWrapper<OpportunityQuotation> quotationWrapper = new LambdaQueryWrapper<>();
-        quotationWrapper.like(OpportunityQuotation::getName, resourceName);
-        List<String> quotationIds = quotationMapper.selectListByLambda(quotationWrapper).stream()
-                .map(OpportunityQuotation::getId).filter(StringUtils::isNotBlank).toList();
-        if (!quotationIds.isEmpty()) {
-            resourceIdsByType.put(ApprovalFormTypeEnum.QUOTATION, quotationIds);
-        }
-        LambdaQueryWrapper<Contract> contractWrapper = new LambdaQueryWrapper<>();
-        contractWrapper.like(Contract::getName, resourceName);
-        List<String> contractIds = contractMapper.selectListByLambda(contractWrapper).stream()
-                .map(Contract::getId).filter(StringUtils::isNotBlank).toList();
-        if (!contractIds.isEmpty()) {
-            resourceIdsByType.put(ApprovalFormTypeEnum.CONTRACT, contractIds);
-        }
-        LambdaQueryWrapper<Order> orderWrapper = new LambdaQueryWrapper<>();
-        orderWrapper.like(Order::getName, resourceName);
-        List<String> orderIds = orderMapper.selectListByLambda(orderWrapper).stream()
-                .map(Order::getId).filter(StringUtils::isNotBlank).toList();
-        if (!orderIds.isEmpty()) {
-            resourceIdsByType.put(ApprovalFormTypeEnum.ORDER, orderIds);
-        }
-        LambdaQueryWrapper<ContractInvoice> invoiceWrapper = new LambdaQueryWrapper<>();
-        invoiceWrapper.like(ContractInvoice::getName, resourceName);
-        List<String> invoiceIds = invoiceMapper.selectListByLambda(invoiceWrapper).stream()
-                .map(ContractInvoice::getId).filter(StringUtils::isNotBlank).toList();
-        if (!invoiceIds.isEmpty()) {
-            resourceIdsByType.put(ApprovalFormTypeEnum.INVOICE, invoiceIds);
-        }
-        LambdaQueryWrapper<CustomFormData> customFormWrapper = new LambdaQueryWrapper<>();
-        customFormWrapper.like(CustomFormData::getName, resourceName);
-        List<String> customFormDataIds = customFormDataMapper.selectListByLambda(customFormWrapper).stream()
-                .map(CustomFormData::getId).filter(StringUtils::isNotBlank).toList();
-        if (!customFormDataIds.isEmpty()) {
-            resourceIdsByType.put(ApprovalFormTypeEnum.CUSTOM_FORM, customFormDataIds);
-        }
-        if (resourceIdsByType.isEmpty()) {
-            return Collections.emptySet();
-        }
-
-        // 按资源类型与资源ID反查审批实例ID。
-        Set<String> instanceIds = new HashSet<>();
-        resourceIdsByType.forEach((formType, resourceIds) -> {
-            LambdaQueryWrapper<ApprovalInstance> wrapper = new LambdaQueryWrapper<>();
-            wrapper.in(ApprovalInstance::getResourceId, resourceIds);
-            if (formType != ApprovalFormTypeEnum.CUSTOM_FORM) {
-                // 标准表单类型按 type 别名过滤；自定义表单 type 为 customFormId，直接按 resourceId 匹配
-                List<String> aliases = switch (formType) {
-                case CLUE -> List.of("clue");
-                case CUSTOMER -> List.of("customer");
-                case OPPORTUNITY -> List.of("opportunity");
-                case QUOTATION -> List.of("quotation", "quote");
-                case CONTRACT -> List.of("contract");
-                case ORDER -> List.of("order");
-                case INVOICE -> List.of("invoice");
-                default -> List.of();
-                };
-                wrapper.in(ApprovalInstance::getType, aliases);
-            }
-            instanceIds.addAll(approvalInstanceMapper.selectListByLambda(wrapper).stream()
-                    .map(ApprovalInstance::getId)
-                    .filter(StringUtils::isNotBlank)
-                    .toList());
-        });
-        return instanceIds;
-    }
-
-    private Pager<List<ApprovalTodoItemResponse>> buildTaskPageResult(Page<Object> page, List<ApprovalTask> tasks) {
-        // 无任务时直接返回空分页数据。
-        if (tasks.isEmpty()) {
-            return PageUtils.setPageInfo(page, Collections.<ApprovalTodoItemResponse>emptyList());
-        }
-
-        // 批量加载任务对应审批实例，避免循环查询实例数据。
-        List<String> instanceIds = tasks.stream()
-                .map(ApprovalTask::getInstanceId)
-                .filter(StringUtils::isNotBlank)
-                .distinct()
-                .toList();
-        Map<String, ApprovalInstance> instanceMap = approvalInstanceMapper.selectByIds(instanceIds).stream()
-                .collect(Collectors.toMap(ApprovalInstance::getId, Function.identity(), (prev, next) -> prev));
-        if (instanceMap.isEmpty()) {
-            return PageUtils.setPageInfo(page, Collections.<ApprovalTodoItemResponse>emptyList());
-        }
-
-        // 预加载申请人名称和资源名称映射，减少组装阶段的重复计算。
-        List<ApprovalInstance> instances = tasks.stream()
-                .map(task -> instanceMap.get(task.getInstanceId()))
-                .filter(Objects::nonNull)
-                .toList();
-        Map<String, String> submitterMap = loadSubmitterNameMap(instances);
-        Map<ApprovalFormTypeEnum, Map<String, String>> resourceNameMap = loadResourceNameMap(instances);
-
-        // 逐条组装审批任务分页结果并回填审批操作和数据结果字段。
-        List<ApprovalTodoItemResponse> list = new ArrayList<>(tasks.size());
-        for (ApprovalTask task : tasks) {
-            ApprovalInstance instance = instanceMap.get(task.getInstanceId());
-            if (instance == null) {
-                continue;
-            }
-            ApprovalFormTypeEnum formType = parseFormType(instance.getType());
-            if (formType == null) {
-                continue;
-            }
-            String resourceName = Optional.ofNullable(resourceNameMap.get(formType))
-                    .map(map -> map.get(instance.getResourceId()))
-                    .orElse(StringUtils.EMPTY);
-            ApprovalTodoItemResponse item = new ApprovalTodoItemResponse();
-            item.setResourceId(instance.getResourceId());
-            item.setResourceName(resourceName);
-            item.setResourceType(formType.name());
-            item.setApplicant(submitterMap.get(instance.getSubmitterId()));
-            item.setSubmitTime(instance.getSubmitTime());
-            item.setApprovalOperation(StringUtils.defaultIfBlank(task.getAction(), task.getStatus()));
-            item.setDataResult(instance.getApprovalStatus());
-            item.setApprovalTaskId(task.getId());
-            item.setApprovalNodeId(task.getNodeId());
-            item.setApprovalInstanceId(task.getInstanceId());
-            item.setApprovalId(task.getApproverId());
-            list.add(item);
-        }
-        // 返回分页结果，分页元信息沿用 PageHelper 查询结果。
-        return PageUtils.setPageInfo(page, list);
-    }
-
 }

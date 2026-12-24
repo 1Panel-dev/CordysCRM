@@ -51,6 +51,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
+ * 管理临时附件和正式附件，按资源校验访问权限并维护审批引用。
+ *
  * @author song-cc-rock
  */
 @Service
@@ -256,46 +258,11 @@ public class AttachmentService {
         requestedIds.stream().filter(id -> !transferredIds.contains(id))
                 .forEach(id -> checkTemporaryPermission(id, transferRequest.getOrganizationId(),
                         transferRequest.getOperatorUserId()));
-        // insert new attachment
+        // 表单字段保存的是上传时的 ID，转存后必须沿用该 ID。
         requestedIds.stream().filter(tempFileId -> !transferredIds.contains(tempFileId))
                 .forEach(tempFileId -> {
-                    // transfer new pic
-                    FileRequest request = new FileRequest(DefaultRepositoryDir.getTmpDir() + "/" + tempFileId,
-                            StorageType.LOCAL.name(), null);
-                    List<File> folderTempFiles = fileCommonService.getFolderFiles(request);
-                    File tempFile = folderTempFiles == null ? null
-                            : folderTempFiles.stream().filter(File::isFile).findFirst().orElse(null);
-                    if (tempFile == null) {
-                        throw new GenericException(Translator.get("approval.attachment.save_failed"));
-                    }
-                    FileCopyRequest copyRequest = new FileCopyRequest(
-                            DefaultRepositoryDir.getTempFileDir(tempFileId),
-                            DefaultRepositoryDir.getTransferFileDir(transferRequest.getOrganizationId(),
-                                    transferRequest.getResourceId(), tempFileId),
-                            tempFile.getName());
-                    try {
-                        FileCenter.getRepository(StorageType.LOCAL.name()).copyFile(copyRequest);
-                    } catch (Exception e) {
-                        throw new GenericException(Translator.get("approval.attachment.save_failed"), e);
-                    }
-                    Attachment attachment = new Attachment();
-                    attachment.setId(tempFileId);
-                    attachment.setName(tempFile.getName());
-                    String type = "";
-                    int index = tempFile.getName().lastIndexOf('.');
-                    if (index != -1 && index < tempFile.getName().length() - 1) {
-                        type = tempFile.getName().substring(index + 1);
-                    }
-                    attachment.setType(type);
-                    attachment.setSize(tempFile.length());
-                    attachment.setStorage(StorageType.LOCAL.name());
-                    attachment.setOrganizationId(transferRequest.getOrganizationId());
-                    attachment.setResourceId(transferRequest.getResourceId());
-                    attachment.setCreateTime(System.currentTimeMillis());
-                    attachment.setCreateUser(transferRequest.getOperatorUserId());
-                    attachment.setUpdateTime(System.currentTimeMillis());
-                    attachment.setUpdateUser(transferRequest.getOperatorUserId());
-                    attachments.add(attachment);
+                    File tempFile = requireTempFile(tempFileId);
+                    attachments.add(copyTempFile(transferRequest, tempFileId, tempFile, tempFileId));
                 });
         attachments.forEach(attachmentMapper::insert);
         // remove deleted
@@ -501,47 +468,59 @@ public class AttachmentService {
                 savedAttachmentIds.add(tempFileId);
                 return;
             }
-            FileRequest request = new FileRequest(DefaultRepositoryDir.getTmpDir() + "/" + tempFileId,
-                    StorageType.LOCAL.name(), null);
-            List<File> folderTempFiles = fileCommonService.getFolderFiles(request);
-            File tempFile = folderTempFiles == null ? null
-                    : folderTempFiles.stream().filter(File::isFile).findFirst().orElse(null);
-            if (tempFile == null) {
-                throw new GenericException(Translator.get("approval.attachment.save_failed"));
-            }
+            File tempFile = requireTempFile(tempFileId);
             // 每次转存生成独立正式ID，避免批量审批共用附件文件。
             String attachmentId = IDGenerator.nextStr();
-            FileCopyRequest copyRequest = new FileCopyRequest(DefaultRepositoryDir.getTempFileDir(tempFileId),
-                    DefaultRepositoryDir.getTransferFileDir(transferRequest.getOrganizationId(),
-                            transferRequest.getResourceId(), attachmentId),
-                    tempFile.getName());
-            try {
-                FileCenter.getRepository(StorageType.LOCAL.name()).copyFile(copyRequest);
-            } catch (Exception e) {
-                throw new GenericException(Translator.get("approval.attachment.save_failed"), e);
-            }
-            Attachment attachment = new Attachment();
-            attachment.setId(attachmentId);
-            attachment.setName(tempFile.getName());
-            String type = "";
-            int index = tempFile.getName().lastIndexOf('.');
-            if (index != -1 && index < tempFile.getName().length() - 1) {
-                type = tempFile.getName().substring(index + 1);
-            }
-            attachment.setType(type);
-            attachment.setSize(tempFile.length());
-            attachment.setStorage(StorageType.LOCAL.name());
-            attachment.setOrganizationId(transferRequest.getOrganizationId());
-            attachment.setResourceId(transferRequest.getResourceId());
-            attachment.setCreateTime(System.currentTimeMillis());
-            attachment.setCreateUser(transferRequest.getOperatorUserId());
-            attachment.setUpdateTime(System.currentTimeMillis());
-            attachment.setUpdateUser(transferRequest.getOperatorUserId());
-            attachments.add(attachment);
+            attachments.add(copyTempFile(transferRequest, tempFileId, tempFile, attachmentId));
             savedAttachmentIds.add(attachmentId);
         });
         // 使用当前会话插入，使附件记录与审批关联共享事务。
         attachments.forEach(attachmentMapper::insert);
         return savedAttachmentIds;
+    }
+
+    /**
+     * 调用方校验临时附件归属后，取目录中的首个普通文件。找不到文件时终止整批转存。
+     */
+    private File requireTempFile(String tempFileId) {
+        FileRequest request = new FileRequest(DefaultRepositoryDir.getTempFileDir(tempFileId),
+                StorageType.LOCAL.name(), null);
+        List<File> files = fileCommonService.getFolderFiles(request);
+        File tempFile = files == null ? null : files.stream().filter(File::isFile).findFirst().orElse(null);
+        if (tempFile == null) {
+            throw new GenericException(Translator.get("approval.attachment.save_failed"));
+        }
+        return tempFile;
+    }
+
+    /**
+     * 同步复制到调用方指定的正式附件目录，全部文件复制成功后由调用方统一写入附件记录。
+     */
+    private Attachment copyTempFile(UploadTransferRequest transferRequest, String tempFileId, File tempFile,
+            String attachmentId) {
+        String name = tempFile.getName();
+        FileCopyRequest copyRequest = new FileCopyRequest(DefaultRepositoryDir.getTempFileDir(tempFileId),
+                DefaultRepositoryDir.getTransferFileDir(transferRequest.getOrganizationId(),
+                        transferRequest.getResourceId(), attachmentId),
+                name);
+        try {
+            FileCenter.getRepository(StorageType.LOCAL.name()).copyFile(copyRequest);
+        } catch (Exception e) {
+            throw new GenericException(Translator.get("approval.attachment.save_failed"), e);
+        }
+        Attachment attachment = new Attachment();
+        attachment.setId(attachmentId);
+        attachment.setName(name);
+        int index = name.lastIndexOf('.');
+        attachment.setType(index < 0 ? "" : name.substring(index + 1));
+        attachment.setSize(tempFile.length());
+        attachment.setStorage(StorageType.LOCAL.name());
+        attachment.setOrganizationId(transferRequest.getOrganizationId());
+        attachment.setResourceId(transferRequest.getResourceId());
+        attachment.setCreateTime(System.currentTimeMillis());
+        attachment.setCreateUser(transferRequest.getOperatorUserId());
+        attachment.setUpdateTime(System.currentTimeMillis());
+        attachment.setUpdateUser(transferRequest.getOperatorUserId());
+        return attachment;
     }
 }

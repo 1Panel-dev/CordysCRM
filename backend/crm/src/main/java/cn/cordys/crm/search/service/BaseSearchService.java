@@ -16,6 +16,7 @@ import cn.cordys.crm.customer.domain.CustomerPool;
 import cn.cordys.crm.customer.mapper.ExtCustomerMapper;
 import cn.cordys.crm.lead.domain.LeadPool;
 import cn.cordys.crm.product.mapper.ExtProductMapper;
+import cn.cordys.crm.search.constants.SearchPhoneEnum;
 import cn.cordys.crm.search.domain.SearchFieldMaskConfig;
 import cn.cordys.crm.search.domain.UserSearchConfig;
 import cn.cordys.crm.system.constants.FieldType;
@@ -43,6 +44,9 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+/**
+ * 搜索服务共用的条件构建、字段校验和结果脱敏逻辑。
+ */
 @Slf4j
 public abstract class BaseSearchService<T extends BasePageRequest, R> {
 
@@ -121,6 +125,28 @@ public abstract class BaseSearchService<T extends BasePageRequest, R> {
         nameCondition.setMultipleValue(Strings.CI.equals(type, FieldType.DATA_SOURCE_MULTIPLE.toString()));
         nameCondition.setType(type);
         return nameCondition;
+    }
+
+    /**
+     * 全局搜索未配置字段时，列表和计数都按名称包含关键字查询。
+     */
+    protected FilterCondition defaultNameCondition(String keyword) {
+        return getFilterCondition("name", keyword, FilterCondition.CombineConditionOperator.CONTAINS.toString(),
+                FieldType.INPUT.toString());
+    }
+
+    /**
+     * 默认手机号条件保留传入关键字中的空格，依次匹配原值及各区号前缀。
+     * 用户单独配置的电话字段仍由 buildOtherFilterCondition 去除空格后精确匹配。
+     */
+    protected FilterCondition defaultPhoneCondition(String keyword) {
+        List<String> candidates = new ArrayList<>();
+        candidates.add(keyword);
+        for (String prefix : SearchPhoneEnum.VALUES) {
+            candidates.add(prefix + keyword);
+        }
+        return getFilterCondition("phone", candidates, FilterCondition.CombineConditionOperator.IN.toString(),
+                FieldType.DATA_SOURCE.toString());
     }
 
     /**

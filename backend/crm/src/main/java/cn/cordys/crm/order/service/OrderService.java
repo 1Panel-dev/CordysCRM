@@ -22,7 +22,6 @@ import cn.cordys.common.dto.stage.StageConfigResponse;
 import cn.cordys.common.dto.stage.StageSortRequest;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.formula.SerialNumberFormulaService;
-import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.PermissionCache;
@@ -73,7 +72,6 @@ import cn.cordys.crm.system.constants.CirculationFieldValueTypeEnum;
 import cn.cordys.crm.system.constants.CirculationTypeEnum;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.constants.NotificationConstants;
-import cn.cordys.crm.system.constants.SheetKey;
 import cn.cordys.crm.system.domain.StageAdvancedConfig;
 import cn.cordys.crm.system.dto.field.SerialNumberField;
 import cn.cordys.crm.system.dto.field.base.BaseField;
@@ -82,12 +80,11 @@ import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
 import cn.cordys.crm.system.dto.response.ImportResponse;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
+import cn.cordys.crm.system.excel.CustomFieldExcelReader;
+import cn.cordys.crm.system.excel.CustomFieldImportTemplate;
 import cn.cordys.crm.system.excel.CustomImportAfterDoConsumer;
-import cn.cordys.crm.system.excel.handler.CustomHeadColWidthStyleStrategy;
-import cn.cordys.crm.system.excel.handler.CustomTemplateWriteHandler;
-import cn.cordys.crm.system.excel.listener.CustomFieldCheckEventListener;
+import cn.cordys.crm.system.excel.ResourceImportBatch;
 import cn.cordys.crm.system.excel.listener.CustomFieldImportEventListener;
-import cn.cordys.crm.system.excel.listener.CustomFieldMergeCellEventListener;
 import cn.cordys.crm.system.mapper.ExtStageAdvancedConfigMapper;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.notice.common.NoticeSendContext;
@@ -98,11 +95,8 @@ import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.crm.system.service.StageAdvancedConfigService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
-import cn.cordys.excel.utils.EasyExcelExporter;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
-import cn.idev.excel.FastExcelFactory;
-import cn.idev.excel.enums.CellExtraTypeEnum;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
@@ -111,10 +105,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
-import org.apache.ibatis.session.ExecutorType;
-import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
-import org.mybatis.spring.SqlSessionUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -1403,49 +1394,21 @@ public class OrderService implements ApprovalResourceHandler {
      * 下载导入模板
      */
     public void downloadImportTpl(HttpServletResponse response, String currentOrg) {
-        new EasyExcelExporter()
-                .exportMultiSheetTplWithSharedHandler(response,
-                        EasyExcelExporter.processDuplicateLastLevelHeads(
-                                moduleFormService.getCustomImportHeadsNoRef(FormKey.ORDER.getKey(), currentOrg)),
-                        Translator.get("order.import_tpl.name"), Translator.get(SheetKey.DATA),
-                        Translator.get(SheetKey.COMMENT),
-                        new CustomTemplateWriteHandler(
-                                moduleFormService.getAllCustomImportFields(FormKey.ORDER.getKey(), currentOrg)),
-                        new CustomHeadColWidthStyleStrategy());
+        CustomFieldImportTemplate.DISTINCT_HEADERS.write(response, moduleFormService,
+                FormKey.ORDER.getKey(), currentOrg,
+                Translator.get("order.import_tpl.name"));
     }
 
     /**
      * 导入检查
      */
     public ImportResponse importPreCheck(MultipartFile file, String importType, String currentOrg) {
-        if (file == null) {
-            throw new GenericException(Translator.get("file_cannot_be_null"));
-        }
-        return checkImportExcel(file, importType, currentOrg);
-    }
-
-    private ImportResponse checkImportExcel(MultipartFile file, String importType, String currentOrg) {
+        CustomFieldExcelReader.requireFile(file);
         try {
             List<BaseField> fields = moduleFormService.getAllCustomImportFields(FormKey.ORDER.getKey(), currentOrg);
 
-            boolean supportSubHead = moduleFormService.supportSubHead(fields);
-            int headRowNumber = supportSubHead ? 2 : 1;
-            // 1 先读取合并单元格信息
-            CustomFieldMergeCellEventListener mergeCellEventListener = new CustomFieldMergeCellEventListener();
-            FastExcelFactory.read(file.getInputStream(), mergeCellEventListener)
-                    .extraRead(CellExtraTypeEnum.MERGE)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
-            // 2 校验数据
-            CustomFieldCheckEventListener eventListener = new CustomFieldCheckEventListener(fields, "sales_order",
-                    "sales_order_field", currentOrg,
-                    mergeCellEventListener.getMergeCellMap(), mergeCellEventListener.getMergeRowDataMap(), importType);
-            FastExcelFactory.read(file.getInputStream(), eventListener).headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true).sheet().doRead();
-            return ImportResponse.builder().errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccess()).failCount(eventListener.getErrList().size()).build();
+            var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
+            return reader.check(fields, "sales_order", "sales_order_field", currentOrg, importType);
         } catch (Exception e) {
             log.error("order import pre-check error: {}", e.getMessage());
             throw new GenericException(e.getMessage());
@@ -1459,18 +1422,7 @@ public class OrderService implements ApprovalResourceHandler {
     public ImportResponse realImport(MultipartFile file, ImportRequest request, String currentOrg, String currentUser) {
         try {
             List<BaseField> fields = moduleFormService.getAllFields(FormKey.ORDER.getKey(), currentOrg);
-            boolean supportSubHead = moduleFormService.supportSubHead(fields);
-            int headRowNumber = supportSubHead ? 2 : 1;
-
-            // 1 读取合并单元格信息
-            CustomFieldMergeCellEventListener mergeCellEventListener = new CustomFieldMergeCellEventListener();
-
-            FastExcelFactory.read(file.getInputStream(), mergeCellEventListener)
-                    .extraRead(CellExtraTypeEnum.MERGE)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
+            var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
 
             ModuleFormConfigDTO moduleFormConfigDTO = moduleFormCacheService
                     .getBusinessFormConfig(FormKey.ORDER.getKey(), currentOrg);
@@ -1478,6 +1430,9 @@ public class OrderService implements ApprovalResourceHandler {
                     ModuleFormConfigDTO.class);
             List<StageConfigResponse> stageConfigList = extOrderStageConfigMapper.getStageConfigList(currentOrg);
             long nextPos = getNextPos(currentOrg, stageConfigList.getFirst().getId());
+            var importBatch = new ResourceImportBatch<>(sqlSessionFactory,
+                    orderFieldMapper, OrderField::new,
+                    orderFieldBlobMapper, OrderFieldBlob::new);
             CustomImportAfterDoConsumer<Order, BaseResourceSubField> afterDo = (orders, orderFields,
                     orderFieldBlobs) -> {
                 var logs = new ArrayList<LogDTO>();
@@ -1512,10 +1467,7 @@ public class OrderService implements ApprovalResourceHandler {
                                 order.getName()));
                     }
                     orderMapper.batchInsert(orders);
-                    orderFieldMapper.batchInsert(
-                            orderFields.stream().map(field -> BeanUtils.copyBean(new OrderField(), field)).toList());
-                    orderFieldBlobMapper.batchInsert(orderFieldBlobs.stream()
-                            .map(field -> BeanUtils.copyBean(new OrderFieldBlob(), field)).toList());
+                    importBatch.insertFields(orderFields, orderFieldBlobs);
                     // record logs
                     logService.batchAdd(logs);
                 }
@@ -1534,56 +1486,9 @@ public class OrderService implements ApprovalResourceHandler {
                     Map<String, List<BaseModuleFieldValue>> originFieldValueMap = orderFieldService
                             .getResourceFieldMap(ids, true);
 
-                    List<OrderField> insertField = new ArrayList<>();
-                    List<OrderFieldBlob> insertFieldBlob = new ArrayList<>();
-                    SqlSession sqlSession = sqlSessionFactory.openSession(ExecutorType.BATCH);
-                    ExtOrderMapper batchMapper = sqlSession.getMapper(ExtOrderMapper.class);
-                    CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
-
-                    if (CollectionUtils.isNotEmpty(orders)) {
-                        orders.forEach(batchMapper::updateOrder);
-                    }
-
-                    if (CollectionUtils.isNotEmpty(orderFields)) {
-                        List<OrderField> fieldList = orderFieldMapper
-                                .selectByIds(orderFields.stream().map(BaseResourceSubField::getId).toList());
-                        Map<String, OrderField> fieldMap = fieldList.stream()
-                                .collect(Collectors.toMap(OrderField::getId, Function.identity()));
-                        orderFields.forEach(orderField -> {
-                            if (fieldMap.containsKey(orderField.getId())) {
-                                commonMapper.updateCustomerField("sales_order_field", orderField);
-                            } else {
-                                insertField.add(BeanUtils.copyBean(new OrderField(), orderField));
-                            }
-                        });
-                    }
-
-                    if (CollectionUtils.isNotEmpty(orderFieldBlobs)) {
-                        List<OrderFieldBlob> blobList = orderFieldBlobMapper
-                                .selectByIds(orderFieldBlobs.stream().map(BaseResourceSubField::getId).toList());
-                        Map<String, OrderFieldBlob> blobMap = blobList.stream()
-                                .collect(Collectors.toMap(OrderFieldBlob::getId, Function.identity()));
-                        orderFieldBlobs.forEach(orderFieldBlob -> {
-                            if (blobMap.containsKey(orderFieldBlob.getId())) {
-                                commonMapper.updateCustomerField("sales_order_field_blob", orderFieldBlob);
-                            } else {
-                                insertFieldBlob.add(BeanUtils.copyBean(new OrderFieldBlob(), orderFieldBlob));
-                            }
-                        });
-                    }
-
-                    sqlSession.flushStatements();
-                    SqlSessionUtils.closeSqlSession(sqlSession, sqlSessionFactory);
-
-                    if (CollectionUtils.isNotEmpty(insertField)) {
-                        orderFieldMapper.batchInsert(insertField);
-                    }
-                    if (CollectionUtils.isNotEmpty(insertFieldBlob)) {
-                        orderFieldBlobMapper.batchInsert(insertFieldBlob);
-                    }
-
-                    SqlSession currentSession = SqlSessionUtils.getSqlSession(sqlSessionFactory);
-                    currentSession.clearCache();
+                    importBatch.update(ExtOrderMapper.class,
+                            batchMapper -> orders.forEach(batchMapper::updateOrder),
+                            orderFields, orderFieldBlobs);
 
                     Map<String, Order> modifiedMaps = orderMapper.selectByIds(ids).stream()
                             .collect(Collectors.toMap(Order::getId, Function.identity()));
@@ -1596,15 +1501,8 @@ public class OrderService implements ApprovalResourceHandler {
                         baseService.handleUpdateLogWithSubTable(originDate, modifiedDate, originFieldValueMap.get(id),
                                 modifiedFieldValueMap.get(id), id, modifiedDate.getName(),
                                 Translator.get("products_info"), moduleFormConfigDTO);
-                        LogContextInfo contextInfo = OperationLogContext.getContext();
-                        if (contextInfo != null) {
-                            LogDTO logDTO = new LogDTO(currentOrg, id, currentUser, LogType.UPDATE,
-                                    LogModule.ORDER_INDEX, modifiedDate.getName());
-                            logDTO.setOriginalValue(contextInfo.getOriginalValue());
-                            logDTO.setModifiedValue(contextInfo.getModifiedValue());
-                            logs.add(logDTO);
-                            OperationLogContext.clear();
-                        }
+                        ResourceImportBatch.appendUpdateLog(logs, currentOrg, id, currentUser,
+                                LogModule.ORDER_INDEX, modifiedDate.getName());
                     });
                     logService.batchAdd(logs);
                 }
@@ -1631,12 +1529,9 @@ public class OrderService implements ApprovalResourceHandler {
             CustomFieldImportEventListener<Order> eventListener = new CustomFieldImportEventListener<>(fields,
                     Order.class, currentOrg, currentUser,
                     "sales_order_field", "sales_order_field_blob", afterDo, 2000,
-                    mergeCellEventListener.getMergeCellMap(), mergeCellEventListener.getMergeRowDataMap(),
+                    reader.getMergeCellMap(), reader.getMergeRowDataMap(),
                     request.getImportType());
-            FastExcelFactory.read(file.getInputStream(), eventListener).headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true).sheet().doRead();
-            return ImportResponse.builder().errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccessCount()).failCount(eventListener.getErrList().size()).build();
+            return reader.importData(eventListener);
         } catch (Exception e) {
             log.error("customer import error: {}", e.getMessage());
             throw new GenericException("导入异常，请检查文件数据！" + e);

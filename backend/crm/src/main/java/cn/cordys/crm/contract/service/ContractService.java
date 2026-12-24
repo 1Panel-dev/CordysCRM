@@ -22,7 +22,6 @@ import cn.cordys.common.dto.stage.StageConfigResponse;
 import cn.cordys.common.dto.stage.StageSortRequest;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.formula.SerialNumberFormulaService;
-import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.PermissionCache;
@@ -77,7 +76,6 @@ import cn.cordys.crm.system.constants.CirculationTypeEnum;
 import cn.cordys.crm.system.constants.DictModule;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.constants.NotificationConstants;
-import cn.cordys.crm.system.constants.SheetKey;
 import cn.cordys.crm.system.domain.MessageTaskConfig;
 import cn.cordys.crm.system.domain.StageAdvancedConfig;
 import cn.cordys.crm.system.dto.field.SerialNumberField;
@@ -87,12 +85,11 @@ import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
 import cn.cordys.crm.system.dto.response.ImportResponse;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
+import cn.cordys.crm.system.excel.CustomFieldExcelReader;
+import cn.cordys.crm.system.excel.CustomFieldImportTemplate;
 import cn.cordys.crm.system.excel.CustomImportAfterDoConsumer;
-import cn.cordys.crm.system.excel.handler.CustomHeadColWidthStyleStrategy;
-import cn.cordys.crm.system.excel.handler.CustomTemplateWriteHandler;
-import cn.cordys.crm.system.excel.listener.CustomFieldCheckEventListener;
+import cn.cordys.crm.system.excel.ResourceImportBatch;
 import cn.cordys.crm.system.excel.listener.CustomFieldImportEventListener;
-import cn.cordys.crm.system.excel.listener.CustomFieldMergeCellEventListener;
 import cn.cordys.crm.system.mapper.ExtStageAdvancedConfigMapper;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.notice.common.NoticeSendContext;
@@ -104,10 +101,8 @@ import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.crm.system.service.StageAdvancedConfigService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
-import cn.cordys.excel.utils.EasyExcelExporter;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
-import cn.idev.excel.FastExcelFactory;
 import cn.idev.excel.enums.CellExtraTypeEnum;
 import cn.idev.excel.metadata.CellExtra;
 import com.github.pagehelper.Page;
@@ -118,10 +113,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
-import org.apache.ibatis.session.ExecutorType;
-import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
-import org.mybatis.spring.SqlSessionUtils;
 import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.stereotype.Service;
@@ -1525,14 +1517,9 @@ public class ContractService implements ApprovalResourceHandler {
      * 下载导入模板
      */
     public void downloadImportTpl(HttpServletResponse response, String currentOrg) {
-        new EasyExcelExporter().exportMultiSheetTplWithSharedHandler(response,
-                EasyExcelExporter.processDuplicateLastLevelHeads(
-                        moduleFormService.getCustomImportHeadsNoRef(FormKey.CONTRACT.getKey(), currentOrg)),
-                Translator.get("contract.import_tpl.name"),
-                Translator.get(SheetKey.DATA), Translator.get(SheetKey.COMMENT),
-                new CustomTemplateWriteHandler(
-                        moduleFormService.getAllCustomImportFields(FormKey.CONTRACT.getKey(), currentOrg)),
-                new CustomHeadColWidthStyleStrategy());
+        CustomFieldImportTemplate.DISTINCT_HEADERS.write(response, moduleFormService,
+                FormKey.CONTRACT.getKey(), currentOrg,
+                Translator.get("contract.import_tpl.name"));
     }
 
     /**
@@ -1543,59 +1530,14 @@ public class ContractService implements ApprovalResourceHandler {
      * @return 导入检查信息
      */
     public ImportResponse importPreCheck(MultipartFile file, String importType, String currentOrg) {
-        if (file == null) {
-            throw new GenericException(Translator.get("file_cannot_be_null"));
-        }
-        return checkImportExcel(file, importType, currentOrg);
-    }
-
-    /**
-     * 检查导入的文件
-     *
-     * @param file       文件
-     * @param currentOrg 当前组织
-     * @return 检查信息
-     */
-    private ImportResponse checkImportExcel(MultipartFile file, String importType, String currentOrg) {
+        CustomFieldExcelReader.requireFile(file);
         try {
             List<BaseField> fields = moduleFormService.getAllCustomImportFields(
                     FormKey.CONTRACT.getKey(),
                     currentOrg);
 
-            boolean supportSubHead = moduleFormService.supportSubHead(fields);
-            int headRowNumber = supportSubHead ? 2 : 1;
-
-            // 1 先读取合并单元格信息
-            CustomFieldMergeCellEventListener mergeCellEventListener = new CustomFieldMergeCellEventListener();
-
-            FastExcelFactory.read(file.getInputStream(), mergeCellEventListener)
-                    .extraRead(CellExtraTypeEnum.MERGE)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
-
-            // 2 校验数据
-            CustomFieldCheckEventListener eventListener = new CustomFieldCheckEventListener(
-                    fields,
-                    "contract",
-                    "contract_field",
-                    currentOrg,
-                    mergeCellEventListener.getMergeCellMap(),
-                    mergeCellEventListener.getMergeRowDataMap(),
-                    importType);
-
-            FastExcelFactory.read(file.getInputStream(), eventListener)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
-
-            return ImportResponse.builder()
-                    .errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccess())
-                    .failCount(eventListener.getErrList().size())
-                    .build();
+            var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
+            return reader.check(fields, "contract", "contract_field", currentOrg, importType);
         } catch (Exception e) {
             log.error("contract import pre-check error: {}", e.getMessage(), e);
             throw new GenericException(e.getMessage());
@@ -1616,40 +1558,17 @@ public class ContractService implements ApprovalResourceHandler {
                     FormKey.CONTRACT.getKey(),
                     currentOrg);
 
-            boolean supportSubHead = moduleFormService.supportSubHead(fields);
-            int headRowNumber = supportSubHead ? 2 : 1;
+            var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
 
-            // 1 读取合并单元格信息
-            CustomFieldMergeCellEventListener mergeCellEventListener = new CustomFieldMergeCellEventListener();
-
-            FastExcelFactory.read(file.getInputStream(), mergeCellEventListener)
-                    .extraRead(CellExtraTypeEnum.MERGE)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
-
-            // 2 实际导入
             CustomFieldImportEventListener<Contract> eventListener = getContractEventListener(
                     currentOrg,
                     currentUser,
                     fields,
-                    mergeCellEventListener.getMergeCellMap(),
-                    mergeCellEventListener.getMergeRowDataMap(),
+                    reader.getMergeCellMap(),
+                    reader.getMergeRowDataMap(),
                     request);
 
-            FastExcelFactory.read(file.getInputStream(), eventListener)
-                    .extraRead(CellExtraTypeEnum.MERGE)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
-
-            return ImportResponse.builder()
-                    .errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccessCount())
-                    .failCount(eventListener.getErrList().size())
-                    .build();
+            return reader.importData(eventListener, CellExtraTypeEnum.MERGE);
         } catch (Exception e) {
             log.error("contract import error: {}", e.getMessage(), e);
             throw new GenericException("导入异常，请检查文件数据！" + e);
@@ -1666,6 +1585,9 @@ public class ContractService implements ApprovalResourceHandler {
         ModuleFormConfigDTO saveModuleFormConfigDTO = JSON.parseObject(JSON.toJSONString(moduleFormConfigDTO),
                 ModuleFormConfigDTO.class);
         long nextPos = getNextPos(currentOrg, stageConfigList.getFirst().getId());
+        var importBatch = new ResourceImportBatch<>(sqlSessionFactory,
+                contractFieldMapper, ContractField::new,
+                contractFieldBlobMapper, ContractFieldBlob::new);
         CustomImportAfterDoConsumer<Contract, BaseResourceSubField> afterDo = (contracts, contractFields,
                 contractFieldBlobs) -> {
             List<LogDTO> logs = new ArrayList<>();
@@ -1700,11 +1622,7 @@ public class ContractService implements ApprovalResourceHandler {
                                 LogModule.CONTRACT_INDEX, contract.getName()));
                     }
                     contractMapper.batchInsert(contracts);
-                    contractFieldMapper.batchInsert(
-                            contractFields.stream().map(field -> BeanUtils.copyBean(new ContractField(), field))
-                                    .toList());
-                    contractFieldBlobMapper.batchInsert(contractFieldBlobs.stream()
-                            .map(field -> BeanUtils.copyBean(new ContractFieldBlob(), field)).toList());
+                    importBatch.insertFields(contractFields, contractFieldBlobs);
                     // record logs
                     logService.batchAdd(logs);
                 }
@@ -1723,56 +1641,9 @@ public class ContractService implements ApprovalResourceHandler {
                     Map<String, List<BaseModuleFieldValue>> originFieldValueMap = contractFieldService
                             .getResourceFieldMap(ids, true);
 
-                    List<ContractField> insertField = new ArrayList<>();
-                    List<ContractFieldBlob> insertFieldBlob = new ArrayList<>();
-                    SqlSession sqlSession = sqlSessionFactory.openSession(ExecutorType.BATCH);
-                    ExtContractMapper batchMapper = sqlSession.getMapper(ExtContractMapper.class);
-                    CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
-
-                    if (CollectionUtils.isNotEmpty(contracts)) {
-                        contracts.forEach(batchMapper::updateContract);
-                    }
-
-                    if (CollectionUtils.isNotEmpty(contractFields)) {
-                        List<ContractField> fieldList = contractFieldMapper
-                                .selectByIds(contractFields.stream().map(BaseResourceSubField::getId).toList());
-                        Map<String, ContractField> fieldMap = fieldList.stream()
-                                .collect(Collectors.toMap(ContractField::getId, Function.identity()));
-                        contractFields.forEach(contractField -> {
-                            if (fieldMap.containsKey(contractField.getId())) {
-                                commonMapper.updateCustomerField("contract_field", contractField);
-                            } else {
-                                insertField.add(BeanUtils.copyBean(new ContractField(), contractField));
-                            }
-                        });
-                    }
-
-                    if (CollectionUtils.isNotEmpty(contractFieldBlobs)) {
-                        List<ContractFieldBlob> blobList = contractFieldBlobMapper
-                                .selectByIds(contractFieldBlobs.stream().map(BaseResourceSubField::getId).toList());
-                        Map<String, ContractFieldBlob> blobMap = blobList.stream()
-                                .collect(Collectors.toMap(ContractFieldBlob::getId, Function.identity()));
-                        contractFieldBlobs.forEach(contractFieldBlob -> {
-                            if (blobMap.containsKey(contractFieldBlob.getId())) {
-                                commonMapper.updateCustomerField("contract_field_blob", contractFieldBlob);
-                            } else {
-                                insertFieldBlob.add(BeanUtils.copyBean(new ContractFieldBlob(), contractFieldBlob));
-                            }
-                        });
-                    }
-
-                    sqlSession.flushStatements();
-                    SqlSessionUtils.closeSqlSession(sqlSession, sqlSessionFactory);
-
-                    if (CollectionUtils.isNotEmpty(insertField)) {
-                        contractFieldMapper.batchInsert(insertField);
-                    }
-                    if (CollectionUtils.isNotEmpty(insertFieldBlob)) {
-                        contractFieldBlobMapper.batchInsert(insertFieldBlob);
-                    }
-
-                    SqlSession currentSession = SqlSessionUtils.getSqlSession(sqlSessionFactory);
-                    currentSession.clearCache();
+                    importBatch.update(ExtContractMapper.class,
+                            batchMapper -> contracts.forEach(batchMapper::updateContract),
+                            contractFields, contractFieldBlobs);
 
                     Map<String, Contract> modifiedMaps = contractMapper.selectByIds(ids).stream()
                             .collect(Collectors.toMap(Contract::getId, Function.identity()));
@@ -1786,15 +1657,8 @@ public class ContractService implements ApprovalResourceHandler {
                                 modifiedFieldValueMap.get(id), id, modifiedDate.getName(),
                                 Translator.get("products_info"),
                                 moduleFormConfigDTO);
-                        LogContextInfo contextInfo = OperationLogContext.getContext();
-                        if (contextInfo != null) {
-                            LogDTO logDTO = new LogDTO(currentOrg, id, currentUser, LogType.UPDATE,
-                                    LogModule.CONTRACT_INDEX, modifiedDate.getName());
-                            logDTO.setOriginalValue(contextInfo.getOriginalValue());
-                            logDTO.setModifiedValue(contextInfo.getModifiedValue());
-                            logs.add(logDTO);
-                            OperationLogContext.clear();
-                        }
+                        ResourceImportBatch.appendUpdateLog(logs, currentOrg, id, currentUser,
+                                LogModule.CONTRACT_INDEX, modifiedDate.getName());
                     });
                     logService.batchAdd(logs);
                 }

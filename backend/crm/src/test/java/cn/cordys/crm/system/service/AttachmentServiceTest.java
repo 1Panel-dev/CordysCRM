@@ -6,13 +6,13 @@ import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.uid.impl.DefaultUidGenerator;
-import cn.cordys.common.uid.worker.WorkerIdAssigner;
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.Translator;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.approval.domain.ApprovalInstanceAttachment;
 import cn.cordys.crm.approval.domain.ApprovalResourceSnapshot;
 import cn.cordys.crm.approval.mapper.ExtApprovalResourceSnapshotMapper;
+import cn.cordys.crm.base.TestUidGenerators;
 import cn.cordys.crm.system.domain.Attachment;
 import cn.cordys.crm.system.dto.field.AttachmentField;
 import cn.cordys.crm.system.dto.request.UploadTransferRequest;
@@ -107,6 +107,7 @@ class AttachmentServiceTest {
     private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     @SuppressWarnings("unchecked")
     private final ValueOperations<String, String> temporaryOwners = mock(ValueOperations.class);
+    private MockedStatic<IDGenerator> ids;
     private MockedStatic<SessionUtils> session;
     private MockedStatic<OrganizationContext> organization;
 
@@ -131,11 +132,12 @@ class AttachmentServiceTest {
                 "context");
         ApplicationContext context = mock(ApplicationContext.class);
         when(context.getBean(LocalRepository.class)).thenReturn(repository);
-        DefaultUidGenerator generator = new DefaultUidGenerator();
-        ReflectionTestUtils.setField(generator, "workerIdAssigner", (WorkerIdAssigner) () -> 1L);
-        generator.init();
+        DefaultUidGenerator generator = TestUidGenerators.create();
         when(context.getBean(DefaultUidGenerator.class)).thenReturn(generator);
         new CommonBeanFactory().setApplicationContext(context);
+        // 其他单测可能已初始化 IDGenerator 的静态字段，本用例始终使用自己的生成器。
+        ids = mockStatic(IDGenerator.class, withSettings().mockMaker(MockMakers.INLINE));
+        ids.when(IDGenerator::nextStr).thenAnswer(invocation -> String.valueOf(generator.getUID()));
         previousMessageSource = (MessageSource) ReflectionTestUtils.getField(Translator.class, "messageSource");
         StaticMessageSource messages = new StaticMessageSource();
         messages.addMessage("approval.attachment.save_failed", LocaleContextHolder.getLocale(), SAVE_FAILED_MESSAGE);
@@ -144,6 +146,7 @@ class AttachmentServiceTest {
 
     @AfterEach
     void restoreContext() {
+        ids.close();
         organization.close();
         session.close();
         new CommonBeanFactory().setApplicationContext(previousApplicationContext);
@@ -199,18 +202,15 @@ class AttachmentServiceTest {
         String fileName = "原始长文件名".repeat(100) + ".gif";
         MockMultipartFile file = new MockMultipartFile("files", fileName, "image/gif", "GIF89a".getBytes());
         when(repository.saveFile(eq(file), any())).thenReturn("stored-file");
-        try (MockedStatic<IDGenerator> ids = mockStatic(IDGenerator.class,
-                withSettings().mockMaker(MockMakers.INLINE))) {
-            ids.when(IDGenerator::nextStr).thenReturn("uploaded-file");
+        ids.when(IDGenerator::nextStr).thenReturn("uploaded-file");
 
-            assertEquals(List.of("uploaded-file"), service.uploadTemp(List.of(file)));
+        assertEquals(List.of("uploaded-file"), service.uploadTemp(List.of(file)));
 
-            verify(temporaryOwners).set("attachment:temp:owner:uploaded-file", ORGANIZATION_ID + ":" + USER_ID,
-                    Duration.ofDays(1));
-            ArgumentCaptor<FileRequest> upload = ArgumentCaptor.forClass(FileRequest.class);
-            verify(repository).saveFile(eq(file), upload.capture());
-            assertEquals(fileName, upload.getValue().getFileName());
-        }
+        verify(temporaryOwners).set("attachment:temp:owner:uploaded-file", ORGANIZATION_ID + ":" + USER_ID,
+                Duration.ofDays(1));
+        ArgumentCaptor<FileRequest> upload = ArgumentCaptor.forClass(FileRequest.class);
+        verify(repository).saveFile(eq(file), upload.capture());
+        assertEquals(fileName, upload.getValue().getFileName());
     }
 
     @ParameterizedTest
@@ -370,9 +370,11 @@ class AttachmentServiceTest {
         verifyDeletedAttachments(List.of("form-removed"));
     }
 
-    @Test
-    void newTemporaryFileIsCopiedAndInsertedWithoutDeletingKeptAttachments() throws Exception {
-        Path source = Files.writeString(temporaryDirectory.resolve("new-file.txt"), "测试附件内容");
+    @ParameterizedTest
+    @CsvSource({ "new-file.txt,txt", "two.parts.PDF,PDF", "no-extension,''", "trailing-dot.,''" })
+    void newTemporaryFileIsCopiedAndInsertedWithoutDeletingKeptAttachments(String name, String extension)
+            throws Exception {
+        Path source = Files.writeString(temporaryDirectory.resolve(name), "测试附件内容");
         when(attachmentMapper.selectListByLambda(any())).thenReturn(List.of(attachment("form-kept")));
         when(files.getFolderFiles(any())).thenReturn(List.of(source.toFile()));
 
@@ -398,8 +400,8 @@ class AttachmentServiceTest {
         verify(attachmentMapper).insert(inserted.capture());
         Attachment attachment = inserted.getValue();
         assertEquals("new-file", attachment.getId());
-        assertEquals("new-file.txt", attachment.getName());
-        assertEquals("txt", attachment.getType());
+        assertEquals(name, attachment.getName());
+        assertEquals(extension, attachment.getType());
         assertEquals(Files.size(source), attachment.getSize());
         assertEquals(StorageType.LOCAL.name(), attachment.getStorage());
         assertEquals(ORGANIZATION_ID, attachment.getOrganizationId());
