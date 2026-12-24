@@ -7,7 +7,7 @@ import {
   toCrmFormKey,
 } from '@lib/shared/ai-chat/composables/useAiReferenceSearch';
 import { useI18n } from '@lib/shared/hooks/useI18n';
-import type { AiEntityType, AiPageContext, AiReference } from '@lib/shared/models/ai';
+import type { AiEntityType, AiFilterCondition, AiPageContext, AiReference } from '@lib/shared/models/ai';
 import type { TableQueryParams } from '@lib/shared/models/common';
 
 import { operatorOptionsMap } from '@/components/pure/crm-advance-filter';
@@ -90,12 +90,54 @@ const operators = new Map(
     .map(({ value, label }) => [value, label])
 );
 
+function isFilterValue(value: unknown): value is string | number | boolean {
+  if (typeof value === 'string') return value.trim().length > 0 && value.length <= 1000;
+  if (typeof value === 'boolean') return true;
+  return (
+    typeof value === 'number' && Number.isFinite(value) && (!Number.isInteger(value) || Number.isSafeInteger(value))
+  );
+}
+
+function toFilterCondition(item: ConditionsItem): AiFilterCondition | undefined {
+  if (!item || typeof item !== 'object') return undefined;
+  const { name, operator, value } = item;
+  if (typeof name !== 'string' || !name.trim() || name.length > 255) return undefined;
+  if (typeof operator !== 'string' || !/^[A-Z_]{1,32}$/.test(operator)) return undefined;
+  if (operator === 'EMPTY' || operator === 'NOT_EMPTY') return { name, operator };
+  if (isFilterValue(value)) return { name, operator, value };
+  if (Array.isArray(value) && value.length && value.length <= 100) {
+    const values = [...value];
+    if (values.every(isFilterValue)) return { name, operator, value: values };
+  }
+  return undefined;
+}
+
+// 表头筛选与高级筛选分别保留原分组，避免同一字段被不同查询逻辑合并。
+function toListFilter(query: TableQueryParams, selectionIncomplete: boolean): AiPageContext['listFilter'] {
+  const incomplete = { all: [], any: [], incomplete: true };
+  const filters: ConditionsItem[] = query.filters ?? [];
+  const combined: FilterResult = query.combineSearch ?? {};
+  if (selectionIncomplete || typeof combined !== 'object' || Array.isArray(combined)) return incomplete;
+  const { conditions = [], searchMode = 'AND' } = combined;
+  if (!Array.isArray(filters) || !Array.isArray(conditions)) return incomplete;
+  if (!filters.length && !conditions.length) return undefined;
+  if (conditions.length && searchMode !== 'AND' && searchMode !== 'OR') return incomplete;
+  if (filters.length > 50 || conditions.length > 50) return incomplete;
+  const all = Array.from(filters, toFilterCondition);
+  const advanced = Array.from(conditions, toFilterCondition);
+  if (!all.every((item) => item !== undefined) || !advanced.every((item) => item !== undefined)) return incomplete;
+  if (searchMode === 'AND' && advanced.length) return { all, and: advanced, any: [] };
+  return { all, any: advanced };
+}
+
 function describeFilters(
   query: TableQueryParams,
   columns: Pick<CrmDataTableColumn, 'title' | 'fieldId' | 'key' | 'filterOptions'>[]
 ) {
   const { t } = useI18n();
-  const describe = ({ name, operator, value }: ConditionsItem) => {
+  const describe = (condition: ConditionsItem) => {
+    if (!condition || typeof condition !== 'object') return '';
+    const { name, operator, value } = condition;
     const column = columns.find((item) => item.key === name || item.fieldId === name);
     const title = typeof column?.title === 'string' ? column.title : name;
     const label = operator && operators.get(operator);
@@ -109,8 +151,9 @@ function describeFilters(
   const filters: ConditionsItem[] = query.filters ?? [];
   return [
     query.keyword && t('aiContext.keyword', { keyword: query.keyword }),
-    ...filters.map(describe),
-    combined.conditions?.map(describe).join(combined.searchMode === 'OR' ? ' OR ' : ' AND '),
+    ...(Array.isArray(filters) ? filters.map(describe) : []),
+    Array.isArray(combined.conditions) &&
+      combined.conditions.map(describe).join(combined.searchMode === 'OR' ? ' OR ' : ' AND '),
   ];
 }
 
@@ -205,6 +248,9 @@ export function useAiListContext<Row extends Record<string, unknown>>(
     return {
       page,
       selected: selected.value.length ? selected.value : undefined,
+      viewId: query.viewId?.trim() || undefined,
+      keyword: query.keyword?.trim() || undefined,
+      listFilter: toListFilter(query, selectedKeys.length !== selected.value.length),
       filters: filters.length > 1000 ? `${filters.slice(0, 999)}…` : filters || undefined,
     };
   });

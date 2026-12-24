@@ -52,10 +52,16 @@ export function useAiMobileList(
     if (route.name !== listRoutes[page] || activeTab?.value === false || visible?.value === false) return undefined;
     // 只带入当前列表成功加载的查询，输入中的搜索词和未成功的筛选不作为上下文。
     const query = list.value?.loadedQuery;
-    const view = tabList.value.find((item) => item.name === query?.viewId)?.tab;
-    const term = typeof query?.keyword === 'string' ? query.keyword.trim() : '';
+    if (!query) return { page, listFilter: { all: [], any: [], incomplete: true } };
+    const view = tabList.value.find((item) => item.name === query.viewId)?.tab;
+    const term = typeof query.keyword === 'string' ? query.keyword.trim() : '';
     const filters = [view, term && `“${term}”`].filter(Boolean).join(' · ');
-    return { page, filters: filters.length > 1000 ? `${filters.slice(0, 999)}…` : filters || undefined };
+    return {
+      page,
+      viewId: typeof query.viewId === 'string' ? query.viewId.trim() || undefined : undefined,
+      keyword: term || undefined,
+      filters: filters.length > 1000 ? `${filters.slice(0, 999)}…` : filters || undefined,
+    };
   });
 }
 

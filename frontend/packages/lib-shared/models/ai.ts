@@ -8,10 +8,26 @@ export interface AiReference {
   name: string;
 }
 
+type AiFilterValue = string | number | boolean;
+
+export interface AiFilterCondition {
+  name: string;
+  operator: string;
+  value?: AiFilterValue | AiFilterValue[];
+}
+
 export interface AiPageContext {
   page: string;
   record?: AiReference;
   selected?: AiReference[];
+  viewId?: string;
+  keyword?: string;
+  listFilter?: {
+    all: AiFilterCondition[];
+    and?: AiFilterCondition[];
+    any: AiFilterCondition[];
+    incomplete?: boolean;
+  };
   filters?: string;
 }
 
