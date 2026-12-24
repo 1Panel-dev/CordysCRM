@@ -506,10 +506,11 @@ public class ApprovalFlowLogService extends BaseModuleLogService {
     }
 
     /**
-     * 判断值是否有效（不为 null 且不为 "null" 字符串）
+     * 日志中的空白值和字符串 "null" 均表示未设置，跳过解析和翻译。
      */
     private boolean isValidValue(Object value) {
-        return value != null && !NULL_STRING.equals(value.toString());
+        String text = Objects.toString(value, "");
+        return StringUtils.isNotBlank(text) && !NULL_STRING.equals(text);
     }
 
     /**
