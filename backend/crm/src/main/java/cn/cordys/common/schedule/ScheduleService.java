@@ -104,7 +104,7 @@ public class ScheduleService {
             try {
                 // 添加或更新 Cron 表达式定时任务
                 scheduleManager.addOrUpdateCronJob(jobKey, triggerKey, clazz, cronExpression,
-                        scheduleManager.getDefaultJobDataMap(request, cronExpression, request.getCreateUser()));
+                        scheduleManager.getDefaultJobDataMap(request, cronExpression, request.getUpdateUser()));
             } catch (SchedulerException e) {
                 throw new GenericException("定时任务开启异常: " + e.getMessage());
             }
