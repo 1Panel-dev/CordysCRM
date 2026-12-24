@@ -8,6 +8,7 @@ import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.ServletUtils;
+import cn.cordys.common.util.TimeUtils;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.approval.domain.ApprovalInstance;
 import cn.cordys.crm.customer.domain.CustomerCollaboration;
@@ -40,6 +41,7 @@ import cn.cordys.crm.system.utils.MessageReceiverUtils;
 import cn.cordys.crm.system.utils.MessageTemplateUtils;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
+import cn.cordys.security.UserDTO;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.CollectionUtils;
@@ -102,6 +104,8 @@ public class CommonNoticeSendService {
     private static final String POOL_ID_FIELD = "poolId";
     private static final String ID_FIELD = "id";
     private static final String NAME_FIELD = "name";
+    private static final Set<String> SPECIAL_CONDITION_FIELDS =
+            Set.of("createTime", "updateTime", "createUser", "updateUser");
 
     private static void setLanguage(String language) {
         Locale locale = Locale.SIMPLIFIED_CHINESE;
@@ -865,35 +869,73 @@ public class CommonNoticeSendService {
         String fieldId = condition.getName();
         Map<String, Object> newValues = context.getNewValues();
         Object rawValue = newValues == null ? null : newValues.get(fieldId);
-        String label = fieldId;
-        String display = rawValue instanceof List<?> ? JSON.toJSONString(rawValue)
-                : rawValue == null ? StringUtils.EMPTY : rawValue.toString();
-        try {
-            FormKey formKey = FormKey.ofKey(context.getTaskType());
-            String form = formKey != null ? formKey.getKey() : context.getTaskType();
-            ModuleFormCacheService formCacheService = CommonBeanFactory.getBean(ModuleFormCacheService.class);
-            if (formCacheService != null && StringUtils.isNotBlank(form)) {
-                BaseField field = formCacheService.getBusinessFormConfig(form, context.getOrganizationId())
-                        .getFields().stream()
-                        .filter(f -> fieldId.equals(f.getId()))
-                        .findFirst().orElse(null);
-                if (field != null) {
-                    label = StringUtils.defaultIfBlank(field.getName(), fieldId);
-                    String rawStr = rawValue instanceof List<?> ? JSON.toJSONString(rawValue)
-                            : rawValue == null ? null : rawValue.toString();
-                    if (rawStr != null) {
-                        AbstractModuleFieldResolver resolver = ModuleFieldResolverFactory.getResolver(field.getType());
-                        display = Objects.toString(resolver.transformToValue(field, rawStr), display);
+        String label;
+        String display;
+        if (SPECIAL_CONDITION_FIELDS.contains(fieldId)) {
+            label = Translator.get("approval_flow.condition.field." + fieldId, fieldId);
+            display = resolveSpecialConditionFieldValue(fieldId, rawValue);
+        } else {
+            label = fieldId;
+            display = rawValue instanceof List<?> ? JSON.toJSONString(rawValue)
+                    : rawValue == null ? StringUtils.EMPTY : rawValue.toString();
+            try {
+                FormKey formKey = FormKey.ofKey(context.getTaskType());
+                String form = formKey != null ? formKey.getKey() : context.getTaskType();
+                ModuleFormCacheService formCacheService = CommonBeanFactory.getBean(ModuleFormCacheService.class);
+                if (formCacheService != null && StringUtils.isNotBlank(form)) {
+                    BaseField field = formCacheService.getBusinessFormConfig(form, context.getOrganizationId())
+                            .getFields().stream()
+                            .filter(f -> fieldId.equals(f.getId()))
+                            .findFirst().orElse(null);
+                    if (field != null) {
+                        label = StringUtils.defaultIfBlank(field.getName(), fieldId);
+                        String rawStr = rawValue instanceof List<?> ? JSON.toJSONString(rawValue)
+                                : rawValue == null ? null : rawValue.toString();
+                        if (rawStr != null) {
+                            AbstractModuleFieldResolver resolver = ModuleFieldResolverFactory.getResolver(field.getType());
+                            display = Objects.toString(resolver.transformToValue(field, rawStr), display);
+                        }
                     }
                 }
+            } catch (Exception e) {
+                log.warn("解析字段条件模板参数失败, fieldId:{}", fieldId, e);
             }
-        } catch (Exception e) {
-            log.warn("解析字段条件模板参数失败, fieldId:{}", fieldId, e);
         }
         Map<String, Object> params = new HashMap<>();
         params.put("fieldId", label);
         params.put("fieldValue", display);
         return params;
+    }
+
+    /**
+     * 创建时间/更新时间按时间格式渲染，创建人/更新人解析为用户名称
+     */
+    private String resolveSpecialConditionFieldValue(String fieldId, Object rawValue) {
+        if (rawValue == null) {
+            return StringUtils.EMPTY;
+        }
+        if (rawValue instanceof List<?> valueList) {
+            return valueList.stream()
+                    .map(value -> resolveSpecialConditionFieldValue(fieldId, value))
+                    .filter(StringUtils::isNotBlank)
+                    .collect(Collectors.joining(","));
+        }
+        if (Strings.CS.equalsAny(fieldId, "createTime", "updateTime")) {
+            try {
+                return StringUtils.defaultString(TimeUtils.getDateTimeStr(Long.parseLong(rawValue.toString())));
+            } catch (NumberFormatException e) {
+                return rawValue.toString();
+            }
+        }
+        try {
+            UserDTO user = extUserMapper.selectByPhoneOrEmail(rawValue.toString());
+            if (user != null && StringUtils.isNotBlank(user.getName())) {
+                return user.getName();
+            }
+        } catch (Exception e) {
+            log.warn("解析字段条件人员名称失败, fieldId:{}, value:{}", fieldId, rawValue, e);
+        }
+        return rawValue.toString();
     }
 
     private List<String> parseStringList(String json) {
