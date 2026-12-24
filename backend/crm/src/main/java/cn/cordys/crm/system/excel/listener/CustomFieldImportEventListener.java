@@ -392,12 +392,15 @@ public class CustomFieldImportEventListener<T> extends CustomFieldCheckEventList
                                 //val为空，也继续匹配下一个字段
                                 continue;
                             }
+                            // 价格表自定义字段按原始 ID 存储，查询时去掉引用字段的数据源前缀。
+                            String fieldId = baseField.hasBusinessKey() ? baseField.getBusinessKey()
+                                    : Strings.CS.removeStart(baseField.getId(), field.getId() + REF_UNDERLINE);
                             if (baseField.isBlob()) {
-                                var customFieldResolver = ModuleFieldResolverFactory.getFieldResolver(field);
-                                bizIds = productPriceService.getPriceBlobData(resourceId, baseField.getBusinessKey(),
+                                var customFieldResolver = ModuleFieldResolverFactory.getFieldResolver(baseField);
+                                bizIds = productPriceService.getPriceBlobData(resourceId, fieldId,
                                         customFieldResolver.convertToString(baseField, val));
                             } else {
-                                bizIds = productPriceService.getPriceData(resourceId, baseField.getBusinessKey(), val);
+                                bizIds = productPriceService.getPriceData(resourceId, fieldId, val);
                             }
                         }
                         if (CollectionUtils.isEmpty(bizIds)) {
