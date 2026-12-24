@@ -2,20 +2,40 @@
   <n-modal
     v-model:show="expanded"
     :auto-focus="false"
-    @after-enter="editor?.commands.focus()"
-    @after-leave="editor?.commands.focus()"
+    @after-enter="editable && editor?.commands.focus()"
+    @after-leave="editable && editor?.commands.focus()"
   >
     <div ref="fullscreenHost" class="crm-full-modal crm-rich-text-expanded" role="dialog" :aria-label="label" />
   </n-modal>
   <Teleport :to="fullscreenHost || 'body'" :disabled="!expanded || !fullscreenHost">
     <div
-      class="w-full min-w-0"
+      class="w-full"
       :class="{
+        'min-w-[32px]': collapsedToolbar,
+        'min-w-0': !collapsedToolbar,
         'rounded-[var(--border-radius-small)] border border-[var(--text-n7)]': !expanded && !readonly,
         'crm-rich-text-disabled': disabled,
       }"
     >
-      <div v-if="editor && !readonly" :inert="disabled">
+      <div v-if="collapsedToolbar" class="border-b border-[var(--text-n7)]">
+        <n-button
+          block
+          quaternary
+          class="!px-0"
+          :disabled="disabled && !hasContent"
+          :title="t('crmFormCreate.richText.fullscreen')"
+          :aria-label="`${label} ${t('crmFormCreate.richText.fullscreen')}`"
+          aria-haspopup="dialog"
+          @mousedown.prevent
+          @click="expanded = true"
+        >
+          <CrmIcon type="iconicon_fullsreen" :size="16" />
+        </n-button>
+      </div>
+      <div v-else-if="expanded && disabled" class="flex justify-end p-[8px]">
+        <n-button quaternary @click="expanded = false">{{ t('crmFormCreate.richText.exitFullscreen') }}</n-button>
+      </div>
+      <div v-else-if="editor && !readonly" :inert="disabled">
         <RichTextToolbar
           :key="String(disabled)"
           :editor="editor"
@@ -33,10 +53,14 @@
         hidden
         @change="onFileSelect"
       />
-      <div class="relative" :class="readonly ? '' : 'px-[12px] py-[8px]'">
+      <div
+        class="relative"
+        :class="{ 'py-[8px]': !readonly, 'px-[12px]': !readonly && !collapsedToolbar, 'px-[4px]': collapsedToolbar }"
+      >
         <div
           v-if="!readonly && showPlaceholder"
-          class="pointer-events-none absolute"
+          class="pointer-events-none absolute inset-y-[8px] overflow-hidden break-words"
+          :class="collapsedToolbar ? 'inset-x-[4px]' : 'inset-x-[12px]'"
           :style="{ color: disabled ? themeVars.placeholderColorDisabled : themeVars.placeholderColor }"
           aria-hidden="true"
         >
@@ -58,6 +82,7 @@
 <script setup lang="ts">
   import {
     type ImageGroupRenderToolbar,
+    NButton,
     NImageGroup,
     NModal,
     uploadDownload,
@@ -70,6 +95,7 @@
   import { readRichText } from '@lib/shared/method/richText';
   import { richTextFieldLimits, type RichTextImageUploadParams } from '@lib/shared/models/richText';
 
+  import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import ImageNode from './imageNode.vue';
   import RichTextToolbar from './toolbar.vue';
 
@@ -84,6 +110,7 @@
     approvalTaskId?: string;
     readonly?: boolean;
     disabled?: boolean;
+    collapsed?: boolean;
     label: string;
     placeholder?: string;
   }>();
@@ -95,6 +122,7 @@
   const editable = computed(() => !props.readonly && !props.disabled);
 
   const expanded = ref(false); // 是否是全屏
+  const collapsedToolbar = computed(() => props.collapsed && !expanded.value);
   const fullscreenHost = ref<HTMLElement>();
   const fileInput = ref<HTMLInputElement>();
   const {
