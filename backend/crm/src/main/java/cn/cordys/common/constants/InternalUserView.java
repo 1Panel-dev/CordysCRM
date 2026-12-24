@@ -3,7 +3,6 @@ package cn.cordys.common.constants;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -42,12 +41,6 @@ public enum InternalUserView {
     OPPORTUNITY_SUCCESS;
 
     public static final String CURRENT_USER = "CURRENT_USER";
-
-    public static List<String> getCurrentUserArrayValue() {
-        List<String> values = new ArrayList<>(0);
-        values.add(CURRENT_USER);
-        return values;
-    }
 
     public static boolean isInternalUserView(String viewId) {
         if (StringUtils.isBlank(viewId)) {

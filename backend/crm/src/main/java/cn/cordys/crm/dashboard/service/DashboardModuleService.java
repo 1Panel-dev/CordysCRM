@@ -321,12 +321,4 @@ public class DashboardModuleService extends MoveNodeService {
         }
         extDashboardModuleMapper.batchUpdate(dashboardModules);
     }
-
-    /**
-     * 获取文件夹名称
-     */
-    public String getDashboardModuleName(String id) {
-        DashboardModule dashboardModule = checkDashboardModule(id);
-        return dashboardModule.getName();
-    }
 }

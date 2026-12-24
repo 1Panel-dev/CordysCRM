@@ -55,20 +55,6 @@ public class JSON {
     }
 
     /**
-     * 将对象序列化为格式化的 JSON 字符串（带缩进）。
-     *
-     * @param value 需要序列化的对象
-     * @return 格式化的 JSON 字符串
-     */
-    public static String toFormatJSONString(Object value) {
-        try {
-            return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(value);
-        } catch (JacksonException e) {
-            throw new RuntimeException("JSON 序列化失败", e);
-        }
-    }
-
-    /**
      * 将对象序列化为字节数组。
      *
      * @param value 需要序列化的对象
@@ -218,5 +204,4 @@ public class JSON {
     }
 
     public static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults().build();
-
 }

@@ -8,7 +8,6 @@ import cn.cordys.crm.follow.domain.FollowUpRecord;
 import cn.cordys.crm.follow.dto.request.FollowUpRecordPageRequest;
 import cn.cordys.crm.follow.dto.request.RecordHomePageRequest;
 import cn.cordys.crm.follow.dto.response.FollowUpRecordListResponse;
-import cn.cordys.crm.home.dto.request.HomeStatisticSearchWrapperRequest;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
@@ -49,8 +48,6 @@ public interface ExtFollowUpRecordMapper extends StatisticSqlMapper, ListStatist
 
     FollowUpRecord selectRecord(@Param("customerId") String customerId, @Param("opportunityId") String opportunityId,
             @Param("leadId") String leadId, @Param("orgId") String orgId, @Param("type") String type);
-
-    Long getNewContactCount(@Param("request") HomeStatisticSearchWrapperRequest request);
 
     /**
      * 批量合并客户(商机)记录

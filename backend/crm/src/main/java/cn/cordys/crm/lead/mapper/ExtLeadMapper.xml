@@ -541,14 +541,6 @@
         group by name
     </select>
 
-    <select id="getSimilarLeadList" resultType="cn.cordys.crm.search.response.advanced.AdvancedLeadResponse">
-        select c.id, c.name, c.owner, c.stage, c.contact, c.phone, c.products, su.name as ownerName from clue c
-        left join sys_user su on c.owner = su.id
-        where c.organization_id = #{orgId} and ( c.name like concat('%', #{customerName}, '%') or c.phone = #{customerName} )
-        and ( c.transition_id is null or c.transition_id = '' )
-        order by c.create_time desc 
-    </select>
-
     <select id="getRepeatLeadList" resultType="cn.cordys.crm.search.response.advanced.AdvancedLeadResponse">
         select c.id, c.name, c.owner, c.stage, c.contact, c.phone, c.products, su.name as ownerName from clue c
         left join sys_user su on c.owner = su.id
@@ -674,16 +666,6 @@
         </include>
     </select>
 
-    <select id="getLeadOptions" resultType="cn.cordys.common.dto.OptionDTO">
-        select id, name
-        from clue
-        where
-        organization_id = #{orgId}
-        <if test="keyword != null and keyword != ''">
-            and name like concat('%', #{keyword},'%')
-        </if>
-    </select>
-
     <select id="globalSearchList" resultType="cn.cordys.crm.search.response.global.GlobalLeadResponse">
         select c.id, c.`name`, c.owner, c.create_time, c.products, c.phone, c.follow_time
         from `clue` c
@@ -788,10 +770,6 @@
     <select id="checkFieldValueRepeat" resultType="java.lang.Boolean">
         select count(1) > 0 from clue_field cf join clue c on cf.resource_id = c.id
         where cf.field_id = #{field.fieldId} and cf.field_value = #{field.fieldValue}
-    </select>
-
-    <select id="getTransitionLeadIds" resultType="java.lang.String">
-        select id from clue where clue.transition_type = 'CUSTOMER' and clue.transition_id = #{customerId}
     </select>
 
     <update id="updateLead">

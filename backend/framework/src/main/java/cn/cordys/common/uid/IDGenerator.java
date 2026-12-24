@@ -5,7 +5,7 @@ import cn.cordys.common.util.CommonBeanFactory;
 
 /**
  * IDGenerator 用于生成唯一的 ID。
- * 提供了生成数字 ID 和字符串 ID 的功能。
+ * 以字符串形式返回生成的 ID。
  */
 public class IDGenerator {
 
@@ -15,15 +15,6 @@ public class IDGenerator {
     static {
         // 从 CommonBeanFactory 获取 DefaultUidGenerator 实例
         DEFAULT_UID_GENERATOR = CommonBeanFactory.getBean(DefaultUidGenerator.class);
-    }
-
-    /**
-     * 生成一个唯一的数字 ID。
-     *
-     * @return 唯一的数字 ID
-     */
-    public static Long nextNum() {
-        return DEFAULT_UID_GENERATOR.getUID();
     }
 
     /**

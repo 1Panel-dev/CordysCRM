@@ -11,7 +11,6 @@ import cn.cordys.crm.customer.dto.request.PoolLeadChartAnalysisRequest;
 import cn.cordys.crm.lead.mapper.ExtLeadMapper;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,7 +18,6 @@ import java.util.List;
 
 @Service
 @Transactional(rollbackFor = Exception.class)
-@Slf4j
 public class LeadPoolExportService extends LeadExportService {
 
     @Resource

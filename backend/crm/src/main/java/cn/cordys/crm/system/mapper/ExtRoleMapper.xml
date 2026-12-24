@@ -35,12 +35,6 @@
             #{id}
         </foreach>
     </select>
-    <select id="getInternalRoleIds" resultType="java.lang.String">
-        select id
-        from sys_role
-        where internal = 1
-    </select>
-
 
     <select id="selectNextPos" resultType="java.lang.Long">
         select pos from sys_role where organization_id = #{orgId}

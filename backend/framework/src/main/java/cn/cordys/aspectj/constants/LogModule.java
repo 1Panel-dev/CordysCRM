@@ -19,11 +19,6 @@ public class LogModule {
      */
     public static final String SYSTEM_BUSINESS_MAIL = "SYSTEM_BUSINESS_MAIL";
     /**
-     * 认证设置
-     */
-    public static final String SYSTEM_BUSINESS_AUTH = "SYSTEM_BUSINESS_AUTH";
-
-    /**
      * 三方设置
      */
     public static final String SYSTEM_BUSINESS_THIRD = "SYSTEM_BUSINESS_THIRD";

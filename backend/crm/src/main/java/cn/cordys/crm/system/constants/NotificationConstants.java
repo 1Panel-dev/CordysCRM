@@ -12,11 +12,6 @@ public class NotificationConstants {
         READ, UNREAD
     }
 
-    public interface SendType {
-        String MAIL = "MAIL";
-        String IN_SITE = "IN_SITE";
-    }
-
     public interface Module {
         //客户管理
         @Schema(description = "message.customer")
@@ -504,10 +499,5 @@ public class NotificationConstants {
 
         @Schema(description = "message.follow_up_record_comment_mentioned_text")
         String CUSTOMER_FOLLOW_UP_RECORD_COMMENT_MENTIONED_TEXT = "CUSTOMER_FOLLOW_UP_RECORD_COMMENT_MENTIONED_TEXT";
-    }
-
-    public interface SensitiveField {
-        String id = "id";
-        String organizationId = "organizationId";
     }
 }

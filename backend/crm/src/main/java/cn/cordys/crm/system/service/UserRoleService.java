@@ -78,10 +78,6 @@ public class UserRoleService {
     @Resource
     private DepartmentService departmentService;
 
-    public void delete(String id) {
-        userRoleMapper.deleteByPrimaryKey(id);
-    }
-
     public List<RoleUserListResponse> listUserByRoleId(RoleUserPageRequest request, String orgId) {
         List<RoleUserListResponse> users = extUserRoleMapper.list(request, orgId);
         Map<String, List<UserRoleConvert>> userRoleMap = getUserRoleMap(orgId, users);

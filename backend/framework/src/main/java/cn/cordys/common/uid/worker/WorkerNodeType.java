@@ -1,7 +1,5 @@
 package cn.cordys.common.uid.worker;
 
-import cn.cordys.common.uid.utils.ValuedEnum;
-
 /**
  * Worker node types.
  * <ul>
@@ -9,7 +7,7 @@ import cn.cordys.common.uid.utils.ValuedEnum;
  * <li>ACTUAL: Actual machine</li>
  * </ul>
  */
-public enum WorkerNodeType implements ValuedEnum<Integer> {
+public enum WorkerNodeType {
 
     CONTAINER(1), ACTUAL(2);
 
@@ -25,9 +23,7 @@ public enum WorkerNodeType implements ValuedEnum<Integer> {
         this.type = type;
     }
 
-    @Override
     public Integer value() {
         return type;
     }
-
 }

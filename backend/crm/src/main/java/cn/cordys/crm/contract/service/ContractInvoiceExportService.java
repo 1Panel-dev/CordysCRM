@@ -19,7 +19,6 @@ import cn.cordys.crm.system.dto.field.SelectField;
 import cn.cordys.crm.system.excel.domain.MergeResult;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.tuple.Pair;
@@ -35,7 +34,6 @@ import java.util.stream.Collectors;
 
 @Service
 @Transactional(rollbackFor = Exception.class)
-@Slf4j
 public class ContractInvoiceExportService extends BaseExportService {
 
     @Resource

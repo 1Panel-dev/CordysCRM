@@ -7,7 +7,6 @@ import cn.cordys.common.statistic.ListStatisticMapper;
 import cn.cordys.common.statistic.StatisticSqlMapper;
 import cn.cordys.crm.contract.domain.Contract;
 import cn.cordys.crm.contract.dto.request.ContractPageRequest;
-import cn.cordys.crm.contract.dto.response.ContractGetResponse;
 import cn.cordys.crm.contract.dto.response.ContractListResponse;
 import cn.cordys.crm.contract.dto.response.ContractStatisticResponse;
 import cn.cordys.crm.contract.dto.response.CustomerContractStatisticResponse;
@@ -31,22 +30,12 @@ public interface ExtContractMapper extends StatisticSqlMapper, ListStatisticMapp
             @Param("userId") String userId, @Param("dataPermission") DeptDataPermissionDTO deptDataPermission,
             @Param("source") boolean source, @Param("selectedIds") List<String> selectedIds);
 
-    ContractGetResponse getDetail(@Param("id") String id);
-
     List<ContractListResponse> getListByIds(@Param("ids") List<String> ids, @Param("userId") String userId,
             @Param("orgId") String orgId, @Param("dataPermission") DeptDataPermissionDTO deptDataPermission);
 
     CustomerContractStatisticResponse calculateContractStatisticByCustomerId(@Param("customerId") String customerId,
             @Param("userId") String userId, @Param("orgId") String orgId,
             @Param("dataPermission") DeptDataPermissionDTO deptDataPermission);
-
-    List<String> selectByStatusAndIds(@Param("ids") List<String> ids, @Param("approvalStatus") String approvalStatus);
-
-    void updateStatus(@Param("id") String id, @Param("approvalStatus") String approvalStatus,
-            @Param("userId") String userId, @Param("updateTime") long updateTime);
-
-    void updateStage(@Param("id") String id, @Param("stage") String stage, @Param("userId") String userId,
-            @Param("updateTime") long updateTime);
 
     /**
      * 审批驳回/撤回时回退阶段
@@ -60,9 +49,6 @@ public interface ExtContractMapper extends StatisticSqlMapper, ListStatisticMapp
     void revertStageByApproval(@Param("id") String id, @Param("stage") String stage,
             @Param("voidReason") String voidReason,
             @Param("userId") String userId, @Param("updateTime") long updateTime);
-
-    List<Contract> selectByTimestamp(@Param("organizationId") String organizationId,
-            @Param("timestampOld") long timestampOld, @Param("timestamp") long timestamp);
 
     void batchUpdate(@Param("request") BatchUpdateDbParam request);
 

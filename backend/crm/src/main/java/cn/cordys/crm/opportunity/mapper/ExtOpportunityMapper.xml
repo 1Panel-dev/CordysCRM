@@ -653,33 +653,6 @@
         </choose>
     </sql>
 
-
-    <select id="selectByProducts" resultType="java.lang.String">
-        SELECT
-            products
-        FROM
-            opportunity
-        WHERE
-        <foreach collection="request.products" item="product" separator="or" open="(" close=")">
-            JSON_CONTAINS(products, JSON_ARRAY(#{product}))
-        </foreach>
-          AND organization_id = #{orgId}
-          AND customer_id = #{request.customerId}
-          AND status = 1
-        <if test="id != null and id != ''">
-            AND id != #{id}
-        </if>
-    </select>
-
-    <update id="batchTransfer">
-        update opportunity
-        set owner = #{request.owner}, stage = #{stage}, last_stage = Null, update_user = #{userId}, update_time = #{updateTime}
-        where id in
-        <foreach collection="request.ids" item="id" open="(" close=")" separator=",">
-            #{id}
-        </foreach>
-    </update>
-
     <update id="transfer">
         update opportunity set owner = #{owner}, update_user = #{userId}, update_time = #{updateTime} where id = #{id}
     </update>
@@ -964,15 +937,6 @@
         </include>
     </select>
 
-    <select id="getOpportunityOptions" resultType="cn.cordys.common.dto.OptionDTO">
-        select id, name
-        from opportunity
-        where
-        organization_id = #{orgId}
-        <if test="keyword != null and keyword != ''">
-            and name like concat('%', #{keyword},'%')
-        </if>
-    </select>
     <select id="globalSearchListCount" resultType="java.lang.Long">
         SELECT
         count(1)
@@ -1045,15 +1009,6 @@
         <foreach collection="request.ids" item="id" open="(" close=")" separator=",">
             #{id}
         </foreach>
-    </update>
-
-
-    <update id="moveUpOpportunity">
-        update opportunity set pos = pos - 1 where pos &gt; #{start} and pos &lt;= #{end} and stage = #{stage}
-    </update>
-
-    <update id="moveDownOpportunity">
-        update opportunity set pos = pos + 1 where pos &gt;= #{start} and pos &lt; #{end} and stage = #{stage}
     </update>
 
     <select id="selectNextPos" resultType="java.lang.Long">

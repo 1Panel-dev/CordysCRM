@@ -8,7 +8,6 @@ import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -227,27 +226,6 @@ public class CodingUtils {
         } catch (NoSuchAlgorithmException e) {
             // 降级方案：使用多种哈希组合减少冲突
             return str.hashCode() + "-" + str.length();
-        }
-    }
-
-    public static String aesCBCEncrypt(String src, String secretKey, String iv) {
-        if (StringUtils.isBlank(src)) {
-            return src;
-        }
-        if (StringUtils.isBlank(secretKey)) {
-            throw new IllegalArgumentException("Input or secretKey cannot be null or empty");
-        }
-        try {
-            byte[] raw = secretKey.getBytes(StandardCharsets.UTF_8);
-            SecretKeySpec secretKeySpec = new SecretKeySpec(raw, "AES");
-            // "算法/模式/补码方式" ECB
-            Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-            IvParameterSpec iv1 = new IvParameterSpec(iv.getBytes());
-            cipher.init(Cipher.ENCRYPT_MODE, secretKeySpec, iv1);
-            byte[] encrypted = cipher.doFinal(src.getBytes(StandardCharsets.UTF_8));
-            return Base64.encodeBase64String(encrypted);
-        } catch (Exception e) {
-            throw new RuntimeException("AES encrypt error:", e);
         }
     }
 }

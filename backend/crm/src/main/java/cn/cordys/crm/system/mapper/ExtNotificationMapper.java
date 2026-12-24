@@ -16,8 +16,6 @@ public interface ExtNotificationMapper {
     List<NotificationCategoryDTO> listCategories(@Param("request") NotificationRequest request,
             @Param("organizationId") String organizationId);
 
-    void deleteByTime(@Param("timestamp") long timestamp);
-
     void deleteByResourceId(@Param("resourceId") String resourceId);
 
     int updateByReceiver(@Param("request") Notification request);

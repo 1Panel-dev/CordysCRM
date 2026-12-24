@@ -57,13 +57,4 @@ public class BaseCondition {
     public List<FilterCondition> getFilters() {
         return ConditionFilterUtils.getValidConditions(filters);
     }
-
-    /**
-     * 初始化关键字，直接设置字段值。
-     *
-     * @param keyword 初始化的关键字
-     */
-    public void initKeyword(String keyword) {
-        this.keyword = keyword;
-    }
 }

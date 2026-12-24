@@ -1,7 +1,6 @@
 package cn.cordys.crm.system.mapper;
 
 import cn.cordys.common.dto.OptionDTO;
-import cn.cordys.crm.system.domain.ModuleField;
 import cn.cordys.crm.system.domain.ModuleFieldBlob;
 import org.apache.ibatis.annotations.Param;
 
@@ -31,8 +30,6 @@ public interface ExtModuleFieldMapper {
             @Param("orgId") String orgId);
 
     List<OptionDTO> getCustomFormOptionsByName(@Param("keyword") String keyword, @Param("orgId") String orgId);
-
-    List<ModuleField> getModuleField(@Param("orgId") String orgId, @Param("formKeys") List<String> formKeys);
 
     /**
      * 批量更新移动端显示

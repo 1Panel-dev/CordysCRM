@@ -1,7 +1,6 @@
 package cn.cordys.common.service;
 
 import cn.cordys.common.constants.BusinessModuleField;
-import cn.cordys.common.constants.CommonResultCode;
 import cn.cordys.common.context.SourceDetailResolveContext;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceField;
@@ -659,63 +658,6 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
                             .filter(row -> row.getFieldValue() != null)
                             .collect(Collectors.groupingBy(BaseResourceField::getFieldId,
                                     Collectors.mapping(row -> row.getFieldValue().toString(), Collectors.toList()))));
-        }
-    }
-
-    /**
-     * 保存指定资源的模块字段值
-     *
-     * @param moduleFieldValues 字段值集合
-     */
-    @SuppressWarnings({ "unchecked", "rawtypes" })
-    public void saveModuleFieldByResourceIds(List<String> resourceIds, List<BaseModuleFieldValue> moduleFieldValues) {
-        if (CollectionUtils.isEmpty(moduleFieldValues)) {
-            return;
-        }
-
-        Map<String, BaseField> fieldConfigMap = Objects
-                .requireNonNull(CommonBeanFactory.getBean(ModuleFormService.class))
-                .getAllFields(getFormKey(), OrganizationContext.getOrganizationId())
-                .stream()
-                .collect(Collectors.toMap(BaseField::getId, Function.identity()));
-
-        List<T> customerFields = new ArrayList<>();
-        List<V> customerFieldBlobs = new ArrayList<>();
-        moduleFieldValues.stream()
-                .filter(BaseModuleFieldValue::valid)
-                .forEach(fieldValue -> {
-                    BaseField fieldConfig = fieldConfigMap.get(fieldValue.getFieldId());
-                    if (fieldConfig == null) {
-                        return;
-                    }
-
-                    // 获取字段解析器
-                    AbstractModuleFieldResolver customFieldResolver = ModuleFieldResolverFactory
-                            .getResolver(fieldConfig.getType());
-                    // 校验参数值
-                    customFieldResolver.validate(fieldConfig, fieldValue.getFieldValue());
-                    // 将参数值转换成字符串入库
-                    String strValue = customFieldResolver.convertToString(fieldConfig, fieldValue.getFieldValue());
-                    if (FieldType.RICH_TEXT.name().equals(fieldConfig.getType())) {
-                        strValue = RichTextDocument.withoutManagedImages(strValue);
-                        fieldValue.setFieldValue(RichTextDocument.read(strValue));
-                    }
-                    for (String resourceId : resourceIds) {
-                        if (fieldConfig.isBlob()) {
-                            customerFieldBlobs.add(supplyNewResource(this::newResourceFieldBlob, resourceId,
-                                    fieldValue.getFieldId(), strValue));
-                        } else {
-                            customerFields.add(supplyNewResource(this::newResourceField, resourceId,
-                                    fieldValue.getFieldId(), strValue));
-                        }
-                    }
-                });
-
-        if (CollectionUtils.isNotEmpty(customerFields)) {
-            getResourceFieldMapper().batchInsert(customerFields);
-        }
-        if (CollectionUtils.isNotEmpty(customerFieldBlobs)) {
-            getResourceFieldBlobMapper().batchInsert(customerFieldBlobs);
         }
     }
 

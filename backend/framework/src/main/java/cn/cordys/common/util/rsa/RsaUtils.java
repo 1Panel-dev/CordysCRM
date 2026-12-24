@@ -17,7 +17,7 @@ import java.util.Base64;
 /**
  * RSA 加密解密工具类，提供 RSA 算法相关的加密、解密、密钥生成等操作。
  * <p>
- * 该类支持使用 RSA 公钥和私钥进行加密、解密、密钥生成等操作。
+ * 使用公钥加密、私钥解密。
  * </p>
  */
 public class RsaUtils {
@@ -31,11 +31,6 @@ public class RsaUtils {
      * RSA 算法名称
      */
     public static final String RSA_ALGORITHM = "RSA";
-
-    /**
-     * RSA 加密填充方式
-     */
-    private static final String RSA_CIPHER_TRANSFORMATION_OAEP = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding";
 
     /**
      * RSA 密钥对缓存
@@ -102,36 +97,6 @@ public class RsaUtils {
         rsaKey.setPrivateKey(privateKeyStr);
 
         return rsaKey;
-    }
-
-    /**
-     * 使用私钥对原文进行加密。
-     *
-     * @param originalText 原文
-     * @param privateKey   私钥（Base64 编码）
-     * @return 加密后的密文
-     * @throws Exception 如果解析私钥或加密失败
-     */
-    public static String privateEncrypt(String originalText, String privateKey) throws Exception {
-        RSAPrivateKey rsaPrivateKey = getPrivateKey(privateKey);
-        return privateEncrypt(originalText, rsaPrivateKey);
-    }
-
-    /**
-     * 使用私钥对原文进行加密。
-     *
-     * @param originalText 原文
-     * @param privateKey   私钥
-     * @return 加密后的密文
-     * @throws Exception 如果加密失败
-     */
-    private static String privateEncrypt(String originalText, RSAPrivateKey privateKey) throws Exception {
-        Cipher cipher = Cipher.getInstance(RSA_CIPHER_TRANSFORMATION_OAEP);
-        cipher.init(Cipher.ENCRYPT_MODE, privateKey);
-
-        byte[] encryptedData = rsaSplitCodec(cipher, Cipher.ENCRYPT_MODE, originalText.getBytes(CHARSET),
-                privateKey.getModulus().bitLength());
-        return Base64.getEncoder().encodeToString(encryptedData);
     }
 
     /**

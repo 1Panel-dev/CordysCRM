@@ -6,8 +6,6 @@ import cn.idev.excel.util.BooleanUtils;
 import cn.idev.excel.write.handler.RowWriteHandler;
 import cn.idev.excel.write.handler.SheetWriteHandler;
 import cn.idev.excel.write.handler.context.RowWriteHandlerContext;
-import cn.idev.excel.write.metadata.style.WriteCellStyle;
-import cn.idev.excel.write.style.HorizontalCellStyleStrategy;
 import org.apache.poi.ss.usermodel.Comment;
 import org.apache.poi.ss.usermodel.Drawing;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -29,13 +27,6 @@ public class BusinessTitleTemplateWriteHandler implements RowWriteHandler, Sheet
     public BusinessTitleTemplateWriteHandler(List<List<String>> headList, Map<String, Boolean> requiredMap) {
         initIndex(headList);
         this.requiredMap = requiredMap;
-    }
-
-    public static HorizontalCellStyleStrategy getHorizontalWrapStrategy() {
-        WriteCellStyle contentWriteCellStyle = new WriteCellStyle();
-        // 设置自动换行
-        contentWriteCellStyle.setWrapped(true);
-        return new HorizontalCellStyleStrategy(null, contentWriteCellStyle);
     }
 
     private void initIndex(List<List<String>> headList) {

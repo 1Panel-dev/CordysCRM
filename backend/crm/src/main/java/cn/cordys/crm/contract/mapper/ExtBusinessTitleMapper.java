@@ -17,8 +17,6 @@ public interface ExtBusinessTitleMapper {
 
     int countByName(@Param("businessName") String businessName, @Param("orgId") String orgId, @Param("id") String id);
 
-    List<BusinessTitle> selectByNames(@Param("names") List<String> names);
-
     void updateById(@Param("title") BusinessTitle title);
 
     int revokeApprovingTitle(@Param("title") BusinessTitle title, @Param("revokedStatus") String revokedStatus,

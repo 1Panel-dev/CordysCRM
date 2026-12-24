@@ -469,15 +469,6 @@
         </choose>
     </sql>
 
-    <select id="selectByStatusAndIds" resultType="java.lang.String">
-        select id from contract_invoice
-        where id in
-        <foreach collection="ids" item="id" open="(" close=")" separator=",">
-            #{id}
-        </foreach>
-        and approval_status = #{approvalStatus}
-    </select>
-
     <select id="hasContractInvoice" resultType="java.lang.Boolean">
         SELECT EXISTS (
             SELECT 1 FROM contract_invoice ci
@@ -485,14 +476,6 @@
             WHERE ic.field_value = #{contractId}
         )
     </select>
-
-    <update id="updateStatus">
-        update contract_invoice
-        set approval_status = #{approvalStatus},
-            update_user = #{userId},
-            update_time = #{updateTime}
-        where id = #{id}
-    </update>
 
     <update id="updateOldApprovalStatusNone">
         update contract_invoice set approval_status = 'NONE' where approval_status = 'APPROVING';

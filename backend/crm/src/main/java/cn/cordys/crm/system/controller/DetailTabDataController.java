@@ -5,8 +5,6 @@ import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsPermission;
 import cn.cordys.context.OrganizationContext;
-import cn.cordys.crm.follow.service.FollowUpPlanService;
-import cn.cordys.crm.follow.service.FollowUpRecordService;
 import cn.cordys.crm.system.dto.request.DetailTabPageRequest;
 import cn.cordys.crm.system.dto.request.DetailTabStatisticRequest;
 import cn.cordys.crm.system.service.DetailTabDataService;
@@ -14,7 +12,6 @@ import cn.cordys.security.SessionUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
-import org.apache.shiro.authz.annotation.Logical;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -37,11 +34,6 @@ public class DetailTabDataController {
 
     @Resource
     private DetailTabDataService detailTabDataService;
-    @Resource
-    private FollowUpRecordService followUpRecordService;
-    @Resource
-    private FollowUpPlanService followUpPlanService;
-
     @PostMapping("/customer/{resourceId}/page")
     @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_READ, resourceId = "{#resourceId}", formType = FormKeyConstants.CUSTOMER)
     @Operation(summary = "分页获取客户详情页标签数据")

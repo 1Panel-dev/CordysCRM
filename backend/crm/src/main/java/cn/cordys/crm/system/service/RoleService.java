@@ -467,13 +467,6 @@ public class RoleService {
         return rolePermissionMapper.select(example);
     }
 
-    public Set<String> getPermissionIds(List<String> roleIds) {
-        return getPermissions(roleIds)
-                .stream()
-                .map(RolePermission::getPermissionId)
-                .collect(Collectors.toSet());
-    }
-
     private Set<String> getEnabledPermissionIds(List<PermissionUpdateRequest> permissions) {
         if (CollectionUtils.isEmpty(permissions)) {
             return Set.of();

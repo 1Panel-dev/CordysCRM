@@ -123,39 +123,6 @@
         ORDER BY fup.estimated_time DESC, fup.create_time DESC
     </select>
 
-
-    <select id="selectPlanByTimestamp" resultType="cn.cordys.crm.follow.domain.FollowUpPlan">
-        select fup.id, fup.customer_id, fup.opportunity_id, fup.clue_id, fup.organization_id, fup.owner, fup.estimated_time, fup.create_user
-        FROM follow_up_plan fup
-        INNER JOIN sys_user on sys_user.id = fup.`owner` and sys_user.id = fup.`create_user`
-        WHERE estimated_time = #{timestamp}
-    </select>
-    <select id="getNewFollowUpPlan" resultType="java.lang.Long">
-        select count(*) from follow_up_plan c
-
-        <if test="request.dataPermission != null and request.dataPermission.deptIds.size() > 0">
-            join sys_organization_user sou on c.owner = sou.user_id
-            and (
-            sou.department_id in
-            <foreach collection="request.dataPermission.deptIds" item="deptId" open="(" close=")" separator=",">
-                #{deptId}
-            </foreach>
-            <if test="request.dataPermission.viewId == 'ALL'">
-                or sou.user_id = #{request.userId}
-            </if>
-            )
-        </if>
-
-        where c.organization_id = #{request.orgId}
-        <if test="request.startTime != null and request.endTime != null">
-            and c.create_time &gt;= #{request.startTime} and c.create_time &lt;= #{request.endTime}
-        </if>
-
-        <if test="request.dataPermission != null and request.dataPermission.self">
-            and c.owner = #{request.userId}
-        </if>
-    </select>
-
     <select id="selectTotalList" resultType="cn.cordys.crm.follow.dto.response.FollowUpPlanListResponse">
         SELECT
         fup.id,

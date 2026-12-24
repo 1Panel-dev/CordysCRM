@@ -17,18 +17,6 @@ public final class ShiroFilter {
     }
 
     /**
-     * 添加URL过滤规则
-     *
-     * @param url  需要过滤的URL路径
-     * @param rule 过滤规则
-     */
-    public static void putFilter(String url, String rule) {
-        if (url != null && rule != null) {
-            FILTER_CHAIN_DEFINITION_MAP.put(url, rule);
-        }
-    }
-
-    /**
      * 加载应用程序的基础过滤器链。
      * 该过滤器链是一个映射，关联 URL 模式和过滤规则。
      *

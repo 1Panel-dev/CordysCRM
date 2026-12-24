@@ -8,7 +8,6 @@ import cn.cordys.crm.follow.domain.FollowUpPlan;
 import cn.cordys.crm.follow.dto.request.FollowUpPlanPageRequest;
 import cn.cordys.crm.follow.dto.request.PlanHomePageRequest;
 import cn.cordys.crm.follow.dto.response.FollowUpPlanListResponse;
-import cn.cordys.crm.home.dto.request.HomeStatisticSearchWrapperRequest;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
@@ -43,10 +42,6 @@ public interface ExtFollowUpPlanMapper extends StatisticSqlMapper, ListStatistic
     List<FollowUpPlanListResponse> selectTotalList(@Param("request") PlanHomePageRequest request,
             @Param("userId") String userId, @Param("orgId") String orgId,
             @Param("dataPermission") DeptDataPermissionDTO dataPermission);
-
-    List<FollowUpPlan> selectPlanByTimestamp(@Param("timestamp") long timestamp);
-
-    Long getNewFollowUpPlan(@Param("request") HomeStatisticSearchWrapperRequest request);
 
     /**
      * 批量合并客户(商机)记录

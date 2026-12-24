@@ -22,7 +22,6 @@ import cn.cordys.common.permission.PermissionCache;
 import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
-import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.statistic.ListStatisticRequest;
 import cn.cordys.common.statistic.ListStatisticResponse;
 import cn.cordys.common.statistic.ListStatisticService;
@@ -107,8 +106,6 @@ public class ContractPaymentPlanService {
     private ContractPaymentPlanFieldService contractPaymentPlanFieldService;
     @Resource
     private PermissionCache permissionCache;
-    @Resource
-    private DataScopeService dataScopeService;
     @Resource
     private BaseService baseService;
     @Resource

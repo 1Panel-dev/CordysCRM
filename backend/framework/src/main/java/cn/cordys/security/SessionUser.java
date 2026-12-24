@@ -5,15 +5,10 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.apache.commons.codec.binary.Base64;
 import org.springframework.beans.BeanUtils;
 
 import java.io.Serial;
 import java.io.Serializable;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.util.Arrays;
-import java.util.Objects;
 
 /**
  * <p>
@@ -83,15 +78,4 @@ public class SessionUser extends UserDTO implements Serializable {
         sessionUser.defaultPasswordChecked = true;
         return sessionUser;
     }
-
-    public static String getRandomAlphabetic(String userId) {
-        try {
-            byte[] hashedKey = MessageDigest.getInstance("SHA-256")
-                    .digest(Objects.requireNonNull(userId).getBytes(StandardCharsets.UTF_8));
-            return Base64.encodeBase64String(Arrays.copyOf(hashedKey, 16)); // 取 16 字节作 AES-128
-        } catch (Exception e) {
-            throw new RuntimeException("Error generating random alphabetic string", e);
-        }
-    }
-
 }

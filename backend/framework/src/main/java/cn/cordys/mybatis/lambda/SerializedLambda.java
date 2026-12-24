@@ -15,6 +15,7 @@ import java.io.*;
 public class SerializedLambda implements Serializable {
     private static final long serialVersionUID = 8025925345765570181L;
 
+    // 字段与 JDK SerializedLambda 的序列化结构对应，反序列化时由 ObjectInputStream 填充。
     private Class<?> capturingClass;
     private String functionalInterfaceClass;
     private String functionalInterfaceMethodName;
@@ -53,24 +54,6 @@ public class SerializedLambda implements Serializable {
         } catch (IOException | ClassNotFoundException e) {
             throw new GenericException("提取 Lambda 表达式时发生异常", e);
         }
-    }
-
-    /**
-     * 获取实例化方法类型的字符串。
-     *
-     * @return 实例化方法类型的字符串。
-     */
-    public String getInstantiatedMethodType() {
-        return instantiatedMethodType;
-    }
-
-    /**
-     * 获取捕获类的 {@link Class} 对象。
-     *
-     * @return 捕获类的 {@link Class} 对象。
-     */
-    public Class<?> getCapturingClass() {
-        return capturingClass;
     }
 
     /**

@@ -99,10 +99,6 @@ public class SerialNumGenerator {
         return day ? "yyyyMMdd" : month ? "yyyyMM" : "yyyy";
     }
 
-    public void clean() {
-        clean(new Date());
-    }
-
     /** 根据业务层提供的组织、表单归属判定，同时清理已无归属的计数。 */
     public void clean(BiPredicate<String, String> formExists) {
         clean(new Date(), formExists);

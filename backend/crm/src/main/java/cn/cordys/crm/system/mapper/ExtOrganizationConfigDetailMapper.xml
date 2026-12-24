@@ -13,16 +13,6 @@
         </if>
     </select>
 
-    <select id="getOrganizationConfigDetailCount" parameterType="cn.cordys.crm.system.domain.OrganizationConfigDetail" resultType="java.lang.Integer">
-        SELECT count(id) FROM sys_organization_config_detail WHERE config_id = #{configId}
-        <if test="name != null">
-            and name like concat('%', #{name},'%')
-        </if>
-        <if test="type != null">
-            and type = #{type}
-        </if>
-    </select>
-
     <select id="getOrgConfigDetailByType" parameterType="cn.cordys.crm.system.domain.OrganizationConfigDetail" resultType="cn.cordys.crm.system.domain.OrganizationConfigDetail">
         SELECT * FROM sys_organization_config_detail WHERE config_id = #{configId}
         <if test="name != null">
@@ -32,15 +22,6 @@
         <foreach collection="types" item="type" open="(" close=")" separator=",">
             #{type}
         </foreach>
-    </select>
-
-    <select id="getRepeatDetails" parameterType="cn.cordys.crm.system.domain.OrganizationConfigDetail" resultType="java.lang.Integer">
-        SELECT count(id)
-        FROM sys_organization_config_detail
-        WHERE sys_organization_config_detail.name = #{name}
-        <if test="id != null">
-            and id != #{id}
-        </if>
     </select>
 
     <update id="updateStatus" parameterType="cn.cordys.crm.system.domain.OrganizationConfigDetail">
@@ -57,19 +38,6 @@
             </foreach>
         </if>
 
-    </select>
-    <select id="getOrganizationConfigDetailList"
-            parameterType="cn.cordys.crm.system.dto.request.AuthSourceRequest"
-            resultType="cn.cordys.crm.system.domain.OrganizationConfigDetail">
-        SELECT * FROM sys_organization_config_detail WHERE config_id = #{request.configId}
-        <if test="request.keyword != null">
-            and name like concat('%', #{request.keyword},'%')
-        </if>
-        <include refid="cn.cordys.common.mapper.CommonMapper.sort">
-            <property name="sort" value="request.sort"/>
-            <property name="prefix" value="sys_organization_config_detail"/>
-            <property name="defaultSort" value="create_time desc"/>
-        </include>
     </select>
     <select id="getOrgConfigDetailByIdAndType"
             resultType="cn.cordys.crm.system.domain.OrganizationConfigDetail">

@@ -23,7 +23,6 @@ import cn.cordys.common.permission.PermissionCache;
 import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
-import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.uid.SerialNumGenerator;
@@ -58,7 +57,6 @@ import cn.cordys.crm.system.excel.ResourceImportBatch;
 import cn.cordys.crm.system.excel.listener.CustomFieldImportEventListener;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.service.LogService;
-import cn.cordys.crm.system.service.ModuleFieldExtService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.ModuleFormService;
 import cn.cordys.crm.system.service.StatisticFieldService;
@@ -113,11 +111,7 @@ public class ContractPaymentRecordService {
     @Resource
     private PermissionCache permissionCache;
     @Resource
-    private DataScopeService dataScopeService;
-    @Resource
     private ModuleFormService moduleFormService;
-    @Resource
-    private ModuleFieldExtService moduleFieldExtService;
     @Resource
     private ModuleFormCacheService moduleFormCacheService;
     @Resource

@@ -15,10 +15,6 @@ public class S3Repository implements FileRepository {
     }
 
     @Override
-    public void saveFile(byte[] bytes, FileRequest request) throws Exception {
-    }
-
-    @Override
     public String saveFile(InputStream inputStream, FileRequest request) throws Exception {
         return "";
     }
@@ -32,27 +28,13 @@ public class S3Repository implements FileRepository {
     }
 
     @Override
-    public byte[] getFile(FileRequest request) throws Exception {
-        return new byte[0];
-    }
-
-    @Override
     public InputStream getFileAsStream(FileRequest request) throws Exception {
         return null;
     }
 
     @Override
-    public void downloadFile(FileRequest request, String localPath) throws Exception {
-    }
-
-    @Override
     public ResponseEntity<Resource> downloadFile(FileRequest request) throws Exception {
         return null;
-    }
-
-    @Override
-    public List<String> getFolderFileNames(FileRequest request) throws Exception {
-        return List.of();
     }
 
     @Override
@@ -62,10 +44,5 @@ public class S3Repository implements FileRepository {
 
     @Override
     public void copyFile(FileCopyRequest request) throws Exception {
-    }
-
-    @Override
-    public long getFileSize(FileRequest request) throws Exception {
-        return 0;
     }
 }

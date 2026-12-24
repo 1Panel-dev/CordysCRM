@@ -406,26 +406,6 @@
         where cc.id = #{id} and cc.organization_id = #{orgId}
     </select>
 
-
-    <select id="selectContactPhoneOptionByIds" resultType="cn.cordys.common.dto.OptionDTO">
-        SELECT id, ifnull(phone, '') as name
-        FROM customer_contact
-        WHERE id IN
-        <foreach collection="contactIds" item="id" index="index"
-                 open="(" close=")" separator=",">
-            #{id}
-        </foreach>
-    </select>
-    <select id="getSimilarContactList"
-            resultType="cn.cordys.crm.search.response.advanced.AdvancedCustomerContactResponse">
-        select cc.id, cc.customer_id, cc.name, cc.create_time,
-               cc.enable, cc.owner, cc.phone, su.name as ownerName, c.name as customerName
-        from customer_contact cc
-                 left join sys_user su on cc.owner = su.id
-                 left join customer c on cc.customer_id = c.id
-        where cc.organization_id = #{orgId} and cc.phone = #{name}
-    </select>
-
     <select id="getUniqueContactCount" resultType="java.lang.Long">
         select count(*) from customer_contact cc
         where cc.organization_id = #{orgId}
@@ -437,31 +417,6 @@
                 or (cc.phone = #{request.phone} and cc.phone is not null and cc.phone != '')
             </if>
         </trim>
-    </select>
-    <select id="getNewContactCount" resultType="java.lang.Long">
-        select count(*) from customer_contact c
-
-        <if test="request.dataPermission != null and request.dataPermission.deptIds.size() > 0">
-            join sys_organization_user sou on c.owner = sou.user_id
-            and (
-                sou.department_id in
-                <foreach collection="request.dataPermission.deptIds" item="deptId" open="(" close=")" separator=",">
-                    #{deptId}
-                </foreach>
-                <if test="request.dataPermission.viewId == 'ALL'">
-                    or sou.user_id = #{request.userId}
-                </if>
-            )
-        </if>
-
-        where c.organization_id = #{request.orgId}
-        <if test="request.startTime != null and request.endTime != null">
-            and c.create_time &gt;= #{request.startTime} and c.create_time &lt;= #{request.endTime}
-        </if>
-
-        <if test="request.dataPermission != null and request.dataPermission.self">
-            and c.owner = #{request.userId}
-        </if>
     </select>
 
     <update id="updateContactOwner">
@@ -520,17 +475,6 @@
             #{id}
         </foreach>
         order by cc.create_time desc
-
-    </select>
-
-    <select id="getContactOptions" resultType="cn.cordys.common.dto.OptionDTO">
-        select id, name
-        from customer_contact
-        where
-        organization_id = #{orgId}
-        <if test="keyword != null and keyword != ''">
-            and name like concat('%', #{keyword},'%')
-        </if>
 
     </select>
 

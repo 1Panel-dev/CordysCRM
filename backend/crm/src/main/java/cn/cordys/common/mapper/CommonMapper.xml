@@ -303,27 +303,6 @@
         </choose>
     </sql>
 
-    <sql id="filterInWrapper">
-        <foreach collection="values" item="value" separator="," open="(" close=")">
-            #{value}
-        </foreach>
-    </sql>
-
-    <sql id="filterMultipleWrapper">
-        JSON_OVERLAPS(${column},
-        <choose>
-            <when test="values != null and values.size() > 1">
-                JSON_ARRAY(
-                <foreach collection="values" item="value" separator=",">
-                    CAST(#{value} AS SIGNED)
-                </foreach>)
-            </when>
-            <otherwise>
-                JSON_ARRAY(CAST(#{values[0]} AS SIGNED))
-            </otherwise>
-        </choose>)
-    </sql>
-
     <sql id="sort">
         <choose>
             <when test="${sort} != null and ${sort}.valid()">

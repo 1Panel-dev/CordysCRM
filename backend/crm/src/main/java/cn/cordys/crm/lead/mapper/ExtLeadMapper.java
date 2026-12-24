@@ -53,15 +53,6 @@ public interface ExtLeadMapper extends StatisticSqlMapper, ListStatisticMapper {
     List<OptionDTO> getRepeatCountMap(@Param("customerNames") List<String> customerNames);
 
     /**
-     * 获取相似线索列表
-     *
-     * @param customerName 客户名称
-     * @return 相似线索列表
-     */
-    List<AdvancedLeadResponse> getSimilarLeadList(@Param("customerName") String customerName,
-            @Param("orgId") String orgId);
-
-    /**
      * 获取重复线索列表
      *
      * @param customerName 客户名称
@@ -85,8 +76,6 @@ public interface ExtLeadMapper extends StatisticSqlMapper, ListStatisticMapper {
 
     List<AdvancedLeadPoolResponse> leadPoolList(@Param("request") BasePageRequest request,
             @Param("orgId") String orgId);
-
-    List<OptionDTO> getLeadOptions(@Param("keyword") String keyword, @Param("orgId") String orgId);
 
     List<GlobalLeadResponse> globalSearchList(@Param("request") BasePageRequest request, @Param("orgId") String orgId);
 
@@ -114,14 +103,6 @@ public interface ExtLeadMapper extends StatisticSqlMapper, ListStatisticMapper {
     boolean checkFieldValueRepeat(@Param("field") BaseModuleFieldValue field);
 
     void batchUpdate(@Param("request") BatchUpdateDbParam request);
-
-    /**
-     * 查询客户的转移线索ID集合
-     *
-     * @param customerId 客户ID
-     * @return 线索ID集合
-     */
-    List<String> getTransitionLeadIds(@Param("customerId") String customerId);
 
     List<ChartResult> chart(@Param("request") LeadChartAnalysisDbRequest request, @Param("userId") String userId,
             @Param("orgId") String orgId,

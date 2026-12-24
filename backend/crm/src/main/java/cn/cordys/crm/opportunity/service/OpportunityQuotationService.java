@@ -99,7 +99,6 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -540,13 +539,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
     public String approve(OpportunityQuotationEditRequest request, String userId, String orgId) {
         checkApprovalConfig(orgId);
 
-        //获取ApprovalState中APPROVED状态的id属性(以后改成获取自定义的审批状态)
         ModuleFormConfigDTO moduleFormConfigDTO = request.getModuleFormConfigDTO();
-        List<String> approvalStatusList = Arrays.stream(ApprovalState.values()).map(ApprovalState::getId)
-                .filter(status -> ApprovalState.APPROVED.toString().equals(status)).toList();
-        String noticeKey = approvalStatusList.contains(request.getApprovalStatus())
-                ? Translator.get("opportunity.quotation.status.approved")
-                : Translator.get("opportunity.quotation.status.unapproved");
         OpportunityQuotation oldOpportunityQuotation = opportunityQuotationMapper.selectByPrimaryKey(request.getId());
         if (oldOpportunityQuotation == null) {
             throw new GenericException(Translator.get("opportunity.quotation.not.exist"));

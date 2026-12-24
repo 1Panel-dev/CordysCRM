@@ -19,21 +19,6 @@
         where organization_id = #{orgId}
     </select>
 
-
-    <select id="countDefaultModuleByIds" resultType="java.lang.Integer">
-        SELECT
-        count(id)
-        FROM
-        dashboard_module
-        WHERE
-        id IN
-        <foreach collection="ids" item="id" index="index" open="(" close=")" separator=",">
-            #{id}
-        </foreach>
-        AND parent_id = 'NONE'
-        and organization_id = #{orgId}
-    </select>
-
     <select id="countDashboardByIds" resultType="java.lang.Integer">
         select count(id)
         from dashboard

@@ -482,25 +482,6 @@
         </choose>
     </sql>
 
-    <select id="getDetail" resultType="cn.cordys.crm.order.dto.response.OrderGetResponse">
-        SELECT  so.id,
-                so.name,
-                so.customer_id,
-                so.contract_id,
-                so.number,
-                c.`name` AS contractName,
-                so.amount,
-                so.stage,
-                so.`owner`,
-                so.create_user,
-                so.create_time,
-                so.update_user,
-                so.update_time
-        FROM sales_order so
-                 LEFT JOIN contract c ON so.contract_id = c.id
-        where so.id = #{id}
-    </select>
-
     <select id="countByStage" resultType="java.lang.Integer">
         select count(id) from sales_order
         where stage = #{stage}

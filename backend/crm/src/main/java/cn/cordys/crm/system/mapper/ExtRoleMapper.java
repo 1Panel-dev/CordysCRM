@@ -17,8 +17,6 @@ public interface ExtRoleMapper {
 
     Role selectByIdForUpdate(@Param("id") String id);
 
-    List<String> getInternalRoleIds();
-
     List<OptionDTO> getIdNameByIds(@Param("ids") List<String> ids);
 
     Long selectNextPos(@Param("orgId") String orgId);

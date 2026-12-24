@@ -12,7 +12,6 @@ import com.fasterxml.jackson.annotation.JsonTypeName;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import org.apache.commons.lang3.StringUtils;
 
 import java.util.Map;
 
@@ -130,10 +129,5 @@ public class StatisticField extends BaseField {
     @JsonIgnore
     public boolean isAvg() {
         return StatisticType.AVG.name().equals(statisticType);
-    }
-
-    @JsonIgnore
-    public boolean hasStatisticField() {
-        return StringUtils.isNotBlank(statisticFieldId);
     }
 }

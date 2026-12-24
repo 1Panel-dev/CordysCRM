@@ -11,7 +11,6 @@ import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.service.DataScopeService;
-import cn.cordys.common.util.Translator;
 import cn.cordys.crm.customer.constants.CustomerCollaborationType;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.domain.CustomerCollaboration;
@@ -82,13 +81,6 @@ public class BaseFollowUpService {
             }
         }
         return StringUtils.isBlank(customerId) ? null : baseService.getCustomerMap(List.of(customerId)).get(customerId);
-    }
-
-    public void checkPermission(String orgId, String userId, String permission, String owner) {
-        if (!PermissionUtils.hasPermission(permission)
-                || !dataScopeService.hasDataPermission(userId, orgId, owner, permission)) {
-            throw new GenericException(Translator.get("no.operation.permission"));
-        }
     }
 
     public boolean hasPermission(String orgId, String userId, String permission, String owner) {

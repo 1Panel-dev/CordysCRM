@@ -16,8 +16,6 @@ import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.service.PoolCustomerService;
 import cn.cordys.crm.follow.domain.FollowUpPlan;
 import cn.cordys.crm.follow.domain.FollowUpRecord;
-import cn.cordys.crm.follow.service.FollowUpPlanService;
-import cn.cordys.crm.follow.service.FollowUpRecordService;
 import cn.cordys.crm.form.domain.CustomFormData;
 import cn.cordys.crm.form.service.CustomFormDataService;
 import cn.cordys.crm.lead.domain.Lead;
@@ -66,10 +64,6 @@ public class AttachmentPermissionService {
     private PoolCustomerService poolCustomerService;
     @Resource
     private PoolLeadService poolLeadService;
-    @Resource
-    private FollowUpRecordService followUpRecordService;
-    @Resource
-    private FollowUpPlanService followUpPlanService;
     @Resource
     private CustomFormDataService customFormDataService;
 

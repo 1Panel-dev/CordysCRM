@@ -17,7 +17,6 @@ import cn.cordys.crm.system.domain.User;
 import cn.cordys.crm.system.domain.UserExtend;
 import cn.cordys.crm.system.dto.DepartmentSourceUserDTO;
 import cn.cordys.crm.system.service.DepartmentService;
-import cn.cordys.crm.system.service.MessageNotificationService;
 import cn.cordys.crm.system.service.OrganizationConfigService;
 import cn.cordys.crm.system.service.OrganizationUserService;
 import org.apache.commons.collections.CollectionUtils;

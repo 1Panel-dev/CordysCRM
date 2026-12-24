@@ -20,8 +20,6 @@ public interface ExtUserMapper {
 
     List<String> selectUserNameByIds(@Param("userIds") List<String> userIds);
 
-    List<String> selectUserIdsByRoleIds(@Param("roleIds") List<String> roleIds);
-
     List<String> filterEnabledUserIds(@Param("userIds") List<String> userIds, @Param("orgId") String orgId);
 
     List<String> selectUserIdsByNames(@Param("names") List<String> names);
@@ -31,11 +29,7 @@ public interface ExtUserMapper {
 
     List<UserRoleConvert> getUserRole(@Param("userIds") List<String> userIds, @Param("orgId") String orgId);
 
-    List<OptionDTO> selectUserOption(@Param("orgId") String orgId);
-
     UserResponse getUserDetail(@Param("id") String id);
-
-    List<UserResponse> getUserDetailList(@Param("userIds") List<String> userIds);
 
     void batchUpdatePassword(@Param("userList") List<User> userList);
 

@@ -1,19 +1,14 @@
 package cn.cordys.file.engine;
 
 import cn.cordys.common.util.CommonBeanFactory;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.Strings;
 
-import static cn.cordys.file.engine.StorageType.LOCAL;
 import static cn.cordys.file.engine.StorageType.S3;
 
 /**
  * 按存储类型获取 S3 或本地文件仓库。
  */
-@Slf4j
 public class FileCenter {
-    // 默认存储类型
-    private static StorageType defStorageType = null;
 
     // 私有构造函数，防止实例化
     private FileCenter() {
@@ -31,21 +26,5 @@ public class FileCenter {
         } else {
             return CommonBeanFactory.getBean(LocalRepository.class);
         }
-    }
-
-    /**
-     * 返回默认的 {@link FileRepository} 实现。
-     * <p>
-     * 默认存储类型为 {@link StorageType#LOCAL}。
-     * </p>
-     *
-     * @return 默认的 {@link FileRepository} 实现。
-     */
-    public static FileRepository getDefaultRepository() {
-        if (defStorageType == null) {
-            defStorageType = LOCAL;
-        }
-        log.info("Default storage type is set to: {}", defStorageType);
-        return getRepository(defStorageType.name());
     }
 }

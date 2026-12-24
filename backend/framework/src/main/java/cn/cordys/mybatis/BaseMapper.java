@@ -193,16 +193,6 @@ public interface BaseMapper<E> {
         return count != null && count > 0;
     }
 
-    /**
-     * 插入或更新记录。
-     *
-     * @param criteria 查询条件
-     * @return 执行的行数
-     */
-    default Integer upsert(E criteria) {
-        return exist(criteria) ? updateById(criteria) : insert(criteria);
-    }
-
     interface Interceptor {
         /**
          * 类似 @PrePersist

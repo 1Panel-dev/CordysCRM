@@ -5,7 +5,6 @@ import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.security.SessionUser;
 import cn.cordys.security.SessionUtils;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -34,7 +33,6 @@ import java.util.Set;
  *
  * @author jianxing
  */
-@Slf4j
 public final class OrganizationContext {
 
     public static final String DEFAULT_ORGANIZATION_ID = "100001";

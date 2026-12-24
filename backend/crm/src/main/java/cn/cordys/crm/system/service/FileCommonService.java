@@ -14,7 +14,6 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.InputStream;
 import java.nio.file.FileSystemException;
 import java.util.List;
@@ -55,18 +54,6 @@ public class FileCommonService {
                 throw new GenericException(Translator.get("file_name_too_long"), e);
             }
             throw new GenericException(e);
-        }
-    }
-
-    /**
-     * 上传文件
-     */
-    public void upload(File file, FileRequest request) {
-        try {
-            FileInputStream inputStream = new FileInputStream(file);
-            FileCenter.getRepository(request.getStorage()).saveFile(inputStream, request);
-        } catch (Exception e) {
-            log.error(e.getMessage(), e);
         }
     }
 

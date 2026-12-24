@@ -147,8 +147,6 @@ public class OrganizationUserService {
     @Resource
     private ExtNotificationMapper extNotificationMapper;
     @Resource
-    private UserRoleService userRoleService;
-    @Resource
     private ApprovalActionService approvalActionService;
 
     /**

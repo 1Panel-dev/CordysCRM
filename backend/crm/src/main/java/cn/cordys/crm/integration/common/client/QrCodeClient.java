@@ -45,19 +45,6 @@ public class QrCodeClient {
     }
 
     /**
-     * 获取 HTTP GET 请求响应
-     */
-    public String get(String url) {
-        try {
-            var forEntity = restTemplate.getForEntity(url, Object.class);
-            return handleRequestError(forEntity);
-        } catch (Exception e) {
-            log.error("HttpClient查询失败", e);
-            throw new GenericException(Translator.get("sync.organization.http.error") + ": " + e.getMessage());
-        }
-    }
-
-    /**
      * 发送带 Header 参数的 GET 请求
      */
     public String exchange(String url, String headerParam, String paramName, MediaType mediaType,
@@ -67,25 +54,6 @@ public class QrCodeClient {
         try {
             var forEntity = restTemplate.exchange(url, HttpMethod.GET, request, Object.class);
             return handleRequestError(forEntity);
-        } catch (Exception e) {
-            log.error("HttpClient查询失败", e);
-            throw new GenericException(Translator.get("sync.organization.http.error") + ": " + e.getMessage());
-        }
-    }
-
-    /**
-     * 发送带 Header 参数的 GET 请求，并返回 String 类型的响应
-     */
-    public String exchangeString(String url, String headerParam, String paramName, MediaType mediaType,
-            MediaType acceptMediaType) {
-        var headers = createHeaders(headerParam, paramName, mediaType, acceptMediaType);
-        var request = new HttpEntity<>(headers);
-        try {
-            var forEntity = restTemplate.exchange(url, HttpMethod.GET, request, String.class);
-            if (forEntity.getStatusCode().is4xxClientError() || forEntity.getStatusCode().is5xxServerError()) {
-                throw new Exception("StatusCode: " + forEntity.getStatusCode());
-            }
-            return JSON.toJSONString(forEntity.getBody());
         } catch (Exception e) {
             log.error("HttpClient查询失败", e);
             throw new GenericException(Translator.get("sync.organization.http.error") + ": " + e.getMessage());

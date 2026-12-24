@@ -67,25 +67,6 @@ public class BitsAllocator {
         return (deltaSeconds << timestampShift) | (workerId << workerIdShift) | sequence;
     }
 
-    /**
-     * Getters
-     */
-    public int getSignBits() {
-        return signBits;
-    }
-
-    public int getTimestampBits() {
-        return timestampBits;
-    }
-
-    public int getWorkerIdBits() {
-        return workerIdBits;
-    }
-
-    public int getSequenceBits() {
-        return sequenceBits;
-    }
-
     public long getMaxDeltaSeconds() {
         return maxDeltaSeconds;
     }
@@ -98,17 +79,8 @@ public class BitsAllocator {
         return maxSequence;
     }
 
-    public int getTimestampShift() {
-        return timestampShift;
-    }
-
-    public int getWorkerIdShift() {
-        return workerIdShift;
-    }
-
     @Override
     public String toString() {
         return ToStringBuilder.reflectionToString(this, ToStringStyle.SHORT_PREFIX_STYLE);
     }
-
 }

@@ -6,7 +6,6 @@ import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.formula.FormulaEngine;
 import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
-import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.JSON;
 import cn.cordys.crm.contract.domain.Contract;
 import cn.cordys.crm.contract.domain.ContractField;
@@ -40,7 +39,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -58,9 +56,6 @@ import java.util.stream.Collectors;
 public class FormulaDecimalRecalculateService {
 
     private static final int BATCH_SIZE = 200;
-    private static final String STATUS_RUNNING = "RUNNING";
-    private static final String STATUS_SUCCESS = "SUCCESS";
-    private static final String STATUS_ERROR = "ERROR";
     private static final String CONTRACT_TOTAL_AMOUNT_KEY = "contractTotalAmount";
     private static final String CONTRACT_PRODUCTS_KEY = "contractProducts";
     private static final String CONTRACT_PRODUCT_AMOUNT_KEY = "contractProductSumAmount";
@@ -68,8 +63,6 @@ public class FormulaDecimalRecalculateService {
     private static final String ORDER_TOTAL_AMOUNT_KEY = "orderAmount";
     private static final String ORDER_PRODUCTS_KEY = "orderProducts";
     private static final String ORDER_PRODUCT_AMOUNT_KEY = "orderProductAmount";
-
-    private final Map<String, RecalculateTask> taskMap = new ConcurrentHashMap<>();
 
     @Resource
     private ModuleFormCacheService moduleFormCacheService;
@@ -89,67 +82,6 @@ public class FormulaDecimalRecalculateService {
     private BaseMapper<OrderField> orderFieldMapper;
     @Resource
     private BaseMapper<OrderSnapshot> orderSnapshotMapper;
-
-    /**
-     * 后台重算合同和订单, 立即返回任务ID。
-     */
-    public String startRecalculate(String orgId) {
-        return startOrGetRecalculateTask(orgId).getTaskId();
-    }
-
-    /**
-     * 后台重算合同, 立即返回任务ID。
-     */
-    public String startRecalculateContract(String orgId) {
-        return startOrGetContractTask(orgId).getTaskId();
-    }
-
-    /**
-     * 后台重算订单, 立即返回任务ID。
-     */
-    public String startRecalculateOrder(String orgId) {
-        return startOrGetOrderTask(orgId).getTaskId();
-    }
-
-    /**
-     * 存在运行中任务时返回进度, 否则启动合同和订单重算任务。
-     */
-    public synchronized RecalculateTask startOrGetRecalculateTask(String orgId) {
-        RecalculateTask runningTask = getRunningTask();
-        if (runningTask != null) {
-            return runningTask;
-        }
-        RecalculatePlan plan = buildPlan(orgId, true, true);
-        return startBackgroundTask(orgId, plan, () -> recalculate(plan));
-    }
-
-    /**
-     * 存在运行中任务时返回进度, 否则启动合同重算任务。
-     */
-    public synchronized RecalculateTask startOrGetContractTask(String orgId) {
-        RecalculateTask runningTask = getRunningTask();
-        if (runningTask != null) {
-            return runningTask;
-        }
-        RecalculatePlan plan = buildPlan(orgId, true, false);
-        return startBackgroundTask(orgId, plan, () -> recalculate(plan));
-    }
-
-    /**
-     * 存在运行中任务时返回进度, 否则启动订单重算任务。
-     */
-    public synchronized RecalculateTask startOrGetOrderTask(String orgId) {
-        RecalculateTask runningTask = getRunningTask();
-        if (runningTask != null) {
-            return runningTask;
-        }
-        RecalculatePlan plan = buildPlan(orgId, false, true);
-        return startBackgroundTask(orgId, plan, () -> recalculate(plan));
-    }
-
-    public RecalculateTask getTask(String taskId) {
-        return taskMap.get(taskId);
-    }
 
     public RecalculateResult recalculate(String orgId) {
         if (StringUtils.isBlank(orgId)) {
@@ -181,50 +113,14 @@ public class FormulaDecimalRecalculateService {
             return result;
         }
         for (List<String> batchIds : partition(plan.getContractIds())) {
-            result.merge(recalculateBatch(batchIds, plan.getTask(), id -> recalculateContractResource(id,
+            result.merge(recalculateBatch(batchIds, id -> recalculateContractResource(id,
                     plan.getContractFormulaFieldMap(), plan.getContractAmountFieldConfig())));
         }
         for (List<String> batchIds : partition(plan.getOrderIds())) {
-            result.merge(recalculateBatch(batchIds, plan.getTask(), id -> recalculateOrderResource(id,
+            result.merge(recalculateBatch(batchIds, id -> recalculateOrderResource(id,
                     plan.getOrderFormulaFieldMap(), plan.getOrderAmountFieldConfig())));
         }
         return result;
-    }
-
-    private RecalculateTask startBackgroundTask(String orgId, RecalculatePlan plan, RecalculateRunner runner) {
-        RecalculateTask task = new RecalculateTask();
-        String taskId = IDGenerator.nextStr();
-        task.setTaskId(taskId);
-        task.setOrgId(orgId);
-        task.setStatus(STATUS_RUNNING);
-        task.setStartTime(System.currentTimeMillis());
-        task.setTotal(plan.getTotal());
-        plan.setTask(task);
-        taskMap.put(taskId, task);
-
-        Thread.startVirtualThread(() -> {
-            try {
-                RecalculateResult result = runner.run();
-                task.setResult(result);
-                task.setStatus(STATUS_SUCCESS);
-                log.info("Formula decimal recalculate task success, taskId: {}, result: {}", taskId,
-                        JSON.toJSONString(result));
-            } catch (Exception e) {
-                task.setStatus(STATUS_ERROR);
-                task.setErrorMessage(e.getMessage());
-                log.error("Formula decimal recalculate task failed, taskId: {}", taskId, e);
-            } finally {
-                task.setEndTime(System.currentTimeMillis());
-            }
-        });
-        return task;
-    }
-
-    private RecalculateTask getRunningTask() {
-        return taskMap.values().stream()
-                .filter(task -> Strings.CS.equals(task.getStatus(), STATUS_RUNNING))
-                .findFirst()
-                .orElse(null);
     }
 
     private RecalculatePlan buildPlan(String orgId, boolean includeContract, boolean includeOrder) {
@@ -232,7 +128,6 @@ public class FormulaDecimalRecalculateService {
         if (StringUtils.isBlank(orgId)) {
             return plan;
         }
-        plan.setOrgId(orgId);
         if (includeContract) {
             ModuleFormConfigDTO formConfig = getFormConfig(FormKey.CONTRACT, orgId);
             Map<String, FormulaField> formulaFieldMap = getFormulaFieldMap(formConfig);
@@ -268,7 +163,6 @@ public class FormulaDecimalRecalculateService {
                 plan.setOrderIds(orderIds);
             }
         }
-        plan.setTotal(plan.getContractIds().size() + plan.getOrderIds().size());
         return plan;
     }
 
@@ -294,28 +188,6 @@ public class FormulaDecimalRecalculateService {
             result.addSnapshotAmount(valueResult.isAmountChanged());
         }
         return result;
-    }
-
-    private void logZeroAmountContractData(String contractId, Map<String, FormulaField> formulaFieldMap,
-            AmountFieldConfig amountFieldConfig) {
-        Contract contract = contractMapper.selectByPrimaryKey(contractId);
-        if (contract == null || contract.getAmount() == null || contract.getAmount().compareTo(BigDecimal.ZERO) != 0) {
-            return;
-        }
-        List<ContractField> fields = contractFieldMapper.selectListByLambda(new LambdaQueryWrapper<ContractField>()
-                .eq(ContractField::getResourceId, contractId));
-        List<ContractSnapshot> snapshots = contractSnapshotMapper
-                .selectListByLambda(new LambdaQueryWrapper<ContractSnapshot>()
-                        .eq(ContractSnapshot::getContractId, contractId));
-        Map<String, Object> debugData = new LinkedHashMap<>();
-        debugData.put("contract", contract);
-        debugData.put("contractFields", fields);
-        debugData.put("formConfig", getFormConfig(FormKey.CONTRACT, contract.getOrganizationId()));
-        debugData.put("formulaFieldMap", formulaFieldMap);
-        debugData.put("amountFieldConfig", amountFieldConfig);
-        debugData.put("snapshots", snapshots);
-        log.info("FORMULA_DECIMAL_RECALCULATE_CONTRACT_DEBUG contractId={}, data={}",
-                contractId, JSON.toJSONString(debugData));
     }
 
     private RecalculateResult recalculateOrderResource(String orderId, Map<String, FormulaField> formulaFieldMap,
@@ -454,7 +326,7 @@ public class FormulaDecimalRecalculateService {
                 .collect(Collectors.toSet());
     }
 
-    private RecalculateResult recalculateBatch(List<String> resourceIds, RecalculateTask task,
+    private RecalculateResult recalculateBatch(List<String> resourceIds,
             Function<String, RecalculateResult> resourceHandler) {
         RecalculateResult result = new RecalculateResult();
         if (CollectionUtils.isEmpty(resourceIds)) {
@@ -472,10 +344,6 @@ public class FormulaDecimalRecalculateService {
                 } catch (Exception e) {
                     result.failures++;
                     log.warn("Formula decimal recalculate resource failed", e);
-                } finally {
-                    if (task != null) {
-                        task.incrementProcessed();
-                    }
                 }
             }
         }
@@ -881,22 +749,14 @@ public class FormulaDecimalRecalculateService {
                 newValue == null ? null : newValue.toString());
     }
 
-    @FunctionalInterface
-    private interface RecalculateRunner {
-        RecalculateResult run();
-    }
-
     @Data
     private static class RecalculatePlan {
-        private String orgId;
         private List<String> contractIds = List.of();
         private Map<String, FormulaField> contractFormulaFieldMap = Map.of();
         private AmountFieldConfig contractAmountFieldConfig = new AmountFieldConfig();
         private List<String> orderIds = List.of();
         private Map<String, FormulaField> orderFormulaFieldMap = Map.of();
         private AmountFieldConfig orderAmountFieldConfig = new AmountFieldConfig();
-        private long total;
-        private RecalculateTask task;
     }
 
     @Data
@@ -913,23 +773,6 @@ public class FormulaDecimalRecalculateService {
     private static class SnapshotValueRecalculateResult {
         private boolean changed;
         private boolean amountChanged;
-    }
-
-    @Data
-    public static class RecalculateTask {
-        private String taskId;
-        private String orgId;
-        private String status;
-        private String errorMessage;
-        private long startTime;
-        private long endTime;
-        private volatile long total;
-        private volatile long processed;
-        private RecalculateResult result;
-
-        public synchronized void incrementProcessed() {
-            processed++;
-        }
     }
 
     @Data

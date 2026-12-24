@@ -17,8 +17,6 @@ import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.service.PoolCustomerService;
 import cn.cordys.crm.follow.domain.FollowUpPlan;
 import cn.cordys.crm.follow.domain.FollowUpRecord;
-import cn.cordys.crm.follow.service.FollowUpPlanService;
-import cn.cordys.crm.follow.service.FollowUpRecordService;
 import cn.cordys.crm.form.domain.CustomFormData;
 import cn.cordys.crm.form.service.CustomFormDataService;
 import cn.cordys.crm.lead.domain.Lead;
@@ -70,8 +68,6 @@ class AttachmentPermissionServiceTest {
     private final BaseMapper<CustomFormData> customData = mock(BaseMapper.class);
     private final PoolCustomerService customerPools = mock(PoolCustomerService.class);
     private final PoolLeadService leadPools = mock(PoolLeadService.class);
-    private final FollowUpRecordService followRecords = mock(FollowUpRecordService.class);
-    private final FollowUpPlanService followPlans = mock(FollowUpPlanService.class);
     private final CustomFormDataService customForms = mock(CustomFormDataService.class);
     private MockedStatic<SessionUtils> session;
     private MockedStatic<OrganizationContext> organization;
@@ -93,8 +89,6 @@ class AttachmentPermissionServiceTest {
         ReflectionTestUtils.setField(service, "customFormDataMapper", customData);
         ReflectionTestUtils.setField(service, "poolCustomerService", customerPools);
         ReflectionTestUtils.setField(service, "poolLeadService", leadPools);
-        ReflectionTestUtils.setField(service, "followUpRecordService", followRecords);
-        ReflectionTestUtils.setField(service, "followUpPlanService", followPlans);
         ReflectionTestUtils.setField(service, "customFormDataService", customForms);
         session = mockStatic(SessionUtils.class, withSettings().mockMaker(MockMakers.INLINE));
         organization = mockStatic(OrganizationContext.class, withSettings().mockMaker(MockMakers.INLINE));

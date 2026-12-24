@@ -8,7 +8,6 @@ import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.system.constants.message.ScopeIdTypeEnum;
-import cn.cordys.crm.system.constants.message.TemplateEnum;
 import cn.cordys.crm.system.domain.ModuleField;
 import cn.cordys.crm.system.domain.ModuleForm;
 import cn.cordys.crm.system.dto.ScopeNameDTO;
@@ -114,15 +113,6 @@ public class MessageTaskLogService extends BaseModuleLogService {
     private List<String> translateReceiveMethod(Object value) {
         return parseStringList(value).stream()
                 .map(method -> Translator.get("log.receiveMethod." + method, method))
-                .toList();
-    }
-
-    private List<String> translateTemplate(Object value) {
-        return parseStringList(value).stream()
-                .map(name -> {
-                    TemplateEnum template = TemplateEnum.get(name);
-                    return template == null ? name : Translator.get(template.getDescription());
-                })
                 .toList();
     }
 

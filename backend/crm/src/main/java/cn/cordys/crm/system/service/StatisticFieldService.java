@@ -346,8 +346,6 @@ public class StatisticFieldService {
             return;
         }
 
-        String hostFieldTable = hostDataTable + FIELD_TABLE_SUFFIX;
-
         // 2) 更新范围条件描述的是宿主表单自己的数据, 与列表页高级搜索是同一个口径:
         //    先由 parseHostCondition 把配置里的弹窗结构转过来, 再复用列表页同一套条件解析,
         //    保证「刷新时算的行」与「列表页看到的行」对得上。

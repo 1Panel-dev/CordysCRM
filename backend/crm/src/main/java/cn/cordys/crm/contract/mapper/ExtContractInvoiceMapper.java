@@ -25,11 +25,6 @@ public interface ExtContractInvoiceMapper extends StatisticSqlMapper, ListStatis
     List<ContractInvoiceListResponse> getListByIds(@Param("ids") List<String> ids, @Param("userId") String userId,
             @Param("orgId") String orgId, @Param("dataPermission") DeptDataPermissionDTO deptDataPermission);
 
-    List<String> selectByStatusAndIds(@Param("ids") List<String> ids, @Param("approvalStatus") String approvalStatus);
-
-    void updateStatus(@Param("id") String id, @Param("approvalStatus") String approvalStatus,
-            @Param("userId") String userId, @Param("updateTime") long updateTime);
-
     Boolean hasContractInvoice(@Param("contractId") String contractId);
 
     void updateOldApprovalStatusNone();

@@ -17,7 +17,6 @@ import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.common.exception.GenericException;
-import cn.cordys.common.formula.FormulaEngine;
 import cn.cordys.common.formula.SerialNumberFormulaService;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
@@ -144,8 +143,6 @@ public class CustomFormDataService implements ApprovalResourceHandler {
     private ModuleFormService moduleFormService;
     @Resource
     private ModuleFormCacheService moduleFormCacheService;
-    @Resource
-    private FormulaEngine formulaEngine;
     @Resource
     private BaseMapper<ModuleForm> moduleFormMapper;
     @Resource
@@ -792,11 +789,6 @@ public class CustomFormDataService implements ApprovalResourceHandler {
 
         CustomFormRoleKey dataScope = getManageDataScope(originData.getCustomFormId(), userId, orgId);
         checkWritePermission(dataScope, originData.getOwner(), userId);
-    }
-
-    @OperationLog(module = LogModule.CUSTOM_FORM_DATA, type = LogType.DELETE, resourceId = "{#id}")
-    public void delete(String id, String userId) {
-        delete(id, userId, OrganizationContext.getOrganizationId());
     }
 
     @Override

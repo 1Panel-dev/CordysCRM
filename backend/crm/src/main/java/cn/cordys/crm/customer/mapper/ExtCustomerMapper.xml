@@ -668,39 +668,6 @@
         </if>
         order by c.create_time desc
     </select>
-    <select id="selectCustomerCount" resultType="java.lang.Long">
-        select count(*) from customer c
-
-        <if test="request.dataPermission != null and request.dataPermission.deptIds.size() > 0">
-            join sys_organization_user sou on c.owner = sou.user_id
-            and (
-            sou.department_id in
-                <foreach collection="request.dataPermission.deptIds" item="deptId" open="(" close=")" separator=",">
-                    #{deptId}
-                </foreach>
-                <if test="request.dataPermission.viewId == 'ALL'">
-                    or sou.user_id = #{request.userId}
-                </if>
-            )
-        </if>
-
-        <if test="unfollowed">
-            LEFT JOIN follow_up_record fur on c.id = fur.customer_id
-        </if>
-
-        where c.organization_id = #{request.orgId} and c.in_shared_pool is false
-        <if test="unfollowed">
-            and fur.id is null
-        </if>
-        <if test="request.startTime != null and request.endTime != null">
-            and c.create_time &gt;= #{request.startTime} and c.create_time &lt;= #{request.endTime}
-        </if>
-
-        <if test="request.dataPermission != null and request.dataPermission.self">
-            and c.owner = #{request.userId}
-        </if>
-    </select>
-
 
     <select id="customerPoolList" resultType="cn.cordys.crm.search.response.advanced.AdvancedCustomerPoolResponse">
         select c.id, c.`name`, if(c.in_shared_pool, null, c.owner) as owner, c.create_time, c.update_time, c.create_user, c.update_user, c.collection_time, c.pool_id,
@@ -831,17 +798,6 @@
             #{id}
         </foreach>
     </update>
-
-
-    <select id="getCustomerPoolId" resultType="cn.cordys.common.dto.OptionDTO">
-        select id, IFNULL(NULLIF(pool_id, ''), '') AS name
-        from customer
-        where id in
-        <foreach collection="ids" item="id" open="(" close=")" separator=",">
-            #{id}
-        </foreach>
-    </select>
-
 
     <update id="updateCustomer">
         update customer

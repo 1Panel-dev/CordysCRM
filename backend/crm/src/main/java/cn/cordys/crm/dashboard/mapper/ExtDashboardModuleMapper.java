@@ -15,8 +15,6 @@ public interface ExtDashboardModuleMapper {
 
     Long getNextPosByOrgId(@Param("orgId") String orgId);
 
-    int countDefaultModuleByIds(@Param("ids") List<String> ids, @Param("orgId") String orgId);
-
     int countDashboardByIds(@Param("dashboardModuleIds") List<String> dashboardModuleIds, @Param("orgId") String orgId);
 
     List<DashboardTreeNode> selectTreeNode(@Param("orgId") String orgId);
