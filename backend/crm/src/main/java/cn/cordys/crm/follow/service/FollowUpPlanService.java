@@ -20,7 +20,6 @@ import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.PermissionCache;
 import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.response.result.CrmHttpResultCode;
-import cn.cordys.common.service.BaseService;
 import cn.cordys.common.statistic.ListStatisticResponse;
 import cn.cordys.common.statistic.ListStatisticService;
 import cn.cordys.common.uid.IDGenerator;
@@ -89,8 +88,6 @@ public class FollowUpPlanService extends BaseFollowUpService {
     @Resource
     private ListStatisticService listStatisticService;
     @Resource
-    private BaseService baseService;
-    @Resource
     private ModuleFormCacheService moduleFormCacheService;
     @Resource
     private ModuleFormService moduleFormService;
@@ -112,6 +109,7 @@ public class FollowUpPlanService extends BaseFollowUpService {
     /**
      * 新建跟进计划
      */
+    @OperationLog(module = LogModule.FOLLOW_UP_PLAN, type = LogType.ADD, operator = "{#userId}")
     public FollowUpPlan add(FollowUpPlanAddRequest request, String userId, String orgId) {
         checkAddCustomerPermission(request, userId, orgId);
         FollowUpPlan followUpPlan = BeanUtils.copyBean(new FollowUpPlan(), request);
@@ -135,10 +133,14 @@ public class FollowUpPlanService extends BaseFollowUpService {
         // 统计字段: 新数据可能关联到了别的表单记录, 被关联记录的统计值要跟着重算
         statisticFieldService.refreshByRelatedDataChange(FormKey.FOLLOW_PLAN.getKey(), followUpPlan.getId(), orgId);
 
+        String followUpName = getFollowUpName(followUpPlan);
+        baseService.handleAddLog(followUpPlan, request.getModuleFields(),
+                StringUtils.defaultIfBlank(followUpName, Translator.get("add_follow_up_plan")));
+
         // 消息通知: 模板中的 ${name} 取关联的客户/商机/线索名称
         sendPlanNotice(NotificationConstants.Event.FOLLOW_UP_PLAN_ADD, userId, orgId, true,
                 null, null, followUpPlan,
-                withResourceName(request.getModuleFields(), getRelatedResourceName(followUpPlan)));
+                withResourceName(request.getModuleFields(), followUpName));
         return followUpPlan;
     }
 
@@ -211,13 +213,15 @@ public class FollowUpPlanService extends BaseFollowUpService {
             }
             // 统计字段: 改前改后关联到的宿主记录都要重算(关联没动时这两批是同一批, 去重后只算一次)
             statisticFieldService.refreshAfterRelatedChange(statisticScope, List.of(request.getId()));
+            String followUpName = getFollowUpName(updateFollowUpPlan);
             baseService.handleUpdateLog(followUpPlan, updateFollowUpPlan, originCustomerFields,
-                    request.getModuleFields(), followUpPlan.getId(), Translator.get("update_follow_up_plan"));
+                    request.getModuleFields(), followUpPlan.getId(),
+                    StringUtils.defaultIfBlank(followUpName, Translator.get("update_follow_up_plan")));
 
             // 消息通知: old 取改前实体与改前字段值, new 取改后实体与改后字段值
             sendPlanNotice(NotificationConstants.Event.FOLLOW_UP_PLAN_UPDATE, userId, orgId, false,
                     followUpPlan, originCustomerFields, updateFollowUpPlan,
-                    withResourceName(request.getModuleFields(), getRelatedResourceName(updateFollowUpPlan)));
+                    withResourceName(request.getModuleFields(), followUpName));
         }, () -> {
             throw new GenericException(Translator.get("plan_not_found"));
         });
@@ -246,7 +250,8 @@ public class FollowUpPlanService extends BaseFollowUpService {
                 System.currentTimeMillis()) != 1) {
             throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
         }
-        OperationLogContext.setResourceName(Translator.get("update_follow_up_plan"));
+        OperationLogContext.setResourceName(StringUtils.defaultIfBlank(getFollowUpName(plan),
+                Translator.get("update_follow_up_plan")));
     }
 
     private void updateModuleField(FollowUpPlan followUpPlan, List<BaseModuleFieldValue> moduleFields, String orgId,
@@ -473,7 +478,7 @@ public class FollowUpPlanService extends BaseFollowUpService {
         // 消息通知: 删除传旧实体, 接收人按旧负责人解析
         sendPlanNotice(NotificationConstants.Event.FOLLOW_UP_PLAN_DELETE, SessionUtils.getUserId(),
                 followUpPlan.getOrganizationId(), true,
-                followUpPlan, withResourceName(null, getRelatedResourceName(followUpPlan)), null, null);
+                followUpPlan, withResourceName(null, getFollowUpName(followUpPlan)), null, null);
     }
 
     /*
@@ -502,29 +507,15 @@ public class FollowUpPlanService extends BaseFollowUpService {
                 .resourceName(objToStr(resourceValues.get("name")))
                 .oldValues(oldValues)
                 .newValues(newValues)
-                .paramMap(relatedTypeParam(typePlan.getCustomerId(), typePlan.getOpportunityId(), typePlan.getClueId()))
+                .paramMap(relatedTypeParam(typePlan.getType(), typePlan.getCustomerId(),
+                        typePlan.getOpportunityId(), typePlan.getClueId()))
                 .excludeSelf(true)
                 .eventOnly(eventOnly)
                 .build());
     }
 
-    /**
-     * 跟进计划关联的客户/商机/线索名称，用于消息模板中的 ${name}
-     */
-    private String getRelatedResourceName(FollowUpPlan plan) {
-        if (plan == null) {
-            return null;
-        }
-        if (StringUtils.isNotBlank(plan.getCustomerId()) && !StringUtils.isNotBlank(plan.getOpportunityId())) {
-            return baseService.getCustomerMap(List.of(plan.getCustomerId())).get(plan.getCustomerId());
-        }
-        if (StringUtils.isNotBlank(plan.getOpportunityId())) {
-            return baseService.getOpportunityMap(List.of(plan.getOpportunityId())).get(plan.getOpportunityId());
-        }
-        if (StringUtils.isNotBlank(plan.getClueId())) {
-            return baseService.getLeadMap(List.of(plan.getClueId())).get(plan.getClueId());
-        }
-        return null;
+    private String getFollowUpName(FollowUpPlan plan) {
+        return getFollowUpName(plan.getType(), plan.getCustomerId(), plan.getOpportunityId(), plan.getClueId());
     }
 
     private List<BaseModuleFieldValue> withResourceName(List<BaseModuleFieldValue> moduleFields, String resourceName) {
@@ -557,13 +548,13 @@ public class FollowUpPlanService extends BaseFollowUpService {
         FollowUpPlan newPlan = BeanUtils.copyBean(new FollowUpPlan(), oldPlan);
         newPlan.setStatus(request.getStatus());
         newPlan.setUpdateUser(userId);
-        String relatedName = getRelatedResourceName(newPlan);
+        String followUpName = getFollowUpName(newPlan);
         // 操作日志: 只有状态真正变化才写日志上下文; 状态没变时上下文为空, 切面按资源名为空丢弃这条日志
-        setStatusUpdateLog(oldPlan, newPlan, relatedName);
+        setStatusUpdateLog(oldPlan, newPlan, followUpName);
         List<BaseModuleFieldValue> moduleFields = followUpPlanFieldService
                 .getModuleFieldValuesByResourceId(request.getId());
         sendPlanNotice(NotificationConstants.Event.FOLLOW_UP_PLAN_UPDATE, userId, oldPlan.getOrganizationId(), false,
-                oldPlan, moduleFields, newPlan, withResourceName(moduleFields, relatedName));
+                oldPlan, moduleFields, newPlan, withResourceName(moduleFields, followUpName));
     }
 
     /**

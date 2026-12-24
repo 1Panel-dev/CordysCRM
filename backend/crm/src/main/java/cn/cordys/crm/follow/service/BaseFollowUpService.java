@@ -9,6 +9,7 @@ import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.response.result.CrmHttpResultCode;
+import cn.cordys.common.service.BaseService;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.customer.constants.CustomerCollaborationType;
@@ -16,6 +17,7 @@ import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.service.CustomerCollaborationService;
 import cn.cordys.crm.customer.service.PoolCustomerService;
+import cn.cordys.crm.follow.constants.FollowUpPlanType;
 import cn.cordys.crm.follow.domain.FollowUpRecord;
 import cn.cordys.crm.lead.domain.Lead;
 import cn.cordys.crm.lead.service.PoolLeadService;
@@ -41,6 +43,8 @@ import java.util.Map;
 public class BaseFollowUpService {
 
     @Resource
+    protected BaseService baseService;
+    @Resource
     private CustomerCollaborationService customerCollaborationService;
     @Resource
     private DataScopeService dataScopeService;
@@ -56,6 +60,25 @@ public class BaseFollowUpService {
     private PoolCustomerService poolCustomerService;
     @Resource
     private PoolLeadService poolLeadService;
+
+    /**
+     * 线索跟进只展示线索名。客户跟进优先展示商机名，取不到时展示客户名。
+     */
+    protected String getFollowUpName(String type, String customerId, String opportunityId, String leadId) {
+        if (Strings.CI.equals(type, FollowUpPlanType.CLUE.name())) {
+            return StringUtils.isBlank(leadId) ? null : baseService.getLeadMap(List.of(leadId)).get(leadId);
+        }
+        if (!Strings.CI.equals(type, FollowUpPlanType.CUSTOMER.name())) {
+            return null;
+        }
+        if (StringUtils.isNotBlank(opportunityId)) {
+            String name = baseService.getOpportunityMap(List.of(opportunityId)).get(opportunityId);
+            if (StringUtils.isNotBlank(name)) {
+                return name;
+            }
+        }
+        return StringUtils.isBlank(customerId) ? null : baseService.getCustomerMap(List.of(customerId)).get(customerId);
+    }
 
     public void checkPermission(String orgId, String userId, String permission, String owner) {
         if (!PermissionUtils.hasPermission(permission)
@@ -215,16 +238,17 @@ public class BaseFollowUpService {
 
     /**
      * 跟进记录/计划关联对象类型(客户/线索/商机)对应的模板参数 ${type}。
-     * 优先级与关联名称一致：客户 > 商机 > 线索；无关联对象时返回 null(模板中 ${type} 渲染为空)。
+     * 仅客户跟进允许使用商机类型，避免线索跟进残留的商机 ID 影响通知。
      */
-    protected Map<String, Object> relatedTypeParam(String customerId, String opportunityId, String leadId) {
+    protected Map<String, Object> relatedTypeParam(String type, String customerId, String opportunityId, String leadId) {
         String module;
-        if (StringUtils.isNotBlank(customerId) && !StringUtils.isNotBlank(opportunityId)) {
-            module = NotificationConstants.Module.CUSTOMER;
-        } else if (StringUtils.isNotBlank(opportunityId)) {
-            module = NotificationConstants.Module.OPPORTUNITY;
-        } else if (StringUtils.isNotBlank(leadId)) {
+        if (Strings.CI.equals(type, FollowUpPlanType.CLUE.name()) && StringUtils.isNotBlank(leadId)) {
             module = NotificationConstants.Module.CLUE;
+        } else if (Strings.CI.equals(type, FollowUpPlanType.CUSTOMER.name())
+                && StringUtils.isNotBlank(opportunityId)) {
+            module = NotificationConstants.Module.OPPORTUNITY;
+        } else if (Strings.CI.equals(type, FollowUpPlanType.CUSTOMER.name()) && StringUtils.isNotBlank(customerId)) {
+            module = NotificationConstants.Module.CUSTOMER;
         } else {
             return null;
         }

@@ -20,7 +20,6 @@ import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.PermissionCache;
 import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.response.result.CrmHttpResultCode;
-import cn.cordys.common.service.BaseService;
 import cn.cordys.common.statistic.ListStatisticRequest;
 import cn.cordys.common.statistic.ListStatisticResponse;
 import cn.cordys.common.statistic.ListStatisticService;
@@ -86,8 +85,6 @@ public class FollowUpRecordService extends BaseFollowUpService {
     @Resource
     private ListStatisticService listStatisticService;
     @Resource
-    private BaseService baseService;
-    @Resource
     private BaseMapper<Customer> customerMapper;
     @Resource
     private BaseMapper<Opportunity> opportunityMapper;
@@ -105,6 +102,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
     /**
      * 添加跟进记录
      */
+    @OperationLog(module = LogModule.FOLLOW_UP_RECORD, type = LogType.ADD, operator = "{#userId}")
     public FollowUpRecord add(FollowUpRecordAddRequest request, String userId, String orgId) {
         Opportunity opportunity = checkAddResourcePermission(request, userId, orgId);
         if (StringUtils.isNotBlank(request.getSourcePlanId())) {
@@ -142,10 +140,14 @@ public class FollowUpRecordService extends BaseFollowUpService {
         handleFollowTimeAndFollower(followUpRecord.getCustomerId(), followUpRecord.getOpportunityId(),
                 followUpRecord.getClueId(), request.getFollowTime(), request.getOwner());
 
+        String followUpName = getFollowUpName(followUpRecord);
+        baseService.handleAddLog(followUpRecord, request.getModuleFields(),
+                StringUtils.defaultIfBlank(followUpName, Translator.get("add_follow_up_record")));
+
         // 消息通知: 模板中的 ${name} 取关联的客户/商机/线索名称，${type} 区分客户/线索/商机
         sendRecordNotice(NotificationConstants.Event.FOLLOW_UP_RECORD_ADD, userId, orgId, true,
                 null, null, followUpRecord,
-                withResourceName(request.getModuleFields(), getRelatedResourceName(followUpRecord)));
+                withResourceName(request.getModuleFields(), followUpName));
 
         return followUpRecord;
     }
@@ -201,23 +203,8 @@ public class FollowUpRecordService extends BaseFollowUpService {
         return opportunity;
     }
 
-    /**
-     * 跟进记录关联的客户/商机/线索名称，用于消息模板中的 ${name}
-     */
-    private String getRelatedResourceName(FollowUpRecord record) {
-        if (record == null) {
-            return null;
-        }
-        if (StringUtils.isNotBlank(record.getCustomerId()) && !StringUtils.isNotBlank(record.getOpportunityId())) {
-            return baseService.getCustomerMap(List.of(record.getCustomerId())).get(record.getCustomerId());
-        }
-        if (StringUtils.isNotBlank(record.getOpportunityId())) {
-            return baseService.getOpportunityMap(List.of(record.getOpportunityId())).get(record.getOpportunityId());
-        }
-        if (StringUtils.isNotBlank(record.getClueId())) {
-            return baseService.getLeadMap(List.of(record.getClueId())).get(record.getClueId());
-        }
-        return null;
+    private String getFollowUpName(FollowUpRecord record) {
+        return getFollowUpName(record.getType(), record.getCustomerId(), record.getOpportunityId(), record.getClueId());
     }
 
     private List<BaseModuleFieldValue> withResourceName(List<BaseModuleFieldValue> moduleFields, String resourceName) {
@@ -253,8 +240,8 @@ public class FollowUpRecordService extends BaseFollowUpService {
                 .resourceName(objToStr(resourceValues.get("name")))
                 .oldValues(oldValues)
                 .newValues(newValues)
-                .paramMap(relatedTypeParam(typeRecord.getCustomerId(), typeRecord.getOpportunityId(),
-                        typeRecord.getClueId()))
+                .paramMap(relatedTypeParam(typeRecord.getType(), typeRecord.getCustomerId(),
+                        typeRecord.getOpportunityId(), typeRecord.getClueId()))
                 .excludeSelf(true)
                 .eventOnly(eventOnly)
                 .build());
@@ -335,13 +322,15 @@ public class FollowUpRecordService extends BaseFollowUpService {
                 handleFollowTimeAndFollower(updateFollowUpRecord.getCustomerId(), updateFollowUpRecord.getOpportunityId(),
                         updateFollowUpRecord.getClueId(), request.getFollowTime(), updateFollowUpRecord.getOwner());
             }
+            String followUpName = getFollowUpName(updateFollowUpRecord);
             baseService.handleUpdateLog(followUpRecord, updateFollowUpRecord, originCustomerFields,
-                    request.getModuleFields(), followUpRecord.getId(), Translator.get("update_follow_up_record"));
+                    request.getModuleFields(), followUpRecord.getId(),
+                    StringUtils.defaultIfBlank(followUpName, Translator.get("update_follow_up_record")));
 
             // 消息通知: old 取改前实体与改前字段值, new 取改后实体与改后字段值
             sendRecordNotice(NotificationConstants.Event.FOLLOW_UP_RECORD_UPDATE, userId, orgId, false,
                     followUpRecord, originCustomerFields, updateFollowUpRecord,
-                    withResourceName(request.getModuleFields(), getRelatedResourceName(updateFollowUpRecord)));
+                    withResourceName(request.getModuleFields(), followUpName));
         }, () -> {
             throw new GenericException("record_not_found");
         });
@@ -600,7 +589,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
         // 消息通知
         sendRecordNotice(NotificationConstants.Event.FOLLOW_UP_RECORD_DELETE, SessionUtils.getUserId(),
                 followUpRecord.getOrganizationId(), true,
-                followUpRecord, withResourceName(null, getRelatedResourceName(followUpRecord)), null, null);
+                followUpRecord, withResourceName(null, getFollowUpName(followUpRecord)), null, null);
     }
 
     /**
