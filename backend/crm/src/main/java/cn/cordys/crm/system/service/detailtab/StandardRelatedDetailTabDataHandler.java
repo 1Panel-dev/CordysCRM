@@ -181,7 +181,9 @@ public class StandardRelatedDetailTabDataHandler implements DetailTabDataHandler
         case OPPORTUNITY -> opportunityStatistic(context);
         case CONTRACT -> contractStatistic(context);
         case ORDER -> orderStatistic(context);
+        case CONTRACT_PAYMENT_PLAN -> paymentPlanStatistic(context);
         case CONTRACT_PAYMENT_RECORD -> paymentRecordStatistic(context);
+        case INVOICE -> invoiceStatistic(context);
         default -> throw new GenericException(Translator.get("module.tab.statistic.not_support"));
         };
     }
@@ -218,6 +220,20 @@ public class StandardRelatedDetailTabDataHandler implements DetailTabDataHandler
         ListStatisticRequest request = prepare(new ListStatisticRequest(), FormKey.ORDER, context, scope);
         return orderService.searchStatistic(request, context.userId(), context.organizationId(),
                 scope);
+    }
+
+    private Object paymentPlanStatistic(DetailTabQueryContext context) {
+        checkPermission(context, PermissionConstants.CONTRACT_PAYMENT_PLAN_READ);
+        DeptDataPermissionDTO scope = dataPermission(context, PermissionConstants.CONTRACT_PAYMENT_PLAN_READ);
+        ListStatisticRequest request = prepare(new ListStatisticRequest(), FormKey.CONTRACT_PAYMENT_PLAN, context, scope);
+        return contractPaymentPlanService.searchStatistic(request, context.userId(), context.organizationId(), scope);
+    }
+
+    private Object invoiceStatistic(DetailTabQueryContext context) {
+        checkPermission(context, PermissionConstants.CONTRACT_INVOICE_READ);
+        DeptDataPermissionDTO scope = dataPermission(context, PermissionConstants.CONTRACT_INVOICE_READ);
+        ListStatisticRequest request = prepare(new ListStatisticRequest(), FormKey.INVOICE, context, scope);
+        return contractInvoiceService.searchStatistic(request, context.userId(), context.organizationId(), scope);
     }
 
     /**

@@ -28,6 +28,7 @@ import { useRelatedDataListener } from '@/hooks/useRelatedDataRefresh';
 import useUserStore from '@/store/modules/user';
 
 import useFormCreateSystemColumns from './useFormCreateSystemColumns';
+import useTableStore from './useTableStore';
 
 export type FormKey =
   | FormDesignKeyEnum.CUSTOMER
@@ -141,7 +142,7 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
     [FormDesignKeyEnum.CUSTOM_FORM]: TableKeyEnum.CUSTOM_FORM,
   };
   const noPaginationKey = [FormDesignKeyEnum.CUSTOMER_CONTACT];
-  const defaultAggregateFields: AggregateFieldConfig[] = [];
+  let defaultAggregateFields: AggregateFieldConfig[] = [];
   if (
     [
       FormDesignKeyEnum.BUSINESS,
@@ -155,6 +156,18 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
     defaultAggregateFields.push({ fieldId: 'amount', methods: ['SUM', 'AVG'] });
   } else if (props.formKey === FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD) {
     defaultAggregateFields.push({ fieldId: 'recordAmount', methods: ['SUM', 'AVG'] });
+  }
+  // 合同详情未单独设置汇总时沿用主列表配置，列设置仍按关联标签隔离。
+  if (
+    props.detailTabPageFormId === FormDesignKeyEnum.CONTRACT &&
+    (props.formKey === FormDesignKeyEnum.CONTRACT_PAYMENT ||
+      props.formKey === FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD ||
+      props.formKey === FormDesignKeyEnum.INVOICE)
+  ) {
+    defaultAggregateFields = await useTableStore().getAggregateFields(
+      tableKeyMap[props.formKey],
+      defaultAggregateFields
+    );
   }
   // 存储地址类型字段集合
   const addressFieldIds = ref<string[]>([]);

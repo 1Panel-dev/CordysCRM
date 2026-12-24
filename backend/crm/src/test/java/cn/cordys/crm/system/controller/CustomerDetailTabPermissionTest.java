@@ -33,6 +33,8 @@ import cn.cordys.crm.contract.dto.request.ContractPageRequest;
 import cn.cordys.crm.contract.dto.request.ContractPaymentRecordStatisticRequest;
 import cn.cordys.crm.contract.dto.response.ContractPaymentRecordStatisticResponse;
 import cn.cordys.crm.contract.dto.response.ContractStatisticResponse;
+import cn.cordys.crm.contract.service.ContractInvoiceService;
+import cn.cordys.crm.contract.service.ContractPaymentPlanService;
 import cn.cordys.crm.contract.service.ContractPaymentRecordService;
 import cn.cordys.crm.contract.service.ContractService;
 import cn.cordys.crm.form.dto.request.CustomFormDataPageRequest;
@@ -524,6 +526,41 @@ class CustomerDetailTabPermissionTest {
         verify(paymentRecords).searchStatistic(query.capture(), eq(USER), eq(ORG), same(customerTabScope));
         assertNull(query.getValue().getContractId());
         assertStatistic(query.getValue());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "contractPaymentPlan," + PermissionConstants.CONTRACT_PAYMENT_PLAN_READ,
+            "invoice," + PermissionConstants.CONTRACT_INVOICE_READ,
+            "contractPaymentRecord," + PermissionConstants.CONTRACT_PAYMENT_RECORD_READ })
+    void 合同标签汇总保留当前合同和筛选条件并使用关联模块权限(String relatedForm, String permission) {
+        savedTab(relatedForm);
+        FormDetailTab tab = forms.getConfig(FormKeyConstants.CUSTOMER, ORG).getFormProp().getDetailTabs().getFirst();
+        DetailTabQueryContext context = new DetailTabQueryContext(FormKeyConstants.CONTRACT, "contract-id", tab,
+                statisticRequest(relatedForm), USER, ORG);
+        assertForbidden(() -> standard.statistic(context));
+        granted.add(permission);
+        doReturn(relatedScope).when(dataScope).getDeptDataPermission(USER, ORG, "ALL", permission);
+        var plans = mock(ContractPaymentPlanService.class);
+        var invoices = mock(ContractInvoiceService.class);
+        ReflectionTestUtils.setField(standard, "contractPaymentPlanService", plans);
+        ReflectionTestUtils.setField(standard, "contractInvoiceService", invoices);
+
+        standard.statistic(context);
+        var query = ArgumentCaptor.forClass(ListStatisticRequest.class);
+        switch (relatedForm) {
+        case FormKeyConstants.CONTRACT_PAYMENT_PLAN ->
+            verify(plans).searchStatistic(query.capture(), eq(USER), eq(ORG), same(relatedScope));
+        case FormKeyConstants.INVOICE ->
+            verify(invoices).searchStatistic(query.capture(), eq(USER), eq(ORG), same(relatedScope));
+        default -> verify(paymentRecords).searchStatistic((ContractPaymentRecordStatisticRequest) query.capture(),
+                eq(USER), eq(ORG), same(relatedScope));
+        }
+        assertEquals(AGGREGATES, query.getValue().getAggregateFields());
+        assertEquals("搜索词", query.getValue().getKeyword());
+        assertEquals(List.of("client-filter", LINK),
+                query.getValue().getFilters().stream().map(FilterCondition::getName).toList());
+        assertEquals(List.of("client-value", "contract-id"),
+                query.getValue().getFilters().stream().map(FilterCondition::getValue).toList());
     }
 
     @Test
