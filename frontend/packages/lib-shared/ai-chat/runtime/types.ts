@@ -13,6 +13,7 @@ export interface AiChatRuntimeState {
    * Composer 草稿状态，不放进 AI SDK Chat，只有 submit 时才转成 user message。
    */
   input: Ref<string>;
+  dismissedSuggestionId: Ref<string | undefined>;
   references: Ref<AiReference[]>;
   pageContext: Ref<AiPageContext | undefined>;
   omitPage: Ref<boolean>;
@@ -24,6 +25,7 @@ export interface AiChatRuntimeState {
   error: ComputedRef<Error | undefined>;
   canSubmit: ComputedRef<boolean>;
   canStop: ComputedRef<boolean>;
+  stopping: Ref<boolean>;
   pendingConfirm: ComputedRef<AgentChatConfirmData | undefined>;
   editingMessageId: Ref<string>;
   editingContent: Ref<string>;
@@ -50,6 +52,8 @@ export interface CreateAiChatRuntimeOptions {
    * 此时不再主动中断流，交由后端回发终止 error 事件来关闭流并展示错误。
    */
   onStop?: () => Promise<boolean | void> | boolean | void;
+  // SDK 的 stop 不会中断由工作台单独发起的重连请求。
+  onLocalStop?: () => void;
   onConfirm?: (data: AgentChatConfirmData, request: AgentChatConfirmRequest) => Promise<void> | void;
   onFinish?: (event?: { isAbort?: boolean; isDisconnect?: boolean; isError?: boolean }) => Promise<void> | void;
   onError?: (error: Error) => void;

@@ -31,8 +31,8 @@ function plainText(token: Token) {
 
 const statusHeader = /(?:状态|进度|\bstatus)$/i;
 const metricHeader =
-  /(?:金额|总额|余额|应收款|回款额|数量|笔数|个数|客户数|商机数|次数|合同数|\bamount|\bcount)\s*(?:[（(](元|万元|亿元|笔|个|条|万|亿|CNY|USD)[）)])?$/i;
-const numericValue = /^((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?:\s*(元|万元|亿元|笔|个|条|万|亿|CNY|USD))?$/i;
+  /(?:金额|总额|余额|应收款|回款额|数量|笔数|个数|客户数|商机数|次数|合同数|占比|百分比|比例|比率|转化率|\b(?:amount|count|share|percentage|ratio))\s*(?:[（(](?:元|万元|亿元|笔|个|条|万|亿|CNY|USD|%)[）)])?$/i;
+const totalLabel = /^(?:总计|合计|小计|总数|(?:grand )?total|subtotal)$/i;
 
 interface Cell {
   open: Token;
@@ -40,7 +40,7 @@ interface Cell {
   value: string;
 }
 
-function decorateColumn(header: Cell, cells: Cell[], hint: string) {
+function decorateColumn(header: Cell, cells: Cell[]) {
   if (statusHeader.test(header.value)) {
     cells.forEach(({ inline, value }) => {
       const tone = statusClass(value);
@@ -57,31 +57,21 @@ function decorateColumn(header: Cell, cells: Cell[], hint: string) {
     return;
   }
 
-  // 仅对同列、同单位、全部为明确非负数的指标作相对比较。保留原文、单位和原有列对齐。
-  const metric = header.value.match(metricHeader);
-  if (!metric) return;
+  if (!metricHeader.test(header.value)) return;
   header.open.attrJoin('class', 'ai-amount');
   cells.forEach(({ open }) => open.attrJoin('class', 'ai-amount'));
-  if (!hint || cells.length < 2 || cells.length > 50) return;
-  const amounts = cells.map(({ value }) => value.match(numericValue));
-  const unit = amounts[0]?.[2];
-  if ((metric[1] && unit && metric[1] !== unit) || amounts.some((amount) => !amount || amount[2] !== unit)) return;
-  const values = amounts.map((amount) => Number(amount![1].replaceAll(',', '')));
-  const max = Math.max(...values);
-  if (max > Number.MAX_SAFE_INTEGER || max === Math.min(...values)) return;
-  header.open.attrSet('title', hint);
-  cells.forEach(({ open }, index) => {
-    open.attrJoin('class', 'ai-compare');
-    open.attrSet('style', `${open.attrGet('style') || ''};--ai-bar: ${((values[index] / max) * 100).toFixed(2)}%`);
-  });
 }
 
-function decorateTable(table: Token, body: Token[], hint: string) {
+function decorateTable(table: Token, body: Token[]) {
   const headers: Cell[] = [];
   const columns: Cell[][] = [];
   let column = 0;
+  let row: Token;
   body.forEach((open, i) => {
-    if (open.type === 'tr_open') column = 0;
+    if (open.type === 'tr_open') {
+      row = open;
+      column = 0;
+    }
     if (open.type !== 'th_open' && open.type !== 'td_open') return;
     const inline = body[i + 1];
     const cell = { open, inline, value: plainText(inline) };
@@ -89,6 +79,7 @@ function decorateTable(table: Token, body: Token[], hint: string) {
       headers.push(cell);
       columns.push([]);
     } else {
+      if (column === 0 && totalLabel.test(cell.value)) row.attrJoin('class', 'ai-total');
       columns[column]?.push(cell);
       column += 1;
     }
@@ -100,13 +91,8 @@ function decorateTable(table: Token, body: Token[], hint: string) {
     headers.every(({ value }) => value && value.length <= 18) &&
     columns.every((cells) => cells.length === 1 && cells[0].value && cells[0].value.length <= 26);
   if (compact) table.attrJoin('class', 'ai-snapshot');
-  const mixedUnits = headers.some(
-    ({ value }, i) =>
-      /币种|货币|单位|\b(?:currency|units?)\b/i.test(value) &&
-      columns[i].some((cell) => !cell.value || cell.value !== columns[i][0].value)
-  );
   columns.forEach((cells, i) => {
-    decorateColumn(headers[i], cells, mixedUnits ? '' : hint);
+    decorateColumn(headers[i], cells);
     if (compact) {
       cells[0].open.attrSet('data-label', headers[i].value);
       cells[0].inline.children = span('ai-snapshot-value', cells[0].inline.children ?? []);
@@ -154,23 +140,14 @@ function decorateRelation(inline: Token) {
   ];
 }
 
-export default function decorateAnswer(tokens: Token[], comparisonScale: string) {
+export default function decorateAnswer(tokens: Token[]) {
   let start = 0;
   tokens.forEach((token, i) => {
     if (token.level !== 0) return;
     if (token.type === 'table_open' || token.type === 'bullet_list_open') start = i;
-    if (token.type === 'table_close') decorateTable(tokens[start], tokens.slice(start + 1, i), comparisonScale);
+    if (token.type === 'table_close') decorateTable(tokens[start], tokens.slice(start + 1, i));
     if (token.type === 'bullet_list_close') decorateFields(tokens[start], tokens.slice(start + 1, i));
-    if (token.type === 'paragraph_open') {
-      const inline = tokens[i + 1];
-      if (
-        i === 0 &&
-        ['heading_open', 'table_open', 'bullet_list_open', 'ordered_list_open'].includes(tokens[3]?.type)
-      ) {
-        token.attrJoin('class', 'ai-lead');
-      }
-      decorateRelation(inline);
-    }
+    if (token.type === 'paragraph_open') decorateRelation(tokens[i + 1]);
   });
 
   tokens.forEach((token, i) => {

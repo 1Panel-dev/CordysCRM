@@ -26,6 +26,7 @@ export interface AgentChatTransportOptions {
   reconnect?: (context: { signal?: AbortSignal }) => AsyncIterable<AgentChatStreamEvent>;
   getReconnectContext?: () => {
     messageId?: string;
+    startedAt?: number;
     signal?: AbortSignal;
     isActive?: () => boolean;
   };
@@ -141,6 +142,7 @@ function createReadableAgentUiStream(
   options: Pick<AgentChatTransportOptions, 'onEvent'> = {},
   streamContext: {
     messageId?: string;
+    startedAt?: number;
     signal?: AbortSignal;
     isActive?: () => boolean;
   } = {}
@@ -154,10 +156,10 @@ function createReadableAgentUiStream(
       let partIndex = 0;
       let started = false;
       let finished = false;
-      let runStartedAt: number | undefined;
+      let runStartedAt = streamContext.startedAt;
 
       function isStreamActive(): boolean {
-        return streamContext.isActive?.() !== false;
+        return !streamContext.signal?.aborted && streamContext.isActive?.() !== false;
       }
 
       function enqueueStart(messageId?: string): void {
@@ -167,7 +169,11 @@ function createReadableAgentUiStream(
 
         const targetMessageId = messageId || streamContext.messageId;
 
-        controller.enqueue(targetMessageId ? { type: 'start', messageId: targetMessageId } : { type: 'start' });
+        controller.enqueue({
+          type: 'start',
+          messageId: targetMessageId,
+          messageMetadata: { startedAt: runStartedAt ?? Date.now() },
+        });
         started = true;
       }
 
@@ -232,7 +238,7 @@ function createReadableAgentUiStream(
           options.onEvent?.(event);
 
           if (event.type === 'run') {
-            runStartedAt = Date.now();
+            runStartedAt ??= Date.now();
             enqueueStart(event.run?.assistantMessageId);
           } else if (event.type === 'progress') {
             closeActivePart();
@@ -250,6 +256,8 @@ function createReadableAgentUiStream(
             enqueueStart();
             controller.enqueue({
               type: 'data-confirm',
+              // 已填字段只供当前交互核对，不写入会话消息。
+              transient: true,
               id: event.confirm?.dialogId,
               data: event.confirm ?? {},
             });
@@ -264,7 +272,10 @@ function createReadableAgentUiStream(
                 message: event.errorMessage || '',
               },
             });
-            finish();
+            finish({
+              finishReason: event.stopped ? 'stopped' : 'failed',
+              duration: getDuration(runStartedAt, Date.now()),
+            });
             return;
           } else if (event.type === 'done') {
             const duration = getDuration(runStartedAt, Date.now());
@@ -284,13 +295,18 @@ function createReadableAgentUiStream(
           return;
         }
 
-        finish();
+        // 首个事件之前断开时没有可续接的运行。已启动的流交给工作台按游标恢复。
+        finish(started || streamContext.messageId ? undefined : { finishReason: 'failed' });
       }
 
       try {
         await consume();
       } catch (error) {
-        controller.error(error);
+        if (!started && !streamContext.messageId && isStreamActive()) {
+          finish({ finishReason: 'failed' });
+        } else {
+          controller.error(error);
+        }
       }
     },
   });
@@ -323,7 +339,8 @@ export default function createAgentChatTransport(options: AgentChatTransportOpti
           signal: abortSignal,
           metadata: metadata as AiChatMeta | undefined,
         }),
-        options
+        options,
+        { signal: abortSignal }
       );
     },
     async reconnectToStream() {

@@ -1,17 +1,25 @@
 <template>
-  <div class="ai-mobile-model-selector fixed left-0 right-0 top-[48px] z-[10]">
-    <div class="ai-mobile-model-selector__trigger" @click="showPicker = true">
-      <CrmIcon name="iconicon_star1" width="16px" height="16px" color="var(--text-n1)" />
-      <span class="max-w-[180px] truncate">{{ selectedModel?.name || t('aiChat.model') }}</span>
-      <CrmIcon
-        :name="showPicker ? 'iconicon_chevron_up' : 'iconicon_chevron_down'"
-        width="16px"
-        height="16px"
-        color="var(--text-n4)"
-      />
-    </div>
+  <div class="ai-mobile-model-selector">
+    <button
+      type="button"
+      class="ai-mobile-model-selector__trigger"
+      :aria-expanded="showPicker"
+      @click="showPicker = true"
+    >
+      <span class="font-semibold">CORDYS AI</span>
+      <span class="flex min-w-0 items-center text-[12px] font-normal text-[var(--text-n2)]">
+        <span class="truncate">{{ selectedModel?.name || t('aiChat.model') }}</span>
+        <CrmIcon
+          :name="showPicker ? 'iconicon_chevron_up' : 'iconicon_chevron_down'"
+          width="14px"
+          height="14px"
+          color="var(--text-n2)"
+          class="shrink-0"
+        />
+      </span>
+    </button>
 
-    <van-popup v-model:show="showPicker" round position="bottom">
+    <van-popup v-model:show="showPicker" teleport="body" round position="bottom" @open="onPickerOpen">
       <div class="p-[16px]">
         <van-tabs v-model:active="activeModelSource">
           <van-tab :title="t('aiChat.personalModel')" name="personal" />
@@ -24,9 +32,11 @@
           </div>
 
           <template v-else-if="activeModelOptions.length">
-            <div
+            <button
               v-for="model in activeModelOptions"
               :key="model.id"
+              type="button"
+              :aria-pressed="selectedModel?.id === model.id"
               class="ai-mobile-model-selector__option"
               :class="{ 'ai-mobile-model-selector__option--active': selectedModel?.id === model.id }"
               @click="handleSelect(model)"
@@ -39,7 +49,7 @@
                 height="16px"
                 color="var(--primary-8)"
               />
-            </div>
+            </button>
           </template>
 
           <van-empty v-else :description="t('aiChat.noModel')" :image-size="72" class="py-[16px]" />
@@ -56,6 +66,7 @@
   import { useI18n } from '@lib/shared/hooks/useI18n';
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
+
   import useAiModelOptions from '../composables/useAiModelOptions';
 
   const { t } = useI18n();
@@ -84,6 +95,11 @@
     showPicker.value = false;
   }
 
+  async function onPickerOpen(): Promise<void> {
+    if (!modelOptions.value.length) await loadModelOptions();
+    syncActiveSource();
+  }
+
   onMounted(async () => {
     await loadModelOptions();
     syncActiveSource();
@@ -100,17 +116,19 @@
   }
   .ai-mobile-model-selector__trigger {
     display: inline-flex;
+    flex-direction: column;
     justify-content: center;
     align-items: center;
-    gap: 4px;
     overflow: hidden;
     padding: 0 4px;
-    height: 26px;
+    max-width: min(180px, 40vw);
+    height: 42px;
     font-size: 14px;
-    border-radius: 4px;
     color: var(--text-n1);
-    background: var(--text-n9);
-    line-height: 20px;
+    line-height: 18px;
+    > span {
+      max-width: 100%;
+    }
   }
   .ai-mobile-model-selector__option {
     display: flex;

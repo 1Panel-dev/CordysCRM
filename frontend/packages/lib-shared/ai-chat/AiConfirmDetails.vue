@@ -16,11 +16,15 @@
 </template>
 
 <script setup lang="ts">
+  import { useI18n } from '@lib/shared/hooks/useI18n';
   import type { AgentChatConfirmItem } from '@lib/shared/models/ai';
 
-  const props = defineProps<{ item: AgentChatConfirmItem }>();
+  const props = defineProps<{ item?: AgentChatConfirmItem; values?: Record<string, unknown> }>();
+  const { t } = useI18n();
 
   const title = computed(() => {
+    if (props.values) return t('aiChat.knownFields');
+    if (!props.item) return '';
     const name = props.item.title?.trim();
     return name && !props.item.prompt.trimStart().startsWith(name) ? name : '';
   });
@@ -46,7 +50,18 @@
 
   // 仅拆分确认提示中明确标出的字段列表，保留操作对象、字段内换行和原始提交内容。
   const details = computed(() => {
-    const { prompt } = props.item;
+    if (props.values) {
+      // 已有信息保留选项边界。复合字段保留完整键值，不截断或猜测字段含义。
+      const fields = Object.entries(props.values).map(([label, value]) => {
+        const entries = Array.isArray(value) && value.length ? value : [value];
+        const values = entries.map((entry) =>
+          displayValue(typeof entry === 'string' ? entry : JSON.stringify(entry, null, 2))
+        );
+        return { label, values };
+      });
+      return { text: '', fields };
+    }
+    const prompt = props.item?.prompt ?? '';
     const plain = { text: prompt, fields: [] };
     const header = /^(?:字段|Fields)[ \t]*[:：][ \t]*\r?\n(?=- )/im.exec(prompt);
     if (!header) return plain;

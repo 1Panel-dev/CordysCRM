@@ -1,21 +1,20 @@
-import { computed, ref, shallowReactive } from 'vue';
+import { computed, ref, shallowReactive, watch } from 'vue';
 
+import type { AiChatAttachment, AiChatMessage } from '../types';
+import toAiChatMessage from '../utils/conversation';
+import { getAiChatMessageText } from '../utils/message';
+import createAgentChatTransport from './createAgentChatTransport';
+import createAiChatRuntime from './createAiChatRuntime';
+import type { AiChatRuntime } from './types';
 import type {
   AgentChatConfirmData,
   AgentChatConfirmRequest,
   AgentChatStreamEvent,
-  AiBusinessContext,
   AgentConversationDetail,
   AgentConversationItem,
   AgentConversationPageResult,
+  AiBusinessContext,
 } from '@lib/shared/models/ai';
-
-import createAgentChatTransport from './createAgentChatTransport';
-import createAiChatRuntime from './createAiChatRuntime';
-import type { AiChatRuntime } from './types';
-import type { AiChatAttachment, AiChatMessage } from '../types';
-import { toAiChatMessage } from '../utils/conversation';
-import { getAiChatMessageText } from '../utils/message';
 
 interface AgentChatWorkbenchApis {
   streamAgentChat: (
@@ -64,14 +63,7 @@ interface UseAgentChatWorkbenchOptions {
   onError?: (error: Error) => void;
 }
 
-type ConversationStreamStatus =
-  | 'idle'
-  | 'streaming'
-  | 'disconnected'
-  | 'reconnecting'
-  | 'done'
-  | 'error'
-  | 'cancelled';
+type ConversationStreamStatus = 'idle' | 'streaming' | 'disconnected' | 'reconnecting' | 'done' | 'error' | 'cancelled';
 
 interface ConversationStreamSession {
   // 本轮发送的请求级幂等键，用于未产生 runId 前的取消定位与保存兜底
@@ -144,8 +136,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
   const historyPageSize = options.historyPageSize ?? 20;
   // 同一个页面内允许多个会话同时存在；切走运行中会话时只断开前端 SSE，后端任务继续跑。
   const runtimeEntries = new Map<string, ConversationRuntimeEntry>();
-  // Map 本身不是响应式的，用版本号通知 computed 重新收集 runtimeEntries。
-  const runtimeEntryVersion = ref(0);
+  const runningHistoryIds = ref<string[]>([]);
   let newConversationIndex = 0;
   let runningStatusPollTimer: number | undefined;
   let runningStatusPolling = false;
@@ -153,11 +144,6 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
 
   function getUniqueRuntimeEntries(): ConversationRuntimeEntry[] {
     return Array.from(new Set(runtimeEntries.values()));
-  }
-
-  function touchRuntimeEntries(): void {
-    runtimeEntryVersion.value += 1;
-    refreshRunningStatusPoller();
   }
 
   function setActiveEntry(entry: ConversationRuntimeEntry): void {
@@ -180,82 +166,16 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
     entry.streamSession.activeReconnectVersion = undefined;
   }
 
-  function getReconnectMessageId(entry: ConversationRuntimeEntry): string | undefined {
-    const latestAssistantMessage = [...entry.runtime.state.messages.value]
-      .reverse()
-      .find((message) => message.role === 'assistant');
-
-    if (latestAssistantMessage?.metadata?.finishReason) {
-      return undefined;
-    }
-
-    return latestAssistantMessage?.id;
-  }
-
   function getDisconnectedRunningEntries(): ConversationRuntimeEntry[] {
     return getUniqueRuntimeEntries().filter(
       (entry) => entry.streamSession.requestId && entry.conversationId && entry.streamSession.status === 'disconnected'
     );
   }
 
-  async function pollDisconnectedRunningEntries(): Promise<void> {
-    if (runningStatusPolling) {
-      return;
-    }
-
-    const entries = getDisconnectedRunningEntries();
-
-    if (!entries.length) {
-      refreshRunningStatusPoller();
-      return;
-    }
-
-    runningStatusPolling = true;
-
-    try {
-      const statusMap = await options.apis.getAgentChatStatus({
-        requestIds: entries.map((entry) => entry.streamSession.requestId),
-      });
-      let hasFinishedEntry = false;
-
-      entries.forEach((entry) => {
-        // true 表示已输出并入库；false 或缺省表示仍未确认完成，切回时还有 reconnect 兜底。
-        if (entry.streamSession.status === 'disconnected' && statusMap[entry.streamSession.requestId] === true) {
-          entry.streamSession.status = 'done';
-          entry.streamSession.lastSequence = 0;
-          hasFinishedEntry = true;
-        }
-      });
-
-      if (hasFinishedEntry) {
-        touchRuntimeEntries();
-        scheduleHistoryRefresh();
-      }
-    } catch (error) {
-      // 状态轮询只影响左侧 loading 展示，失败时保留现状，切回时由 reconnect 兜底。
-      // eslint-disable-next-line no-console
-      console.log(error);
-    } finally {
-      runningStatusPolling = false;
-      refreshRunningStatusPoller();
-    }
-  }
-
-  function refreshRunningStatusPoller(): void {
-    const shouldPoll = getDisconnectedRunningEntries().length > 0;
-
-    if (!shouldPoll && runningStatusPollTimer) {
-      window.clearInterval(runningStatusPollTimer);
-      runningStatusPollTimer = undefined;
-      return;
-    }
-
-    if (shouldPoll && !runningStatusPollTimer) {
-      runningStatusPollTimer = window.setInterval(() => {
-        void pollDisconnectedRunningEntries();
-      }, 8000);
-      void pollDisconnectedRunningEntries();
-    }
+  function touchRuntimeEntries(): void {
+    runningHistoryIds.value = getUniqueRuntimeEntries()
+      .filter((entry) => entry.conversationId && isEntryRunning(entry))
+      .map((entry) => entry.conversationId);
   }
 
   async function disconnectEntryStream(entry?: ConversationRuntimeEntry): Promise<void> {
@@ -280,7 +200,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
 
   async function switchActiveEntry(entry: ConversationRuntimeEntry): Promise<void> {
     if (activeEntry.value && activeEntry.value !== entry) {
-      void disconnectEntryStream(activeEntry.value);
+      disconnectEntryStream(activeEntry.value);
     }
 
     setActiveEntry(entry);
@@ -319,15 +239,6 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
       .filter((entry) => entry.conversationId && isEntryRunning(entry))
       .map(toRuntimeHistoryItem);
   }
-
-  const runningHistoryIds = computed(() => {
-    void runtimeEntryVersion.value;
-
-    // 只暴露正在生成中的 conversationId，列表组件不需要知道 runtime 细节。
-    return getUniqueRuntimeEntries()
-      .filter((entry) => entry.conversationId && isEntryRunning(entry))
-      .map((entry) => entry.conversationId);
-  });
 
   function mergeLocalRunningHistoryItems(list: AgentConversationItem[]): AgentConversationItem[] {
     const mergedList = [...list];
@@ -420,7 +331,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
 
     historyRefreshTimer = window.setTimeout(() => {
       historyRefreshTimer = undefined;
-      void loadHistory({ reset: true });
+      loadHistory({ reset: true });
     }, 400);
   }
 
@@ -463,7 +374,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
     const { requestId } = entry.streamSession;
     const detail = await options.apis.getAgentConversationDetail(entry.conversationId);
     // 等待历史返回期间可能已经发送下一轮，旧结果不能中断新请求。
-    if (entry.streamSession.requestId !== requestId) return;
+    if (entry.streamSession.requestId !== requestId || !runtimeEntries.has(entry.key)) return;
     const messages = (detail.messages ?? []).map(toAiChatMessage);
 
     entry.runtime.reset(messages, { keepDraft: true });
@@ -471,6 +382,48 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
     entry.streamSession.lastSequence = 0;
     touchRuntimeEntries();
   }
+
+  async function pollDisconnectedRunningEntries(): Promise<void> {
+    if (runningStatusPolling) return;
+    const entries = getDisconnectedRunningEntries();
+    if (!entries.length) return;
+
+    runningStatusPolling = true;
+    try {
+      const requestIds = entries.map((entry) => entry.streamSession.requestId);
+      const statusMap = await options.apis.getAgentChatStatus({ requestIds });
+      const finished = entries.filter(
+        ({ streamSession }, index) =>
+          streamSession.status === 'disconnected' &&
+          streamSession.requestId === requestIds[index] &&
+          statusMap[requestIds[index]] === true
+      );
+      if (!finished.length) return;
+      finished.forEach(({ streamSession }) => {
+        streamSession.status = 'done';
+        streamSession.lastSequence = 0;
+      });
+      touchRuntimeEntries();
+      scheduleHistoryRefresh();
+      // 当前会话重连仍失败时，轮询确认入库后直接恢复结果，不要求用户来回切换。
+      const current = activeEntry.value;
+      if (current && finished.includes(current)) await loadHistoryConversationIntoEntry(current);
+    } catch (error) {
+      options.onError?.(error instanceof Error ? error : new Error(String(error)));
+    } finally {
+      runningStatusPolling = false;
+    }
+  }
+
+  watch(runningHistoryIds, () => {
+    if (!getDisconnectedRunningEntries().length) {
+      window.clearInterval(runningStatusPollTimer);
+      runningStatusPollTimer = undefined;
+    } else if (!runningStatusPollTimer) {
+      runningStatusPollTimer = window.setInterval(pollDisconnectedRunningEntries, 8000);
+      pollDisconnectedRunningEntries();
+    }
+  });
 
   function createRuntime(entry: ConversationRuntimeEntry, initialMessages: AiChatMessage[] = []): AiChatRuntime {
     return createAiChatRuntime({
@@ -525,7 +478,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
 
                   if (entry.streamSession.pendingDisconnectAfterRun && activeEntry.value !== entry) {
                     entry.streamSession.pendingDisconnectAfterRun = false;
-                    void disconnectEntryStream(entry);
+                    disconnectEntryStream(entry);
                   }
                 }
               },
@@ -533,7 +486,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
           );
         },
         reconnect(context) {
-          const lastSequence = entry.streamSession.lastSequence;
+          const { lastSequence } = entry.streamSession;
 
           return options.apis.reconnectAgentChat(
             {
@@ -557,9 +510,12 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
         },
         getReconnectContext() {
           const reconnectVersion = entry.streamSession.activeReconnectVersion;
+          const last = entry.runtime.state.messages.value.at(-1);
+          const current = last?.role === 'assistant' && !last.metadata?.finishReason ? last : undefined;
 
           return {
-            messageId: getReconnectMessageId(entry),
+            messageId: current?.id,
+            startedAt: current?.metadata?.startedAt,
             signal: entry.streamSession.reconnectAbortController?.signal,
             isActive: () =>
               Boolean(reconnectVersion && entry.streamSession.activeReconnectVersion === reconnectVersion),
@@ -586,6 +542,9 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
         }
         return false;
       },
+      onLocalStop() {
+        abortEntryReconnect(entry);
+      },
       async onConfirm(data: AgentChatConfirmData, request) {
         if (data.dialogId) {
           await options.apis.confirmAgentChat(data.dialogId, request);
@@ -604,7 +563,8 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
         const { conversationId, sessionId, streamSession } = entry;
 
         // SDK 在断流时也触发 onFinish。只自动续接一次尚未收到正文的运行，避免重放已显示的正文。
-        if (streamSession.status === 'streaming' || streamSession.status === 'reconnecting') {
+        // 点击停止后若未收到服务端终态，仍需核对实际结果，避免把本地断开误报为取消成功。
+        if (['streaming', 'reconnecting', 'cancelled'].includes(streamSession.status)) {
           const latest = entry.runtime.state.messages.value.at(-1);
           const hasAnswer = latest?.role === 'assistant' && latest.parts.some((part) => part.type === 'text');
           const recover = streamSession.status === 'streaming' && !event?.isAbort && !hasAnswer;
@@ -629,7 +589,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
   }
 
   function createConversation(initialMessages: AiChatMessage[] = []): AiChatRuntime {
-    void disconnectEntryStream(activeEntry.value);
+    disconnectEntryStream(activeEntry.value);
 
     const entry = shallowReactive<ConversationRuntimeEntry>({
       // 新会话还没有后端 id，用前端临时 key 区分多次新建。
@@ -666,7 +626,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
       await switchActiveEntry(cachedEntry);
 
       if (cachedEntry.streamSession.status === 'disconnected') {
-        void reconnectRuntimeEntry(cachedEntry);
+        reconnectRuntimeEntry(cachedEntry);
       } else if (!isEntryRunning(cachedEntry) && cachedEntry.streamSession.status !== 'idle') {
         await loadHistoryConversationIntoEntry(cachedEntry);
       }
@@ -675,7 +635,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
     }
 
     try {
-      void disconnectEntryStream(activeEntry.value);
+      disconnectEntryStream(activeEntry.value);
       const detail = await options.apis.getAgentConversationDetail(conversationId);
       const messages = (detail.messages ?? []).map(toAiChatMessage);
 
@@ -766,7 +726,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
     }
 
     if (entry.streamSession.status === 'disconnected') {
-      void reconnectRuntimeEntry(entry);
+      reconnectRuntimeEntry(entry);
     } else if (entry.streamSession.status === 'done' && entry.conversationId && entry.streamSession.requestId) {
       await loadHistoryConversationIntoEntry(entry);
     }

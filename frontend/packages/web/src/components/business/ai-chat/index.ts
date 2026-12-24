@@ -1,4 +1,3 @@
-export { default as AiErrorBlockComponent } from './blocks/AiErrorBlock.vue';
 export { default as AiMarkdownBlockComponent } from './blocks/AiMarkdownBlock.vue';
 export { default as AiTextBlockComponent } from './blocks/AiTextBlock.vue';
 export { default as AiChatContent } from './components/AiChatContent.vue';

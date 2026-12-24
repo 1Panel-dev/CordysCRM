@@ -25,7 +25,7 @@
             @remove-reference="removeReference"
           />
         </div>
-        <div v-if="showQuickPrompts" class="flex flex-wrap gap-[6px] pb-[4px]">
+        <div v-if="showQuickPrompts && !suggestion && !isComposing" class="flex flex-wrap gap-[6px] pb-[4px]">
           <n-button
             v-for="key in suggestions"
             :key="key"
@@ -55,7 +55,9 @@
         role="textbox"
         aria-multiline="true"
         :aria-label="placeholder"
-        :data-placeholder="placeholder"
+        :aria-description="showSuggestion ? t('aiChat.suggestionHint', { prompt: suggestion }) : undefined"
+        :aria-keyshortcuts="showSuggestion ? 'Tab Escape' : undefined"
+        :data-placeholder="showSuggestion ? suggestion : placeholder"
         @compositionend="handleCompositionEnd"
         @compositionstart="handleCompositionStart"
         @input="syncEditorValue"
@@ -68,7 +70,7 @@
       v-if="props.showFooter"
       class="absolute bottom-[16px] left-[16px] right-[16px] flex min-h-[22px] items-center justify-between"
     >
-      <div class="flex items-center">
+      <div class="flex min-w-0 flex-1 items-center">
         <input
           ref="fileInputRef"
           type="file"
@@ -104,7 +106,7 @@
         >
           <CrmIcon type="iconicon_link1" :size="16" />
         </n-button>
-        <n-divider vertical class="!mx-[12px]" />
+        <n-divider vertical class="!mx-[8px]" />
         <n-dropdown
           :key="mcpDropdownKey"
           v-model:show="mcpDropdownShow"
@@ -126,7 +128,6 @@
             />
           </n-button>
         </n-dropdown>
-        <n-divider vertical class="!mx-[12px]" />
         <n-popover v-model:show="modelPopoverShow" trigger="click" placement="top-start" :show-arrow="false">
           <template #trigger>
             <n-button class="ai-chat-model-button" :class="{ 'ai-chat-model-button--active': modelPopoverShow }" text>
@@ -212,7 +213,15 @@
         @click="handleSubmit"
       >
         <template #icon>
-          <CrmIcon type="iconicon_send" :size="14" color="var(--text-n10)" />
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+            <path
+              d="M10 16V4m-5.5 5.5L10 4l5.5 5.5"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
         </template>
       </n-button>
     </div>
@@ -257,6 +266,7 @@
     useAiChatRuntime,
     validateAgentChatFiles,
   } from '@lib/shared/ai-chat';
+  import useAiPromptSuggestion from '@lib/shared/ai-chat/composables/useAiPromptSuggestion';
   import { PreviewPictureUrl } from '@lib/shared/api/requrls/system/module';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { characterLimit } from '@lib/shared/method';
@@ -305,7 +315,13 @@
   const Message = useMessage();
   const { openModal } = useModal();
   const runtime = useAiChatRuntime();
-  const { modelOptions, selectedModel, loading: modelOptionsLoading, selectModel } = useAiModelOptions();
+  const {
+    modelOptions,
+    selectedModel,
+    loading: modelOptionsLoading,
+    selectModel,
+    loadModelOptions,
+  } = useAiModelOptions();
 
   const showPicker = ref(false);
   const editorRef = ref<HTMLElement | null>(null);
@@ -348,8 +364,24 @@
   const mcpDropdownKey = ref(0);
   const shouldReopenMcpDropdown = ref(false);
   const isComposing = ref(false);
-
   const modelPopoverShow = ref(false);
+  watch(modelPopoverShow, (open) => {
+    if (open && !modelOptions.value.length) loadModelOptions();
+  });
+  const { suggestion, accept, dismiss } = useAiPromptSuggestion(runtime);
+  const showSuggestion = computed(
+    () =>
+      props.syncRuntime &&
+      props.showFooter &&
+      props.submitMode === 'runtime' &&
+      !isComposing.value &&
+      !inputValue.value &&
+      !showPicker.value &&
+      !mcpDropdownShow.value &&
+      !modelPopoverShow.value &&
+      Boolean(suggestion.value)
+  );
+
   const activeModelSource = ref<AiChatModelSource>('personal');
   const modelSourceList = computed(() => [
     {
@@ -1146,7 +1178,23 @@
       return;
     }
 
-    if (isComposing.value || event.isComposing) {
+    if (isComposing.value || event.isComposing || event.keyCode === 229) {
+      return;
+    }
+
+    if (
+      showSuggestion.value &&
+      !event.shiftKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      (event.key === 'Tab' || event.key === 'Escape') &&
+      !getEditorText()
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === 'Tab') accept();
+      else dismiss();
       return;
     }
 
@@ -1182,23 +1230,26 @@
   });
 
   defineExpose({
+    focusInput,
     getSubmitPayload,
   });
 </script>
 
 <style scoped lang="scss">
   .ai-chat-composer {
-    box-shadow: 0 3px 14px color-mix(in srgb, var(--text-n1) 7%, transparent);
-    transition: border-color 0.2s ease;
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--text-n1) 5%, transparent);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
     &:focus-within {
-      border-color: var(--primary-8) !important;
+      border-color: var(--text-n6) !important;
+      box-shadow: 0 3px 16px color-mix(in srgb, var(--text-n1) 9%, transparent);
     }
   }
   .ai-chat-composer__input {
     overflow-y: auto;
     min-width: 0;
-    min-height: 52px;
-    max-height: 132px;
+    min-height: 44px;
+    max-height: min(200px, 28vh);
+    font-size: 15px;
     white-space: pre-wrap;
     color: var(--text-n1);
     outline: none;
@@ -1232,7 +1283,7 @@
   .ai-chat-model-button {
     padding: 2px 4px;
     height: 26px !important;
-    border-radius: 4px;
+    border-radius: 7px;
     cursor: pointer;
     &:hover,
     &--active {
@@ -1243,6 +1294,9 @@
     }
   }
   .ai-chat-model-button {
+    margin-right: 8px;
+    margin-left: auto;
+    min-width: 0;
     :deep(.n-button__content) {
       overflow: visible;
       min-width: 0;

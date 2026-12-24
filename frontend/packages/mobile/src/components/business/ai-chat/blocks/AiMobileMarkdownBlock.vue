@@ -9,7 +9,7 @@
         <div @click="handleMarkdownClick" v-html="html" />
       </van-collapse-item>
     </van-collapse>
-    <div v-else :class="{ 'ai-answer': answer }" @click="handleMarkdownClick" v-html="html" />
+    <div v-else class="ai-answer" @click="handleMarkdownClick" v-html="html" />
   </div>
 </template>
 
@@ -37,7 +37,7 @@
   const html = computed(() =>
     renderMarkdown(props.part.text, {
       copyText: t('common.copy'),
-      answer: props.answer && !props.isGenerating ? { comparisonScale: t('aiChat.comparisonScale') } : undefined,
+      answer: Boolean(props.answer && !props.isGenerating),
     })
   );
 
@@ -58,8 +58,12 @@
       return;
     }
 
-    await navigator.clipboard?.writeText(code);
-    showToast(t('common.copySuccess'));
+    try {
+      await navigator.clipboard.writeText(code);
+      showToast(t('common.copySuccess'));
+    } catch {
+      showToast(t('common.copyNotSupport'));
+    }
   }
 
   watch(
@@ -186,7 +190,7 @@
       overflow: hidden;
       border: 1px solid var(--text-n8);
       border-radius: 6px;
-      background: #f6f8fa;
+      background: var(--text-n9);
     }
     :deep(.ai-code-block__header) {
       display: flex;
@@ -195,7 +199,7 @@
       padding: 6px 8px;
       font-size: 12px;
       color: var(--text-n4);
-      background: #eef1f4;
+      background: var(--text-n8);
     }
     :deep(.ai-code-block__copy) {
       padding: 0;

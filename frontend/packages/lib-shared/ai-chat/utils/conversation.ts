@@ -99,6 +99,24 @@ function isHistoryContentItem(value: unknown): value is HistoryContentItem {
   );
 }
 
+function toHistoryAttachment(item: HistoryContentItem): AiChatAttachment | undefined {
+  if (!item.fileId || !['image', 'file'].includes(item.type ?? '')) {
+    return undefined;
+  }
+
+  return {
+    id: item.fileId,
+    name: item.name || item.fileId,
+    mimeType: item.contentType,
+    size: item.size,
+    kind: item.type === 'image' ? 'image' : 'file',
+    status: 'done',
+    metadata: {
+      fileId: item.fileId,
+    },
+  };
+}
+
 function parseStructuredMessageContent(content: string): ParsedMessageContent | undefined {
   if (!content) {
     return undefined;
@@ -123,24 +141,6 @@ function parseStructuredMessageContent(content: string): ParsedMessageContent | 
   } catch {
     return undefined;
   }
-}
-
-function toHistoryAttachment(item: HistoryContentItem): AiChatAttachment | undefined {
-  if (!item.fileId || !['image', 'file'].includes(item.type ?? '')) {
-    return undefined;
-  }
-
-  return {
-    id: item.fileId,
-    name: item.name || item.fileId,
-    mimeType: item.contentType,
-    size: item.size,
-    kind: item.type === 'image' ? 'image' : 'file',
-    status: 'done',
-    metadata: {
-      fileId: item.fileId,
-    },
-  };
 }
 
 function parseMessageContent(content: AgentConversationMessage['content']): ParsedMessageContent {
@@ -170,11 +170,7 @@ function tryReadJsonObject(
       } else if (char === '"') {
         inString = false;
       }
-
-      continue;
-    }
-
-    if (char === '"') {
+    } else if (char === '"') {
       inString = true;
     } else if (char === '{') {
       depth += 1;
@@ -208,18 +204,11 @@ function tryReadJsonObject(
 // 代码块围栏：三反引号所在行。围栏内的内容整体按原文保留，
 // 不参与 JSON/progress 解析，避免代码块内的 JSON/花括号被误切或误丢。
 function collectCodeFenceRanges(content: string): Array<{ start: number; end: number }> {
-  const fences: Array<{ start: number; end: number }> = [];
-  const fenceRegex = /^```[^\r\n]*$/gm;
-  let match: RegExpExecArray | null;
-
-  while ((match = fenceRegex.exec(content))) {
-    fences.push({ start: match.index, end: match.index + match[0].length });
-  }
-
+  const fences = Array.from(content.matchAll(/^```[^\r\n]*$/gm));
   const ranges: Array<{ start: number; end: number }> = [];
-
-  for (let i = 0; i + 1 < fences.length; i += 2) {
-    ranges.push({ start: fences[i].start, end: fences[i + 1].end });
+  for (let i = 0; i < fences.length; i += 2) {
+    const close = fences[i + 1];
+    ranges.push({ start: fences[i].index, end: close ? close.index + close[0].length : content.length });
   }
 
   return ranges;
@@ -233,42 +222,25 @@ function parseEmbeddedJsonContent(content: string): ParsedContentPiece[] {
   let textStart = 0;
   let index = 0;
 
+  let fenceIndex = 0;
   while (index < content.length) {
-    const fence = fenceRanges.find((range) => index >= range.start && index < range.end);
-
-    if (fence) {
-      // 跳到代码块结束之后，围栏内原文保留在下一步的 text 片段里。
-      index = fence.end;
-      continue;
+    const fence = fenceRanges[fenceIndex];
+    const next = content.indexOf('{', index);
+    if (next < 0) break;
+    if (fence && next >= fence.start) {
+      index = Math.max(index, fence.end);
+      fenceIndex += 1;
+    } else {
+      const jsonObject = tryReadJsonObject(content, next);
+      if (jsonObject) {
+        if (textStart < next) pieces.push({ type: 'text', content: content.slice(textStart, next) });
+        pieces.push({ type: 'json', content: jsonObject.value, raw: jsonObject.raw });
+        index = jsonObject.endIndex;
+        textStart = index;
+      } else {
+        index = next + 1;
+      }
     }
-
-    if (content[index] !== '{') {
-      index += 1;
-      continue;
-    }
-
-    const jsonObject = tryReadJsonObject(content, index);
-
-    if (!jsonObject) {
-      index += 1;
-      continue;
-    }
-
-    if (textStart < index) {
-      pieces.push({
-        type: 'text',
-        content: content.slice(textStart, index),
-      });
-    }
-
-    pieces.push({
-      type: 'json',
-      content: jsonObject.value,
-      raw: jsonObject.raw,
-    });
-
-    index = jsonObject.endIndex;
-    textStart = index;
   }
 
   if (textStart < content.length) {
@@ -308,80 +280,49 @@ function appendThinkingTextParts(parts: AiChatMessagePart[], content: string): v
   }
 }
 
-function dedupeProgressParts(parts: AiChatMessagePart[]): AiChatMessagePart[] {
-  const lastProgressIndexMap = new Map<string, number>();
-
-  parts.forEach((part, index) => {
-    if (part.type !== 'data-progress') {
-      return;
-    }
-
-    const progress = part.data as AgentChatProgressData | undefined;
-    const actionId = progress?.actionId || part.id;
-
-    if (actionId) {
-      lastProgressIndexMap.set(actionId, index);
-    }
-  });
-
-  return parts.filter((part, index) => {
-    if (part.type !== 'data-progress') {
-      return true;
-    }
-
-    const progress = part.data as AgentChatProgressData | undefined;
-    const actionId = progress?.actionId || part.id;
-
-    return !actionId || lastProgressIndexMap.get(actionId) === index;
-  });
-}
-
-function toAiChatMessageParts(role: AiChatRole, parsedContent: ParsedMessageContent): AiChatMessagePart[] {
-  // 用户消息目前只有纯文本，不需要解析 progress、metadata 或 think 标签。
+function toAiChatMessageParts(
+  role: AiChatRole,
+  parsedContent: ParsedMessageContent,
+  status?: AgentConversationMessage['status']
+): AiChatMessagePart[] {
   if (role !== 'assistant') {
-    return [
-      {
-        type: 'text',
-        text: parsedContent.text,
-      } as AiChatMessagePart,
-    ];
+    return parsedContent.text ? [{ type: 'text', text: parsedContent.text }] : [];
   }
 
-  const parts: AiChatMessagePart[] = [];
-
+  // 与 AI SDK 按 id 原位更新一致。并行工具的完成顺序可能与发起顺序不同。
+  const progress = new Map<string, AgentChatProgressData>();
+  let body = '';
   parseEmbeddedJsonContent(parsedContent.text).forEach((piece, index) => {
     if (piece.type === 'text') {
-      appendThinkingTextParts(parts, piece.content);
-      return;
-    }
-
-    if (isProgressData(piece.content)) {
-      // progress JSON 是工具执行/思考过程事件，转成 data-progress 交给 ProgressBlock 渲染。
-      parts.push({
-        type: 'data-progress',
-        id: piece.content.actionId || `progress_${index}`,
-        data: piece.content,
-      } as AiChatMessagePart);
-      return;
-    }
-
-    if (!isAgentMetadata(piece.content)) {
-      // 未识别的 JSON 不丢弃，按原文保留，避免吞掉模型真正想展示的结构化内容。
-      appendThinkingTextParts(parts, piece.raw);
+      body += piece.content;
+    } else if (isProgressData(piece.content)) {
+      const id = piece.content.actionId || `progress_${index}`;
+      const previous = progress.get(id);
+      if (!previous || !(previous.sequence > piece.content.sequence)) {
+        progress.set(id, piece.content);
+      }
+    } else if (!isAgentMetadata(piece.content)) {
+      // 先拼回完整正文，避免普通 JSON 将 Markdown 或历史思考标签切成多段。
+      body += piece.raw;
     }
   });
 
-  // 理论上 assistant content 都能被上面的逻辑拆出 parts；这里兜底避免历史消息空白。
-  const dedupedParts = dedupeProgressParts(parts);
-
-  return dedupedParts.length
-    ? dedupedParts
-    : [
-        {
-          type: 'text',
-          text: parsedContent.text,
-        } as AiChatMessagePart,
-      ];
+  const parts: AiChatMessagePart[] = [];
+  progress.forEach((data, id) => parts.push({ type: 'data-progress', id, data }));
+  if (status === 'failed' || status === 'stopped') {
+    // 终态异常由服务端以纯文本保存，不能按成功答复渲染或复制。
+    const terminal: AiChatMessagePart[] = [];
+    appendThinkingTextParts(terminal, body);
+    const message = terminal
+      .filter((part) => part.type === 'text')
+      .map((part) => part.text)
+      .join('')
+      .trim();
+    parts.push({ type: 'data-error', data: { message } });
+  } else {
+    appendThinkingTextParts(parts, body);
+  }
+  return parts;
 }
 
 function toFinishReason(status?: AgentConversationMessage['status']): AiChatFinishReason | undefined {
@@ -392,32 +333,24 @@ function toFinishReason(status?: AgentConversationMessage['status']): AiChatFini
   return status;
 }
 
-export function toAiChatMessage(message: AgentConversationMessage, index: number): AiChatMessage {
+export default function toAiChatMessage(message: AgentConversationMessage, index: number): AiChatMessage {
   const parsedContent = parseMessageContent(message.content);
   const role = normalizeRole(message.role);
+  const parts = toAiChatMessageParts(role, parsedContent, message.status);
+  // 早期历史没有 status，仍保留已有答复；实时流缺少终态则需提示断开。
+  const legacyAnswer = role === 'assistant' && parts.some((part) => part.type === 'text');
 
   return {
     id: message.id || `history_${index}`,
     role,
     metadata: {
-      tokens: message.totalTokens ?? undefined,
+      tokens: message.totalTokens || undefined,
       runId: message.runId,
       helpful: message.helpful ?? undefined,
-      finishReason: toFinishReason(message.status),
+      finishReason: toFinishReason(message.status) ?? (legacyAnswer ? 'completed' : undefined),
       context: role === 'user' ? parsedContent.context : undefined,
       attachments: parsedContent.attachments,
     },
-    parts: toAiChatMessageParts(role, parsedContent),
+    parts,
   };
-}
-
-// 判断消息是否已经有可渲染内容，用于控制流式加载占位是否继续显示。
-export function hasRenderableAiChatContent(parts: AiChatMessagePart[]): boolean {
-  return parts.some((part) => {
-    if (part.type === 'data-error' || part.type === 'data-progress') {
-      return true;
-    }
-
-    return (part.type === 'text' || part.type === 'reasoning') && 'text' in part && part.text.trim().length > 0;
-  });
 }

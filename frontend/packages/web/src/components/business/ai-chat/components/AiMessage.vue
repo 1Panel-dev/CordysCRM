@@ -1,30 +1,16 @@
 <template>
-  <article class="group mb-[32px] flex gap-[16px] overflow-hidden" :class="messageClass">
-    <div>
-      <slot name="avatar" :message="props.message">
-        <CrmIcon
-          v-if="props.message.role === 'assistant'"
-          class="shrink-0"
-          type="iconicon_crmbot"
-          :size="32"
-          color="linear-gradient(180deg, #00A6AB 0%, #3370FF 70.19%)"
-        />
-        <CrmAvatar v-else :size="32" class="flex-shrink-0 transition-all" />
+  <article
+    class="ai-chat-message group"
+    :class="{ 'ai-chat-message--user': isUser, 'ai-chat-message--editing': isEditing }"
+    :aria-label="isUser ? t('aiChat.you') : 'CORDYS AI'"
+  >
+    <div v-if="isUser" class="mt-[4px] shrink-0">
+      <slot name="avatar" :message="message">
+        <CrmAvatar :size="32" />
       </slot>
     </div>
-
-    <div
-      class="flex min-w-0 max-w-[calc(100%-48px)] flex-col overflow-hidden"
-      :class="{
-        'w-full': !isUser || isEditing,
-        'items-end': isUser && !isEditing,
-        'items-start': !isUser,
-      }"
-    >
-      <div v-if="roleText.length" class="mb-[8px] font-[600]">
-        {{ roleText }}
-      </div>
-
+    <slot v-else name="avatar" :message="message" />
+    <div class="flex min-w-0 flex-1 flex-col" :class="isUser && !isEditing ? 'items-end' : 'items-stretch'">
       <AiContext
         v-if="isUser && message.metadata?.context"
         :context="message.metadata.context"
@@ -32,7 +18,7 @@
       />
       <template v-if="isEditing">
         <div class="ai-chat-message__bubble">
-          <div class="ai-chat-message__edit rounded-[4px] bg-[var(--text-n9)] p-[16px]">
+          <div class="ai-chat-message__edit" @keydown.esc="handleEditEscape">
             <AiComposer
               ref="editComposerRef"
               class="!bg-transparent !p-0 !shadow-none"
@@ -46,18 +32,19 @@
               @change="handleEditChange"
               @submit="handleEditSubmit"
             />
-            <div class="mt-[16px] flex items-center justify-between">
-              <div class="flex min-w-0 items-center gap-[4px] text-[12px] text-[var(--text-n4)]">
+            <div class="mt-[10px] flex flex-wrap items-center justify-between gap-[8px]">
+              <div class="flex min-w-0 items-center gap-[4px] text-[12px] text-[var(--text-n2)]">
                 <CrmIcon type="iconicon_info_circle" :size="14" />
                 <span>{{ t('aiChat.editRestartTip') }}</span>
               </div>
-              <div class="flex gap-[12px]">
-                <n-button :disabled="runtime.state.loading.value" @click="cancelEdit">
+              <div class="ml-auto flex gap-[8px]">
+                <n-button round size="small" :disabled="runtime.state.loading.value" @click="cancelEdit">
                   {{ t('common.cancel') }}
                 </n-button>
                 <n-button
                   type="primary"
-                  ghost
+                  size="small"
+                  round
                   :disabled="!canSubmitEdit"
                   :loading="runtime.state.loading.value"
                   @click="handleEditButtonClick"
@@ -78,52 +65,20 @@
           :attachments="messageAttachments"
         />
 
-        <div v-if="showInterrupted" role="status" class="text-[var(--text-n4)]">
-          {{ t('aiChat.streamInterrupted') }}
+        <div v-if="isUser && textParts.length" class="ai-chat-message__bubble">
+          <AiTextBlock v-for="(part, index) in textParts" :key="index" :part="part" :mcps="messageMcps" />
         </div>
-        <div
-          v-else-if="thoughtParts.length || renderableParts.length || showAssistantLoading"
-          class="ai-chat-message__bubble max-w-full overflow-hidden"
-          :class="{ 'w-full': !isUser }"
-        >
-          <AiThoughtBlock
-            v-if="thoughtParts.length"
-            :items="thoughtParts"
-            :message-id="props.message.id"
-            :is-generating="isGenerating"
-            :status="thoughtStatus"
-            :duration="props.message.metadata?.duration"
+        <AiExecution v-else-if="!isUser" v-slot="{ part, index }" :message="message" :generating="isGenerating">
+          <AiMarkdownBlock
+            :part="part"
+            :index="index"
+            :is-generating="isGenerating && part.type === 'text'"
+            :answer="part.type === 'text' && message.metadata?.finishReason === 'completed'"
           />
-          <template v-for="item in renderableParts" :key="item.key">
-            <AiTextBlock v-if="isUserTextPart(item.part)" :part="item.part" :mcps="messageMcps" />
-            <component
-              :is="item.renderer"
-              v-else-if="item.renderer"
-              v-bind="
-                item.renderer === AiMarkdownBlock ? { answer: message.metadata?.finishReason === 'completed' } : {}
-              "
-              :part="item.part"
-              :index="item.index"
-              :is-generating="isGenerating"
-            />
-            <div v-else class="ai-chat-block">{{ item.part.type }}</div>
-          </template>
-          <AiLoadingBlock v-if="showAssistantLoading" />
-          <div
-            v-if="showGeneratingStatus && !thoughtParts.length && !showAssistantLoading"
-            class="mt-[8px] flex items-center gap-[4px] text-[var(--text-n4)]"
-          >
-            <span>{{ t('aiChat.generating') }}</span>
-            <CrmIcon type="iconicon_loading" :size="16" color="var(--text-n4)" class="animate-spin" />
-          </div>
-        </div>
+        </AiExecution>
       </template>
 
-      <div
-        v-if="showActions"
-        class="mt-[8px] flex items-center gap-[12px] text-[var(--text-n4)] transition-opacity focus-within:opacity-100 group-hover:opacity-100"
-        :class="[isUser ? 'justify-end' : 'justify-start', showDislikePopover ? 'opacity-100' : 'opacity-0']"
-      >
+      <div v-if="showActions" class="ai-chat-message__actions" :class="{ 'justify-end': isUser }">
         <template v-for="action in messageActions" :key="action.key">
           <n-popover
             v-if="action.key === 'dislike'"
@@ -135,13 +90,15 @@
             <template #trigger>
               <n-tooltip :delay="300">
                 <template #trigger>
-                  <CrmIcon
-                    :type="action.iconType"
-                    :size="16"
-                    :color="actionColor(action.key)"
-                    :class="actionClass(action.key)"
+                  <n-button
+                    quaternary
+                    size="small"
+                    :aria-pressed="feedback === false"
+                    :aria-label="action.tooltipContent"
                     @click="handleDislikeClick"
-                  />
+                  >
+                    <CrmIcon :type="action.iconType" :size="16" :color="actionColor(action.key)" />
+                  </n-button>
                 </template>
                 {{ action.tooltipContent }}
               </n-tooltip>
@@ -178,54 +135,52 @@
           </n-popover>
           <n-tooltip v-else :delay="300">
             <template #trigger>
-              <CrmIcon
-                class="cursor-pointer"
-                :type="action.iconType"
-                :size="16"
-                :color="actionColor(action.key)"
-                :class="actionClass(action.key)"
+              <n-button
+                quaternary
+                size="small"
+                :aria-pressed="action.key === 'like' ? feedback === true : undefined"
+                :aria-label="action.tooltipContent"
                 @click="handleActionSelect(action.key)"
-              />
+              >
+                <CrmIcon :type="action.iconType" :size="16" :color="actionColor(action.key)" />
+              </n-button>
             </template>
             {{ action.tooltipContent }}
           </n-tooltip>
         </template>
 
-        <div v-if="tokenUsageText" class="flex items-center gap-[8px]">
-          <CrmIcon type="iconicon_star1" :size="16" />
-          <span>{{ t('aiChat.tokensUsed', { tokens: tokenUsageText }) }}</span>
-        </div>
+        <n-tooltip v-if="tokenUsageText" :delay="200">
+          <template #trigger>
+            <n-button quaternary size="small" :aria-label="tokenUsageText">
+              <CrmIcon type="iconicon_info_circle" :size="15" />
+            </n-button>
+          </template>
+          {{ tokenUsageText }}
+        </n-tooltip>
       </div>
     </div>
   </article>
 </template>
 
 <script setup lang="ts">
-  import { computed, ref, watch } from 'vue';
   import { NButton, NPopover, NTooltip, useMessage } from 'naive-ui';
 
-  import type {
-    AiChatMessage,
-    AiChatMessagePart,
-    AiChatThoughtStatus,
-    AiComposerSubmitPayload,
-  } from '@lib/shared/ai-chat';
   import {
+    type AiChatMessage,
+    type AiComposerSubmitPayload,
+    canRetryAiChatMessage,
     getAiChatMessageCopyText,
     getAiChatMessageText,
-    hasRenderableAiChatContent,
     useAiChatRuntime,
   } from '@lib/shared/ai-chat';
+  import AiExecution from '@lib/shared/ai-chat/AiExecution.vue';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { formatThousands } from '@lib/shared/method';
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import CrmAvatar from '@/components/business/crm-avatar/index.vue';
-  import AiErrorBlock from '../blocks/AiErrorBlock.vue';
-  import AiLoadingBlock from '../blocks/AiLoadingBlock.vue';
   import AiMarkdownBlock from '../blocks/AiMarkdownBlock.vue';
   import AiTextBlock from '../blocks/AiTextBlock.vue';
-  import AiThoughtBlock from '../blocks/AiThoughtBlock.vue';
   import AiAttachmentList from './AiAttachmentList.vue';
   import AiComposer from './AiComposer.vue';
   import AiContext from './AiContext.vue';
@@ -234,7 +189,6 @@
   import useLegacyCopy from '@/hooks/useLegacyCopy';
 
   import useAiModelOptions from '../composables/useAiModelOptions';
-  import type { Component } from 'vue';
 
   const props = defineProps<{
     message: AiChatMessage;
@@ -256,11 +210,6 @@
 
   const isUser = computed(() => props.message.role === 'user');
 
-  const assistantPartRenderers: Partial<Record<AiChatMessagePart['type'], Component>> = {
-    'text': AiMarkdownBlock,
-    'data-error': AiErrorBlock,
-  };
-
   const isEditing = ref(false);
   const editContent = ref('');
   const editComposerRef = ref<InstanceType<typeof AiComposer> | null>(null);
@@ -271,10 +220,14 @@
   const canCopy = computed(() => copyableText.value.length > 0);
   const canShowActionArea = computed(() => !isEditing.value && (isUser.value || !isGenerating.value));
   const runId = computed(() => props.message.metadata?.runId);
-  const canFeedback = computed(() => !isUser.value && !isGenerating.value && Boolean(runId.value));
+  const canFeedback = computed(
+    () => !isUser.value && props.message.metadata?.finishReason === 'completed' && Boolean(runId.value)
+  );
 
   const tokenUsageText = computed(() =>
-    typeof props.message.metadata?.tokens === 'number' ? formatThousands(props.message.metadata.tokens) : ''
+    props.message.metadata?.tokens
+      ? t('aiChat.tokensUsed', { tokens: formatThousands(props.message.metadata.tokens) })
+      : ''
   );
 
   const showDislikePopover = ref(false);
@@ -312,21 +265,6 @@
     },
   ]);
 
-  function actionClass(key: string): Record<string, boolean> {
-    const isActiveFeedback = key === 'like' || key === 'dislike';
-
-    if (!isActiveFeedback || !canFeedback.value) {
-      return {};
-    }
-
-    const active = key === 'like' ? feedback.value === true : feedback.value === false;
-
-    return {
-      'ai-chat-message__feedback--active': active,
-      'cursor-pointer': true,
-    };
-  }
-
   function actionColor(key: string): string | undefined {
     if ((key === 'like' && feedback.value === true) || (key === 'dislike' && feedback.value === false)) {
       return 'var(--primary-8)';
@@ -350,71 +288,8 @@
   const messageAttachments = computed(() => props.message.metadata?.attachments ?? []);
   const messageMcps = computed(() => props.message.metadata?.mcps ?? []);
 
-  const renderableParts = computed(() =>
-    props.message.parts
-      .map((part, index) => {
-        const messagePart = { ...part } as AiChatMessagePart;
-
-        return {
-          index,
-          key: `${messagePart.type}_${index}`,
-          part: messagePart,
-          renderer: isUser.value ? undefined : assistantPartRenderers[messagePart.type],
-        };
-      })
-      .filter((item) => ['text', 'data-error'].includes(item.part.type))
-  );
-  const thoughtParts = computed(() =>
-    props.message.parts
-      .map((part, index) => {
-        const messagePart = { ...part } as AiChatMessagePart;
-
-        return {
-          index,
-          key: `${messagePart.type}_${index}`,
-          part: messagePart,
-        };
-      })
-      .filter((item) => !isUser.value && ['reasoning', 'data-progress'].includes(item.part.type))
-  );
-  const showInterrupted = computed(
-    () => !isUser.value && !props.isGenerating && !renderableParts.value.length && !props.message.metadata?.finishReason
-  );
-  const canRetry = computed(
-    () => props.message.role === 'assistant' && !runtime.state.loading.value && !showInterrupted.value
-  );
-  const showAssistantLoading = computed(
-    () => !isUser.value && isGenerating.value && !hasRenderableAiChatContent(props.message.parts)
-  );
-  const showGeneratingStatus = computed(() => !isUser.value && isGenerating.value);
-  const thoughtStatus = computed<AiChatThoughtStatus>(() => {
-    if (isGenerating.value) {
-      return 'thinking';
-    }
-
-    if (props.message.metadata?.finishReason === 'stopped') {
-      return 'stopped';
-    }
-
-    return 'completed';
-  });
-
-  const messageClass = computed(() => ({
-    'flex-row-reverse': isUser.value,
-    'ai-chat-message--user': isUser.value && !isEditing.value,
-  }));
-
-  const roleText = computed(() => {
-    if (props.message.role === 'assistant') {
-      return 'CORDYS AI';
-    }
-
-    return '';
-  });
-
-  function isUserTextPart(part: AiChatMessagePart): part is AiChatMessagePart & { type: 'text'; text: string } {
-    return isUser.value && part.type === 'text' && 'text' in part;
-  }
+  const textParts = computed(() => props.message.parts.filter((part) => part.type === 'text'));
+  const canRetry = computed(() => !runtime.state.loading.value && canRetryAiChatMessage(props.message));
 
   watch(
     () => props.message.id,
@@ -521,6 +396,7 @@
   function startEdit(): void {
     editContent.value = getAiChatMessageText(props.message, '\n').trim();
     isEditing.value = true;
+    nextTick(() => editComposerRef.value?.focusInput());
   }
 
   const messageActions = computed(
@@ -587,6 +463,12 @@
     editContent.value = '';
   }
 
+  function handleEditEscape(event: KeyboardEvent): void {
+    if (event.isComposing || event.defaultPrevented) return;
+    event.stopPropagation();
+    cancelEdit();
+  }
+
   function handleEditChange(payload: AiComposerSubmitPayload): void {
     editContent.value = payload.content;
   }
@@ -616,30 +498,68 @@
 </script>
 
 <style scoped lang="scss">
+  .ai-chat-message {
+    margin-bottom: 30px;
+    min-width: 0;
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+  .ai-chat-message__actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 7px -6px 0;
+    color: var(--text-n3);
+    :deep(.n-button) {
+      padding: 0;
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      color: inherit;
+      &:hover,
+      &:focus-visible {
+        color: var(--text-n1);
+      }
+    }
+  }
   .ai-chat-message__bubble :deep(.ai-chat-block + .ai-chat-block) {
     margin-top: 8px;
   }
-  .ai-chat-message__edit-input {
-    background: transparent;
-    &.n-input--focus {
-      background: transparent;
-    }
-    :deep(.n-input-wrapper) {
-      padding: 0;
-    }
-    :deep(.n-input__textarea-el) {
-      padding: 0;
-      background: transparent;
-    }
-  }
   .ai-chat-message--user {
-    .ai-chat-message__bubble {
-      padding: 10px 16px;
-      border-radius: 14px 4px 14px 14px;
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: flex-start;
+    margin-bottom: 10px;
+    gap: 10px;
+    :deep(.n-avatar:not(:has(img))) {
+      color: var(--primary-8);
       background: var(--primary-7);
     }
+    .ai-chat-message__actions {
+      margin-top: 2px;
+    }
+    &:not(.ai-chat-message--editing) .ai-chat-message__bubble {
+      padding: 9px 16px;
+      max-width: min(100%, 660px);
+      font-size: 15px;
+      border-radius: 18px;
+      color: var(--text-n1);
+      line-height: 1.7;
+      overflow-wrap: anywhere;
+      background: var(--text-n9);
+    }
   }
-  .ai-chat-message__feedback--active {
-    color: var(--primary-8);
+  .ai-chat-message__edit {
+    margin-bottom: 18px;
+    padding: 14px 16px;
+    border: 1px solid var(--text-n7);
+    border-radius: 16px;
+    background: var(--text-n10);
+  }
+  @media (hover: hover) {
+    .ai-chat-message--user:not(:hover, :focus-within) .ai-chat-message__actions {
+      opacity: 0;
+    }
   }
 </style>

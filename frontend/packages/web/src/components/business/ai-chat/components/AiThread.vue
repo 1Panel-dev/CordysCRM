@@ -1,10 +1,13 @@
 <template>
-  <div class="relative h-full">
-    <n-scrollbar ref="threadScrollbarRef" class="h-full" content-class="min-h-full flex" @scroll="updateStickToBottom">
+  <div ref="threadRef" class="relative h-full">
+    <n-scrollbar ref="threadScrollbarRef" class="h-full" content-class="min-h-full flex" @scroll="handleScroll">
       <div
         ref="threadContentRef"
-        class="w-full min-w-0 p-[24px]"
+        class="mx-auto w-full min-w-0 max-w-[888px] p-[24px]"
         :class="{ 'flex items-center justify-center': messages.length === 0 }"
+        @click.capture="handleDisclosure"
+        @mouseup.left="offerQuote"
+        @keyup.shift="offerQuote"
       >
         <div v-if="messages.length === 0" class="w-full min-w-0 max-w-[624px]">
           <slot name="empty">
@@ -19,26 +22,33 @@
             :message="message"
             :is-generating="runtime.state.loading.value && message.id === latestMessageId"
           />
-          <article v-if="showThreadLoading" class="mb-[32px] flex gap-[16px]">
-            <CrmIcon
-              class="shrink-0"
-              type="iconicon_crmbot"
-              :size="32"
-              color="linear-gradient(180deg, #00A6AB 0%, #3370FF 70.19%)"
-            />
-
-            <div class="w-full min-w-0">
-              <div class="mb-[8px] font-[600]"> CORDYS AI </div>
-              <AiLoadingBlock />
-            </div>
+          <article v-if="showThreadLoading" aria-label="CORDYS AI">
+            <AiExecution :generating="true" />
           </article>
         </template>
       </div>
     </n-scrollbar>
 
     <n-button
+      v-if="quote && canQuote"
+      round
+      size="small"
+      class="base-box-shadow absolute z-[1]"
+      :style="{ left: quote.x + 'px', top: quote.y + 'px' }"
+      @mousedown.prevent
+      @click="insertQuote"
+    >
+      <template #icon>
+        <CrmIcon type="iconicon_chat" :size="15" />
+      </template>
+      {{ t('aiChat.quoteSelection') }}
+    </n-button>
+
+    <n-button
       v-if="showBackToBottom"
       circle
+      :aria-label="t('aiChat.backToBottom')"
+      :title="t('aiChat.backToBottom')"
       class="base-box-shadow absolute bottom-[16px] right-[24px] z-[1]"
       @click="scrollToBottom"
     >
@@ -50,13 +60,14 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, nextTick, onMounted, ref, watch } from 'vue';
+  import { useEventListener, useResizeObserver } from '@vueuse/core';
   import { NButton, NEmpty, NScrollbar, ScrollbarInst } from 'naive-ui';
 
   import { useAiChatRuntime } from '@lib/shared/ai-chat';
+  import AiExecution from '@lib/shared/ai-chat/AiExecution.vue';
+  import { useI18n } from '@lib/shared/hooks/useI18n';
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
-  import AiLoadingBlock from '../blocks/AiLoadingBlock.vue';
   import AiMessage from './AiMessage.vue';
 
   const props = withDefaults(
@@ -77,113 +88,113 @@
   );
 
   const runtime = useAiChatRuntime();
+  const { t } = useI18n();
+  const threadRef = ref<HTMLElement | null>(null);
   const threadScrollbarRef = ref<ScrollbarInst>();
   const threadContentRef = ref<HTMLElement | null>(null);
-  const scrollContainerRef = ref<HTMLElement | null>(null);
   const shouldStickToBottom = ref(true);
 
   const messages = computed(() => runtime.state.messages.value);
   const latestMessage = computed(() => messages.value.at(-1));
   const latestMessageId = computed(() => latestMessage.value?.id);
-  const showThreadLoading = computed(() => {
-    const lastMessage = messages.value.at(-1);
-
-    return runtime.state.loading.value && Boolean(lastMessage) && lastMessage?.role !== 'assistant';
-  });
+  const showThreadLoading = computed(() => runtime.state.loading.value && latestMessage.value?.role === 'user');
   const showBackToBottom = computed(() => messages.value.length > 0 && !shouldStickToBottom.value);
 
-  const latestMessageSnapshot = computed(() => {
-    const snapshotMessage = messages.value[messages.value.length - 1];
-
-    if (!snapshotMessage) {
-      return '';
-    }
-
-    return [
-      snapshotMessage.id,
-      snapshotMessage.parts.length,
-      snapshotMessage.parts.map((part, index) => `${index}:${part.type}:${JSON.stringify(part).length}`).join('|'),
-    ].join(':');
-  });
-
-  /**
-   * 判断当前滚动位置是否接近底部。
-   * 只有接近底部时才自动跟随新消息，避免用户查看历史时被打断。
-   */
-  function isNearBottom(container = scrollContainerRef.value): boolean {
-    if (!container) {
-      return true;
-    }
-
-    const threshold = 48;
-    const distance = container.scrollHeight - container.scrollTop - container.clientHeight;
-
-    return distance <= threshold;
-  }
-
-  function updateStickToBottom(event?: Event): void {
-    if (event?.target instanceof HTMLElement) {
-      scrollContainerRef.value = event.target;
-    }
-
-    shouldStickToBottom.value = isNearBottom();
-  }
-
-  async function scrollToBottom(): Promise<void> {
-    await nextTick();
-
-    if (!threadContentRef.value) {
-      return;
-    }
-
-    threadScrollbarRef.value?.scrollTo({
-      top: threadContentRef.value.scrollHeight,
-    });
-    shouldStickToBottom.value = true;
-  }
-
-  onMounted(async () => {
-    await nextTick();
-    updateStickToBottom();
-
-    if (props.scrollToBottomKey || messages.value.length > 0) {
-      await scrollToBottom();
-    }
-  });
-
-  watch(
-    () => [messages.value.length, latestMessageSnapshot.value],
-    () => {
-      if (latestMessage.value?.role === 'user') {
-        scrollToBottom();
-        return;
-      }
-
-      if (!props.autoScroll || !shouldStickToBottom.value) {
-        return;
-      }
-
-      scrollToBottom();
-    }
+  const quote = ref<{ x: number; y: number; text: string }>();
+  const canQuote = computed(
+    () =>
+      runtime.state.status.value === 'ready' &&
+      !runtime.state.pendingConfirm.value &&
+      !runtime.state.selectedMcps.value.length
   );
+  function clearQuote(): void {
+    quote.value = undefined;
+  }
+  function offerQuote(): void {
+    const selection = window.getSelection();
+    const thread = threadRef.value;
+    if (!thread || !canQuote.value || !selection?.rangeCount || selection.isCollapsed) return;
+    const range = selection.getRangeAt(0);
+    const start = range.startContainer;
+    const answer = (start instanceof Element ? start : start.parentElement)?.closest('.ai-answer');
+    if (!answer || !thread.contains(answer) || !answer.contains(range.endContainer)) return;
+    const text = selection.toString().trim();
+    if (!text) return;
+    const bounds = thread.getBoundingClientRect();
+    const rect = range.getClientRects()[0];
+    if (!rect) return;
+    quote.value = {
+      x: Math.max(4, Math.min(rect.left - bounds.left, bounds.width - 156)),
+      y: rect.top - bounds.top >= 40 ? rect.top - bounds.top - 36 : rect.bottom - bounds.top + 4,
+      text,
+    };
+  }
 
-  // 生成结束时正文会重新排版，即便消息长度没有变化也要保持原来的跟随状态。
-  watch([showThreadLoading, runtime.state.loading], () => {
-    if (!props.autoScroll || !shouldStickToBottom.value) {
-      return;
-    }
+  function insertQuote(): void {
+    if (!quote.value || !canQuote.value) return;
+    const draft = runtime.state.input.value;
+    const citation = quote.value.text.replace(/^/gm, '> ');
+    window.getSelection()?.removeAllRanges();
+    clearQuote();
+    runtime.setInput(`${citation}\n\n${draft}`);
+  }
 
-    scrollToBottom();
+  useEventListener(document, 'selectionchange', () => {
+    if (quote.value && window.getSelection()?.toString().trim() !== quote.value.text) clearQuote();
+  });
+  useEventListener(document, 'keydown', (event) => {
+    if (event.key === 'Escape') clearQuote();
   });
 
-  watch(
-    () => props.scrollToBottomKey,
-    async (key) => {
-      if (!key) {
-        return;
-      }
+  function updateStickToBottom(): void {
+    const thread = threadRef.value;
+    const content = threadContentRef.value;
+    if (thread && content) {
+      shouldStickToBottom.value = content.getBoundingClientRect().bottom - thread.getBoundingClientRect().bottom <= 2;
+    }
+  }
 
-      await scrollToBottom();
+  let lastScrollTop = 0;
+  function handleScroll(event: Event): void {
+    const { scrollTop } = event.target as HTMLElement;
+    if (scrollTop !== lastScrollTop) clearQuote();
+    // 自动下滚的事件到达时，表格可能又长高了。只有向上滚动才退出跟随。
+    if (!props.autoScroll || !shouldStickToBottom.value || scrollTop < lastScrollTop) updateStickToBottom();
+    lastScrollTop = scrollTop;
+  }
+
+  // 手动展开过程时保留当前阅读位置，避免新增内容把展开行推到视口外。
+  function handleDisclosure(event: MouseEvent): void {
+    if (event.target instanceof Element && event.target.closest('button[aria-expanded="false"]')) {
+      shouldStickToBottom.value = false;
+      // 短会话展开后仍可能未撑满视口，此时 ResizeObserver 不一定触发。
+      requestAnimationFrame(updateStickToBottom);
+    }
+  }
+
+  function scrollToBottom(): void {
+    shouldStickToBottom.value = true;
+    if (threadContentRef.value && messages.value.length) {
+      threadScrollbarRef.value?.scrollTo({ top: threadContentRef.value.scrollHeight });
+    }
+  }
+
+  // 同时观察可用高度和正文排版，覆盖输入区换行、过程收起和图表异步渲染。
+  useResizeObserver([threadRef, threadContentRef], () => {
+    if (props.autoScroll && shouldStickToBottom.value) {
+      scrollToBottom();
+    } else {
+      updateStickToBottom();
+    }
+  });
+
+  onMounted(scrollToBottom);
+  watch(
+    [latestMessageId, () => props.scrollToBottomKey],
+    ([id, key], [previousId, previousKey]) => {
+      if ((key && key !== previousKey) || (id !== previousId && latestMessage.value?.role === 'user')) {
+        scrollToBottom();
+      }
     },
     { flush: 'post' }
   );

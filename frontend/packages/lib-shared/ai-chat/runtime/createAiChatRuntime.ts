@@ -90,7 +90,8 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
   const streaming = computed(() => status.value === 'streaming');
   const error = computed(() => chat.value.error);
   const canSubmit = computed(() => !loading.value && (input.value.trim().length > 0 || attachments.value.length > 0));
-  const canStop = computed(() => ['submitted', 'streaming'].includes(status.value));
+  const stopping = ref(false);
+  const canStop = computed(() => loading.value && !stopping.value);
   const pendingConfirm = computed(() => currentConfirm.value);
   const editingMessage = computed(() => chat.value.messages.find((message) => message.id === editingMessageId.value));
   const canSubmitEdit = computed(
@@ -223,10 +224,15 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
     );
   }
 
-  function markLatestAssistantStopped(): void {
-    const latestAssistantMessage = [...chat.value.messages].reverse().find((message) => message.role === 'assistant');
+  function markStopUnconfirmed(): void {
+    const latestAssistantMessage = chat.value.messages.at(-1);
 
-    if (!latestAssistantMessage) {
+    // 当前轮可能尚未产生助手消息，或在取消请求返回前已结束。
+    if (latestAssistantMessage?.role === 'user') {
+      appendMessage({ id: createId(), role: 'assistant', parts: [], metadata: { finishReason: 'interrupted' } });
+      return;
+    }
+    if (latestAssistantMessage?.role !== 'assistant' || latestAssistantMessage.metadata?.finishReason) {
       return;
     }
 
@@ -234,53 +240,48 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
       ...message,
       metadata: {
         ...message.metadata,
-        finishReason: 'stopped',
+        finishReason: 'interrupted',
       },
     }));
   }
 
   async function stop(): Promise<void> {
-    if (!canStop.value) {
-      return;
-    }
-
-    let cancelled = false;
-    try {
-      cancelled = Boolean(await options.onStop?.());
-    } catch (e) {
-      // eslint-disable-next-line no-console
-      console.log(e);
-    }
-
-    // 已向后端发起取消时不主动中断流：由后端回发终止 error 事件关闭流，
-    // 前端据此展示“对话已被手动停止”并复位按钮；否则回退为本地中止防止卡在停止态。
-    if (!cancelled) {
-      await chat.value.stop();
-      markLatestAssistantStopped();
-      return;
-    }
-
-    markLatestAssistantStopped();
-
-    let stopWatch: (() => void) | undefined;
-    const timeout = window.setTimeout(() => {
-      stopWatch?.();
+    if (!canStop.value) return;
+    stopping.value = true;
+    let active = true;
+    // 取消响应可能晚于本轮结束。延迟的响应和定时器都不能停止用户随后发起的请求。
+    function stopLocally(): void {
+      if (!active) return;
+      active = false;
+      currentConfirm.value = undefined;
       chat.value.stop();
-    }, 15000);
-
-    function onStatusChange(): void {
-      if (!loading.value) {
-        window.clearTimeout(timeout);
-        stopWatch?.();
-      }
+      options.onLocalStop?.();
+      markStopUnconfirmed();
     }
 
-    stopWatch = watch(status, onStatusChange, { flush: 'sync' });
-    onStatusChange();
+    const timeout = window.setTimeout(stopLocally, 15000);
+    const unwatch = watch(
+      loading,
+      (busy) => {
+        if (busy) return;
+        active = false;
+        stopping.value = false;
+        window.clearTimeout(timeout);
+        unwatch();
+      },
+      { flush: 'sync' }
+    );
+
+    try {
+      // 等待服务端终态，保留停止前已提交操作的回执。
+      if (!(await options.onStop?.())) stopLocally();
+    } catch {
+      stopLocally();
+    }
   }
 
   async function disconnectStream(): Promise<void> {
-    if (!canStop.value) {
+    if (!loading.value) {
       return;
     }
 
@@ -375,6 +376,7 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
     state: {
       messages,
       input,
+      dismissedSuggestionId: ref<string>(),
       attachments,
       selectedMcps,
       references,
@@ -386,6 +388,7 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
       error,
       canSubmit,
       canStop,
+      stopping,
       pendingConfirm,
       editingMessageId,
       editingContent,

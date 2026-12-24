@@ -11,10 +11,13 @@
       </slot>
     </div>
 
-    <AiConfirmModal v-if="pendingConfirm" :key="pendingConfirm.dialogId" :confirm="pendingConfirm" />
+    <template v-if="pendingConfirm" :key="pendingConfirm.dialogId">
+      <AiConfirmModal v-if="pendingConfirm.confirmation" :confirm="pendingConfirm" />
+      <AiQuestionPanel v-else :confirm="pendingConfirm" />
+    </template>
 
-    <!-- 输入区 -->
-    <div>
+    <!-- 补充信息时保留普通输入区的草稿和附件。 -->
+    <div v-show="!pendingConfirm || pendingConfirm.confirmation">
       <slot name="composer">
         <AiComposer />
       </slot>
@@ -23,12 +26,11 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, useSlots } from 'vue';
-
   import { useAiChatRuntime } from '@lib/shared/ai-chat';
 
   import AiComposer from './AiComposer.vue';
   import AiConfirmModal from './AiConfirmModal.vue';
+  import AiQuestionPanel from './AiQuestionPanel.vue';
   import AiThread from './AiThread.vue';
 
   const props = withDefaults(

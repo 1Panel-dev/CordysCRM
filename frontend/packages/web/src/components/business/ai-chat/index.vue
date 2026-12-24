@@ -2,11 +2,11 @@
   <CrmSplitPanel class="relative h-full bg-[var(--text-n10)]" :max="0.5" :min="0.25" :default-size="0.25">
     <template #1>
       <div class="flex h-full flex-col overflow-hidden">
-        <div class="mb-[8px] flex items-center justify-between gap-[8px] px-[24px] pt-[24px]">
+        <div class="mb-[14px] flex items-center justify-between gap-[8px] px-[16px] pt-[20px]">
           <CrmSearchInput v-model:value="keyword" :placeholder="t('common.searchByName')" class="flex-1" />
           <n-tooltip trigger="hover" :delay="300">
             <template #trigger>
-              <n-button type="primary" ghost class="n-btn-outline-primary p-[8px]" @click="emit('new')">
+              <n-button quaternary :aria-label="t('aiChat.newConversation')" class="p-[8px]" @click="emit('new')">
                 <CrmIcon type="iconicon_add" :size="16" />
               </n-button>
             </template>
@@ -14,7 +14,7 @@
           </n-tooltip>
         </div>
 
-        <div class="flex-1 overflow-hidden px-[24px] pb-[24px]">
+        <div class="flex-1 overflow-hidden px-[14px] pb-[20px]">
           <n-empty
             v-if="props.historyItems.length === 0"
             :description="t('aiChat.noConversation')"
@@ -86,9 +86,9 @@
             </template>
 
             <template #composer>
-              <div class="w-full px-[24px] pb-[24px]">
+              <div class="mx-auto w-full max-w-[888px] px-[24px] pb-[24px]">
                 <AiComposer
-                  class="rounded-[16px] border border-solid border-[var(--text-n8)]"
+                  class="rounded-[20px] border border-solid border-[var(--text-n7)]"
                   :placeholder="props.placeholder"
                   :mcp-options="props.mcpOptions"
                   @mcp-updated="emit('mcpUpdated')"
