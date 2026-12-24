@@ -5,11 +5,9 @@ import { FieldTypeEnum } from '@lib/shared/enums/formDesignEnum';
 import { useI18n } from '@lib/shared/hooks/useI18n';
 import { getSessionStorageTempState } from '@lib/shared/method/local-storage';
 import type { TransferParams } from '@lib/shared/models/customer/index';
-import type { OpportunityStageConfig } from '@lib/shared/models/opportunity';
+import type { StageConfigItem } from '@lib/shared/models/opportunity';
 
 import { ConditionsItem, FilterResult } from '@/components/pure/crm-advance-filter/type';
-
-import { getOpportunityStageConfig } from '@/api/modules';
 
 const { t } = useI18n();
 
@@ -18,34 +16,22 @@ export const defaultTransferForm: TransferParams = {
   owner: null,
 };
 
-export const getOptHomeConditions = async (
+export const getOptHomeConditions = (
   dim: string,
   status: string,
   timeField: string,
-  homeDetailKey: string
-): Promise<FilterResult> => {
+  homeDetailKey: string,
+  stages: StageConfigItem[] = []
+): FilterResult => {
   const depIds = getSessionStorageTempState<Record<string, string[]>>('homeData', true)?.[homeDetailKey];
-  const stageConfig = ref<OpportunityStageConfig>();
 
   const timeFiledKeyMap: Record<string, string> = {
     CREATE_TIME: 'createTime',
     EXPECTED_END_TIME: 'expectedEndTime',
     ACTUAL_END_TIME: 'actualEndTime',
   };
-  async function initStageConfig() {
-    try {
-      stageConfig.value = await getOpportunityStageConfig();
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.log(error);
-    }
-  }
-
-  await initStageConfig();
-  const successStage = stageConfig.value?.stageConfigList?.find((i) => i.type === 'END' && i.rate === '100');
-  const isSuccess = computed(() => status === successStage?.id);
-  const afootStageValues = stageConfig.value?.stageConfigList?.filter((i) => i.type === 'AFOOT').map((i) => i.id) || [];
-  const isAfoot = computed(() => status === 'AFOOT');
+  const successStage = stages.find((i) => i.type === 'END' && i.rate === '100');
+  const afootStageValues = stages.filter((i) => i.type === 'AFOOT').map((i) => i.id);
   // 构建过滤条件
   const conditions: ConditionsItem[] = [
     {
@@ -58,16 +44,16 @@ export const getOptHomeConditions = async (
   ];
 
   // 添加阶段过滤条件
-  if (isSuccess.value) {
+  if (successStage && status === successStage.id) {
     // 成功阶段
     conditions.push({
-      value: [successStage?.id],
+      value: [successStage.id],
       operator: OperatorEnum.IN,
       name: 'stage',
       multipleValue: true,
       type: FieldTypeEnum.SELECT_MULTIPLE,
     });
-  } else if (isAfoot.value && afootStageValues.length > 0) {
+  } else if (status === 'AFOOT' && afootStageValues.length > 0) {
     // 进行中阶段
     conditions.push({
       value: afootStageValues,

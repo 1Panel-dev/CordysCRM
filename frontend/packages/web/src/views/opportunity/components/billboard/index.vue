@@ -1,5 +1,6 @@
 <template>
   <CrmStageBoard
+    :key="props.viewId"
     ref="boardRef"
     :stages="stageConfig?.stageConfigList || []"
     :keyword="keyword"

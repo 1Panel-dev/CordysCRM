@@ -15,7 +15,7 @@
     @aggregate-fields-change="setAggregateFields"
     @page-change="propsEvent.pageChange"
     @page-size-change="propsEvent.pageSizeChange"
-    @sorter-change="propsEvent.sorterChange"
+    @sorter-change="propsEvent.sorterChange($event, activeTab)"
     @filter-change="filterChange"
     @batch-action="handleBatchAction"
     @refresh="searchData"
@@ -56,7 +56,7 @@
           type="primary"
           ghost
           class="n-btn-outline-primary"
-          :disabled="propsRes.data.length === 0"
+          :disabled="exportAllDisabled"
           @click="handleExportAllClick"
         >
           {{ t('common.exportAll') }}
@@ -91,18 +91,18 @@
     </template>
     <template #view>
       <CrmViewSelect
-        v-if="!props.isCustomerTab && !props.hiddenAdvanceFilter && !props.detailTabResourceId && !props.hideBoard"
+        v-if="isOpportunityList"
         v-model:active-tab="activeTab"
         :type="FormDesignKeyEnum.BUSINESS"
         :custom-fields-config-list="customFieldsFilterConfig"
         :filter-config-list="filterConfigList"
         :advanced-original-form="advancedOriginalForm"
         :route-name="OpportunityRouteEnum.OPPORTUNITY_OPT"
-        @refresh-table-data="searchData"
+        @refresh-table-data="refreshCurrentView"
         @generated-chart="handleGeneratedChart"
       />
     </template>
-    <template v-if="activeShowType === 'billboard'" #other>
+    <template v-if="activeShowType === 'billboard' && listConditions.viewId" #other>
       <billboard
         ref="billboardRef"
         :keyword="keyword"
@@ -697,8 +697,22 @@
     }
   }
 
-  await initStageConfig();
-  await initApprovalPermission();
+  const isOpportunityList =
+    !props.isCustomerTab && !props.hiddenAdvanceFilter && !props.detailTabResourceId && !props.hideBoard;
+  if (isOpportunityList) {
+    // 先确定展示方式，避免挂载后恢复偏好时重复触发搜索。
+    const [showType] = await Promise.all([
+      getItem<'billboard' | 'table'>('opportunity-active-show-type'),
+      initStageConfig(),
+      initApprovalPermission(),
+    ]);
+    activeShowType.value = showType ?? 'table';
+    // 从工作台按阶段跳入时，首次加载失败仍可重试一次。
+    if (!stageConfig.value && route.query.dim && route.query.status && route.query.key) await initStageConfig();
+  } else {
+    await initStageConfig();
+    await initApprovalPermission();
+  }
 
   const { useTableRes, customFieldsFilterConfig, reasonOptions, fieldList } = await useFormCreateTable({
     formKey: props.formKey,
@@ -841,9 +855,17 @@
       canRead: (row) => hasApprovalScopedPermission(row, ['OPPORTUNITY_MANAGEMENT:READ']),
     }
   );
+  const exportAllDisabled = computed(() => {
+    const empty = activeShowType.value === 'billboard' ? !billboardTotalCount.value : !propsRes.value.data.length;
+    return (
+      empty || (isOpportunityList && (propsRes.value.loading || tableQueryParams.value.viewId !== activeTab.value))
+    );
+  });
   const exportParams = computed(() => {
     return {
       ...tableQueryParams.value,
+      // 看板搜索不会重新请求表格，导出时使用看板已提交的关键词。
+      ...(activeShowType.value === 'billboard' ? { keyword: listConditions.value.keyword } : {}),
       ids: checkedRowKeys.value,
       customerId: props.sourceId,
     };
@@ -851,7 +873,7 @@
 
   const canAggregate = computed(() => props.formKey !== FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY);
   const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('amount', async (aggregateFields) => {
-    if (!canAggregate.value) return undefined;
+    if (!canAggregate.value || (isOpportunityList && !listConditions.value.viewId)) return undefined;
     const query = { ...listConditions.value, aggregateFields };
     if (props.detailTabResourceId) {
       if (!props.detailTabPageFormId || !props.detailTabQuery) return undefined;
@@ -936,11 +958,16 @@
     }
   );
 
+  function refreshCurrentView() {
+    // 编辑视图和生成图表可能同时切换视图，此时交给 activeTab 监听器查询。
+    if (listConditions.value.viewId === activeTab.value) searchData();
+  }
+
   function handleGeneratedChart(res: FilterResult, form: FilterForm) {
     advancedOriginalForm.value = form;
     setAdvanceFilter(res);
     tableAdvanceFilterRef.value?.setAdvancedFilter(res, true);
-    searchData();
+    refreshCurrentView();
   }
 
   function filterChange(val: any) {
@@ -956,59 +983,55 @@
     });
   }
 
-  const homeDetailKey = computed(() => route.query.key as string);
-  const isInitQuery = ref(true);
-  async function setHomePageParams() {
-    const { dim, status, timeField } = route.query;
-    if (dim && timeField && homeDetailKey.value && isInitQuery.value) {
-      const conditionParams = await getOptHomeConditions(
-        dim as string,
-        status as string,
-        timeField as string,
-        homeDetailKey.value
-      );
-      setAdvanceFilter(conditionParams);
-      activeTab.value = route.query.type === 'SELF' ? route.query.type : useStore.getScopedValue;
-      tableAdvanceFilterRef.value?.setAdvancedFilter(conditionParams, true);
-    }
-    isInitQuery.value = false;
+  function setHomePageParams() {
+    const { dim, status, timeField, key } = route.query;
+    if (!dim || !timeField || !key) return;
+    const conditionParams = getOptHomeConditions(
+      dim as string,
+      status as string,
+      timeField as string,
+      key as string,
+      stageConfig.value?.stageConfigList
+    );
+    setAdvanceFilter(conditionParams);
+    activeTab.value = route.query.type === 'SELF' ? route.query.type : useStore.getScopedValue;
+    tableAdvanceFilterRef.value?.setAdvancedFilter(conditionParams, true);
   }
 
-  const { initTableViewChartParams, getChartViewId } = useViewChartParams();
-
-  function getViewId() {
-    const { dim, timeField } = route.query;
-    if (dim && timeField && isInitQuery.value) {
-      return route.query.type === 'SELF' ? route.query.type : useStore.getScopedValue;
-    }
-    return getChartViewId() ?? activeTab.value;
-  }
+  const { initTableViewChartParams } = useViewChartParams();
 
   function viewChartCallBack(params: ViewChartResult) {
     const { viewId, formModel, filterResult } = params;
     tableAdvanceFilterRef.value?.initFormModal(formModel, true);
     setAdvanceFilter(filterResult);
-    activeTab.value = viewId;
+    if (viewId) activeTab.value = viewId;
   }
 
-  watch(
-    () => activeTab.value,
-    async (val) => {
-      if (val) {
-        checkedRowKeys.value = [];
-        setLoadListParams({
-          keyword: keyword.value,
-          viewId: getViewId(),
-          customerId: props.sourceId,
-        });
-        await setHomePageParams();
-        initTableViewChartParams(viewChartCallBack);
-        crmTableRef.value?.setColumnSort(val);
-        getStatistic();
-      }
-    },
-    { immediate: true }
-  );
+  let isInitQuery = true;
+  watch(activeTab, (val, _, onCleanup) => {
+    if (!val) return;
+    checkedRowKeys.value = [];
+    billboardTotalCount.value = 0;
+    if (isInitQuery) {
+      isInitQuery = false;
+      setHomePageParams();
+      initTableViewChartParams(viewChartCallBack);
+      // 工作台或图表可能指定另一个视图，只为最终视图恢复排序和汇总。
+      if (val !== activeTab.value) return;
+    }
+    setLoadListParams({ keyword: keyword.value, viewId: val, customerId: props.sourceId });
+    getStatistic();
+
+    // 表格加载期间会忽略新请求，等上一次加载结束后只恢复当前视图的排序。
+    let stale = false;
+    const restoreSort = () => crmTableRef.value?.setColumnSort(val, { waitForColumns: true, isCurrent: () => !stale });
+    const stop = propsRes.value.loading ? watch(() => propsRes.value.loading, restoreSort, { once: true }) : undefined;
+    onCleanup(() => {
+      stale = true;
+      stop?.();
+    });
+    if (!stop) restoreSort();
+  });
 
   watch(
     () => tableRefreshId.value,
@@ -1046,17 +1069,13 @@
     }
   });
 
-  onMounted(async () => {
+  onMounted(() => {
     emit('init', {
       filterConfigList: filterConfigList.value,
       customFieldsFilterConfig: customFieldsFilterConfig.value as FilterFormItem[],
     });
 
-    if (!props.isCustomerTab && !props.hiddenAdvanceFilter && !props.detailTabResourceId) {
-      activeShowType.value = (await getItem<'billboard' | 'table'>(`opportunity-active-show-type`)) ?? 'table';
-    } else {
-      activeShowType.value = 'table';
-    }
+    if (!isOpportunityList) activeShowType.value = 'table';
 
     if (route.query.id && !props.isCustomerTab) {
       activeOpportunity.value = {

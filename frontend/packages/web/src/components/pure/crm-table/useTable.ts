@@ -292,11 +292,13 @@ export default function useTable<T>(
       loadList();
     },
     // 排序触发
-    sorterChange: async (sortObj: SortParams) => {
+    sorterChange: async (sortObj: SortParams, expectedViewId?: string) => {
       // 如果有视图，就存储表头排序
       if (propsRes.value.tableKey && loadListParams.value.viewId) {
         await viewStore.setViewSort(propsRes.value.tableKey, loadListParams.value.viewId, sortObj);
       }
+      // 保存排序期间可能已经切换视图，避免用旧排序查询新视图。
+      if (expectedViewId && expectedViewId !== loadListParams.value.viewId) return;
       sortItem.value = sortObj;
       setPagination(1);
       loadList();
