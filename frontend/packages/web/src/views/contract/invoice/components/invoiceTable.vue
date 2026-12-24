@@ -138,7 +138,7 @@
   import CrmViewSelect from '@/components/business/crm-view-select/index.vue';
   import DetailDrawer from './detail.vue';
 
-  import { batchDeleteInvoiced, deleteInvoiced, getInvoicedStatistic } from '@/api/modules';
+  import { batchDeleteInvoiced, deleteInvoiced, getFormDetailTabStatistic, getInvoicedStatistic } from '@/api/modules';
   import { deleteInvoiceContentMap } from '@/config/contract';
   import { getModuleFilterConfigList } from '@/config/messageFilterConfig';
   import { processStatusOptions } from '@/config/process';
@@ -524,10 +524,20 @@
     }
   }
 
-  const canAggregate = computed(() => !props.detailTabResourceId);
+  const canAggregate = computed(
+    () => !props.detailTabResourceId || props.detailTabPageFormId === FormDesignKeyEnum.CONTRACT
+  );
   const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
     if (!canAggregate.value || !tableQueryParams.value.current) return undefined;
-    return getInvoicedStatistic({ ...listConditions.value, aggregateFields });
+    const query = { ...listConditions.value, aggregateFields };
+    if (props.detailTabResourceId) {
+      if (!props.detailTabPageFormId || !props.detailTabQuery) return undefined;
+      return getFormDetailTabStatistic(props.detailTabPageFormId, props.detailTabResourceId, {
+        ...query,
+        ...props.detailTabQuery,
+      });
+    }
+    return getInvoicedStatistic(query);
   });
 
   watch(tableQueryParams, ({ current }) => {

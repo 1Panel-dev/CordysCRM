@@ -146,7 +146,13 @@
   import ContractStatus from './contractPaymentStatus.vue';
   import DetailDrawer from './detail.vue';
 
-  import { batchDeletePaymentPlan, deletePaymentPlan, getPaymentPlanStatistic, updatePaymentPlan } from '@/api/modules';
+  import {
+    batchDeletePaymentPlan,
+    deletePaymentPlan,
+    getFormDetailTabStatistic,
+    getPaymentPlanStatistic,
+    updatePaymentPlan,
+  } from '@/api/modules';
   import { contractPaymentPlanStatusOptions } from '@/config/contract';
   import { getModuleFilterConfigList } from '@/config/messageFilterConfig';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
@@ -432,10 +438,20 @@
   const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
     useTableRes;
 
-  const canAggregate = computed(() => !props.detailTabResourceId);
+  const canAggregate = computed(
+    () => !props.detailTabResourceId || props.detailTabPageFormId === FormDesignKeyEnum.CONTRACT
+  );
   const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
     if (!canAggregate.value || !tableQueryParams.value.current) return undefined;
-    return getPaymentPlanStatistic({ ...listConditions.value, aggregateFields });
+    const query = { ...listConditions.value, aggregateFields };
+    if (props.detailTabResourceId) {
+      if (!props.detailTabPageFormId || !props.detailTabQuery) return undefined;
+      return getFormDetailTabStatistic(props.detailTabPageFormId, props.detailTabResourceId, {
+        ...query,
+        ...props.detailTabQuery,
+      });
+    }
+    return getPaymentPlanStatistic(query);
   });
 
   watch(tableQueryParams, ({ current }) => {
