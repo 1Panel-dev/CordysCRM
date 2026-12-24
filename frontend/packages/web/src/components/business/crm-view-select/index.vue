@@ -158,7 +158,7 @@
   import useHiddenTab, { TabType } from '@/hooks/useHiddenTab';
   import useHorizontalScrollArrows from '@/hooks/useHorizontalScrollArrows';
   import useAppStore from '@/store/modules/app';
-  import useViewStore from '@/store/modules/view';
+  import useViewStore, { resolveActiveView } from '@/store/modules/view';
 
   import { nonCopyableInternalViewIds } from './config';
   import Sortable from 'sortablejs';
@@ -246,7 +246,7 @@
       sortData.value.some((item) => item.id === activeTab.value)
     )
       return;
-    const nextTab = lastTab && sortData.value.some((item) => item.id === lastTab) ? lastTab : tags.value[0]?.id;
+    const nextTab = resolveActiveView(allViews.value, lastTab)?.id ?? '';
     const changed = nextTab !== activeTab.value;
     activeTab.value = nextTab;
     // 自定义表单在视图确定后才查询数据，视图未变时不会触发下方的 viewChange。

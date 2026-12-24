@@ -4,6 +4,7 @@ import { CustomerSearchTypeEnum } from '../../enums/customerEnum';
 import { FormDesignKeyEnum } from '../../enums/formDesignEnum';
 import { ModuleConfigEnum } from '../../enums/moduleEnum';
 import type { AiBusinessContext, AiEntityType, AiReference } from '../../models/ai';
+import type { TableQueryParams } from '../../models/common';
 import type { RequestOptions } from '../../types/axios';
 
 const permissions: Record<AiEntityType, [ModuleConfigEnum, string]> = {
@@ -41,7 +42,10 @@ type ReferenceRow = {
   createTime?: number;
 };
 
-function isFollowUp(type: AiEntityType) {
+export type FollowType = 'followRecord' | 'followPlan';
+export type FollowConditions = TableQueryParams & { viewId: string };
+
+export function isFollowUp(type: AiEntityType): type is FollowType {
   return type === 'followPlan' || type === 'followRecord';
 }
 
@@ -107,12 +111,12 @@ export function useAiReferenceSelection(
   return { selected, full, changed, isSelected, toggle, commit };
 }
 
-type ReferenceQuery = (
+type ReferenceQuery<ViewId extends string = CustomerSearchTypeEnum> = (
   request: {
     current: number;
     pageSize: number;
     keyword: string;
-    viewId: CustomerSearchTypeEnum;
+    viewId: ViewId;
     sourceId: string;
   },
   options: RequestOptions
@@ -127,15 +131,24 @@ type ApprovalAccess = {
 export function useAiReferenceSearch(
   show: Ref<boolean>,
   context: Readonly<Ref<AiBusinessContext | undefined>>,
-  queries: Record<AiEntityType, ReferenceQuery>,
+  queries: Record<Exclude<AiEntityType, FollowType>, ReferenceQuery> & Record<FollowType, ReferenceQuery<string>>,
   canRead: (type: AiEntityType) => boolean,
-  useApproval: (formType: Readonly<Ref<ReturnType<typeof toCrmFormKey>>>) => ApprovalAccess
+  useApproval: (formType: Readonly<Ref<ReturnType<typeof toCrmFormKey>>>) => ApprovalAccess,
+  getFollowConditions?: (type: FollowType) => Promise<FollowConditions>
 ) {
   const currentType = ref<AiEntityType>('customer');
   const options = computed(() => (Object.keys(permissions) as AiEntityType[]).filter(canRead));
   const formType = computed(() => toCrmFormKey(currentType.value));
   const { approvalPermissionReady, initApprovalPermission, hasApprovalScopedPermission } = useApproval(formType);
-  const keyword = ref('');
+  // 跟进记录和计划各自沿用列表筛选，弹窗中的临时搜索也按页签隔离。
+  const terms = ref<Partial<Record<FollowType | 'common', string>>>({});
+  const termKey = computed(() => (getFollowConditions && isFollowUp(currentType.value) ? currentType.value : 'common'));
+  const keyword = computed({
+    get: () => terms.value[termKey.value] ?? '',
+    set(value: string) {
+      terms.value[termKey.value] = value;
+    },
+  });
   const pageSize = 8;
   const page = ref(1);
   const total = ref(0);
@@ -166,14 +179,21 @@ export function useAiReferenceSearch(
     page.value = current;
     const withApproval = ['customer', 'opportunity', 'contract', 'lead'].includes(type);
     try {
-      const [result] = await Promise.all([
-        // 与业务列表共用查询接口，仅在引用选择区内取消过期请求。
-        queries[type](
-          { current, pageSize, keyword: keyword.value.trim(), viewId: CustomerSearchTypeEnum.ALL, sourceId: '' },
-          { cancelScope: 'ai-reference' }
-        ),
-        withApproval && initApprovalPermission(),
-      ]);
+      const request = { current, pageSize, keyword: keyword.value.trim(), sourceId: '' };
+      const requestOptions = { cancelScope: 'ai-reference' };
+      let pending: ReturnType<ReferenceQuery>;
+      if (isFollowUp(type) && getFollowConditions) {
+        const conditions = await getFollowConditions(type);
+        // 视图加载期间可能已切换页签，旧请求不能取消新页签的查询。
+        if (id !== sequence || !canRead(type)) return;
+        pending = queries[type](
+          { ...conditions, ...request, keyword: request.keyword || conditions.keyword || '' },
+          requestOptions
+        );
+      } else {
+        pending = queries[type]({ ...request, viewId: CustomerSearchTypeEnum.ALL }, requestOptions);
+      }
+      const [result] = await Promise.all([pending, withApproval && initApprovalPermission()]);
       if (id !== sequence || !canRead(type)) return;
       if (withApproval && !approvalPermissionReady.value) {
         failed.value = true;
@@ -208,20 +228,23 @@ export function useAiReferenceSearch(
     search();
   }
 
-  watch(keyword, () => {
-    if (show.value) {
+  watch(
+    terms,
+    () => {
+      if (!show.value) return;
       clear();
       loading.value = true;
       timer = setTimeout(() => search(), 250);
-    }
-  });
+    },
+    { deep: true, flush: 'sync' }
+  );
 
   watch(
     [show, options],
     ([visible, allowed]) => {
       clear();
       if (!visible) {
-        keyword.value = '';
+        terms.value = {};
         return;
       }
       const target = allowed.find((type) => type === context.value?.page) ?? allowed[0];
