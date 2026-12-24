@@ -22,7 +22,6 @@ import cn.cordys.common.dto.chart.ChartResult;
 import cn.cordys.common.dto.stage.StageConfigResponse;
 import cn.cordys.common.dto.stage.StageSortRequest;
 import cn.cordys.common.exception.GenericException;
-import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.PermissionCache;
@@ -84,7 +83,6 @@ import cn.cordys.crm.system.constants.DictModule;
 import cn.cordys.crm.system.constants.FieldType;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.constants.NotificationConstants;
-import cn.cordys.crm.system.constants.SheetKey;
 import cn.cordys.crm.system.domain.Dict;
 import cn.cordys.crm.system.dto.DictConfigDTO;
 import cn.cordys.crm.system.dto.field.SelectField;
@@ -95,12 +93,11 @@ import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
 import cn.cordys.crm.system.dto.response.ImportResponse;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
+import cn.cordys.crm.system.excel.CustomFieldExcelReader;
+import cn.cordys.crm.system.excel.CustomFieldImportTemplate;
 import cn.cordys.crm.system.excel.CustomImportAfterDoConsumer;
-import cn.cordys.crm.system.excel.handler.CustomHeadColWidthStyleStrategy;
-import cn.cordys.crm.system.excel.handler.CustomTemplateWriteHandler;
-import cn.cordys.crm.system.excel.listener.CustomFieldCheckEventListener;
+import cn.cordys.crm.system.excel.ResourceImportBatch;
 import cn.cordys.crm.system.excel.listener.CustomFieldImportEventListener;
-import cn.cordys.crm.system.excel.listener.CustomFieldMergeCellEventListener;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.notice.common.NoticeSendContext;
 import cn.cordys.crm.system.service.DictService;
@@ -110,11 +107,8 @@ import cn.cordys.crm.system.service.ModuleFormService;
 import cn.cordys.crm.system.service.StageAdvancedConfigService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
-import cn.cordys.excel.utils.EasyExcelExporter;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
-import cn.idev.excel.FastExcelFactory;
-import cn.idev.excel.enums.CellExtraTypeEnum;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
@@ -1065,15 +1059,9 @@ public class OpportunityService implements ApprovalResourceHandler {
      * @param response 响应
      */
     public void downloadImportTpl(HttpServletResponse response, String currentOrg) {
-        new EasyExcelExporter()
-                .exportMultiSheetTplWithSharedHandler(response,
-                        EasyExcelExporter.processDuplicateLastLevelHeads(
-                                moduleFormService.getCustomImportHeadsNoRef(FormKey.OPPORTUNITY.getKey(), currentOrg)),
-                        Translator.get("opportunity.import_tpl.name"), Translator.get(SheetKey.DATA),
-                        Translator.get(SheetKey.COMMENT),
-                        new CustomTemplateWriteHandler(
-                                moduleFormService.getAllCustomImportFields(FormKey.OPPORTUNITY.getKey(), currentOrg)),
-                        new CustomHeadColWidthStyleStrategy());
+        CustomFieldImportTemplate.DISTINCT_HEADERS.write(response, moduleFormService,
+                FormKey.OPPORTUNITY.getKey(), currentOrg,
+                Translator.get("opportunity.import_tpl.name"));
     }
 
     /**
@@ -1084,10 +1072,17 @@ public class OpportunityService implements ApprovalResourceHandler {
      * @return 导入检查信息
      */
     public ImportResponse importPreCheck(MultipartFile file, String importType, String currentOrg) {
-        if (file == null) {
-            throw new GenericException(Translator.get("file_cannot_be_null"));
+        CustomFieldExcelReader.requireFile(file);
+        try {
+            List<BaseField> fields = moduleFormService.getAllCustomImportFields(FormKey.OPPORTUNITY.getKey(),
+                    currentOrg);
+
+            var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
+            return reader.check(fields, "opportunity", "opportunity_field", currentOrg, importType);
+        } catch (Exception e) {
+            log.error("opportunity import pre-check error: {}", e.getMessage());
+            throw new GenericException(e.getMessage());
         }
-        return checkImportExcel(file, importType, currentOrg);
     }
 
     /**
@@ -1105,20 +1100,13 @@ public class OpportunityService implements ApprovalResourceHandler {
                     .getStageConfigList(currentOrg);
 
             List<BaseField> fields = moduleFormService.getAllFields(FormKey.OPPORTUNITY.getKey(), currentOrg);
-            boolean supportSubHead = moduleFormService.supportSubHead(fields);
-            int headRowNumber = supportSubHead ? 2 : 1;
-            // 1 读取合并单元格信息
-            CustomFieldMergeCellEventListener mergeCellEventListener = new CustomFieldMergeCellEventListener();
-
-            FastExcelFactory.read(file.getInputStream(), mergeCellEventListener)
-                    .extraRead(CellExtraTypeEnum.MERGE)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
+            var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
 
             ModuleFormConfigDTO moduleFormConfigDTO = getFormConfig(currentOrg);
             long nextPos = getNextPos(currentOrg, stageConfigList.getFirst().getId());
+            var importBatch = new ResourceImportBatch<>(sqlSessionFactory,
+                    opportunityFieldMapper, OpportunityField::new,
+                    opportunityFieldBlobMapper, OpportunityFieldBlob::new);
             CustomImportAfterDoConsumer<Opportunity, BaseResourceSubField> afterDo = (opportunities, opportunityFields,
                     opportunityFieldBlobs) -> {
                 List<LogDTO> logs = new ArrayList<>();
@@ -1136,10 +1124,7 @@ public class OpportunityService implements ApprovalResourceHandler {
                                     LogModule.OPPORTUNITY_INDEX, opportunity.getName()));
                         }
                         opportunityMapper.batchInsert(opportunities);
-                        opportunityFieldMapper.batchInsert(opportunityFields.stream()
-                                .map(field -> BeanUtils.copyBean(new OpportunityField(), field)).toList());
-                        opportunityFieldBlobMapper.batchInsert(opportunityFieldBlobs.stream()
-                                .map(field -> BeanUtils.copyBean(new OpportunityFieldBlob(), field)).toList());
+                        importBatch.insertFields(opportunityFields, opportunityFieldBlobs);
                         // record logs
                         logService.batchAdd(logs);
                     }
@@ -1158,58 +1143,9 @@ public class OpportunityService implements ApprovalResourceHandler {
                         Map<String, List<BaseModuleFieldValue>> originFieldValueMap = opportunityFieldService
                                 .getResourceFieldMap(ids, true);
 
-                        List<OpportunityField> insertField = new ArrayList<>();
-                        List<OpportunityFieldBlob> insertFieldBlob = new ArrayList<>();
-                        SqlSession sqlSession = sqlSessionFactory.openSession(ExecutorType.BATCH);
-                        ExtOpportunityMapper batchMapper = sqlSession.getMapper(ExtOpportunityMapper.class);
-                        CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
-
-                        if (CollectionUtils.isNotEmpty(opportunities)) {
-                            opportunities.forEach(batchMapper::updateOpportunity);
-                        }
-
-                        if (CollectionUtils.isNotEmpty(opportunityFields)) {
-                            List<OpportunityField> fieldList = opportunityFieldMapper
-                                    .selectByIds(opportunityFields.stream().map(BaseResourceSubField::getId).toList());
-                            Map<String, OpportunityField> fieldMap = fieldList.stream()
-                                    .collect(Collectors.toMap(OpportunityField::getId, Function.identity()));
-                            opportunityFields.forEach(opportunityField -> {
-                                if (fieldMap.containsKey(opportunityField.getId())) {
-                                    commonMapper.updateCustomerField("opportunity_field", opportunityField);
-                                } else {
-                                    insertField.add(BeanUtils.copyBean(new OpportunityField(), opportunityField));
-                                }
-                            });
-                        }
-
-                        if (CollectionUtils.isNotEmpty(opportunityFieldBlobs)) {
-                            List<OpportunityFieldBlob> blobList = opportunityFieldBlobMapper
-                                    .selectByIds(
-                                            opportunityFieldBlobs.stream().map(BaseResourceSubField::getId).toList());
-                            Map<String, OpportunityFieldBlob> blobMap = blobList.stream()
-                                    .collect(Collectors.toMap(OpportunityFieldBlob::getId, Function.identity()));
-                            opportunityFieldBlobs.forEach(opportunityFieldBlob -> {
-                                if (blobMap.containsKey(opportunityFieldBlob.getId())) {
-                                    commonMapper.updateCustomerField("opportunity_field_blob", opportunityFieldBlob);
-                                } else {
-                                    insertFieldBlob
-                                            .add(BeanUtils.copyBean(new OpportunityFieldBlob(), opportunityFieldBlob));
-                                }
-                            });
-                        }
-
-                        sqlSession.flushStatements();
-                        SqlSessionUtils.closeSqlSession(sqlSession, sqlSessionFactory);
-
-                        if (CollectionUtils.isNotEmpty(insertField)) {
-                            opportunityFieldMapper.batchInsert(insertField);
-                        }
-                        if (CollectionUtils.isNotEmpty(insertFieldBlob)) {
-                            opportunityFieldBlobMapper.batchInsert(insertFieldBlob);
-                        }
-
-                        SqlSession currentSession = SqlSessionUtils.getSqlSession(sqlSessionFactory);
-                        currentSession.clearCache();
+                        importBatch.update(ExtOpportunityMapper.class,
+                                batchMapper -> opportunities.forEach(batchMapper::updateOpportunity),
+                                opportunityFields, opportunityFieldBlobs);
 
                         Map<String, Opportunity> modifiedOpportunityMaps = opportunityMapper.selectByIds(ids).stream()
                                 .collect(Collectors.toMap(Opportunity::getId, Function.identity()));
@@ -1223,15 +1159,8 @@ public class OpportunityService implements ApprovalResourceHandler {
                                     originFieldValueMap.get(id),
                                     modifiedFieldValueMap.get(id),
                                     id, modifiedDate.getName(), Translator.get("products_info"), moduleFormConfigDTO);
-                            LogContextInfo contextInfo = OperationLogContext.getContext();
-                            if (contextInfo != null) {
-                                LogDTO logDTO = new LogDTO(currentOrg, id, currentUser, LogType.UPDATE,
-                                        LogModule.OPPORTUNITY_INDEX, modifiedDate.getName());
-                                logDTO.setOriginalValue(contextInfo.getOriginalValue());
-                                logDTO.setModifiedValue(contextInfo.getModifiedValue());
-                                logs.add(logDTO);
-                                OperationLogContext.clear();
-                            }
+                            ResourceImportBatch.appendUpdateLog(logs, currentOrg, id, currentUser,
+                                    LogModule.OPPORTUNITY_INDEX, modifiedDate.getName());
                         });
                         logService.batchAdd(logs);
                     }
@@ -1240,67 +1169,12 @@ public class OpportunityService implements ApprovalResourceHandler {
             CustomFieldImportEventListener<Opportunity> eventListener = new CustomFieldImportEventListener<>(fields,
                     Opportunity.class, currentOrg, currentUser,
                     "opportunity_field", "opportunity_field_blob", afterDo, 2000,
-                    mergeCellEventListener.getMergeCellMap(), mergeCellEventListener.getMergeRowDataMap(),
+                    reader.getMergeCellMap(), reader.getMergeRowDataMap(),
                     request.getImportType());
-            FastExcelFactory.read(file.getInputStream(), eventListener).headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true).sheet().doRead();
-            return ImportResponse.builder().errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccessCount()).failCount(eventListener.getErrList().size()).build();
+            return reader.importData(eventListener);
         } catch (Exception e) {
             log.error("opportunity import error: ", e.getMessage());
             throw new GenericException("导入异常，请检查文件数据！" + e);
-        }
-    }
-
-    /**
-     * 检查导入的文件
-     *
-     * @param file       文件
-     * @param currentOrg 当前组织
-     * @return 检查信息
-     */
-    private ImportResponse checkImportExcel(MultipartFile file, String importType, String currentOrg) {
-        try {
-            List<BaseField> fields = moduleFormService.getAllCustomImportFields(FormKey.OPPORTUNITY.getKey(),
-                    currentOrg);
-
-            boolean supportSubHead = moduleFormService.supportSubHead(fields);
-            int headRowNumber = supportSubHead ? 2 : 1;
-
-            // 1 先读取合并单元格信息
-            CustomFieldMergeCellEventListener mergeCellEventListener = new CustomFieldMergeCellEventListener();
-
-            FastExcelFactory.read(file.getInputStream(), mergeCellEventListener)
-                    .extraRead(CellExtraTypeEnum.MERGE)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
-
-            // 2 校验数据
-            CustomFieldCheckEventListener eventListener = new CustomFieldCheckEventListener(
-                    fields,
-                    "opportunity",
-                    "opportunity_field",
-                    currentOrg,
-                    mergeCellEventListener.getMergeCellMap(),
-                    mergeCellEventListener.getMergeRowDataMap(),
-                    importType);
-
-            FastExcelFactory.read(file.getInputStream(), eventListener)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
-
-            return ImportResponse.builder()
-                    .errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccess())
-                    .failCount(eventListener.getErrList().size())
-                    .build();
-        } catch (Exception e) {
-            log.error("opportunity import pre-check error: {}", e.getMessage());
-            throw new GenericException(e.getMessage());
         }
     }
 

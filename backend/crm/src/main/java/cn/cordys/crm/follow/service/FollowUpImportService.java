@@ -24,20 +24,16 @@ import cn.cordys.crm.follow.domain.FollowUpRecord;
 import cn.cordys.crm.follow.domain.FollowUpRecordField;
 import cn.cordys.crm.follow.domain.FollowUpRecordFieldBlob;
 import cn.cordys.crm.system.constants.ImportType;
-import cn.cordys.crm.system.constants.SheetKey;
 import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.request.ImportRequest;
 import cn.cordys.crm.system.dto.response.ImportResponse;
+import cn.cordys.crm.system.excel.CustomFieldExcelReader;
+import cn.cordys.crm.system.excel.CustomFieldImportTemplate;
 import cn.cordys.crm.system.excel.CustomImportAfterDoConsumer;
-import cn.cordys.crm.system.excel.handler.CustomHeadColWidthStyleStrategy;
-import cn.cordys.crm.system.excel.handler.CustomTemplateWriteHandler;
-import cn.cordys.crm.system.excel.listener.CustomFieldCheckEventListener;
 import cn.cordys.crm.system.excel.listener.CustomFieldImportEventListener;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.service.ModuleFormService;
-import cn.cordys.excel.utils.EasyExcelExporter;
 import cn.cordys.mybatis.BaseMapper;
-import cn.idev.excel.FastExcelFactory;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -92,11 +88,8 @@ public class FollowUpImportService {
     }
 
     private void downloadTemplate(HttpServletResponse response, FormKey formKey, String orgId, String nameKey) {
-        new EasyExcelExporter().exportMultiSheetTplWithSharedHandler(response,
-                moduleFormService.getCustomImportHeadsNoRef(formKey.getKey(), orgId), Translator.get(nameKey),
-                Translator.get(SheetKey.DATA), Translator.get(SheetKey.COMMENT),
-                new CustomTemplateWriteHandler(moduleFormService.getAllCustomImportFields(formKey.getKey(), orgId)),
-                new CustomHeadColWidthStyleStrategy());
+        CustomFieldImportTemplate.STANDARD.write(response, moduleFormService, formKey.getKey(), orgId,
+                Translator.get(nameKey));
     }
 
     public ImportResponse preCheckRecord(MultipartFile file, String importType, String orgId) {
@@ -109,16 +102,11 @@ public class FollowUpImportService {
 
     private ImportResponse preCheck(MultipartFile file, String importType, String orgId, FormKey formKey,
             String tableName, String fieldTableName) {
-        if (file == null) {
-            throw new GenericException(Translator.get("file_cannot_be_null"));
-        }
+        CustomFieldExcelReader.requireFile(file);
         try {
             List<BaseField> fields = moduleFormService.getAllCustomImportFields(formKey.getKey(), orgId);
-            CustomFieldCheckEventListener listener = new CustomFieldCheckEventListener(fields, tableName, fieldTableName,
-                    orgId, importType);
-            FastExcelFactory.read(file.getInputStream(), listener).headRowNumber(1).ignoreEmptyRow(true).sheet().doRead();
-            return ImportResponse.builder().errorMessages(listener.getErrList()).successCount(listener.getSuccess())
-                    .failCount(listener.getErrList().size()).build();
+            return new CustomFieldExcelReader(file)
+                    .check(fields, tableName, fieldTableName, orgId, importType);
         } catch (Exception e) {
             log.error("{} import pre-check error", formKey.getKey(), e);
             throw new GenericException(e.getMessage());
@@ -137,9 +125,7 @@ public class FollowUpImportService {
 
     private ImportResponse importRecordOrPlan(MultipartFile file, ImportRequest request, String orgId, String userId,
             boolean record) {
-        if (file == null) {
-            throw new GenericException(Translator.get("file_cannot_be_null"));
-        }
+        CustomFieldExcelReader.requireFile(file);
         try {
             if (record) {
                 return importRecords(file, request, orgId, userId);
@@ -295,8 +281,6 @@ public class FollowUpImportService {
             String importType, FormKey formKey) throws Exception {
         CustomFieldImportEventListener<T> listener = new CustomFieldImportEventListener<>(fields, type, orgId, userId,
                 fieldTable, blobTable, afterDo, 2000, null, null, importType, formKey.getKey());
-        FastExcelFactory.read(file.getInputStream(), listener).headRowNumber(1).ignoreEmptyRow(true).sheet().doRead();
-        return ImportResponse.builder().errorMessages(listener.getErrList()).successCount(listener.getSuccessCount())
-                .failCount(listener.getErrList().size()).build();
+        return new CustomFieldExcelReader(file).importData(listener);
     }
 }

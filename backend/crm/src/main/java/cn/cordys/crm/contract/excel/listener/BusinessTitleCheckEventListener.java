@@ -7,8 +7,8 @@ import cn.cordys.common.util.Translator;
 import cn.cordys.crm.contract.excel.constants.BusinessTitleImportFiled;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.dto.request.ImportRequest;
+import cn.cordys.crm.system.excel.ExcelHeaderMapping;
 import cn.cordys.excel.domain.ExcelErrData;
-import cn.idev.excel.annotation.ExcelProperty;
 import cn.idev.excel.context.AnalysisContext;
 import cn.idev.excel.event.AnalysisEventListener;
 import lombok.Getter;
@@ -16,13 +16,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * 校验工商抬头导入文件，先核对原始表头再映射列名并校验各行。
+ */
 @Slf4j
 public class BusinessTitleCheckEventListener extends AnalysisEventListener<Map<Integer, String>> {
 
@@ -39,9 +40,8 @@ public class BusinessTitleCheckEventListener extends AnalysisEventListener<Map<I
     @Getter
     protected List<Integer> errRows = new ArrayList<>();
 
-    private final Class<?> excelDataClass;
+    private final ExcelHeaderMapping headerMapping;
     private final Map<String, Boolean> requiredFieldMap;
-    private final Map<String, String> excelHeadToFieldNameDic = new HashMap<>();
     protected Map<Integer, String> headMap;
     private final List<List<String>> heads;
     protected boolean atLeastOne = false;
@@ -50,7 +50,7 @@ public class BusinessTitleCheckEventListener extends AnalysisEventListener<Map<I
 
     public BusinessTitleCheckEventListener(Class<?> clazz, Map<String, Boolean> requiredFieldMap, String orgId,
             List<List<String>> heads, ImportRequest request) {
-        this.excelDataClass = clazz;
+        this.headerMapping = new ExcelHeaderMapping(clazz);
         this.requiredFieldMap = requiredFieldMap;
         this.orgId = orgId;
         this.commonMapper = CommonBeanFactory.getBean(CommonMapper.class);
@@ -84,7 +84,7 @@ public class BusinessTitleCheckEventListener extends AnalysisEventListener<Map<I
         } catch (NoSuchFieldException e) {
             log.error(e.getMessage(), e);
         }
-        formatHeadMap();
+        headerMapping.applyTo(headMap);
         super.invokeHeadMap(headMap, context);
     }
 
@@ -200,32 +200,6 @@ public class BusinessTitleCheckEventListener extends AnalysisEventListener<Map<I
     }
 
     public void genExcelHeadToFieldNameDicAndGetNotRequiredFields() throws NoSuchFieldException {
-        Field[] fields = excelDataClass.getDeclaredFields();
-        for (Field f : fields) {
-            Field field = excelDataClass.getDeclaredField(f.getName());
-            field.setAccessible(true);
-            ExcelProperty excelProperty = field.getAnnotation(ExcelProperty.class);
-            if (excelProperty == null) {
-                continue;
-            }
-            StringBuilder headValue = new StringBuilder();
-            for (String v : excelProperty.value()) {
-                headValue.append(v);
-            }
-            String head = headValue.toString();
-            excelHeadToFieldNameDic.put(head, field.getName());
-        }
-    }
-
-    private void formatHeadMap() {
-        if (headMap == null || headMap.isEmpty()) {
-            return;
-        }
-        for (Map.Entry<Integer, String> entry : headMap.entrySet()) {
-            String name = entry.getValue();
-            if (excelHeadToFieldNameDic.containsKey(name)) {
-                entry.setValue(excelHeadToFieldNameDic.get(name));
-            }
-        }
+        headerMapping.readFields();
     }
 }

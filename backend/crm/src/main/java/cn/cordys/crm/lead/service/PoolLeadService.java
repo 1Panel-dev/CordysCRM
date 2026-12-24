@@ -4,7 +4,6 @@ import cn.cordys.aspectj.annotation.OperationLog;
 import cn.cordys.aspectj.constants.LogModule;
 import cn.cordys.aspectj.constants.LogType;
 import cn.cordys.aspectj.context.OperationLogContext;
-import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
@@ -13,7 +12,6 @@ import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.exception.GenericException;
-import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.statistic.ListStatisticResponse;
@@ -52,7 +50,6 @@ import cn.cordys.crm.lead.mapper.ExtLeadMapper;
 import cn.cordys.crm.lead.mapper.ExtLeadPoolMapper;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.constants.NotificationConstants;
-import cn.cordys.crm.system.constants.SheetKey;
 import cn.cordys.crm.system.domain.User;
 import cn.cordys.crm.system.dto.RuleConditionDTO;
 import cn.cordys.crm.system.dto.field.base.BaseField;
@@ -64,10 +61,10 @@ import cn.cordys.crm.system.dto.request.PoolUnfreezeRequest;
 import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
 import cn.cordys.crm.system.dto.response.ImportResponse;
+import cn.cordys.crm.system.excel.CustomFieldExcelReader;
+import cn.cordys.crm.system.excel.CustomFieldImportTemplate;
 import cn.cordys.crm.system.excel.CustomImportAfterDoConsumer;
-import cn.cordys.crm.system.excel.handler.CustomHeadColWidthStyleStrategy;
-import cn.cordys.crm.system.excel.handler.CustomTemplateWriteHandler;
-import cn.cordys.crm.system.excel.listener.CustomFieldCheckEventListener;
+import cn.cordys.crm.system.excel.ResourceImportBatch;
 import cn.cordys.crm.system.excel.listener.CustomFieldImportEventListener;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.notice.common.NoticeSendContext;
@@ -77,20 +74,15 @@ import cn.cordys.crm.system.service.ModuleFormService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
 import cn.cordys.crm.system.service.UserExtendService;
-import cn.cordys.excel.utils.EasyExcelExporter;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
-import cn.idev.excel.FastExcelFactory;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
-import org.apache.ibatis.session.ExecutorType;
-import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
-import org.mybatis.spring.SqlSessionUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -817,23 +809,15 @@ public class PoolLeadService {
      * 下载导入模板
      */
     public void downloadImportTpl(HttpServletResponse response, String orgId) {
-        List<List<String>> headList = moduleFormService.getCustomImportHeadsNoRefAndOwner(FormKey.CLUE.getKey(), orgId);
-        new EasyExcelExporter().exportMultiSheetTplWithSharedHandler(response,
-                headList,
-                Translator.get("clue_pool.import_tpl.name"), Translator.get(SheetKey.DATA),
-                Translator.get(SheetKey.COMMENT),
-                new CustomTemplateWriteHandler(
-                        moduleFormService.getAllCustomImportFieldsNoOwner(FormKey.CLUE.getKey(), orgId)),
-                new CustomHeadColWidthStyleStrategy());
+        CustomFieldImportTemplate.WITHOUT_OWNER.write(response, moduleFormService, FormKey.CLUE.getKey(), orgId,
+                Translator.get("clue_pool.import_tpl.name"));
     }
 
     /**
      * 导入校验
      */
     public ImportResponse importPreCheck(MultipartFile file, LeadPoolImportRequest request, String orgId) {
-        if (file == null) {
-            throw new GenericException(Translator.get("file_cannot_be_null"));
-        }
+        CustomFieldExcelReader.requireFile(file);
         LeadPool pool = poolMapper.selectByPrimaryKey(request.getPoolId());
         if (pool == null) {
             throw new GenericException(Translator.get("clue_pool_not_exist"));
@@ -846,12 +830,8 @@ public class PoolLeadService {
             List<BaseField> fields = moduleFormService.getAllCustomImportFields(FormKey.CLUE.getKey(), currentOrg);
             fields.removeIf(baseField -> Strings.CI.equals(baseField.getBusinessKey(),
                     BusinessModuleField.CLUE_OWNER.getBusinessKey()));
-            CustomFieldCheckEventListener eventListener = new CustomFieldCheckEventListener(fields, "clue",
-                    "clue_field", currentOrg, importType);
-            FastExcelFactory.read(file.getInputStream(), eventListener).headRowNumber(1).ignoreEmptyRow(true).sheet()
-                    .doRead();
-            return ImportResponse.builder().errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccess()).failCount(eventListener.getErrList().size()).build();
+            return new CustomFieldExcelReader(file)
+                    .check(fields, "clue", "clue_field", currentOrg, importType);
         } catch (Exception e) {
             log.error("lead import pre-check error: {}", e.getMessage());
             throw new GenericException(e.getMessage());
@@ -866,6 +846,9 @@ public class PoolLeadService {
             List<BaseField> fields = moduleFormService.getAllFields(FormKey.CLUE.getKey(), orgId);
             fields.removeIf(baseField -> Strings.CI.equals(baseField.getBusinessKey(),
                     BusinessModuleField.CLUE_OWNER.getBusinessKey()));
+            var importBatch = new ResourceImportBatch<>(sqlSessionFactory,
+                    leadFieldMapper, LeadField::new,
+                    leadFieldBlobMapper, LeadFieldBlob::new);
             CustomImportAfterDoConsumer<Lead, BaseResourceSubField> afterDo = (leads, leadFields, leadFieldBlobs) -> {
                 List<LogDTO> logs = new ArrayList<>();
                 ImportType importType = EnumUtils.valueOf(ImportType.class, request.getImportType());
@@ -881,10 +864,7 @@ public class PoolLeadService {
                                 lead.getName()));
                     });
                     leadMapper.batchInsert(leads);
-                    leadFieldMapper.batchInsert(
-                            leadFields.stream().map(field -> BeanUtils.copyBean(new LeadField(), field)).toList());
-                    leadFieldBlobMapper.batchInsert(leadFieldBlobs.stream()
-                            .map(field -> BeanUtils.copyBean(new LeadFieldBlob(), field)).toList());
+                    importBatch.insertFields(leadFields, leadFieldBlobs);
                     // 日志
                     logService.batchAdd(logs);
                 }
@@ -903,60 +883,13 @@ public class PoolLeadService {
                     Map<String, List<BaseModuleFieldValue>> originFieldValueMap = leadFieldService
                             .getResourceFieldMap(ids, true);
 
-                    List<LeadField> insertField = new ArrayList<>();
-                    List<LeadFieldBlob> insertFieldBlob = new ArrayList<>();
-                    SqlSession sqlSession = sqlSessionFactory.openSession(ExecutorType.BATCH);
-                    ExtLeadMapper leadBatchMapper = sqlSession.getMapper(ExtLeadMapper.class);
-                    CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
-                    //更新
-                    if (CollectionUtils.isNotEmpty(leads)) {
-                        leads.forEach(lead -> {
-                            lead.setInSharedPool(true);
-                            lead.setPoolId(request.getPoolId());
-                            leadBatchMapper.updateLead(lead);
-                        });
-                    }
-
-                    if (CollectionUtils.isNotEmpty(leadFields)) {
-                        List<LeadField> fieldList = leadFieldMapper
-                                .selectByIds(leadFields.stream().map(BaseResourceSubField::getId).toList());
-                        Map<String, LeadField> fieldMap = fieldList.stream()
-                                .collect(Collectors.toMap(LeadField::getId, Function.identity()));
-                        leadFields.forEach(leadField -> {
-                            if (fieldMap.containsKey(leadField.getId())) {
-                                commonMapper.updateCustomerField("clue_field", leadField);
-                            } else {
-                                insertField.add(BeanUtils.copyBean(new LeadField(), leadField));
-                            }
-                        });
-                    }
-
-                    if (CollectionUtils.isNotEmpty(leadFieldBlobs)) {
-                        List<LeadFieldBlob> blobList = leadFieldBlobMapper
-                                .selectByIds(leadFieldBlobs.stream().map(BaseResourceSubField::getId).toList());
-                        Map<String, LeadFieldBlob> blobMap = blobList.stream()
-                                .collect(Collectors.toMap(LeadFieldBlob::getId, Function.identity()));
-                        leadFieldBlobs.forEach(leadFieldBlob -> {
-                            if (blobMap.containsKey(leadFieldBlob.getId())) {
-                                commonMapper.updateCustomerField("clue_field_blob", leadFieldBlob);
-                            } else {
-                                insertFieldBlob.add(BeanUtils.copyBean(new LeadFieldBlob(), leadFieldBlob));
-                            }
-                        });
-                    }
-
-                    sqlSession.flushStatements();
-                    SqlSessionUtils.closeSqlSession(sqlSession, sqlSessionFactory);
-
-                    if (CollectionUtils.isNotEmpty(insertField)) {
-                        leadFieldMapper.batchInsert(insertField);
-                    }
-                    if (CollectionUtils.isNotEmpty(insertFieldBlob)) {
-                        leadFieldBlobMapper.batchInsert(insertFieldBlob);
-                    }
-
-                    SqlSession currentSession = SqlSessionUtils.getSqlSession(sqlSessionFactory);
-                    currentSession.clearCache();
+                    importBatch.update(ExtLeadMapper.class,
+                            batchMapper -> leads.forEach(lead -> {
+                                lead.setInSharedPool(true);
+                                lead.setPoolId(request.getPoolId());
+                                batchMapper.updateLead(lead);
+                            }),
+                            leadFields, leadFieldBlobs);
 
                     Map<String, Lead> modifiedLeadMaps = leadMapper.selectByIds(ids).stream()
                             .collect(Collectors.toMap(Lead::getId, Function.identity()));
@@ -969,15 +902,8 @@ public class PoolLeadService {
                         Lead modifiedDate = modifiedLeadMaps.get(id);
                         baseService.handleUpdateLog(originDate, modifiedDate, originFieldValueMap.get(id),
                                 modifiedFieldValueMap.get(id), id, modifiedDate.getName());
-                        LogContextInfo contextInfo = OperationLogContext.getContext();
-                        if (contextInfo != null) {
-                            LogDTO logDTO = new LogDTO(orgId, id, userId, LogType.UPDATE, LogModule.LEAD_POOL_INDEX,
-                                    modifiedDate.getName());
-                            logDTO.setOriginalValue(contextInfo.getOriginalValue());
-                            logDTO.setModifiedValue(contextInfo.getModifiedValue());
-                            logs.add(logDTO);
-                            OperationLogContext.clear();
-                        }
+                        ResourceImportBatch.appendUpdateLog(logs, orgId, id, userId,
+                                LogModule.LEAD_POOL_INDEX, modifiedDate.getName());
                     });
                     logService.batchAdd(logs);
                 }
@@ -988,10 +914,7 @@ public class PoolLeadService {
                     Lead.class, orgId, userId,
                     "clue_field", "clue_field_blob", afterDo, 2000, null, null, request.getImportType(),
                     FormKey.CLUE.getKey());
-            FastExcelFactory.read(file.getInputStream(), eventListener).headRowNumber(1).ignoreEmptyRow(true).sheet()
-                    .doRead();
-            return ImportResponse.builder().errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccessCount()).failCount(eventListener.getErrList().size()).build();
+            return new CustomFieldExcelReader(file).importData(eventListener);
         } catch (Exception e) {
             log.error("lead import error: ", e);
             throw new GenericException("导入异常，请检查文件数据！" + e);

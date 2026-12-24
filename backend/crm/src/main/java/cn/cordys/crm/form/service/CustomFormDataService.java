@@ -19,7 +19,6 @@ import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.formula.FormulaEngine;
 import cn.cordys.common.formula.SerialNumberFormulaService;
-import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
@@ -72,12 +71,11 @@ import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
 import cn.cordys.crm.system.dto.response.ImportResponse;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
+import cn.cordys.crm.system.excel.CustomFieldExcelReader;
+import cn.cordys.crm.system.excel.CustomFieldImportTemplate;
 import cn.cordys.crm.system.excel.CustomImportAfterDoConsumer;
-import cn.cordys.crm.system.excel.handler.CustomHeadColWidthStyleStrategy;
-import cn.cordys.crm.system.excel.handler.CustomTemplateWriteHandler;
-import cn.cordys.crm.system.excel.listener.CustomFieldCheckEventListener;
+import cn.cordys.crm.system.excel.ResourceImportBatch;
 import cn.cordys.crm.system.excel.listener.CustomFieldImportEventListener;
-import cn.cordys.crm.system.excel.listener.CustomFieldMergeCellEventListener;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.service.DepartmentService;
 import cn.cordys.crm.system.service.LogService;
@@ -86,11 +84,8 @@ import cn.cordys.crm.system.service.ModuleFormService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
 import cn.cordys.crm.system.service.UserViewService;
-import cn.cordys.excel.utils.EasyExcelExporter;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
-import cn.idev.excel.FastExcelFactory;
-import cn.idev.excel.enums.CellExtraTypeEnum;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
@@ -100,10 +95,7 @@ import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
-import org.apache.ibatis.session.ExecutorType;
-import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
-import org.mybatis.spring.SqlSessionUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -1275,13 +1267,8 @@ public class CustomFormDataService implements ApprovalResourceHandler {
     public void downloadImportTpl(HttpServletResponse response, String customFormId, String orgId) {
         CustomForm customForm = customFormMapper.selectByPrimaryKey(customFormId);
         String formName = customForm != null ? customForm.getName() : StringUtils.EMPTY;
-        new EasyExcelExporter()
-                .exportMultiSheetTplWithSharedHandler(response,
-                        moduleFormService.getCustomImportHeadsNoRef(customFormId, orgId),
-                        Translator.getWithArgs("custom_form_data.import_tpl.name", formName),
-                        Translator.get("sheet.data"), Translator.get("sheet.comment"),
-                        new CustomTemplateWriteHandler(moduleFormService.getAllCustomImportFields(customFormId, orgId)),
-                        new CustomHeadColWidthStyleStrategy());
+        CustomFieldImportTemplate.STANDARD.write(response, moduleFormService, customFormId, orgId,
+                Translator.getWithArgs("custom_form_data.import_tpl.name", formName));
     }
 
     /**
@@ -1294,9 +1281,7 @@ public class CustomFormDataService implements ApprovalResourceHandler {
      */
     public ImportResponse importPreCheck(MultipartFile file, CustomerFormImportRequest request, String orgId,
             String userId) {
-        if (file == null) {
-            throw new GenericException(Translator.get("file_cannot_be_null"));
-        }
+        CustomFieldExcelReader.requireFile(file);
         checkImportPermission(request, userId, orgId);
         return checkImportExcel(file, request, orgId);
     }
@@ -1330,15 +1315,10 @@ public class CustomFormDataService implements ApprovalResourceHandler {
         try {
             CustomFormDataFieldService.setFormKey(request.getCustomFormId());
             List<BaseField> fields = moduleFormService.getAllFields(request.getCustomFormId(), orgId);
-            boolean supportSubHead = moduleFormService.supportSubHead(fields);
-            int headRowNumber = supportSubHead ? 2 : 1;
-            CustomFieldMergeCellEventListener mergeCellEventListener = new CustomFieldMergeCellEventListener();
-            FastExcelFactory.read(file.getInputStream(), mergeCellEventListener)
-                    .extraRead(CellExtraTypeEnum.MERGE)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
+            var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
+            var importBatch = new ResourceImportBatch<>(sqlSessionFactory,
+                    customFormDataFieldMapper, CustomFormDataField::new,
+                    customFormDataFieldBlobMapper, CustomFormDataFieldBlob::new);
             CustomImportAfterDoConsumer<CustomFormData, BaseResourceSubField> afterDo = (dataList, fieldList,
                     fieldBlobList) -> {
                 var logs = new ArrayList<LogDTO>();
@@ -1372,10 +1352,7 @@ public class CustomFormDataService implements ApprovalResourceHandler {
                                     data.getName()));
                         });
                         customFormDataMapper.batchInsert(dataList);
-                        customFormDataFieldMapper.batchInsert(fieldList.stream()
-                                .map(field -> BeanUtils.copyBean(new CustomFormDataField(), field)).toList());
-                        customFormDataFieldBlobMapper.batchInsert(fieldBlobList.stream()
-                                .map(field -> BeanUtils.copyBean(new CustomFormDataFieldBlob(), field)).toList());
+                        importBatch.insertFields(fieldList, fieldBlobList);
                         logService.batchAdd(logs);
                     }
                     case UPDATE -> {
@@ -1409,64 +1386,16 @@ public class CustomFormDataService implements ApprovalResourceHandler {
                         Map<String, List<BaseModuleFieldValue>> originFieldValueMap = customFormDataFieldService
                                 .getResourceFieldMap(permittedIdList, true);
 
-                        List<CustomFormDataField> insertField = new ArrayList<>();
-                        List<CustomFormDataFieldBlob> insertFieldBlob = new ArrayList<>();
-                        SqlSession sqlSession = sqlSessionFactory.openSession(ExecutorType.BATCH);
-                        ExtCustomFormDataMapper batchMapper = sqlSession.getMapper(ExtCustomFormDataMapper.class);
-                        CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
-                        //更新
-                        if (CollectionUtils.isNotEmpty(updateDataList)) {
-                            updateDataList.forEach(data -> {
-                                data.setCustomFormId(request.getCustomFormId());
-                                data.setOrganizationId(orgId);
-                                if (StringUtils.isBlank(data.getOwner())) {
-                                    data.setOwner(userId);
-                                }
-                                batchMapper.updateData(data);
-                            });
-                        }
-
-                        if (CollectionUtils.isNotEmpty(updateFieldList)) {
-                            List<CustomFormDataField> formFieldList = customFormDataFieldMapper
-                                    .selectByIds(updateFieldList.stream().map(BaseResourceSubField::getId).toList());
-                            Map<String, CustomFormDataField> fieldMap = formFieldList.stream()
-                                    .collect(Collectors.toMap(CustomFormDataField::getId, Function.identity()));
-                            updateFieldList.forEach(field -> {
-                                if (fieldMap.containsKey(field.getId())) {
-                                    commonMapper.updateCustomerField("custom_form_data_field", field);
-                                } else {
-                                    insertField.add(BeanUtils.copyBean(new CustomFormDataField(), field));
-                                }
-                            });
-                        }
-
-                        if (CollectionUtils.isNotEmpty(updateFieldBlobList)) {
-                            List<CustomFormDataFieldBlob> blobList = customFormDataFieldBlobMapper
-                                    .selectByIds(
-                                            updateFieldBlobList.stream().map(BaseResourceSubField::getId).toList());
-                            Map<String, CustomFormDataFieldBlob> blobMap = blobList.stream()
-                                    .collect(Collectors.toMap(CustomFormDataFieldBlob::getId, Function.identity()));
-                            updateFieldBlobList.forEach(fieldBlob -> {
-                                if (blobMap.containsKey(fieldBlob.getId())) {
-                                    commonMapper.updateCustomerField("custom_form_data_field_blob", fieldBlob);
-                                } else {
-                                    insertFieldBlob.add(BeanUtils.copyBean(new CustomFormDataFieldBlob(), fieldBlob));
-                                }
-                            });
-                        }
-
-                        sqlSession.flushStatements();
-                        SqlSessionUtils.closeSqlSession(sqlSession, sqlSessionFactory);
-
-                        if (CollectionUtils.isNotEmpty(insertField)) {
-                            customFormDataFieldMapper.batchInsert(insertField);
-                        }
-                        if (CollectionUtils.isNotEmpty(insertFieldBlob)) {
-                            customFormDataFieldBlobMapper.batchInsert(insertFieldBlob);
-                        }
-
-                        SqlSession currentSession = SqlSessionUtils.getSqlSession(sqlSessionFactory);
-                        currentSession.clearCache();
+                        importBatch.update(ExtCustomFormDataMapper.class,
+                                batchMapper -> updateDataList.forEach(data -> {
+                                    data.setCustomFormId(request.getCustomFormId());
+                                    data.setOrganizationId(orgId);
+                                    if (StringUtils.isBlank(data.getOwner())) {
+                                        data.setOwner(userId);
+                                    }
+                                    batchMapper.updateData(data);
+                                }),
+                                updateFieldList, updateFieldBlobList);
 
                         Map<String, CustomFormData> modifiedMaps = customFormDataMapper.selectByIds(permittedIdList)
                                 .stream()
@@ -1480,16 +1409,8 @@ public class CustomFormDataService implements ApprovalResourceHandler {
                             CustomFormData modifiedDate = modifiedMaps.get(id);
                             baseService.handleUpdateLog(originDate, modifiedDate, originFieldValueMap.get(id),
                                     modifiedFieldValueMap.get(id), id, modifiedDate.getName());
-                            LogContextInfo contextInfo = OperationLogContext.getContext();
-                            if (contextInfo != null) {
-                                LogDTO logDTO = new LogDTO(orgId, id, userId, LogType.UPDATE,
-                                        LogModule.CUSTOM_FORM_DATA,
-                                        modifiedDate.getName());
-                                logDTO.setOriginalValue(contextInfo.getOriginalValue());
-                                logDTO.setModifiedValue(contextInfo.getModifiedValue());
-                                logs.add(logDTO);
-                                OperationLogContext.clear();
-                            }
+                            ResourceImportBatch.appendUpdateLog(logs, orgId, id, userId,
+                                    LogModule.CUSTOM_FORM_DATA, modifiedDate.getName());
                         });
                         logService.batchAdd(logs);
                     }
@@ -1498,12 +1419,9 @@ public class CustomFormDataService implements ApprovalResourceHandler {
             CustomFieldImportEventListener<CustomFormData> eventListener = new CustomFieldImportEventListener<>(fields,
                     CustomFormData.class, orgId, userId,
                     "custom_form_data_field", "custom_form_data_field_blob", afterDo, 2000,
-                    mergeCellEventListener.getMergeCellMap(), mergeCellEventListener.getMergeRowDataMap(),
+                    reader.getMergeCellMap(), reader.getMergeRowDataMap(),
                     request.getImportType(), request.getCustomFormId());
-            FastExcelFactory.read(file.getInputStream(), eventListener)
-                    .headRowNumber(headRowNumber).ignoreEmptyRow(true).sheet().doRead();
-            return ImportResponse.builder().errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccessCount()).failCount(eventListener.getErrList().size()).build();
+            return reader.importData(eventListener);
         } catch (Exception e) {
             log.error("custom form data import error: {}", e.getMessage());
             throw new GenericException("导入异常，请检查文件数据！" + e);
@@ -1523,24 +1441,8 @@ public class CustomFormDataService implements ApprovalResourceHandler {
         try {
             CustomFormDataFieldService.setFormKey(request.getCustomFormId());
             List<BaseField> fields = moduleFormService.getAllCustomImportFields(request.getCustomFormId(), orgId);
-            boolean supportSubHead = moduleFormService.supportSubHead(fields);
-            int headRowNumber = supportSubHead ? 2 : 1;
-            CustomFieldMergeCellEventListener mergeCellEventListener = new CustomFieldMergeCellEventListener();
-            FastExcelFactory.read(file.getInputStream(), mergeCellEventListener)
-                    .extraRead(CellExtraTypeEnum.MERGE)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
-
-            CustomFieldCheckEventListener eventListener = new CustomFieldCheckEventListener(fields, "custom_form_data",
-                    "custom_form_data_field", orgId,
-                    mergeCellEventListener.getMergeCellMap(), mergeCellEventListener.getMergeRowDataMap(),
-                    request.getImportType());
-            FastExcelFactory.read(file.getInputStream(), eventListener)
-                    .headRowNumber(headRowNumber).ignoreEmptyRow(true).sheet().doRead();
-            return ImportResponse.builder().errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccess()).failCount(eventListener.getErrList().size()).build();
+            var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
+            return reader.check(fields, "custom_form_data", "custom_form_data_field", orgId, request.getImportType());
         } catch (Exception e) {
             log.error("custom form data import pre-check error: {}", e.getMessage());
             throw new GenericException(e.getMessage());

@@ -6,7 +6,6 @@ import cn.cordys.aspectj.constants.LogType;
 import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.common.dto.BasePageRequest;
-import cn.cordys.common.dto.condition.CombineSearch;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.JSON;
@@ -40,6 +39,9 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+/**
+ * 管理商机自动关闭规则，按商机阶段和创建时间判断是否满足条件。
+ */
 @Service
 @Transactional(rollbackFor = Exception.class)
 public class OpportunityRuleService {
@@ -83,20 +85,8 @@ public class OpportunityRuleService {
         List<RuleConditionDTO> ruleConditionDTOS = JSON.parseArray(rule.getCondition(), RuleConditionDTO.class);
         if (CollectionUtils.isNotEmpty(ruleConditionDTOS)) {
             for (RuleConditionDTO condition : ruleConditionDTOS) {
-                if (Strings.CS.equals(condition.getColumn(), RecycleConditionColumnKey.CREATE_TIME)
-                        && Strings.CS.equals(condition.getOperator(), RecycleConditionOperator.DYNAMICS.name())) {
-                    String[] split = condition.getValue().split(",");
-                    if (StringUtils.isNotBlank(condition.getValue()) && split.length == 2) {
-                        String dateValue = split[0];
-                        String dateUnit = split[1];
-                        dateUnit = switch (dateUnit) {
-                        case "day" -> "BEFORE_DAY";
-                        case "month" -> "BEFORE_MONTH";
-                        case "week" -> "BEFORE_WEEK";
-                        default -> dateUnit;
-                        };
-                        condition.setValue("CUSTOM," + dateValue + "," + dateUnit);
-                    }
+                if (Strings.CS.equals(condition.getColumn(), RecycleConditionColumnKey.CREATE_TIME)) {
+                    RecycleConditionUtils.normalizeLegacyDynamicTime(condition);
                 }
             }
         }
@@ -284,18 +274,11 @@ public class OpportunityRuleService {
     }
 
     /**
-     * 判断客户是否需要回收
-     *
-     * @return 是否回收
+     * 判断商机是否符合自动关闭规则。
      */
     public boolean checkClosed(Opportunity opportunity, OpportunityRule rule) {
-        boolean allMatch = Strings.CS.equals(CombineSearch.SearchMode.AND.name(), rule.getOperator());
-        List<RuleConditionDTO> conditions = JSON.parseArray(rule.getCondition(), RuleConditionDTO.class);
-        if (allMatch) {
-            return conditions.stream().allMatch(condition -> isConditionMatched(condition, opportunity));
-        } else {
-            return conditions.stream().anyMatch(condition -> isConditionMatched(condition, opportunity));
-        }
+        return RecycleConditionUtils.matchesRule(rule.getOperator(), rule.getCondition(),
+                condition -> isConditionMatched(condition, opportunity));
     }
 
     /**

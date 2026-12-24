@@ -20,7 +20,6 @@ import cn.cordys.common.dto.RolePermissionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.common.dto.chart.ChartResult;
 import cn.cordys.common.exception.GenericException;
-import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.PermissionCache;
@@ -97,7 +96,6 @@ import cn.cordys.crm.order.mapper.ExtOrderMapper;
 import cn.cordys.crm.system.constants.DictModule;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.constants.NotificationConstants;
-import cn.cordys.crm.system.constants.SheetKey;
 import cn.cordys.crm.system.domain.Dict;
 import cn.cordys.crm.system.dto.DictConfigDTO;
 import cn.cordys.crm.system.dto.field.base.BaseField;
@@ -109,10 +107,10 @@ import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
 import cn.cordys.crm.system.dto.response.BatchAffectResponse;
 import cn.cordys.crm.system.dto.response.ImportResponse;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
+import cn.cordys.crm.system.excel.CustomFieldExcelReader;
+import cn.cordys.crm.system.excel.CustomFieldImportTemplate;
 import cn.cordys.crm.system.excel.CustomImportAfterDoConsumer;
-import cn.cordys.crm.system.excel.handler.CustomHeadColWidthStyleStrategy;
-import cn.cordys.crm.system.excel.handler.CustomTemplateWriteHandler;
-import cn.cordys.crm.system.excel.listener.CustomFieldCheckEventListener;
+import cn.cordys.crm.system.excel.ResourceImportBatch;
 import cn.cordys.crm.system.excel.listener.CustomFieldImportEventListener;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.notice.common.NoticeSendContext;
@@ -123,10 +121,8 @@ import cn.cordys.crm.system.service.ModuleFormService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
 import cn.cordys.crm.system.service.UserExtendService;
-import cn.cordys.excel.utils.EasyExcelExporter;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
-import cn.idev.excel.FastExcelFactory;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
@@ -136,10 +132,7 @@ import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
-import org.apache.ibatis.session.ExecutorType;
-import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
-import org.mybatis.spring.SqlSessionUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -1135,14 +1128,8 @@ public class CustomerService implements ApprovalResourceHandler {
      * @param response 响应
      */
     public void downloadImportTpl(HttpServletResponse response, String currentOrg) {
-        new EasyExcelExporter()
-                .exportMultiSheetTplWithSharedHandler(response,
-                        moduleFormService.getCustomImportHeadsNoRef(FormKey.CUSTOMER.getKey(), currentOrg),
-                        Translator.get("customer.import_tpl.name"), Translator.get(SheetKey.DATA),
-                        Translator.get(SheetKey.COMMENT),
-                        new CustomTemplateWriteHandler(
-                                moduleFormService.getAllCustomImportFields(FormKey.CUSTOMER.getKey(), currentOrg)),
-                        new CustomHeadColWidthStyleStrategy());
+        CustomFieldImportTemplate.STANDARD.write(response, moduleFormService, FormKey.CUSTOMER.getKey(), currentOrg,
+                Translator.get("customer.import_tpl.name"));
     }
 
     /**
@@ -1153,10 +1140,15 @@ public class CustomerService implements ApprovalResourceHandler {
      * @return 导入检查信息
      */
     public ImportResponse importPreCheck(MultipartFile file, String importType, String currentOrg) {
-        if (file == null) {
-            throw new GenericException(Translator.get("file_cannot_be_null"));
+        CustomFieldExcelReader.requireFile(file);
+        try {
+            List<BaseField> fields = moduleFormService.getAllCustomImportFields(FormKey.CUSTOMER.getKey(), currentOrg);
+            return new CustomFieldExcelReader(file)
+                    .check(fields, "customer", "customer_field", currentOrg, importType);
+        } catch (Exception e) {
+            log.error("customer import pre-check error: {}", e.getMessage());
+            throw new GenericException(e.getMessage());
         }
-        return checkImportExcel(file, importType, currentOrg);
     }
 
     /**
@@ -1171,6 +1163,9 @@ public class CustomerService implements ApprovalResourceHandler {
     public ImportResponse realImport(MultipartFile file, ImportRequest request, String currentOrg, String currentUser) {
         try {
             List<BaseField> fields = moduleFormService.getAllFields(FormKey.CUSTOMER.getKey(), currentOrg);
+            var importBatch = new ResourceImportBatch<>(sqlSessionFactory,
+                    customerFieldMapper, CustomerField::new,
+                    customerFieldBlobMapper, CustomerFieldBlob::new);
             CustomImportAfterDoConsumer<Customer, BaseResourceSubField> afterDo = (customers, customerFields,
                     customerFieldBlobs) -> {
                 var logs = new ArrayList<LogDTO>();
@@ -1188,10 +1183,7 @@ public class CustomerService implements ApprovalResourceHandler {
                                     LogModule.CUSTOMER_INDEX, customer.getName()));
                         });
                         customerMapper.batchInsert(customers);
-                        customerFieldMapper.batchInsert(customerFields.stream()
-                                .map(field -> BeanUtils.copyBean(new CustomerField(), field)).toList());
-                        customerFieldBlobMapper.batchInsert(customerFieldBlobs.stream()
-                                .map(field -> BeanUtils.copyBean(new CustomerFieldBlob(), field)).toList());
+                        importBatch.insertFields(customerFields, customerFieldBlobs);
                         // record logs
                         logService.batchAdd(logs);
                     }
@@ -1210,59 +1202,12 @@ public class CustomerService implements ApprovalResourceHandler {
                         Map<String, List<BaseModuleFieldValue>> originFieldValueMap = customerFieldService
                                 .getResourceFieldMap(ids, true);
 
-                        List<CustomerField> insertField = new ArrayList<>();
-                        List<CustomerFieldBlob> insertFieldBlob = new ArrayList<>();
-                        SqlSession sqlSession = sqlSessionFactory.openSession(ExecutorType.BATCH);
-                        ExtCustomerMapper customerBatchMapper = sqlSession.getMapper(ExtCustomerMapper.class);
-                        CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
-
-                        if (CollectionUtils.isNotEmpty(customers)) {
-                            customers.forEach(customer -> {
-                                customer.setInSharedPool(false);
-                                customerBatchMapper.updateCustomer(customer);
-                            });
-                        }
-
-                        if (CollectionUtils.isNotEmpty(customerFields)) {
-                            List<CustomerField> fieldList = customerFieldMapper
-                                    .selectByIds(customerFields.stream().map(BaseResourceSubField::getId).toList());
-                            Map<String, CustomerField> fieldMap = fieldList.stream()
-                                    .collect(Collectors.toMap(CustomerField::getId, Function.identity()));
-                            customerFields.forEach(customerField -> {
-                                if (fieldMap.containsKey(customerField.getId())) {
-                                    commonMapper.updateCustomerField("customer_field", customerField);
-                                } else {
-                                    insertField.add(BeanUtils.copyBean(new CustomerField(), customerField));
-                                }
-                            });
-                        }
-
-                        if (CollectionUtils.isNotEmpty(customerFieldBlobs)) {
-                            List<CustomerFieldBlob> blobList = customerFieldBlobMapper
-                                    .selectByIds(customerFieldBlobs.stream().map(BaseResourceSubField::getId).toList());
-                            Map<String, CustomerFieldBlob> blobMap = blobList.stream()
-                                    .collect(Collectors.toMap(CustomerFieldBlob::getId, Function.identity()));
-                            customerFieldBlobs.forEach(customerFieldBlob -> {
-                                if (blobMap.containsKey(customerFieldBlob.getId())) {
-                                    commonMapper.updateCustomerField("customer_field_blob", customerFieldBlob);
-                                } else {
-                                    insertFieldBlob.add(BeanUtils.copyBean(new CustomerFieldBlob(), customerFieldBlob));
-                                }
-                            });
-                        }
-
-                        sqlSession.flushStatements();
-                        SqlSessionUtils.closeSqlSession(sqlSession, sqlSessionFactory);
-
-                        if (CollectionUtils.isNotEmpty(insertField)) {
-                            customerFieldMapper.batchInsert(insertField);
-                        }
-                        if (CollectionUtils.isNotEmpty(insertFieldBlob)) {
-                            customerFieldBlobMapper.batchInsert(insertFieldBlob);
-                        }
-
-                        SqlSession currentSession = SqlSessionUtils.getSqlSession(sqlSessionFactory);
-                        currentSession.clearCache();
+                        importBatch.update(ExtCustomerMapper.class,
+                                batchMapper -> customers.forEach(customer -> {
+                                    customer.setInSharedPool(false);
+                                    batchMapper.updateCustomer(customer);
+                                }),
+                                customerFields, customerFieldBlobs);
 
                         Map<String, Customer> modifiedCustomerMaps = customerMapper.selectByIds(ids).stream()
                                 .collect(Collectors.toMap(Customer::getId, Function.identity()));
@@ -1274,15 +1219,8 @@ public class CustomerService implements ApprovalResourceHandler {
                             Customer modifiedDate = modifiedCustomerMaps.get(id);
                             baseService.handleUpdateLog(originDate, modifiedDate, originFieldValueMap.get(id),
                                     modifiedFieldValueMap.get(id), id, modifiedDate.getName());
-                            LogContextInfo contextInfo = OperationLogContext.getContext();
-                            if (contextInfo != null) {
-                                LogDTO logDTO = new LogDTO(currentOrg, id, currentUser, LogType.UPDATE,
-                                        LogModule.CUSTOMER_INDEX, modifiedDate.getName());
-                                logDTO.setOriginalValue(contextInfo.getOriginalValue());
-                                logDTO.setModifiedValue(contextInfo.getModifiedValue());
-                                logs.add(logDTO);
-                                OperationLogContext.clear();
-                            }
+                            ResourceImportBatch.appendUpdateLog(logs, currentOrg, id, currentUser,
+                                    LogModule.CUSTOMER_INDEX, modifiedDate.getName());
                         });
                         logService.batchAdd(logs);
                     }
@@ -1291,35 +1229,10 @@ public class CustomerService implements ApprovalResourceHandler {
             CustomFieldImportEventListener<Customer> eventListener = new CustomFieldImportEventListener<>(fields,
                     Customer.class, currentOrg, currentUser,
                     "customer_field", "customer_field_blob", afterDo, 2000, null, null, request.getImportType());
-            FastExcelFactory.read(file.getInputStream(), eventListener).headRowNumber(1).ignoreEmptyRow(true).sheet()
-                    .doRead();
-            return ImportResponse.builder().errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccessCount()).failCount(eventListener.getErrList().size()).build();
+            return new CustomFieldExcelReader(file).importData(eventListener);
         } catch (Exception e) {
             log.error("customer import error: {}", e.getMessage());
             throw new GenericException("导入异常，请检查文件数据！" + e);
-        }
-    }
-
-    /**
-     * 检查导入的文件
-     *
-     * @param file       文件
-     * @param currentOrg 当前组织
-     * @return 检查信息
-     */
-    private ImportResponse checkImportExcel(MultipartFile file, String importType, String currentOrg) {
-        try {
-            List<BaseField> fields = moduleFormService.getAllCustomImportFields(FormKey.CUSTOMER.getKey(), currentOrg);
-            CustomFieldCheckEventListener eventListener = new CustomFieldCheckEventListener(fields, "customer",
-                    "customer_field", currentOrg, importType);
-            FastExcelFactory.read(file.getInputStream(), eventListener).headRowNumber(1).ignoreEmptyRow(true).sheet()
-                    .doRead();
-            return ImportResponse.builder().errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccess()).failCount(eventListener.getErrList().size()).build();
-        } catch (Exception e) {
-            log.error("customer import pre-check error: {}", e.getMessage());
-            throw new GenericException(e.getMessage());
         }
     }
 

@@ -18,12 +18,10 @@ import cn.cordys.crm.lead.domain.Lead;
 import cn.cordys.crm.lead.mapper.ExtLeadMapper;
 import cn.cordys.crm.lead.service.LeadFieldService;
 import cn.cordys.crm.search.constants.SearchModuleEnum;
-import cn.cordys.crm.search.constants.SearchPhoneEnum;
 import cn.cordys.crm.search.domain.SearchFieldMaskConfig;
 import cn.cordys.crm.search.domain.UserSearchConfig;
 import cn.cordys.crm.search.response.global.GlobalLeadResponse;
 import cn.cordys.crm.search.service.BaseSearchService;
-import cn.cordys.crm.system.constants.FieldType;
 import cn.cordys.crm.system.constants.SystemResultCode;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
@@ -130,18 +128,8 @@ public class GlobalLeadSearchService extends BaseSearchService<BasePageRequest, 
             }
         } else {
             //设置默认查询属性
-            FilterCondition nameCondition = getFilterCondition("name", keyword,
-                    FilterCondition.CombineConditionOperator.CONTAINS.toString(), FieldType.INPUT.toString());
-            conditions.add(nameCondition);
-            StringUtils.deleteWhitespace(keyword);
-            List<String> phoneList = new ArrayList<>();
-            phoneList.add(keyword);
-            for (String value : SearchPhoneEnum.VALUES) {
-                phoneList.add(value + keyword);
-            }
-            FilterCondition phoneCondition = getFilterCondition("phone", phoneList,
-                    FilterCondition.CombineConditionOperator.IN.toString(), FieldType.DATA_SOURCE.toString());
-            conditions.add(phoneCondition);
+            conditions.add(defaultNameCondition(keyword));
+            conditions.add(defaultPhoneCondition(keyword));
         }
         if (CollectionUtils.isEmpty(conditions)) {
             Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());

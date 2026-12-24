@@ -6,34 +6,23 @@ import cn.cordys.common.constants.ModuleKey;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.OptionDTO;
-import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
-import cn.cordys.common.service.BaseService;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.utils.ConditionFilterUtils;
-import cn.cordys.crm.lead.domain.LeadPool;
-import cn.cordys.crm.lead.domain.LeadPoolRecycleRule;
 import cn.cordys.crm.lead.dto.request.LeadPageRequest;
 import cn.cordys.crm.lead.dto.response.LeadListResponse;
 import cn.cordys.crm.lead.mapper.ExtLeadMapper;
-import cn.cordys.crm.lead.service.LeadFieldService;
-import cn.cordys.crm.lead.service.LeadPoolService;
+import cn.cordys.crm.lead.service.LeadListService;
 import cn.cordys.crm.product.mapper.ExtProductMapper;
 import cn.cordys.crm.search.response.advanced.AdvancedLeadResponse;
 import cn.cordys.crm.search.service.BaseSearchService;
-import cn.cordys.crm.system.constants.DictModule;
 import cn.cordys.crm.system.constants.SystemResultCode;
-import cn.cordys.crm.system.domain.Dict;
-import cn.cordys.crm.system.dto.DictConfigDTO;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
-import cn.cordys.crm.system.service.DictService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.ModuleFormService;
-import cn.cordys.mybatis.BaseMapper;
-import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
@@ -41,12 +30,12 @@ import org.apache.commons.collections.CollectionUtils;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
+/**
+ * 线索高级搜索，按负责人数据权限控制结果中的敏感字段。
+ */
 @Service
 public class AdvancedLeadSearchService extends BaseSearchService<LeadPageRequest, AdvancedLeadResponse> {
 
@@ -59,17 +48,9 @@ public class AdvancedLeadSearchService extends BaseSearchService<LeadPageRequest
     @Resource
     private ModuleFormService moduleFormService;
     @Resource
-    private DictService dictService;
-    @Resource
     private DataScopeService dataScopeService;
     @Resource
-    private BaseService baseService;
-    @Resource
-    private LeadFieldService leadFieldService;
-    @Resource
-    private LeadPoolService leadPoolService;
-    @Resource
-    private BaseMapper<LeadPoolRecycleRule> recycleRuleMapper;
+    private LeadListService leadListService;
 
     @Override
     public PagerWithOption<List<AdvancedLeadResponse>> startSearch(LeadPageRequest request, String orgId,
@@ -117,85 +98,22 @@ public class AdvancedLeadSearchService extends BaseSearchService<LeadPageRequest
         return optionMap;
     }
 
+    /**
+     * 原列表保留字段供选项组装，复制到搜索结果后再清理无权读取的字段。
+     */
     public List<AdvancedLeadResponse> buildLeadList(List<LeadListResponse> list, String orgId, String userId) {
         if (CollectionUtils.isEmpty(list)) {
             return new ArrayList<>();
         }
-        List<String> leadIds = list.stream().map(LeadListResponse::getId)
-                .collect(Collectors.toList());
-
-        Map<String, List<BaseModuleFieldValue>> caseCustomFiledMap = leadFieldService.getResourceFieldMap(leadIds,
-                true);
-
-        List<String> ownerIds = list.stream()
-                .map(LeadListResponse::getOwner)
-                .distinct()
-                .toList();
-
-        List<String> followerIds = list.stream()
-                .map(LeadListResponse::getFollower)
-                .distinct()
-                .toList();
-        List<String> createUserIds = list.stream()
-                .map(LeadListResponse::getCreateUser)
-                .distinct()
-                .toList();
-        List<String> updateUserIds = list.stream()
-                .map(LeadListResponse::getUpdateUser)
-                .distinct()
-                .toList();
-        List<String> userIds = Stream.of(ownerIds, followerIds, createUserIds, updateUserIds)
-                .flatMap(Collection::stream)
-                .distinct()
-                .toList();
-        Map<String, String> userNameMap = baseService.getUserNameMap(userIds);
-
-        // 获取负责人线索池信息
-        Map<String, LeadPool> ownersDefaultPoolMap = leadPoolService.getOwnersDefaultPoolMap(ownerIds, orgId);
-        List<String> poolIds = ownersDefaultPoolMap.values().stream().map(LeadPool::getId).distinct().toList();
-        Map<String, LeadPoolRecycleRule> recycleRuleMap;
-        if (CollectionUtils.isEmpty(poolIds)) {
-            recycleRuleMap = Map.of();
-        } else {
-            LambdaQueryWrapper<LeadPoolRecycleRule> recycleRuleWrapper = new LambdaQueryWrapper<>();
-            recycleRuleWrapper.in(LeadPoolRecycleRule::getPoolId, poolIds);
-            List<LeadPoolRecycleRule> recycleRules = recycleRuleMapper.selectListByLambda(recycleRuleWrapper);
-            recycleRuleMap = recycleRules.stream()
-                    .collect(Collectors.toMap(LeadPoolRecycleRule::getPoolId, rule -> rule));
-        }
-
-        Map<String, UserDeptDTO> userDeptMap = baseService.getUserDeptMapByUserIds(ownerIds, orgId);
-
-        // 线索池原因
-        DictConfigDTO dictConf = dictService.getDictConf(DictModule.CLUE_POOL_RS.name(), orgId);
-        List<Dict> dictList = dictConf.getDictList();
-        Map<String, String> dictMap = dictList.stream().collect(Collectors.toMap(Dict::getId, Dict::getName));
+        var data = leadListService.load(list, orgId);
 
         List<AdvancedLeadResponse> returnList = new ArrayList<>();
 
         list.forEach(leadListResponse -> {
-            // 获取自定义字段
-            List<BaseModuleFieldValue> leadFields = caseCustomFiledMap.get(leadListResponse.getId());
-            leadListResponse.setModuleFields(leadFields);
-
-            // 设置回收公海
-            LeadPool reservePool = ownersDefaultPoolMap.get(leadListResponse.getOwner());
-            leadListResponse.setRecyclePoolName(reservePool != null ? reservePool.getName() : null);
-            // 计算剩余归属天数
-            leadListResponse.setReservedDays(leadPoolService.calcReservedDay(reservePool,
-                    reservePool != null ? recycleRuleMap.get(reservePool.getId()) : null,
-                    leadListResponse.getCollectionTime(), leadListResponse.getCreateTime()));
-
-            UserDeptDTO userDeptDTO = userDeptMap.get(leadListResponse.getOwner());
-            if (userDeptDTO != null) {
-                leadListResponse.setDepartmentId(userDeptDTO.getDeptId());
-                leadListResponse.setDepartmentName(userDeptDTO.getDeptName());
-            }
-            leadListResponse.setFollowerName(userNameMap.get(leadListResponse.getFollower()));
-            leadListResponse.setCreateUserName(userNameMap.get(leadListResponse.getCreateUser()));
-            leadListResponse.setUpdateUserName(userNameMap.get(leadListResponse.getUpdateUser()));
-            leadListResponse.setOwnerName(userNameMap.get(leadListResponse.getOwner()));
-            leadListResponse.setReasonName(dictMap.get(leadListResponse.getReasonId()));
+            leadListResponse.setModuleFields(data.fields().get(leadListResponse.getId()));
+            leadListResponse.setRecyclePoolName(data.recyclePoolName(leadListResponse.getOwner()));
+            leadListService.fillCommon(leadListResponse, data);
+            leadListResponse.setReasonName(data.reasonNames().get(leadListResponse.getReasonId()));
             AdvancedLeadResponse advancedLeadResponse = new AdvancedLeadResponse();
             BeanUtils.copyBean(advancedLeadResponse, leadListResponse);
             boolean hasPermission = dataScopeService.hasDataPermission(userId, orgId, leadListResponse.getOwner(),

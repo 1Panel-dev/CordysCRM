@@ -4,6 +4,7 @@ import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.uid.SerialNumGenerator;
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
+import cn.cordys.crm.base.TestUidGenerators;
 import cn.cordys.crm.lead.dto.request.LeadPoolImportRequest;
 import cn.cordys.crm.system.dto.field.InputField;
 import cn.cordys.crm.system.dto.field.SerialNumberField;
@@ -63,7 +64,7 @@ class LeadImportTest {
         request.setImportType("ADD");
         request.setPoolId("pool");
         var numbers = mock(SerialNumGenerator.class);
-        try (var beans = mockStatic(CommonBeanFactory.class); var ids = mockStatic(IDGenerator.class)) {
+        try (var beans = mockStatic(CommonBeanFactory.class); var ids = TestUidGenerators.mockIds(beans)) {
             beans.when(() -> CommonBeanFactory.getBean(SerialNumGenerator.class)).thenReturn(numbers);
             ids.when(IDGenerator::nextStr).thenReturn("1", "2", "3", "4", "5", "6");
             when(numbers.generateByRules(serial.getSerialNumberRules(), "org", "clue"))

@@ -34,10 +34,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 跟进计划与记录共用的资源权限校验和通知参数组装。
+ */
 @Service
 @Transactional(rollbackFor = Exception.class)
 public class BaseFollowUpService {
@@ -254,6 +258,19 @@ public class BaseFollowUpService {
         }
         String label = MessageTemplateUtils.getModuleMap().get(module);
         return Map.of("type", StringUtils.defaultIfBlank(label, module));
+    }
+
+    /**
+     * 仅为通知追加关联资源名称，保留请求的原始字段列表。名称为空时沿用原值。
+     */
+    protected List<BaseModuleFieldValue> withResourceName(List<BaseModuleFieldValue> moduleFields,
+            String resourceName) {
+        if (StringUtils.isBlank(resourceName)) {
+            return moduleFields;
+        }
+        List<BaseModuleFieldValue> fields = moduleFields == null ? new ArrayList<>() : new ArrayList<>(moduleFields);
+        fields.add(new BaseModuleFieldValue("name", resourceName));
+        return fields;
     }
 
     /**

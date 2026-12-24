@@ -3,7 +3,6 @@ package cn.cordys.crm.approval.service;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.uid.impl.DefaultUidGenerator;
-import cn.cordys.common.uid.worker.WorkerIdAssigner;
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.approval.constants.ApprovalAction;
@@ -27,6 +26,7 @@ import cn.cordys.crm.approval.dto.response.ApprovalNodeApproverResponse;
 import cn.cordys.crm.approval.dto.response.ApprovalNodeResponse;
 import cn.cordys.crm.approval.mapper.ExtApprovalInstanceMapper;
 import cn.cordys.crm.approval.mapper.ExtApprovalTaskMapper;
+import cn.cordys.crm.base.TestUidGenerators;
 import cn.cordys.crm.system.dto.request.UploadTransferRequest;
 import cn.cordys.crm.system.service.AttachmentService;
 import cn.cordys.mybatis.BaseMapper;
@@ -103,9 +103,7 @@ class ApprovalActionServiceTest {
         messageSource.addMessage("approval.task.already.processed", LocaleContextHolder.getLocale(),
                 "审批任务已处理或已失效，请刷新后重试");
         ReflectionTestUtils.setField(Translator.class, "messageSource", messageSource);
-        DefaultUidGenerator generator = new DefaultUidGenerator();
-        ReflectionTestUtils.setField(generator, "workerIdAssigner", (WorkerIdAssigner) () -> 1L);
-        generator.init();
+        DefaultUidGenerator generator = TestUidGenerators.create();
         uidGenerator = generator;
         ApplicationContext context = mock(ApplicationContext.class);
         when(context.getBean(DefaultUidGenerator.class)).thenReturn(generator);

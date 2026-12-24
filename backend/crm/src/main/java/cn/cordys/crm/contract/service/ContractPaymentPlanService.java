@@ -4,7 +4,6 @@ import cn.cordys.aspectj.annotation.OperationLog;
 import cn.cordys.aspectj.constants.LogModule;
 import cn.cordys.aspectj.constants.LogType;
 import cn.cordys.aspectj.context.OperationLogContext;
-import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
@@ -17,7 +16,6 @@ import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.RolePermissionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.common.exception.GenericException;
-import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.PermissionCache;
@@ -44,29 +42,24 @@ import cn.cordys.crm.contract.dto.response.ContractPaymentPlanListResponse;
 import cn.cordys.crm.contract.mapper.ExtContractPaymentPlanMapper;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.constants.NotificationConstants;
-import cn.cordys.crm.system.constants.SheetKey;
 import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.request.ImportRequest;
 import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.response.ImportResponse;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
+import cn.cordys.crm.system.excel.CustomFieldExcelReader;
+import cn.cordys.crm.system.excel.CustomFieldImportTemplate;
 import cn.cordys.crm.system.excel.CustomImportAfterDoConsumer;
-import cn.cordys.crm.system.excel.handler.CustomHeadColWidthStyleStrategy;
-import cn.cordys.crm.system.excel.handler.CustomTemplateWriteHandler;
-import cn.cordys.crm.system.excel.listener.CustomFieldCheckEventListener;
+import cn.cordys.crm.system.excel.ResourceImportBatch;
 import cn.cordys.crm.system.excel.listener.CustomFieldImportEventListener;
-import cn.cordys.crm.system.excel.listener.CustomFieldMergeCellEventListener;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.ModuleFormService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
-import cn.cordys.excel.utils.EasyExcelExporter;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
-import cn.idev.excel.FastExcelFactory;
-import cn.idev.excel.enums.CellExtraTypeEnum;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
@@ -75,10 +68,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.ibatis.session.ExecutorType;
-import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
-import org.mybatis.spring.SqlSessionUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -554,69 +544,23 @@ public class ContractPaymentPlanService {
      * 下载导入模板
      */
     public void downloadImportTpl(HttpServletResponse response, String currentOrg) {
-        new EasyExcelExporter()
-                .exportMultiSheetTplWithSharedHandler(response,
-                        EasyExcelExporter.processDuplicateLastLevelHeads(moduleFormService
-                                .getCustomImportHeadsNoRef(FormKey.CONTRACT_PAYMENT_PLAN.getKey(), currentOrg)),
-                        Translator.get("payment.plan.import_tpl.name"), Translator.get(SheetKey.DATA),
-                        Translator.get(SheetKey.COMMENT),
-                        new CustomTemplateWriteHandler(moduleFormService
-                                .getAllCustomImportFields(FormKey.CONTRACT_PAYMENT_PLAN.getKey(), currentOrg)),
-                        new CustomHeadColWidthStyleStrategy());
+        CustomFieldImportTemplate.DISTINCT_HEADERS.write(response, moduleFormService,
+                FormKey.CONTRACT_PAYMENT_PLAN.getKey(), currentOrg,
+                Translator.get("payment.plan.import_tpl.name"));
     }
 
     /**
      * 导入检查
      */
     public ImportResponse importPreCheck(MultipartFile file, String importType, String currentOrg) {
-        if (file == null) {
-            throw new GenericException(Translator.get("file_cannot_be_null"));
-        }
-        return checkImportExcel(file, importType, currentOrg);
-    }
-
-    /**
-     * 检查导入文件
-     */
-    private ImportResponse checkImportExcel(MultipartFile file, String importType, String currentOrg) {
+        CustomFieldExcelReader.requireFile(file);
         try {
             List<BaseField> fields = moduleFormService.getAllCustomImportFields(FormKey.CONTRACT_PAYMENT_PLAN.getKey(),
                     currentOrg);
 
-            boolean supportSubHead = moduleFormService.supportSubHead(fields);
-            int headRowNumber = supportSubHead ? 2 : 1;
-
-            // 1 先读取合并单元格信息
-            CustomFieldMergeCellEventListener mergeCellEventListener = new CustomFieldMergeCellEventListener();
-
-            FastExcelFactory.read(file.getInputStream(), mergeCellEventListener)
-                    .extraRead(CellExtraTypeEnum.MERGE)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
-
-            // 2 校验数据
-            CustomFieldCheckEventListener eventListener = new CustomFieldCheckEventListener(
-                    fields,
-                    "contract_payment_plan",
-                    "contract_payment_plan_field",
-                    currentOrg,
-                    mergeCellEventListener.getMergeCellMap(),
-                    mergeCellEventListener.getMergeRowDataMap(),
-                    importType);
-
-            FastExcelFactory.read(file.getInputStream(), eventListener)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
-
-            return ImportResponse.builder()
-                    .errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccess())
-                    .failCount(eventListener.getErrList().size())
-                    .build();
+            var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
+            return reader.check(fields, "contract_payment_plan", "contract_payment_plan_field",
+                    currentOrg, importType);
         } catch (Exception e) {
             log.error("customer import pre-check error: {}", e.getMessage());
             throw new GenericException(e.getMessage());
@@ -630,19 +574,12 @@ public class ContractPaymentPlanService {
     public ImportResponse realImport(MultipartFile file, ImportRequest request, String currentOrg, String currentUser) {
         try {
             List<BaseField> fields = moduleFormService.getAllFields(FormKey.CONTRACT_PAYMENT_PLAN.getKey(), currentOrg);
-            boolean supportSubHead = moduleFormService.supportSubHead(fields);
-            int headRowNumber = supportSubHead ? 2 : 1;
-            // 1 读取合并单元格信息
-            CustomFieldMergeCellEventListener mergeCellEventListener = new CustomFieldMergeCellEventListener();
-
-            FastExcelFactory.read(file.getInputStream(), mergeCellEventListener)
-                    .extraRead(CellExtraTypeEnum.MERGE)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
+            var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
 
             ModuleFormConfigDTO moduleFormConfigDTO = getFormConfig(currentOrg);
+            var importBatch = new ResourceImportBatch<>(sqlSessionFactory,
+                    contractPaymentPlanFieldMapper, ContractPaymentPlanField::new,
+                    contractPaymentPlanFieldBlobMapper, ContractPaymentPlanFieldBlob::new);
             CustomImportAfterDoConsumer<ContractPaymentPlan, BaseResourceSubField> afterDo = (paymentPlans,
                     paymentPlanFields, paymentPlanFieldBlobs) -> {
                 var logs = new ArrayList<LogDTO>();
@@ -655,10 +592,7 @@ public class ContractPaymentPlanService {
                                 LogModule.CONTRACT_PAYMENT, paymentPlan.getName()));
                     });
                     contractPaymentPlanMapper.batchInsert(paymentPlans);
-                    contractPaymentPlanFieldMapper.batchInsert(paymentPlanFields.stream()
-                            .map(field -> BeanUtils.copyBean(new ContractPaymentPlanField(), field)).toList());
-                    contractPaymentPlanFieldBlobMapper.batchInsert(paymentPlanFieldBlobs.stream()
-                            .map(field -> BeanUtils.copyBean(new ContractPaymentPlanFieldBlob(), field)).toList());
+                    importBatch.insertFields(paymentPlanFields, paymentPlanFieldBlobs);
                     // record logs
                     logService.batchAdd(logs);
                 }
@@ -677,58 +611,9 @@ public class ContractPaymentPlanService {
                     Map<String, List<BaseModuleFieldValue>> originFieldValueMap = contractPaymentPlanFieldService
                             .getResourceFieldMap(ids, true);
 
-                    List<ContractPaymentPlanField> insertField = new ArrayList<>();
-                    List<ContractPaymentPlanFieldBlob> insertFieldBlob = new ArrayList<>();
-                    SqlSession sqlSession = sqlSessionFactory.openSession(ExecutorType.BATCH);
-                    ExtContractPaymentPlanMapper paymentPlanBatchMapper = sqlSession
-                            .getMapper(ExtContractPaymentPlanMapper.class);
-                    CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
-
-                    if (CollectionUtils.isNotEmpty(paymentPlans)) {
-                        paymentPlans.forEach(paymentPlanBatchMapper::updatePaymentPlan);
-                    }
-
-                    if (CollectionUtils.isNotEmpty(paymentPlanFields)) {
-                        List<ContractPaymentPlanField> fieldList = contractPaymentPlanFieldMapper
-                                .selectByIds(paymentPlanFields.stream().map(BaseResourceSubField::getId).toList());
-                        Map<String, ContractPaymentPlanField> fieldMap = fieldList.stream()
-                                .collect(Collectors.toMap(ContractPaymentPlanField::getId, Function.identity()));
-                        paymentPlanFields.forEach(planField -> {
-                            if (fieldMap.containsKey(planField.getId())) {
-                                commonMapper.updateCustomerField("contract_payment_plan_field", planField);
-                            } else {
-                                insertField.add(BeanUtils.copyBean(new ContractPaymentPlanField(), planField));
-                            }
-                        });
-                    }
-
-                    if (CollectionUtils.isNotEmpty(paymentPlanFieldBlobs)) {
-                        List<ContractPaymentPlanFieldBlob> blobList = contractPaymentPlanFieldBlobMapper
-                                .selectByIds(paymentPlanFieldBlobs.stream().map(BaseResourceSubField::getId).toList());
-                        Map<String, ContractPaymentPlanFieldBlob> blobMap = blobList.stream()
-                                .collect(Collectors.toMap(ContractPaymentPlanFieldBlob::getId, Function.identity()));
-                        paymentPlanFieldBlobs.forEach(planFieldBlob -> {
-                            if (blobMap.containsKey(planFieldBlob.getId())) {
-                                commonMapper.updateCustomerField("contract_payment_plan_field_blob", planFieldBlob);
-                            } else {
-                                insertFieldBlob
-                                        .add(BeanUtils.copyBean(new ContractPaymentPlanFieldBlob(), planFieldBlob));
-                            }
-                        });
-                    }
-
-                    sqlSession.flushStatements();
-                    SqlSessionUtils.closeSqlSession(sqlSession, sqlSessionFactory);
-
-                    if (CollectionUtils.isNotEmpty(insertField)) {
-                        contractPaymentPlanFieldMapper.batchInsert(insertField);
-                    }
-                    if (CollectionUtils.isNotEmpty(insertFieldBlob)) {
-                        contractPaymentPlanFieldBlobMapper.batchInsert(insertFieldBlob);
-                    }
-
-                    SqlSession currentSession = SqlSessionUtils.getSqlSession(sqlSessionFactory);
-                    currentSession.clearCache();
+                    importBatch.update(ExtContractPaymentPlanMapper.class,
+                            batchMapper -> paymentPlans.forEach(batchMapper::updatePaymentPlan),
+                            paymentPlanFields, paymentPlanFieldBlobs);
 
                     Map<String, ContractPaymentPlan> modifiedPaymentPlanMaps = contractPaymentPlanMapper
                             .selectByIds(ids).stream()
@@ -742,15 +627,8 @@ public class ContractPaymentPlanService {
                         baseService.handleUpdateLogWithSubTable(originDate, modifiedDate, originFieldValueMap.get(id),
                                 modifiedFieldValueMap.get(id),
                                 id, modifiedDate.getName(), Translator.get("products_info"), moduleFormConfigDTO);
-                        LogContextInfo contextInfo = OperationLogContext.getContext();
-                        if (contextInfo != null) {
-                            LogDTO logDTO = new LogDTO(currentOrg, id, currentUser, LogType.UPDATE,
-                                    LogModule.CONTRACT_PAYMENT, modifiedDate.getName());
-                            logDTO.setOriginalValue(contextInfo.getOriginalValue());
-                            logDTO.setModifiedValue(contextInfo.getModifiedValue());
-                            logs.add(logDTO);
-                            OperationLogContext.clear();
-                        }
+                        ResourceImportBatch.appendUpdateLog(logs, currentOrg, id, currentUser,
+                                LogModule.CONTRACT_PAYMENT, modifiedDate.getName());
                     });
                     logService.batchAdd(logs);
                 }
@@ -759,12 +637,9 @@ public class ContractPaymentPlanService {
             CustomFieldImportEventListener<ContractPaymentPlan> eventListener = new CustomFieldImportEventListener<>(
                     fields, ContractPaymentPlan.class, currentOrg, currentUser,
                     "contract_payment_plan_field", "contract_payment_plan_field_blob", afterDo, 2000,
-                    mergeCellEventListener.getMergeCellMap(), mergeCellEventListener.getMergeRowDataMap(),
+                    reader.getMergeCellMap(), reader.getMergeRowDataMap(),
                     request.getImportType(), FormKey.CONTRACT_PAYMENT_PLAN.getKey());
-            FastExcelFactory.read(file.getInputStream(), eventListener).headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true).sheet().doRead();
-            return ImportResponse.builder().errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccessCount()).failCount(eventListener.getErrList().size()).build();
+            return reader.importData(eventListener);
         } catch (Exception e) {
             log.error("customer import error: {}", e.getMessage());
             throw new GenericException("导入异常，请检查文件数据！" + e);

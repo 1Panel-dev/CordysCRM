@@ -4,7 +4,6 @@ import cn.cordys.aspectj.annotation.OperationLog;
 import cn.cordys.aspectj.constants.LogModule;
 import cn.cordys.aspectj.constants.LogType;
 import cn.cordys.aspectj.context.OperationLogContext;
-import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.domain.BaseModuleFieldValue;
@@ -12,7 +11,6 @@ import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.request.PosRequest;
 import cn.cordys.common.exception.GenericException;
-import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.service.BaseService;
@@ -40,19 +38,17 @@ import cn.cordys.crm.product.dto.response.ProductPriceResponse;
 import cn.cordys.crm.product.mapper.ExtProductPriceMapper;
 import cn.cordys.crm.system.constants.FieldType;
 import cn.cordys.crm.system.constants.ImportType;
-import cn.cordys.crm.system.constants.SheetKey;
 import cn.cordys.crm.system.dto.field.SerialNumberField;
 import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.request.ImportRequest;
 import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.response.ImportResponse;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
+import cn.cordys.crm.system.excel.CustomFieldExcelReader;
+import cn.cordys.crm.system.excel.CustomFieldImportTemplate;
 import cn.cordys.crm.system.excel.CustomImportAfterDoConsumer;
-import cn.cordys.crm.system.excel.handler.CustomHeadColWidthStyleStrategy;
-import cn.cordys.crm.system.excel.handler.CustomTemplateWriteHandler;
-import cn.cordys.crm.system.excel.listener.CustomFieldCheckEventListener;
+import cn.cordys.crm.system.excel.ResourceImportBatch;
 import cn.cordys.crm.system.excel.listener.CustomFieldImportEventListener;
-import cn.cordys.crm.system.excel.listener.CustomFieldMergeCellEventListener;
 import cn.cordys.crm.system.service.AttachmentService;
 import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.crm.system.service.LogService;
@@ -61,10 +57,8 @@ import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.ModuleFormService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
-import cn.cordys.excel.utils.EasyExcelExporter;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
-import cn.idev.excel.FastExcelFactory;
 import cn.idev.excel.enums.CellExtraTypeEnum;
 import cn.idev.excel.metadata.CellExtra;
 import com.github.pagehelper.Page;
@@ -75,10 +69,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.ibatis.session.ExecutorType;
-import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
-import org.mybatis.spring.SqlSessionUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -420,14 +411,9 @@ public class ProductPriceService {
      * @param response 响应
      */
     public void downloadImportTpl(HttpServletResponse response, String currentOrg) {
-        new EasyExcelExporter().exportMultiSheetTplWithSharedHandler(response,
-                EasyExcelExporter.processDuplicateLastLevelHeads(
-                        moduleFormService.getCustomImportHeadsNoRef(FormKey.PRICE.getKey(), currentOrg)),
-                Translator.get("product.price.import_tpl.name"),
-                Translator.get(SheetKey.DATA), Translator.get(SheetKey.COMMENT),
-                new CustomTemplateWriteHandler(
-                        moduleFormService.getAllCustomImportFields(FormKey.PRICE.getKey(), currentOrg)),
-                new CustomHeadColWidthStyleStrategy());
+        CustomFieldImportTemplate.DISTINCT_HEADERS.write(response, moduleFormService,
+                FormKey.PRICE.getKey(), currentOrg,
+                Translator.get("product.price.import_tpl.name"));
     }
 
     /**
@@ -438,59 +424,14 @@ public class ProductPriceService {
      * @return 导入检查信息
      */
     public ImportResponse importPreCheck(MultipartFile file, String importType, String currentOrg) {
-        if (file == null) {
-            throw new GenericException(Translator.get("file_cannot_be_null"));
-        }
-        return checkImportExcel(file, importType, currentOrg);
-    }
-
-    /**
-     * 检查导入的文件
-     *
-     * @param file       文件
-     * @param currentOrg 当前组织
-     * @return 检查信息
-     */
-    private ImportResponse checkImportExcel(MultipartFile file, String importType, String currentOrg) {
+        CustomFieldExcelReader.requireFile(file);
         try {
             List<BaseField> fields = moduleFormService.getAllCustomImportFields(
                     FormKey.PRICE.getKey(),
                     currentOrg);
 
-            boolean supportSubHead = moduleFormService.supportSubHead(fields);
-            int headRowNumber = supportSubHead ? 2 : 1;
-
-            // 1 先读取合并单元格信息
-            CustomFieldMergeCellEventListener mergeCellEventListener = new CustomFieldMergeCellEventListener();
-
-            FastExcelFactory.read(file.getInputStream(), mergeCellEventListener)
-                    .extraRead(CellExtraTypeEnum.MERGE)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
-
-            // 2 校验数据
-            CustomFieldCheckEventListener eventListener = new CustomFieldCheckEventListener(
-                    fields,
-                    "product_price",
-                    "product_price_field",
-                    currentOrg,
-                    mergeCellEventListener.getMergeCellMap(),
-                    mergeCellEventListener.getMergeRowDataMap(),
-                    importType);
-
-            FastExcelFactory.read(file.getInputStream(), eventListener)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
-
-            return ImportResponse.builder()
-                    .errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccess())
-                    .failCount(eventListener.getErrList().size())
-                    .build();
+            var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
+            return reader.check(fields, "product_price", "product_price_field", currentOrg, importType);
         } catch (Exception e) {
             log.error("price import pre-check error: {}", e.getMessage(), e);
             throw new GenericException(e.getMessage());
@@ -511,40 +452,17 @@ public class ProductPriceService {
                     FormKey.PRICE.getKey(),
                     currentOrg);
 
-            boolean supportSubHead = moduleFormService.supportSubHead(fields);
-            int headRowNumber = supportSubHead ? 2 : 1;
+            var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
 
-            // 1 读取合并单元格信息
-            CustomFieldMergeCellEventListener mergeCellEventListener = new CustomFieldMergeCellEventListener();
-
-            FastExcelFactory.read(file.getInputStream(), mergeCellEventListener)
-                    .extraRead(CellExtraTypeEnum.MERGE)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
-
-            // 2 实际导入
             CustomFieldImportEventListener<ProductPrice> eventListener = getPriceEventListener(
                     currentOrg,
                     currentUser,
                     fields,
-                    mergeCellEventListener.getMergeCellMap(),
-                    mergeCellEventListener.getMergeRowDataMap(),
+                    reader.getMergeCellMap(),
+                    reader.getMergeRowDataMap(),
                     request);
 
-            FastExcelFactory.read(file.getInputStream(), eventListener)
-                    .extraRead(CellExtraTypeEnum.MERGE)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
-
-            return ImportResponse.builder()
-                    .errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccessCount())
-                    .failCount(eventListener.getErrList().size())
-                    .build();
+            return reader.importData(eventListener, CellExtraTypeEnum.MERGE);
         } catch (Exception e) {
             log.error("价格表导入失败, 原因: {}", e.getMessage(), e);
             throw new GenericException("导入异常，请检查文件数据！" + e);
@@ -571,6 +489,9 @@ public class ProductPriceService {
         ModuleFormConfigDTO priceFormConfig = moduleFormCacheService.getBusinessFormConfig(FormKey.PRICE.getKey(),
                 currentOrg);
 
+        var importBatch = new ResourceImportBatch<>(sqlSessionFactory,
+                productPriceFieldMapper, ProductPriceField::new,
+                productPriceFieldBlobMapper, ProductPriceFieldBlob::new);
         CustomImportAfterDoConsumer<ProductPrice, BaseResourceSubField> afterDo = (prices, priceFields,
                 priceFieldBlobs) -> {
             List<LogDTO> logs = new ArrayList<>();
@@ -583,10 +504,7 @@ public class ProductPriceService {
                             LogModule.PRODUCT_PRICE_MANAGEMENT, price.getName()));
                 });
                 productPriceMapper.batchInsert(prices);
-                productPriceFieldMapper.batchInsert(
-                        priceFields.stream().map(field -> BeanUtils.copyBean(new ProductPriceField(), field)).toList());
-                productPriceFieldBlobMapper.batchInsert(priceFieldBlobs.stream()
-                        .map(field -> BeanUtils.copyBean(new ProductPriceFieldBlob(), field)).toList());
+                importBatch.insertFields(priceFields, priceFieldBlobs);
                 logService.batchAdd(logs);
             }
             case UPDATE -> {
@@ -604,56 +522,9 @@ public class ProductPriceService {
                 Map<String, List<BaseModuleFieldValue>> originFieldValueMap = productPriceFieldService
                         .getResourceFieldMap(ids, true);
 
-                List<ProductPriceField> insertField = new ArrayList<>();
-                List<ProductPriceFieldBlob> insertFieldBlob = new ArrayList<>();
-                SqlSession sqlSession = sqlSessionFactory.openSession(ExecutorType.BATCH);
-                ExtProductPriceMapper batchMapper = sqlSession.getMapper(ExtProductPriceMapper.class);
-                CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
-
-                if (CollectionUtils.isNotEmpty(prices)) {
-                    prices.forEach(batchMapper::updateProductPrice);
-                }
-
-                if (CollectionUtils.isNotEmpty(priceFields)) {
-                    List<ProductPriceField> fieldList = productPriceFieldMapper
-                            .selectByIds(priceFields.stream().map(BaseResourceSubField::getId).toList());
-                    Map<String, ProductPriceField> fieldMap = fieldList.stream()
-                            .collect(Collectors.toMap(ProductPriceField::getId, Function.identity()));
-                    priceFields.forEach(priceField -> {
-                        if (fieldMap.containsKey(priceField.getId())) {
-                            commonMapper.updateCustomerField("product_price_field", priceField);
-                        } else {
-                            insertField.add(BeanUtils.copyBean(new ProductPriceField(), priceField));
-                        }
-                    });
-                }
-
-                if (org.apache.commons.collections.CollectionUtils.isNotEmpty(priceFieldBlobs)) {
-                    List<ProductPriceFieldBlob> blobList = productPriceFieldBlobMapper
-                            .selectByIds(priceFieldBlobs.stream().map(BaseResourceSubField::getId).toList());
-                    Map<String, ProductPriceFieldBlob> blobMap = blobList.stream()
-                            .collect(Collectors.toMap(ProductPriceFieldBlob::getId, Function.identity()));
-                    priceFieldBlobs.forEach(priceFieldBlob -> {
-                        if (blobMap.containsKey(priceFieldBlob.getId())) {
-                            commonMapper.updateCustomerField("product_price_field_blob", priceFieldBlob);
-                        } else {
-                            insertFieldBlob.add(BeanUtils.copyBean(new ProductPriceFieldBlob(), priceFieldBlob));
-                        }
-                    });
-                }
-
-                sqlSession.flushStatements();
-                SqlSessionUtils.closeSqlSession(sqlSession, sqlSessionFactory);
-
-                if (org.apache.commons.collections.CollectionUtils.isNotEmpty(insertField)) {
-                    productPriceFieldMapper.batchInsert(insertField);
-                }
-                if (org.apache.commons.collections.CollectionUtils.isNotEmpty(insertFieldBlob)) {
-                    productPriceFieldBlobMapper.batchInsert(insertFieldBlob);
-                }
-
-                SqlSession currentSession = SqlSessionUtils.getSqlSession(sqlSessionFactory);
-                currentSession.clearCache();
+                importBatch.update(ExtProductPriceMapper.class,
+                        batchMapper -> prices.forEach(batchMapper::updateProductPrice),
+                        priceFields, priceFieldBlobs);
 
                 Map<String, ProductPrice> modifiedMaps = productPriceMapper.selectByIds(ids).stream()
                         .collect(Collectors.toMap(ProductPrice::getId, Function.identity()));
@@ -666,15 +537,8 @@ public class ProductPriceService {
                     baseService.handleUpdateLogWithSubTable(originDate, modifiedDate, originFieldValueMap.get(id),
                             modifiedFieldValueMap.get(id), id, modifiedDate.getName(), Translator.get("products_info"),
                             priceFormConfig);
-                    LogContextInfo contextInfo = OperationLogContext.getContext();
-                    if (contextInfo != null) {
-                        LogDTO logDTO = new LogDTO(currentOrg, id, currentUser, LogType.UPDATE,
-                                LogModule.PRODUCT_PRICE_MANAGEMENT, modifiedDate.getName());
-                        logDTO.setOriginalValue(contextInfo.getOriginalValue());
-                        logDTO.setModifiedValue(contextInfo.getModifiedValue());
-                        logs.add(logDTO);
-                        OperationLogContext.clear();
-                    }
+                    ResourceImportBatch.appendUpdateLog(logs, currentOrg, id, currentUser,
+                            LogModule.PRODUCT_PRICE_MANAGEMENT, modifiedDate.getName());
                 });
                 logService.batchAdd(logs);
             }

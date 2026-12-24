@@ -17,7 +17,6 @@ import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.RolePermissionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.common.exception.GenericException;
-import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.PermissionCache;
@@ -62,17 +61,15 @@ import cn.cordys.crm.contract.dto.response.ContractInvoiceListResponse;
 import cn.cordys.crm.contract.mapper.ExtContractInvoiceMapper;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.constants.NotificationConstants;
-import cn.cordys.crm.system.constants.SheetKey;
 import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.request.ImportRequest;
 import cn.cordys.crm.system.dto.response.ImportResponse;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
+import cn.cordys.crm.system.excel.CustomFieldExcelReader;
+import cn.cordys.crm.system.excel.CustomFieldImportTemplate;
 import cn.cordys.crm.system.excel.CustomImportAfterDoConsumer;
-import cn.cordys.crm.system.excel.handler.CustomHeadColWidthStyleStrategy;
-import cn.cordys.crm.system.excel.handler.CustomTemplateWriteHandler;
-import cn.cordys.crm.system.excel.listener.CustomFieldCheckEventListener;
+import cn.cordys.crm.system.excel.ResourceImportBatch;
 import cn.cordys.crm.system.excel.listener.CustomFieldImportEventListener;
-import cn.cordys.crm.system.excel.listener.CustomFieldMergeCellEventListener;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
@@ -80,11 +77,8 @@ import cn.cordys.crm.system.service.ModuleFormService;
 import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
-import cn.cordys.excel.utils.EasyExcelExporter;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
-import cn.idev.excel.FastExcelFactory;
-import cn.idev.excel.enums.CellExtraTypeEnum;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
@@ -93,10 +87,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
-import org.apache.ibatis.session.ExecutorType;
-import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
-import org.mybatis.spring.SqlSessionUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -957,52 +948,21 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
      * 下载导入模板
      */
     public void downloadImportTpl(HttpServletResponse response, String currentOrg) {
-        new EasyExcelExporter()
-                .exportMultiSheetTplWithSharedHandler(response,
-                        EasyExcelExporter.processDuplicateLastLevelHeads(
-                                moduleFormService.getCustomImportHeadsNoRef(FormKey.INVOICE.getKey(), currentOrg)),
-                        Translator.get("invoice.import_tpl.name"), Translator.get(SheetKey.DATA),
-                        Translator.get(SheetKey.COMMENT),
-                        new CustomTemplateWriteHandler(
-                                moduleFormService.getAllCustomImportFields(FormKey.INVOICE.getKey(), currentOrg)),
-                        new CustomHeadColWidthStyleStrategy());
+        CustomFieldImportTemplate.DISTINCT_HEADERS.write(response, moduleFormService,
+                FormKey.INVOICE.getKey(), currentOrg,
+                Translator.get("invoice.import_tpl.name"));
     }
 
     /**
      * 导入检查
      */
     public ImportResponse importPreCheck(MultipartFile file, String importType, String currentOrg) {
-        if (file == null) {
-            throw new GenericException(Translator.get("file_cannot_be_null"));
-        }
-        return checkImportExcel(file, importType, currentOrg);
-    }
-
-    /**
-     * 检查导入文件
-     */
-    private ImportResponse checkImportExcel(MultipartFile file, String importType, String currentOrg) {
+        CustomFieldExcelReader.requireFile(file);
         try {
             List<BaseField> fields = moduleFormService.getAllCustomImportFields(FormKey.INVOICE.getKey(), currentOrg);
 
-            boolean supportSubHead = moduleFormService.supportSubHead(fields);
-            int headRowNumber = supportSubHead ? 2 : 1;
-            // 1 先读取合并单元格信息
-            CustomFieldMergeCellEventListener mergeCellEventListener = new CustomFieldMergeCellEventListener();
-            FastExcelFactory.read(file.getInputStream(), mergeCellEventListener)
-                    .extraRead(CellExtraTypeEnum.MERGE)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
-            // 2 校验数据
-            CustomFieldCheckEventListener eventListener = new CustomFieldCheckEventListener(fields, "contract_invoice",
-                    "contract_invoice_field", currentOrg,
-                    mergeCellEventListener.getMergeCellMap(), mergeCellEventListener.getMergeRowDataMap(), importType);
-            FastExcelFactory.read(file.getInputStream(), eventListener).headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true).sheet().doRead();
-            return ImportResponse.builder().errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccess()).failCount(eventListener.getErrList().size()).build();
+            var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
+            return reader.check(fields, "contract_invoice", "contract_invoice_field", currentOrg, importType);
         } catch (Exception e) {
             log.error("customer import pre-check error: {}", e.getMessage());
             throw new GenericException(e.getMessage());
@@ -1016,22 +976,14 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
     public ImportResponse realImport(MultipartFile file, ImportRequest request, String currentOrg, String currentUser) {
         try {
             List<BaseField> fields = moduleFormService.getAllFields(FormKey.INVOICE.getKey(), currentOrg);
-            boolean supportSubHead = moduleFormService.supportSubHead(fields);
-            int headRowNumber = supportSubHead ? 2 : 1;
-
-            // 1 读取合并单元格信息
-            CustomFieldMergeCellEventListener mergeCellEventListener = new CustomFieldMergeCellEventListener();
-
-            FastExcelFactory.read(file.getInputStream(), mergeCellEventListener)
-                    .extraRead(CellExtraTypeEnum.MERGE)
-                    .headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true)
-                    .sheet()
-                    .doRead();
+            var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
 
             ModuleFormConfigDTO moduleFormConfigDTO = getBusinessFormConfig(currentOrg);
             ModuleFormConfigDTO saveModuleFormConfigDTO = JSON.parseObject(JSON.toJSONString(moduleFormConfigDTO),
                     ModuleFormConfigDTO.class);
+            var importBatch = new ResourceImportBatch<>(sqlSessionFactory,
+                    invoiceFieldMapper, ContractInvoiceField::new,
+                    invoiceFieldBlobMapper, ContractInvoiceFieldBlob::new);
             CustomImportAfterDoConsumer<ContractInvoice, BaseResourceSubField> afterDo = (invoices, invoiceFields,
                     invoiceFieldBlobs) -> {
                 var logs = new ArrayList<LogDTO>();
@@ -1046,10 +998,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
                                 LogModule.CONTRACT_INVOICE, invoice.getName()));
                     });
                     contractInvoiceMapper.batchInsert(invoices);
-                    invoiceFieldMapper.batchInsert(invoiceFields.stream()
-                            .map(field -> BeanUtils.copyBean(new ContractInvoiceField(), field)).toList());
-                    invoiceFieldBlobMapper.batchInsert(invoiceFieldBlobs.stream()
-                            .map(field -> BeanUtils.copyBean(new ContractInvoiceFieldBlob(), field)).toList());
+                    importBatch.insertFields(invoiceFields, invoiceFieldBlobs);
                     // record logs
                     logService.batchAdd(logs);
                 }
@@ -1068,57 +1017,9 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
                     Map<String, List<BaseModuleFieldValue>> originFieldValueMap = invoiceFieldService
                             .getResourceFieldMap(ids, true);
 
-                    List<ContractInvoiceField> insertField = new ArrayList<>();
-                    List<ContractInvoiceFieldBlob> insertFieldBlob = new ArrayList<>();
-                    SqlSession sqlSession = sqlSessionFactory.openSession(ExecutorType.BATCH);
-                    ExtContractInvoiceMapper batchMapper = sqlSession.getMapper(ExtContractInvoiceMapper.class);
-                    CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
-
-                    if (CollectionUtils.isNotEmpty(invoices)) {
-                        invoices.forEach(batchMapper::updateInvoice);
-                    }
-
-                    if (CollectionUtils.isNotEmpty(invoiceFields)) {
-                        List<ContractInvoiceField> fieldList = invoiceFieldMapper
-                                .selectByIds(invoiceFields.stream().map(BaseResourceSubField::getId).toList());
-                        Map<String, ContractInvoiceField> fieldMap = fieldList.stream()
-                                .collect(Collectors.toMap(ContractInvoiceField::getId, Function.identity()));
-                        invoiceFields.forEach(invoiceField -> {
-                            if (fieldMap.containsKey(invoiceField.getId())) {
-                                commonMapper.updateCustomerField("contract_invoice_field", invoiceField);
-                            } else {
-                                insertField.add(BeanUtils.copyBean(new ContractInvoiceField(), invoiceField));
-                            }
-                        });
-                    }
-
-                    if (CollectionUtils.isNotEmpty(invoiceFieldBlobs)) {
-                        List<ContractInvoiceFieldBlob> blobList = invoiceFieldBlobMapper
-                                .selectByIds(invoiceFieldBlobs.stream().map(BaseResourceSubField::getId).toList());
-                        Map<String, ContractInvoiceFieldBlob> blobMap = blobList.stream()
-                                .collect(Collectors.toMap(ContractInvoiceFieldBlob::getId, Function.identity()));
-                        invoiceFieldBlobs.forEach(invoiceFieldBlob -> {
-                            if (blobMap.containsKey(invoiceFieldBlob.getId())) {
-                                commonMapper.updateCustomerField("contract_invoice_field_blob", invoiceFieldBlob);
-                            } else {
-                                insertFieldBlob
-                                        .add(BeanUtils.copyBean(new ContractInvoiceFieldBlob(), invoiceFieldBlob));
-                            }
-                        });
-                    }
-
-                    sqlSession.flushStatements();
-                    SqlSessionUtils.closeSqlSession(sqlSession, sqlSessionFactory);
-
-                    if (CollectionUtils.isNotEmpty(insertField)) {
-                        invoiceFieldMapper.batchInsert(insertField);
-                    }
-                    if (CollectionUtils.isNotEmpty(insertFieldBlob)) {
-                        invoiceFieldBlobMapper.batchInsert(insertFieldBlob);
-                    }
-
-                    SqlSession currentSession = SqlSessionUtils.getSqlSession(sqlSessionFactory);
-                    currentSession.clearCache();
+                    importBatch.update(ExtContractInvoiceMapper.class,
+                            batchMapper -> invoices.forEach(batchMapper::updateInvoice),
+                            invoiceFields, invoiceFieldBlobs);
 
                     Map<String, ContractInvoice> modifiedInvoiceMaps = contractInvoiceMapper.selectByIds(ids).stream()
                             .collect(Collectors.toMap(ContractInvoice::getId, Function.identity()));
@@ -1131,15 +1032,8 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
                         baseService.handleUpdateLogWithSubTable(originDate, modifiedDate, originFieldValueMap.get(id),
                                 modifiedFieldValueMap.get(id), id, modifiedDate.getName(),
                                 Translator.get("products_info"), moduleFormConfigDTO);
-                        LogContextInfo contextInfo = OperationLogContext.getContext();
-                        if (contextInfo != null) {
-                            LogDTO logDTO = new LogDTO(currentOrg, id, currentUser, LogType.UPDATE,
-                                    LogModule.CONTRACT_INVOICE, modifiedDate.getName());
-                            logDTO.setOriginalValue(contextInfo.getOriginalValue());
-                            logDTO.setModifiedValue(contextInfo.getModifiedValue());
-                            logs.add(logDTO);
-                            OperationLogContext.clear();
-                        }
+                        ResourceImportBatch.appendUpdateLog(logs, currentOrg, id, currentUser,
+                                LogModule.CONTRACT_INVOICE, modifiedDate.getName());
                     });
                     logService.batchAdd(logs);
                 }
@@ -1167,12 +1061,9 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
             CustomFieldImportEventListener<ContractInvoice> eventListener = new CustomFieldImportEventListener<>(fields,
                     ContractInvoice.class, currentOrg, currentUser,
                     "contract_invoice_field", "contract_invoice_field_blob", afterDo, 2000,
-                    mergeCellEventListener.getMergeCellMap(), mergeCellEventListener.getMergeRowDataMap(),
+                    reader.getMergeCellMap(), reader.getMergeRowDataMap(),
                     request.getImportType(), FormKey.INVOICE.getKey());
-            FastExcelFactory.read(file.getInputStream(), eventListener).headRowNumber(headRowNumber)
-                    .ignoreEmptyRow(true).sheet().doRead();
-            return ImportResponse.builder().errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccessCount()).failCount(eventListener.getErrList().size()).build();
+            return reader.importData(eventListener);
         } catch (Exception e) {
             log.error("customer import error: {}", e.getMessage());
             throw new GenericException("导入异常，请检查文件数据！" + e);

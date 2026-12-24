@@ -4,7 +4,6 @@ import cn.cordys.aspectj.annotation.OperationLog;
 import cn.cordys.aspectj.constants.LogModule;
 import cn.cordys.aspectj.constants.LogType;
 import cn.cordys.aspectj.context.OperationLogContext;
-import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.domain.BaseModuleFieldValue;
@@ -12,7 +11,6 @@ import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.request.PosRequest;
 import cn.cordys.common.exception.GenericException;
-import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.response.result.CrmHttpResultCode;
@@ -35,26 +33,23 @@ import cn.cordys.crm.product.dto.response.ProductGetResponse;
 import cn.cordys.crm.product.dto.response.ProductListResponse;
 import cn.cordys.crm.product.mapper.ExtProductMapper;
 import cn.cordys.crm.system.constants.ImportType;
-import cn.cordys.crm.system.constants.SheetKey;
 import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.request.ImportRequest;
 import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.response.ImportResponse;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
+import cn.cordys.crm.system.excel.CustomFieldExcelReader;
+import cn.cordys.crm.system.excel.CustomFieldImportTemplate;
 import cn.cordys.crm.system.excel.CustomImportAfterDoConsumer;
-import cn.cordys.crm.system.excel.handler.CustomHeadColWidthStyleStrategy;
-import cn.cordys.crm.system.excel.handler.CustomTemplateWriteHandler;
-import cn.cordys.crm.system.excel.listener.CustomFieldCheckEventListener;
+import cn.cordys.crm.system.excel.ResourceImportBatch;
 import cn.cordys.crm.system.excel.listener.CustomFieldImportEventListener;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.ModuleFormService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
-import cn.cordys.excel.utils.EasyExcelExporter;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
-import cn.idev.excel.FastExcelFactory;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
@@ -62,10 +57,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.ibatis.session.ExecutorType;
-import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
-import org.mybatis.spring.SqlSessionUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -416,14 +408,8 @@ public class ProductService {
      * @param response 响应
      */
     public void downloadImportTpl(HttpServletResponse response, String currentOrg) {
-        new EasyExcelExporter()
-                .exportMultiSheetTplWithSharedHandler(response,
-                        moduleFormService.getCustomImportHeadsNoRef(FormKey.PRODUCT.getKey(), currentOrg),
-                        Translator.get("product.import_tpl.name"), Translator.get(SheetKey.DATA),
-                        Translator.get(SheetKey.COMMENT),
-                        new CustomTemplateWriteHandler(
-                                moduleFormService.getAllCustomImportFields(FormKey.PRODUCT.getKey(), currentOrg)),
-                        new CustomHeadColWidthStyleStrategy());
+        CustomFieldImportTemplate.STANDARD.write(response, moduleFormService, FormKey.PRODUCT.getKey(), currentOrg,
+                Translator.get("product.import_tpl.name"));
     }
 
     /**
@@ -434,10 +420,15 @@ public class ProductService {
      * @return 导入检查信息
      */
     public ImportResponse importPreCheck(MultipartFile file, String importType, String currentOrg) {
-        if (file == null) {
-            throw new GenericException(Translator.get("file_cannot_be_null"));
+        CustomFieldExcelReader.requireFile(file);
+        try {
+            List<BaseField> fields = moduleFormService.getAllCustomImportFields(FormKey.PRODUCT.getKey(), currentOrg);
+            return new CustomFieldExcelReader(file)
+                    .check(fields, "product", "product_field", currentOrg, importType);
+        } catch (Exception e) {
+            log.error("product import pre-check error: {}", e.getMessage());
+            throw new GenericException(e.getMessage());
         }
-        return checkImportExcel(file, importType, currentOrg);
     }
 
     /**
@@ -453,6 +444,9 @@ public class ProductService {
         try {
             List<BaseField> fields = moduleFormService.getAllFields(FormKey.PRODUCT.getKey(), currentOrg);
             AtomicLong initPos = new AtomicLong(getNextOrder(currentOrg));
+            var importBatch = new ResourceImportBatch<>(sqlSessionFactory,
+                    productFieldMapper, ProductField::new,
+                    productFieldBlobMapper, ProductFieldBlob::new);
             CustomImportAfterDoConsumer<Product, BaseResourceSubField> afterDo = (products, productFields,
                     productFieldBlobs) -> {
                 List<LogDTO> logs = new ArrayList<>();
@@ -465,10 +459,7 @@ public class ProductService {
                                 LogModule.PRODUCT_MANAGEMENT, product.getName()));
                     });
                     productBaseMapper.batchInsert(products);
-                    productFieldMapper.batchInsert(productFields.stream()
-                            .map(field -> BeanUtils.copyBean(new ProductField(), field)).toList());
-                    productFieldBlobMapper.batchInsert(productFieldBlobs.stream()
-                            .map(field -> BeanUtils.copyBean(new ProductFieldBlob(), field)).toList());
+                    importBatch.insertFields(productFields, productFieldBlobs);
                     // record logs
                     logService.batchAdd(logs);
                 }
@@ -487,56 +478,9 @@ public class ProductService {
                     Map<String, List<BaseModuleFieldValue>> originFieldValueMap = productFieldService
                             .getResourceFieldMap(ids, true);
 
-                    List<ProductField> insertField = new ArrayList<>();
-                    List<ProductFieldBlob> insertFieldBlob = new ArrayList<>();
-                    SqlSession sqlSession = sqlSessionFactory.openSession(ExecutorType.BATCH);
-                    ExtProductMapper batchMapper = sqlSession.getMapper(ExtProductMapper.class);
-                    CommonMapper commonMapper = sqlSession.getMapper(CommonMapper.class);
-
-                    if (CollectionUtils.isNotEmpty(products)) {
-                        products.forEach(batchMapper::updateProduct);
-                    }
-
-                    if (CollectionUtils.isNotEmpty(productFields)) {
-                        List<ProductField> fieldList = productFieldMapper
-                                .selectByIds(productFields.stream().map(BaseResourceSubField::getId).toList());
-                        Map<String, ProductField> fieldMap = fieldList.stream()
-                                .collect(Collectors.toMap(ProductField::getId, Function.identity()));
-                        productFields.forEach(productField -> {
-                            if (fieldMap.containsKey(productField.getId())) {
-                                commonMapper.updateCustomerField("product_field", productField);
-                            } else {
-                                insertField.add(BeanUtils.copyBean(new ProductField(), productField));
-                            }
-                        });
-                    }
-
-                    if (CollectionUtils.isNotEmpty(productFieldBlobs)) {
-                        List<ProductFieldBlob> blobList = productFieldBlobMapper
-                                .selectByIds(productFieldBlobs.stream().map(BaseResourceSubField::getId).toList());
-                        Map<String, ProductFieldBlob> blobMap = blobList.stream()
-                                .collect(Collectors.toMap(ProductFieldBlob::getId, Function.identity()));
-                        productFieldBlobs.forEach(productFieldBlob -> {
-                            if (blobMap.containsKey(productFieldBlob.getId())) {
-                                commonMapper.updateCustomerField("product_field_blob", productFieldBlob);
-                            } else {
-                                insertFieldBlob.add(BeanUtils.copyBean(new ProductFieldBlob(), productFieldBlob));
-                            }
-                        });
-                    }
-
-                    sqlSession.flushStatements();
-                    SqlSessionUtils.closeSqlSession(sqlSession, sqlSessionFactory);
-
-                    if (org.apache.commons.collections.CollectionUtils.isNotEmpty(insertField)) {
-                        productFieldMapper.batchInsert(insertField);
-                    }
-                    if (org.apache.commons.collections.CollectionUtils.isNotEmpty(insertFieldBlob)) {
-                        productFieldBlobMapper.batchInsert(insertFieldBlob);
-                    }
-
-                    SqlSession currentSession = SqlSessionUtils.getSqlSession(sqlSessionFactory);
-                    currentSession.clearCache();
+                    importBatch.update(ExtProductMapper.class,
+                            batchMapper -> products.forEach(batchMapper::updateProduct),
+                            productFields, productFieldBlobs);
 
                     Map<String, Product> modifiedProductMaps = productBaseMapper.selectByIds(ids).stream()
                             .collect(Collectors.toMap(Product::getId, Function.identity()));
@@ -548,15 +492,8 @@ public class ProductService {
                         Product modifiedDate = modifiedProductMaps.get(id);
                         baseService.handleUpdateLog(originDate, modifiedDate, originFieldValueMap.get(id),
                                 modifiedFieldValueMap.get(id), id, modifiedDate.getName());
-                        LogContextInfo contextInfo = OperationLogContext.getContext();
-                        if (contextInfo != null) {
-                            LogDTO logDTO = new LogDTO(currentOrg, id, currentUser, LogType.UPDATE,
-                                    LogModule.PRODUCT_MANAGEMENT, modifiedDate.getName());
-                            logDTO.setOriginalValue(contextInfo.getOriginalValue());
-                            logDTO.setModifiedValue(contextInfo.getModifiedValue());
-                            logs.add(logDTO);
-                            OperationLogContext.clear();
-                        }
+                        ResourceImportBatch.appendUpdateLog(logs, currentOrg, id, currentUser,
+                                LogModule.PRODUCT_MANAGEMENT, modifiedDate.getName());
                     });
                     logService.batchAdd(logs);
                 }
@@ -565,35 +502,10 @@ public class ProductService {
             CustomFieldImportEventListener<Product> eventListener = new CustomFieldImportEventListener<>(fields,
                     Product.class, currentOrg, currentUser,
                     "product_field", "product_field_blob", afterDo, 2000, null, null, request.getImportType());
-            FastExcelFactory.read(file.getInputStream(), eventListener).headRowNumber(1).ignoreEmptyRow(true).sheet()
-                    .doRead();
-            return ImportResponse.builder().errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccessCount()).failCount(eventListener.getErrList().size()).build();
+            return new CustomFieldExcelReader(file).importData(eventListener);
         } catch (Exception e) {
             log.error("product import error: {}", e.getMessage());
             throw new GenericException("导入异常，请检查文件数据！" + e);
-        }
-    }
-
-    /**
-     * 检查导入的文件
-     *
-     * @param file       文件
-     * @param currentOrg 当前组织
-     * @return 检查信息
-     */
-    private ImportResponse checkImportExcel(MultipartFile file, String importType, String currentOrg) {
-        try {
-            List<BaseField> fields = moduleFormService.getAllCustomImportFields(FormKey.PRODUCT.getKey(), currentOrg);
-            CustomFieldCheckEventListener eventListener = new CustomFieldCheckEventListener(fields, "product",
-                    "product_field", currentOrg, importType);
-            FastExcelFactory.read(file.getInputStream(), eventListener).headRowNumber(1).ignoreEmptyRow(true).sheet()
-                    .doRead();
-            return ImportResponse.builder().errorMessages(eventListener.getErrList())
-                    .successCount(eventListener.getSuccess()).failCount(eventListener.getErrList().size()).build();
-        } catch (Exception e) {
-            log.error("product import pre-check error: {}", e.getMessage());
-            throw new GenericException(e.getMessage());
         }
     }
 

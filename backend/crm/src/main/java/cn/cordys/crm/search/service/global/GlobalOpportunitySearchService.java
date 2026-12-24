@@ -132,9 +132,7 @@ public class GlobalOpportunitySearchService extends BaseSearchService<BasePageRe
             //设置商机默认查询属性
             //查询客户源数据
             List<String> list = getCustomerIds(keyword, orgId);
-            FilterCondition nameCondition = getFilterCondition("name", keyword,
-                    FilterCondition.CombineConditionOperator.CONTAINS.toString(), FieldType.INPUT.toString());
-            conditions.add(nameCondition);
+            conditions.add(defaultNameCondition(keyword));
             if (CollectionUtils.isNotEmpty(list)) {
                 FilterCondition customerCondition = getFilterCondition("customerId", list,
                         FilterCondition.CombineConditionOperator.IN.toString(), FieldType.DATA_SOURCE.toString());
