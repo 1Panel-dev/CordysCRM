@@ -331,7 +331,13 @@
     }, {} as Record<string, any>);
   }
 
-  async function initLeadDetail(params: GetHomeStatisticParams) {
+  // 快速切换部门时，只允许最后一轮请求更新概览。
+  let latestRequestId = 0;
+  onScopeDispose(() => {
+    latestRequestId += 1;
+  });
+
+  async function initLeadDetail(params: GetHomeStatisticParams, requestId: number) {
     if (!hasAnyPermission(['CLUE_MANAGEMENT:READ'])) return;
     try {
       const { deptIds, searchType, userField } = params;
@@ -340,6 +346,7 @@
         searchType,
         userField,
       });
+      if (requestId !== latestRequestId) return;
       Object.keys(defaultLeadData.value).forEach((k) => {
         const resultArr: string[] = Object.keys(result);
         const leadKey: string | undefined = resultArr.find((e) =>
@@ -358,11 +365,16 @@
     }
   }
 
-  async function initOptDetail(params: GetHomeStatisticParams) {
+  async function initOptDetail(params: GetHomeStatisticParams, requestId: number) {
     if (!hasAnyPermission(['OPPORTUNITY_MANAGEMENT:READ'])) return;
     try {
-      const result = await getHomeFollowOpportunity(params);
-      const underway = await getHomeOpportunityUnderwayStatistic(params);
+      // 只有赢单区展示上期对比，商机和进行中商机只查本期。
+      const optParams = { ...params, priorPeriodEnable: false };
+      const [result, underway] = await Promise.all([
+        getHomeFollowOpportunity(optParams),
+        getHomeOpportunityUnderwayStatistic(optParams),
+      ]);
+      if (requestId !== latestRequestId) return;
       Object.keys(defaultOpportunityData.value).forEach((k) => {
         const resultArr: string[] = Object.keys(result);
         const optKeys: string[] = resultArr.filter((e) => e.toLocaleUpperCase().includes(k.toLocaleUpperCase()));
@@ -388,7 +400,7 @@
     }
   }
 
-  async function initSuccessOptDetail(params: GetHomeStatisticParams) {
+  async function initSuccessOptDetail(params: GetHomeStatisticParams, requestId: number) {
     if (!hasAnyPermission(['OPPORTUNITY_MANAGEMENT:READ'])) return;
     try {
       const { deptIds, searchType, priorPeriodEnable, winOrderTimeField } = params;
@@ -398,6 +410,7 @@
         priorPeriodEnable,
         timeField: winOrderTimeField,
       });
+      if (requestId !== latestRequestId) return;
       Object.keys(defaultWinOrderData.value).forEach((k) => {
         const resultArr: string[] = Object.keys(result);
         const optKeys: string[] = resultArr.filter((e) => e.toLocaleUpperCase().includes(k.toLocaleUpperCase()));
@@ -422,15 +435,21 @@
   }
   const loading = ref(false);
   async function initHomeStatistic(params: GetHomeStatisticParams) {
+    latestRequestId += 1;
+    const requestId = latestRequestId;
     initDefaultData();
     try {
       loading.value = true;
-      await Promise.all([initLeadDetail(params), initOptDetail(params), initSuccessOptDetail(params)]);
+      await Promise.all([
+        initLeadDetail(params, requestId),
+        initOptDetail(params, requestId),
+        initSuccessOptDetail(params, requestId),
+      ]);
     } catch (error) {
       // eslint-disable-next-line no-console
       console.log(error);
     } finally {
-      loading.value = false;
+      if (requestId === latestRequestId) loading.value = false;
     }
   }
 

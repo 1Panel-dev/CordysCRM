@@ -122,7 +122,6 @@
     TreeOption,
   } from 'naive-ui';
 
-  import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { mapTree } from '@lib/shared/method';
   import { hasToken } from '@lib/shared/method/auth';
@@ -131,10 +130,9 @@
   import CrmCard from '@/components/pure/crm-card/index.vue';
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import type { CrmTreeNodeData } from '@/components/pure/crm-tree/type';
-  import { getFormConfigApiMap } from '@/components/business/crm-form-create/config';
   import overview from './overview.vue';
 
-  import { getHomeDepartmentTree } from '@/api/modules';
+  import { getHomeDepartmentTree, getOptFormConfig } from '@/api/modules';
   import { useUserStore } from '@/store';
   import useOverviewStore from '@/store/modules/overview';
   import { hasAnyPermission } from '@/utils/permission';
@@ -204,9 +202,17 @@
     });
   }
 
+  const overviewRef = ref<InstanceType<typeof overview>>();
+
+  function refresh() {
+    if (disposed || !hasToken() || !params.value.searchType) return;
+    overviewRef.value?.initHomeStatistic(params.value);
+  }
+
   async function initDepartList() {
     try {
       const result = await getHomeDepartmentTree();
+      if (disposed || !hasToken()) return;
       originDepartmentOptions.value = result;
       departmentOptions.value = [
         {
@@ -224,20 +230,14 @@
       } else {
         params.value.deptIds = [];
       }
+      refresh();
     } catch (error) {
       // eslint-disable-next-line no-console
       console.log(error);
     }
   }
-  const overviewRef = ref<InstanceType<typeof overview>>();
 
-  function refresh() {
-    nextTick(() => {
-      overviewRef.value?.initHomeStatistic(params.value);
-    });
-  }
-
-  async function changeHandler(
+  function changeHandler(
     value: string | number | Array<string | number> | null,
     option: Array<CrmTreeNodeData | null> | CrmTreeNodeData,
     _: { node: TreeOption | null; action: 'select' | 'unselect' | 'delete' | 'clear' }
@@ -251,13 +251,6 @@
     setSearchType(false, value as string);
     refresh();
   }
-
-  watch(
-    () => params.value.searchType,
-    () => {
-      refresh();
-    }
-  );
 
   const winOrderType = ref('leadSet');
   const winOrderTypeList = [
@@ -313,6 +306,7 @@
       },
     ];
   });
+
   async function initDimType() {
     const config = await overviewStore.loadWinOrderConfig();
     if (disposed || !hasToken()) return;
@@ -324,15 +318,19 @@
       userField,
       winOrderTimeField,
     };
+  }
 
-    endTimeFieldName.value = t('opportunity.endTime');
-
-    if (!hasAnyPermission(['OPPORTUNITY_MANAGEMENT:READ'])) return;
+  let endTimeFieldRequested = false;
+  async function loadEndTimeFieldName() {
+    if (endTimeFieldRequested || disposed || !hasToken() || !hasAnyPermission(['OPPORTUNITY_MANAGEMENT:READ'])) return;
+    endTimeFieldRequested = true;
     try {
-      const res = await getFormConfigApiMap[FormDesignKeyEnum.BUSINESS]();
+      const res = await getOptFormConfig();
+      if (disposed || !hasToken()) return;
       endTimeFieldName.value =
         res.fields.find((e) => e.businessKey === 'expectedEndTime')?.name ?? t('opportunity.endTime');
     } catch (error) {
+      endTimeFieldRequested = false;
       // eslint-disable-next-line no-console
       console.log(error);
     }
@@ -340,29 +338,22 @@
 
   const popoverVisible = ref(false);
   const hasChange = ref(false);
-  async function handleUpdateShow(show: boolean) {
-    if (!show) {
-      if (hasChange.value) {
-        const { timeField, priorPeriodEnable, userField, winOrderTimeField } = params.value;
-        overviewStore.setWinOrderConfig({
-          timeField: timeField ?? 'CREATE_TIME',
-          priorPeriodEnable: priorPeriodEnable ?? false,
-          userField: userField ?? 'OWNER',
-          winOrderTimeField: winOrderTimeField ?? 'EXPECTED_END_TIME',
-        });
-        refresh();
-      }
-    } else {
-      const config = await overviewStore.loadWinOrderConfig();
-      const { timeField, priorPeriodEnable, userField, winOrderTimeField } = config;
-      params.value = {
-        ...params.value,
-        timeField,
-        priorPeriodEnable,
-        userField,
-        winOrderTimeField,
-      };
+  function handleUpdateShow(show: boolean) {
+    if (show) {
+      initDimType();
+      loadEndTimeFieldName();
+      return;
     }
+    if (!hasChange.value) return;
+    hasChange.value = false;
+    const { timeField, priorPeriodEnable, userField, winOrderTimeField } = params.value;
+    overviewStore.setWinOrderConfig({
+      timeField: timeField ?? 'CREATE_TIME',
+      priorPeriodEnable: priorPeriodEnable ?? false,
+      userField: userField ?? 'OWNER',
+      winOrderTimeField: winOrderTimeField ?? 'EXPECTED_END_TIME',
+    });
+    refresh();
   }
 
   function handleChange() {
