@@ -389,6 +389,9 @@
       width: 268px;
       border-right: 1px solid var(--text-n8);
       @apply flex h-full flex-col;
+      :deep(.n-tabs-rail) {
+        width: 100%;
+      }
     }
     .message-footer {
       height: 56px;
@@ -398,8 +401,5 @@
       width: calc(100% - 268px);
       @apply h-full;
     }
-  }
-  :deep(.n-tabs-rail) {
-    width: 100%;
   }
 </style>

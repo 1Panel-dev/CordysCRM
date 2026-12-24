@@ -1,3 +1,5 @@
+import { toArray } from 'lodash-es';
+
 /**
  * 滚动到指定元素
  */
@@ -81,6 +83,39 @@ export const off = (() => {
  */
 export function getNodeWidth(el: HTMLElement) {
   return el && +el.getBoundingClientRect().width.toFixed(2);
+}
+
+let textMeasureContext: CanvasRenderingContext2D | null = null;
+let defaultFont: string;
+
+/** 按单行像素宽度截断文本，省略号计入宽度。默认使用页面正文字体，可传入 CSS font。 */
+export function truncateTextByWidth(text: string, maxWidth: number, font?: string): string {
+  if (!text || maxWidth <= 0) return '';
+  if (isServerRendering || !document.body) return text;
+
+  if (!textMeasureContext) {
+    textMeasureContext = document.createElement('canvas').getContext('2d');
+    if (!textMeasureContext) return text;
+    const { fontWeight, fontSize, fontFamily } = getComputedStyle(document.body);
+    defaultFont = `${fontWeight} ${fontSize} ${fontFamily}`;
+  }
+  textMeasureContext.font = font || defaultFont;
+  if (textMeasureContext.measureText(text).width <= maxWidth) return text;
+  if (textMeasureContext.measureText('…').width > maxWidth) return '';
+
+  const chars = toArray(text);
+  let low = 0;
+  let high = chars.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    const candidate = `${chars.slice(0, mid).join('')}…`;
+    if (textMeasureContext.measureText(candidate).width <= maxWidth) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return `${chars.slice(0, low).join('')}…`;
 }
 
 /**
