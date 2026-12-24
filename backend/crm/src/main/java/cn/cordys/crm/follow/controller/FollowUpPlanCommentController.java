@@ -11,7 +11,6 @@ import cn.cordys.crm.follow.dto.request.CommentPageRequest;
 import cn.cordys.crm.follow.dto.request.CommentUpdateRequest;
 import cn.cordys.crm.follow.dto.response.CommentResponse;
 import cn.cordys.crm.follow.service.FollowUpPlanCommentService;
-import cn.cordys.crm.follow.service.FollowUpPlanService;
 import cn.cordys.security.SessionUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,8 +32,6 @@ public class FollowUpPlanCommentController {
 
     @Resource
     private FollowUpPlanCommentService commentService;
-    @Resource
-    private FollowUpPlanService followUpPlanService;
 
     @PostMapping("/page")
     @CsPermission(value = PermissionConstants.FOLLOW_PLAN_READ, resourceId = "{#request.resourceId}", formType = FormKeyConstants.FOLLOW_PLAN)

@@ -8,8 +8,6 @@ import cn.idev.excel.write.handler.SheetWriteHandler;
 import cn.idev.excel.write.handler.context.RowWriteHandlerContext;
 import cn.idev.excel.write.metadata.holder.WriteSheetHolder;
 import cn.idev.excel.write.metadata.holder.WriteWorkbookHolder;
-import cn.idev.excel.write.metadata.style.WriteCellStyle;
-import cn.idev.excel.write.style.HorizontalCellStyleStrategy;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Comment;
 import org.apache.poi.ss.usermodel.Drawing;
@@ -35,13 +33,6 @@ public class UserTemplateWriteHandler implements RowWriteHandler, SheetWriteHand
 
     public UserTemplateWriteHandler(List<List<String>> headList) {
         initIndex(headList);
-    }
-
-    public static HorizontalCellStyleStrategy getHorizontalWrapStrategy() {
-        WriteCellStyle contentWriteCellStyle = new WriteCellStyle();
-        // 设置自动换行
-        contentWriteCellStyle.setWrapped(true);
-        return new HorizontalCellStyleStrategy(null, contentWriteCellStyle);
     }
 
     private void initIndex(List<List<String>> headList) {

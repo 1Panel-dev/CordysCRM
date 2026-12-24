@@ -72,34 +72,6 @@
         WHERE sou.id = #{id}
     </select>
 
-    <select id="getUserDetailList" resultType="cn.cordys.crm.system.dto.response.UserResponse">
-        SELECT
-        sou.id,
-        sou.user_id,
-        sou.organization_id,
-        sou.department_id,
-        su.NAME userName,
-        sou.`enable`,
-        su.gender,
-        su.phone,
-        su.email,
-        sou.supervisor_id,
-        sou.employee_id,
-        sou.position,
-        sou.employee_type,
-        sou.work_city,
-        sd.`name` departmentName
-        FROM
-        sys_user su
-        INNER JOIN sys_organization_user sou ON su.id = sou.user_id
-        INNER JOIN sys_department sd on sd.id = sou.department_id
-        WHERE sou.id IN
-        <foreach collection="userIds" item="userId" index="index"
-                 open="(" close=")" separator=",">
-            #{userId}
-        </foreach>
-    </select>
-
 
     <select id="getOrgUserByUserIds" resultType="cn.cordys.crm.system.domain.User">
         SELECT sys_user.id, sys_user.name, sys_user.email, sys_user.phone
@@ -110,12 +82,6 @@
                  open="(" close=")" separator=",">
             #{id}
         </foreach>
-    </select>
-
-    <select id="selectUserOption" resultType="cn.cordys.common.dto.OptionDTO">
-        SELECT id, name
-        FROM sys_user
-        WHERE organization_id = #{orgId}
     </select>
 
     <update id="batchUpdatePassword">
@@ -253,16 +219,6 @@
         WHERE sou.organization_id = #{orgId}
           and su.id != 'admin'
     </select>
-    <select id="selectUserIdsByRoleIds" resultType="java.lang.String">
-        SELECT distinct sur.user_id
-        FROM sys_user_role sur
-        WHERE sur.role_id IN
-        <foreach collection="roleIds" item="roleId" index="index"
-                 open="(" close=")" separator=",">
-            #{roleId}
-        </foreach>
-    </select>
-
     <select id="filterEnabledUserIds" resultType="java.lang.String">
         SELECT distinct su.id
         FROM sys_user su

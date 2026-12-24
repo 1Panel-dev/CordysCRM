@@ -281,17 +281,6 @@ public class ProductService {
         productFieldService.saveModuleField(product, orgId, userId, moduleFields, true);
     }
 
-    private void batchUpdateModuleField(List<String> productIds, List<BaseModuleFieldValue> moduleFields) {
-        if (moduleFields == null) {
-            // 如果为 null，则不更新
-            return;
-        }
-        // 先删除
-        productFieldService.deleteByResourceIds(productIds);
-        // 再保存
-        productFieldService.saveModuleFieldByResourceIds(productIds, moduleFields);
-    }
-
     @OperationLog(module = LogModule.PRODUCT_MANAGEMENT, type = LogType.DELETE, resourceId = "{#id}")
     public void delete(String id) {
         Product product = productBaseMapper.selectByPrimaryKey(id);

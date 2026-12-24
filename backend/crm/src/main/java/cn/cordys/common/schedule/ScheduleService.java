@@ -58,16 +58,6 @@ public class ScheduleService {
     }
 
     /**
-     * 根据任务 ID 获取定时任务。
-     *
-     * @param scheduleId 定时任务 ID
-     * @return 定时任务对象
-     */
-    public Schedule getSchedule(String scheduleId) {
-        return scheduleMapper.selectByPrimaryKey(scheduleId);
-    }
-
-    /**
      * 编辑定时任务信息。
      *
      * @param schedule 要更新的定时任务对象

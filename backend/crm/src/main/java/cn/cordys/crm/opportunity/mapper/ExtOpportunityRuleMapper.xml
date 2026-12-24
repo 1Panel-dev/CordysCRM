@@ -21,29 +21,6 @@
         select * from opportunity_rule where organization_id = #{orgId} and enable = 1 order by create_time desc
     </select>
 
-    <sql id="sort">
-        <choose>
-            <when test="${sort} != null and ${sort}.valid()">
-                <bind name="sortType" value="${sort}.type" />
-                order by
-                <choose>
-                    <when test="${sort}.name == 'name'">
-                        `name` ${sortType}
-                    </when>
-                    <when test="${sort}.name == 'enable'">
-                        `enable` ${sortType}
-                    </when>
-                    <when test="${sort}.name == 'members'">
-                        `scope_id` ${sortType}
-                    </when>
-                </choose>
-            </when>
-            <otherwise>
-                order by create_time desc
-            </otherwise>
-        </choose>
-    </sql>
-
     <sql id="filters">
         <if test="${filters} != null and ${filters}.size() > 0">
             <trim prefix="and">

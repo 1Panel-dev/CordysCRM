@@ -12,7 +12,6 @@ import cn.cordys.crm.contract.mapper.ExtBusinessTitleMapper;
 import cn.cordys.registry.ExportThreadRegistry;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,7 +22,6 @@ import java.util.List;
 
 @Service
 @Transactional(rollbackFor = Exception.class)
-@Slf4j
 public class BusinessTitleExportService extends BaseExportService {
 
     @Resource

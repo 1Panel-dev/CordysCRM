@@ -39,8 +39,6 @@ public class NotificationService {
     @Resource
     private StringRedisTemplate stringRedisTemplate;
     @Resource
-    private SendModuleService sendModuleService;
-    @Resource
     private MessagePublisher messagePublisher;
 
     private static void buildSourceCount(List<NotificationDTO> notifications, List<OptionCountDTO> options) {

@@ -462,26 +462,6 @@
         </choose>
     </sql>
 
-    <select id="getDetail" resultType="cn.cordys.crm.contract.dto.response.ContractGetResponse">
-        SELECT ct.id,
-               ct.NAME,
-               ct.customer_id,
-               c.`name`         AS customerName,
-               c.in_shared_pool AS inCustomerPool,
-               c.pool_id,
-               ct.amount,
-               ct.approval_status,
-               ct.stage,
-               ct.`owner`,
-               ct.void_reason,
-               ct.create_user,
-               ct.create_time,
-               ct.update_user,
-               ct.update_time
-        FROM contract ct
-                 LEFT JOIN customer c ON ct.customer_id = c.id
-        where ct.id = #{id}
-    </select>
     <select id="calculateContractStatisticByCustomerId"
             resultType="cn.cordys.crm.contract.dto.response.CustomerContractStatisticResponse">
         SELECT
@@ -509,39 +489,6 @@
             and ct.owner = #{userId}
         </if>
     </select>
-
-    <select id="selectByStatusAndIds" resultType="java.lang.String">
-        select id from contract
-        where id in
-        <foreach collection="ids" item="id" open="(" close=")" separator=",">
-            #{id}
-        </foreach>
-        and approval_status = #{approvalStatus}
-    </select>
-    <select id="selectByTimestamp" resultType="cn.cordys.crm.contract.domain.Contract">
-        select *
-        from contract
-        where organization_id = #{organizationId}
-          and end_time <![CDATA[>=]]> #{timestampOld}
-          and end_time <![CDATA[<]]> #{timestamp}
-          and stage!='VOID' and stage!='COMPLETED_PERFORMANCE'
-    </select>
-
-    <update id="updateStatus">
-        update contract
-        set approval_status = #{approvalStatus},
-            update_user     = #{userId},
-            update_time     = #{updateTime}
-        where id = #{id}
-    </update>
-
-    <update id="updateStage">
-        update contract
-        set stage       = #{stage},
-            update_user = #{userId},
-            update_time = #{updateTime}
-        where id = #{id}
-    </update>
 
     <update id="revertStageByApproval">
         update contract

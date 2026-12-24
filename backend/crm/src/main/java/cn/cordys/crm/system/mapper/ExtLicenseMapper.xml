@@ -5,8 +5,4 @@
     <select id="get" resultType="cn.cordys.crm.system.domain.License">
         SELECT * FROM sys_license
     </select>
-    <select id="selectLicenseCode" resultType="cn.cordys.crm.system.domain.License">
-        SELECT * FROM sys_license where license_code = #{code}
-    </select>
-
 </mapper>

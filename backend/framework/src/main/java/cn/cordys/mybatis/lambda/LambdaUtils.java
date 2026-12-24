@@ -35,7 +35,7 @@ public final class LambdaUtils {
             Method method = func.getClass().getDeclaredMethod("writeReplace");
             method.setAccessible(true);
             ReflectLambdaMeta lambdaMeta = new ReflectLambdaMeta(
-                    (java.lang.invoke.SerializedLambda) method.invoke(func), func.getClass().getClassLoader());
+                    (java.lang.invoke.SerializedLambda) method.invoke(func));
             return lambdaMeta.getImplMethodName();
         } catch (Throwable e) {
             // 3. 反射失败时，使用序列化方式读取 Lambda 元信息

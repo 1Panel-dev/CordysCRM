@@ -26,7 +26,7 @@ import java.util.Map;
  * HTTP 请求工具类，基于 Spring RestTemplate 实现，内建重试机制。
  * <p>
  * 默认重试 3 次，采用指数退避策略（1s → 2s → 4s，上限 30s）。
- * 支持 GET / POST / 通用 method 请求，可通过重载方法自定义重试次数。
+ * 支持 GET 和 POST 请求，GET 请求可指定最大尝试次数。
  * </p>
  */
 @Slf4j
@@ -96,13 +96,6 @@ public class HttpClientUtils {
         return executeWithRetry(() -> doPost(url, body, headers), DEFAULT_MAX_RETRIES, url);
     }
 
-    /**
-     * 发送 POST 请求，指定重试次数
-     */
-    public static String sendPostRequest(String url, String body, Map<String, String> headers, int maxRetries) {
-        return executeWithRetry(() -> doPost(url, body, headers), maxRetries, url);
-    }
-
     private static String doPost(String url, String body, Map<String, String> headers) {
         SSRFValidator ssrfValidator = CommonBeanFactory.getBean(SSRFValidator.class);
         ssrfValidator.validate(url);
@@ -112,32 +105,6 @@ public class HttpClientUtils {
         }
         var entity = new HttpEntity<>(body, httpHeaders);
         return extractBody(restTemplate.exchange(URI.create(url), HttpMethod.POST, entity, String.class));
-    }
-
-    /**
-     * 发送指定 HTTP 方法的请求（默认重试 3 次）
-     */
-    public static String sendRequest(HttpMethod method, String url, String body, Map<String, String> headers) {
-        return executeWithRetry(() -> doRequest(method, url, body, headers), DEFAULT_MAX_RETRIES, url);
-    }
-
-    /**
-     * 发送指定 HTTP 方法的请求，指定重试次数
-     */
-    public static String sendRequest(HttpMethod method, String url, String body, Map<String, String> headers,
-            int maxRetries) {
-        return executeWithRetry(() -> doRequest(method, url, body, headers), maxRetries, url);
-    }
-
-    private static String doRequest(HttpMethod method, String url, String body, Map<String, String> headers) {
-        SSRFValidator ssrfValidator = CommonBeanFactory.getBean(SSRFValidator.class);
-        ssrfValidator.validate(url);
-        var httpHeaders = buildHeaders(headers);
-        if (body != null && !httpHeaders.containsHeader(HttpHeaders.CONTENT_TYPE)) {
-            httpHeaders.setContentType(MediaType.APPLICATION_JSON);
-        }
-        var entity = new HttpEntity<>(body, httpHeaders);
-        return extractBody(restTemplate.exchange(URI.create(url), method, entity, String.class));
     }
 
     /**

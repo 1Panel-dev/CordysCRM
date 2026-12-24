@@ -13,12 +13,10 @@ import cn.cordys.crm.system.dto.field.DateTimeField;
 import cn.cordys.crm.system.dto.field.FormulaField;
 import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.field.base.HasOption;
-import cn.cordys.crm.system.dto.field.base.OptionProp;
 import cn.cordys.crm.system.dto.field.base.SubField;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -38,7 +36,6 @@ import java.util.stream.Collectors;
  */
 @Service
 @Transactional(rollbackFor = Exception.class)
-@Slf4j
 public class ModuleFieldExtService {
 
     @Resource
@@ -103,26 +100,6 @@ public class ModuleFieldExtService {
         return allFields.stream().filter(BaseField::isAttachment)
                 .map(BaseField::getId)
                 .toList();
-    }
-
-    /**
-     * 获取字段选项
-     *
-     * @param formKey     表单Key
-     * @param currentOrg  组织ID
-     * @param internalKey 字段内置Key
-     * @return 字段选项
-     */
-    public List<OptionProp> getFieldOptions(String formKey, String currentOrg, String internalKey) {
-        ModuleFieldBlob blob = getFieldBlobByKey(formKey, currentOrg, internalKey);
-        if (blob == null) {
-            return new ArrayList<>();
-        }
-        BaseField field = JSON.parseObject(blob.getProp(), BaseField.class);
-        if (field instanceof HasOption of) {
-            return of.getOptions();
-        }
-        return new ArrayList<>();
     }
 
     /**

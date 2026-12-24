@@ -26,11 +26,6 @@ public class ProxyLambdaMeta extends LambdaMeta {
     }
 
     @Override
-    public Class<?> getInstantiatedClass() {
-        return clazz;
-    }
-
-    @Override
     public String toString() {
         return clazz.getSimpleName() + "::" + name;
     }

@@ -1891,17 +1891,6 @@ public class ApprovalFlowService {
     }
 
     /**
-     * 获取父部门ID
-     */
-    private String getParentDepartmentId(String departmentId) {
-        Department department = departmentBaseMapper.selectByPrimaryKey(departmentId);
-        if (department != null) {
-            return department.getParentId();
-        }
-        return null;
-    }
-
-    /**
      * 判断当前实例节点是否支持多人审批
      *
      * @param currentNodeId 当前节点ID

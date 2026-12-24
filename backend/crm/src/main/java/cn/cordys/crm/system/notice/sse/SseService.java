@@ -28,7 +28,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -139,16 +138,6 @@ public class SseService {
                 }
             });
         }
-    }
-
-    /**
-     * 向当前登录会话的单个客户端发送事件。
-     */
-    public void sendToClient(String requestedUserId, String clientId, Object data) {
-        String userId = currentUserId(requestedUserId);
-        ClientKey key = currentClient(clientId);
-        Optional.ofNullable(userClients.get(userId))
-                .map(clients -> clients.get(key)).ifPresent(wrapper -> wrapper.emit(JSON.toJSONString(data)));
     }
 
     /**

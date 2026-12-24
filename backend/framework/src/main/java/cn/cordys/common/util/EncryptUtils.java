@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 基于 {@link CodingUtils} 提供 AES 加解密和 MD5 摘要计算。
+ * 基于 {@link CodingUtils} 提供 AES 加解密。
  */
 public class EncryptUtils extends CodingUtils {
 
@@ -60,18 +60,5 @@ public class EncryptUtils extends CodingUtils {
                     }
                 })
                 .collect(Collectors.toList());
-    }
-
-    /**
-     * 计算对象字符串表示的 MD5 摘要。
-     *
-     * @param o 待计算摘要的对象
-     * @return MD5 摘要字符串，传入 {@code null} 时返回 {@code null}
-     */
-    public static String md5Encrypt(Object o) {
-        if (o == null) {
-            return null;
-        }
-        return md5(o.toString());
     }
 }

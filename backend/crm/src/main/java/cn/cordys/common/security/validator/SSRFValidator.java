@@ -92,24 +92,6 @@ public class SSRFValidator {
         return inetAddress;
     }
 
-    // ==================== public helpers ====================
-
-    /**
-     * 解析主机名并返回所有 IP 地址。
-     * 调用方应直接使用这些 IP 建立连接以防止 DNS 重绑定。
-     */
-    public List<InetAddress> resolveSafeAddresses(String host) {
-        try {
-            InetAddress[] addresses = InetAddress.getAllByName(host);
-            for (InetAddress addr : addresses) {
-                validateIpAddress(addr);
-            }
-            return List.of(addresses);
-        } catch (UnknownHostException e) {
-            throw new IllegalArgumentException("无法解析主机名: " + host, e);
-        }
-    }
-
     // ==================== private ====================
 
     /**

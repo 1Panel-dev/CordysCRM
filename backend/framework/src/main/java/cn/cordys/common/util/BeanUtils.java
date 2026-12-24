@@ -86,24 +86,4 @@ public class BeanUtils {
             // 可以根据需求记录日志或进行其他处理
         }
     }
-
-    /**
-     * 根据字段名和类型获取 Java Bean 的 setter 方法。
-     *
-     * @param bean      Java Bean 对象
-     * @param fieldName 字段名称
-     * @param type      字段类型
-     * @return setter 方法，如果获取失败则返回 null
-     */
-    public static Method getMethod(Object bean, String fieldName, Class<?> type) {
-        try {
-            if (StringUtils.isBlank(fieldName)) {
-                return null;
-            }
-            String setter = "set" + StringUtils.capitalize(fieldName);
-            return bean.getClass().getMethod(setter, type);
-        } catch (Exception e) {
-            return null;
-        }
-    }
 }

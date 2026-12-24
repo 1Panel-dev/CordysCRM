@@ -46,8 +46,6 @@ public interface ExtOrganizationUserMapper {
 
     void updateOrganizationUser(@Param("organizationUser") OrganizationUser organizationUser);
 
-    void deleteUserByIds(@Param("ids") List<String> ids);
-
     List<OrganizationUser> selectUserByUserIds(@Param("userIds") List<String> userIds);
 
     List<UserResponse> getUserDepAndPhoneByUserIds(@Param("userIds") List<String> userIds,

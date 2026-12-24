@@ -90,34 +90,6 @@ public class OperationLogContext {
     }
 
     /**
-     * 获取当前方法栈中或全局变量映射中指定的变量值。
-     * <p>
-     * 若在方法栈中找不到变量，则会尝试从全局变量映射中获取。
-     * </p>
-     *
-     * @param key 变量名
-     * @return 变量值，如果找不到则返回 null
-     */
-    public static Object getMethodOrGlobal(String key) {
-        // 优先从方法栈中获取
-        Object result = Optional.ofNullable(VARIABLE_MAP_STACK.get())
-                .map(stack -> {
-                    assert stack.peek() != null;
-                    return stack.peek().get(key);
-                })
-                .orElse(null);
-
-        if (result == null) {
-            // 若方法栈中没有，则从全局变量中获取
-            result = Optional.ofNullable(GLOBAL_VARIABLE_MAP.get())
-                    .map(map -> map.get(key))
-                    .orElse(null);
-        }
-
-        return result;
-    }
-
-    /**
      * 获取当前方法栈中的所有变量。
      *
      * @return 当前方法栈中的变量映射，若栈为空，则返回一个空的 HashMap
@@ -143,13 +115,6 @@ public class OperationLogContext {
      */
     public static void clear() {
         Optional.ofNullable(VARIABLE_MAP_STACK.get()).ifPresent(Deque::pop);
-    }
-
-    /**
-     * 清除全局变量映射中的所有变量。
-     */
-    public static void clearGlobal() {
-        Optional.ofNullable(GLOBAL_VARIABLE_MAP.get()).ifPresent(Map::clear);
     }
 
     /**

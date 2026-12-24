@@ -8,7 +8,6 @@ import cn.cordys.common.statistic.StatisticSqlMapper;
 import cn.cordys.crm.customer.dto.request.CustomerMergeRequest;
 import cn.cordys.crm.order.domain.Order;
 import cn.cordys.crm.order.dto.request.OrderPageRequest;
-import cn.cordys.crm.order.dto.response.OrderGetResponse;
 import cn.cordys.crm.order.dto.response.OrderListResponse;
 import cn.cordys.crm.order.dto.response.OrderStatisticResponse;
 import org.apache.ibatis.annotations.Param;
@@ -25,8 +24,6 @@ public interface ExtOrderMapper extends StatisticSqlMapper, ListStatisticMapper 
     List<OrderListResponse> list(@Param("request") OrderPageRequest request, @Param("orgId") String orgId,
             @Param("userId") String userId, @Param("dataPermission") DeptDataPermissionDTO deptDataPermission,
             @Param("source") boolean source, @Param("selectedIds") List<String> selectedIds);
-
-    OrderGetResponse getDetail(@Param("id") String id);
 
     List<OrderListResponse> getListByIds(@Param("ids") List<String> ids, @Param("userId") String userId,
             @Param("orgId") String orgId, @Param("dataPermission") DeptDataPermissionDTO deptDataPermission);

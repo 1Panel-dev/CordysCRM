@@ -5,7 +5,6 @@ import cn.cordys.crm.contract.domain.BusinessTitleConfig;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,7 +13,6 @@ import java.util.Optional;
 
 @Service
 @Transactional(rollbackFor = Exception.class)
-@Slf4j
 public class BusinessTitleConfigService {
 
     @Resource

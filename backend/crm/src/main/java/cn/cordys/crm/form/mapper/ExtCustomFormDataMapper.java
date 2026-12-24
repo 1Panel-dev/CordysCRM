@@ -25,14 +25,6 @@ public interface ExtCustomFormDataMapper extends StatisticSqlMapper {
             @Param("orgId") String orgId, @Param("userId") String userId, @Param("ownerOnly") boolean ownerOnly,
             @Param("departmentIds") List<String> departmentIds, @Param("fields") List<Column> fields);
 
-    List<CustomFormDataListResponse> listForExport(@Param("request") CustomFormDataPageRequest request,
-            @Param("orgId") String orgId,
-            @Param("userId") String userId,
-            @Param("ownerOnly") boolean ownerOnly,
-            @Param("departmentIds") List<String> departmentIds,
-            @Param("limit") int limit,
-            @Param("offset") int offset);
-
     void batchUpdate(@Param("request") BatchUpdateDbParam batchUpdateDbParam);
 
     void deleteFormDataByCustomFormId(@Param("formId") String formId);

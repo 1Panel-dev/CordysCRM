@@ -953,26 +953,6 @@ public class OrderService implements ApprovalResourceHandler {
         return PermissionUtils.getTabEnableConfig(userId, PermissionConstants.ORDER_READ, rolePermissions);
     }
 
-    private void updateStageSnapshot(String id, String stage) {
-        if (StringUtils.isBlank(stage)) {
-            return;
-        }
-        LambdaQueryWrapper<OrderSnapshot> delWrapper = new LambdaQueryWrapper<>();
-        delWrapper.eq(OrderSnapshot::getOrderId, id);
-        List<OrderSnapshot> orderSnapshots = snapshotBaseMapper.selectListByLambda(delWrapper);
-        OrderSnapshot first = orderSnapshots.getFirst();
-        if (first != null) {
-            OrderGetResponse response = JSON.parseObject(first.getOrderValue(), OrderGetResponse.class);
-            response.setStage(stage);
-            first.setOrderValue(JSON.toJSONString(response));
-            snapshotBaseMapper.update(first);
-        }
-    }
-
-    public Order selectByPrimaryKey(String id) {
-        return orderMapper.selectByPrimaryKey(id);
-    }
-
     @OperationLog(module = LogModule.ORDER_INDEX, type = LogType.UPDATE, resourceId = "{#request.id}")
     @HitApproval(formKey = FormKey.ORDER, executeType = ExecuteTimingEnum.UPDATE, resourceId = "{#request.id}", operatorId = "{#userId}", comment = "{#request.comment}")
     public void updateStage(OrderStageRequest request, String userId, String orgId) {

@@ -13,7 +13,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.*;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -62,30 +65,6 @@ public class LocalRepository implements FileRepository {
         File fileDir = new File(dir);
         if (!fileDir.exists() && !fileDir.mkdirs()) {
             throw new RuntimeException("Failed to create directory: " + dir);
-        }
-    }
-
-    /**
-     * 保存字节数组表示的文件到本地存储。
-     *
-     * @param bytes   文件的字节数组。
-     * @param request 文件请求信息，包含文件存储路径、文件名等。
-     * @throws IOException 如果保存文件过程中发生 I/O 错误，抛出异常。
-     */
-    @Override
-    public void saveFile(byte[] bytes, FileRequest request) throws IOException {
-        File file = new File(getFilePath(request));
-        // 检查父目录是否存在，如果不存在则创建它
-        File parentDir = file.getParentFile();
-        if (parentDir != null && !parentDir.exists()) {
-            // 创建父目录
-            boolean dirsCreated = parentDir.mkdirs();
-            if (!dirsCreated) {
-                throw new IOException("Failed to create directories: " + parentDir.getAbsolutePath());
-            }
-        }
-        try (OutputStream ops = new FileOutputStream(file)) {
-            ops.write(bytes);
         }
     }
 
@@ -146,19 +125,6 @@ public class LocalRepository implements FileRepository {
     }
 
     /**
-     * 获取文件的字节内容。
-     *
-     * @param request 文件请求信息，包含文件路径和文件名。
-     * @return 返回文件的字节数组。
-     * @throws Exception 如果获取文件内容过程中发生错误，抛出异常。
-     */
-    @Override
-    public byte[] getFile(FileRequest request) throws Exception {
-        File file = new File(getFilePath(request));
-        return Files.readAllBytes(file.toPath());
-    }
-
-    /**
      * 获取文件的输入流。
      *
      * @param request 文件请求信息，包含文件路径和文件名。
@@ -168,18 +134,6 @@ public class LocalRepository implements FileRepository {
     @Override
     public InputStream getFileAsStream(FileRequest request) throws Exception {
         return new FileInputStream(getFilePath(request));
-    }
-
-    /**
-     * 下载文件到指定的本地路径（未实现）。
-     *
-     * @param request   文件请求信息，包含待下载文件的路径。
-     * @param localPath 下载到本地的路径。
-     * @throws UnsupportedOperationException 本方法未实现，调用时会抛出异常。
-     */
-    @Override
-    public void downloadFile(FileRequest request, String localPath) {
-        throw new UnsupportedOperationException("Download file is not supported in LocalFileRepository.");
     }
 
     @Override
@@ -197,18 +151,6 @@ public class LocalRepository implements FileRepository {
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .contentLength(file.length())
                 .body(resource);
-    }
-
-    /**
-     * 获取指定文件夹下的文件名列表（未实现）。
-     *
-     * @param request 文件请求信息，包含文件夹路径。
-     * @return 返回文件夹中文件的文件名列表。
-     */
-    @Override
-    public List<String> getFolderFileNames(FileRequest request) {
-        return null;
-        // 返回 null 或者未实现逻辑
     }
 
     /**
@@ -239,18 +181,6 @@ public class LocalRepository implements FileRepository {
         Files.copy(Paths.get(getFolderWithDefaultDir(request.getSourceFolder()), request.getFileName()),
                 Paths.get(getFolderWithDefaultDir(request.getDestFolder()), request.getFileName()),
                 StandardCopyOption.REPLACE_EXISTING);
-    }
-
-    /**
-     * 获取指定文件的大小。
-     *
-     * @param request 文件请求信息，包含待获取大小的文件路径和文件名。
-     * @return 返回文件的大小（字节数）。
-     */
-    @Override
-    public long getFileSize(FileRequest request) {
-        File file = new File(getFilePath(request));
-        return file.length();
     }
 
     /**

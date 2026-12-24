@@ -78,7 +78,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -793,16 +792,6 @@ public abstract class BaseExportService {
     protected List<List<Object>> getSelectExportData(List<String> ids, String taskId, ExportDTO exportDTO)
             throws InterruptedException {
         return null;
-    }
-
-    protected Map<String, Object> getFieldIdValueMap(List<BaseModuleFieldValue> fieldValues) {
-        AtomicReference<Map<String, Object>> moduleFieldMap = new AtomicReference<>(new LinkedHashMap<>());
-        Optional.ofNullable(fieldValues).ifPresent(moduleFields -> moduleFieldMap.set(
-                moduleFields.stream()
-                        .filter(fv -> fv.getFieldValue() != null)
-                        .collect(Collectors.toMap(BaseModuleFieldValue::getFieldId,
-                                BaseModuleFieldValue::getFieldValue))));
-        return moduleFieldMap.get();
     }
 
     /**

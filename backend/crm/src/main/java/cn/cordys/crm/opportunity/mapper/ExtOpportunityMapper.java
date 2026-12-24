@@ -11,8 +11,6 @@ import cn.cordys.common.statistic.StatisticSqlMapper;
 import cn.cordys.crm.customer.dto.request.CustomerMergeRequest;
 import cn.cordys.crm.home.dto.request.HomeStatisticSearchWrapperRequest;
 import cn.cordys.crm.opportunity.domain.Opportunity;
-import cn.cordys.crm.opportunity.dto.request.OpportunityAddRequest;
-import cn.cordys.crm.opportunity.dto.request.OpportunityBatchTransferRequest;
 import cn.cordys.crm.opportunity.dto.request.OpportunityPageRequest;
 import cn.cordys.crm.opportunity.dto.request.OpportunitySearchStatisticRequest;
 import cn.cordys.crm.opportunity.dto.response.OpportunityDetailResponse;
@@ -40,12 +38,6 @@ public interface ExtOpportunityMapper extends StatisticSqlMapper, ListStatisticM
             @Param("orgId") String orgId,
             @Param("userId") String userId, @Param("dataPermission") DeptDataPermissionDTO deptDataPermission);
 
-    List<String> selectByProducts(@Param("request") OpportunityAddRequest request, @Param("orgId") String orgId,
-            @Param("id") String id);
-
-    void batchTransfer(@Param("request") OpportunityBatchTransferRequest request, @Param("userId") String userId,
-            @Param("updateTime") long updateTime, @Param("stage") String stage);
-
     OpportunityDetailResponse getDetail(@Param("id") String id);
 
     List<OpportunityRepeatResponse> getRepeatList(@Param("customerId") String customerId);
@@ -55,8 +47,6 @@ public interface ExtOpportunityMapper extends StatisticSqlMapper, ListStatisticM
     int countByOwner(@Param("owner") String owner);
 
     List<OptionDTO> getOpportunityOptionsByIds(@Param("ids") List<String> ids);
-
-    List<OptionDTO> getOpportunityOptions(@Param("keyword") String keyword, @Param("orgId") String orgId);
 
     List<OpportunityListResponse> getListByIds(@Param("ids") List<String> ids, @Param("userId") String userId,
             @Param("orgId") String orgId, @Param("dataPermission") DeptDataPermissionDTO deptDataPermission);
@@ -96,10 +86,6 @@ public interface ExtOpportunityMapper extends StatisticSqlMapper, ListStatisticM
             @Param("userId") String userId, @Param("updateTime") long updateTime);
 
     void batchUpdate(@Param("request") BatchUpdateDbParam request);
-
-    void moveUpOpportunity(@Param("start") Long start, @Param("end") Long end, @Param("stage") String stage);
-
-    void moveDownOpportunity(@Param("start") Long start, @Param("end") Long end, @Param("stage") String stage);
 
     Long selectNextPos(@Param("orgId") String orgId, @Param("stage") String stage);
 

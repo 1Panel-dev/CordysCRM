@@ -60,8 +60,6 @@ public class LambdaQueryWrapper<T> {
         case "!=" -> "%s_nq".formatted(column);
         case "LIKE" -> "%s_like".formatted(column);
         case ">" -> "%s_gt".formatted(column);
-        case "<" -> "%s_lt".formatted(column);
-        case "<![CDATA[ > ]]>" -> "%s_gt_t".formatted(column);
         case "<![CDATA[ < ]]>" -> "%s_lt_t".formatted(column);
         default -> column;
         };
@@ -113,30 +111,6 @@ public class LambdaQueryWrapper<T> {
      */
     public LambdaQueryWrapper<T> gt(XFunction<T, ?> column, Object value) {
         addCondition(column, value, ">");
-        return this;
-    }
-
-    /**
-     * 时间类型的添加大于条件（>）。
-     *
-     * @param column 列名的 Lambda 表达式
-     * @param value  值
-     * @return 当前 LambdaQueryWrapper 实例
-     */
-    public LambdaQueryWrapper<T> gtT(XFunction<T, ?> column, Object value) {
-        addCondition(column, value, "<![CDATA[ > ]]>");
-        return this;
-    }
-
-    /**
-     * 添加小于条件（{@code <}）。
-     *
-     * @param column 列名的 Lambda 表达式
-     * @param value  值
-     * @return 当前 LambdaQueryWrapper 实例
-     */
-    public LambdaQueryWrapper<T> lt(XFunction<T, ?> column, Object value) {
-        addCondition(column, value, "<");
         return this;
     }
 

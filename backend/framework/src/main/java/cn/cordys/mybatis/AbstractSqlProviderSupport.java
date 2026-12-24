@@ -6,7 +6,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.ParameterizedType;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
@@ -107,37 +106,6 @@ public abstract class AbstractSqlProviderSupport {
         if (obj instanceof BaseMapper.Interceptor interceptor && this instanceof BaseMapper.WriteType) {
             interceptor.prePersist();
         }
-    }
-
-    /**
-     * 根据查询条件过滤空值并对字段进行操作。
-     *
-     * @param criteria 查询条件
-     * @param func     对字段进行操作的函数
-     * @param ignorePk 是否忽略主键字段
-     * @return 操作后的字段数组
-     */
-    String[] ignoreNullAndCombined(Object criteria, Function<Field, String> func, boolean ignorePk) {
-        return Stream.of(table.getFields())
-                .filter(field -> {
-                    Object value = value(criteria, field);
-                    // 过滤空字符串
-                    boolean noNull = value != null;
-                    return ignorePk ? (noNull && !table.getPrimaryKeyColumn().equals(columnName(field))) : noNull;
-                })
-                .map(func)
-                .toArray(String[]::new);
-    }
-
-    /**
-     * 根据查询条件过滤空值并对字段进行操作（不过滤主键）。
-     *
-     * @param criteria 查询条件
-     * @param func     对字段进行操作的函数
-     * @return 操作后的字段数组
-     */
-    String[] ignoreNullAndCombined(Object criteria, Function<Field, String> func) {
-        return ignoreNullAndCombined(criteria, func, false);
     }
 
     /**

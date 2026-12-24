@@ -472,17 +472,6 @@ public class DepartmentService extends MoveNodeService {
         return extDepartmentMapper.getDepartmentCommander(userIds);
     }
 
-    public void deleteDepartments(List<Department> departmentList) {
-        if (CollectionUtils.isNotEmpty(departmentList)) {
-            List<String> ids = departmentList.stream()
-                    .filter(department -> !Strings.CI.equalsAny(department.getParentId(), "NONE"))
-                    .map(Department::getId).toList();
-            if (CollectionUtils.isNotEmpty(ids)) {
-                extDepartmentMapper.deleteDepartmentByIds(ids);
-            }
-        }
-    }
-
     /**
      * 获取部门选项
      *

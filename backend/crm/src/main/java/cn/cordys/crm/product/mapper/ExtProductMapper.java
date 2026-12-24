@@ -20,13 +20,9 @@ public interface ExtProductMapper extends StatisticSqlMapper, ListStatisticMappe
 
     List<Product> listIdNameByIds(@Param("ids") List<String> ids);
 
-    List<Product> listByIds(@Param("ids") List<String> ids);
-
     void batchUpdate(@Param("request") BatchUpdateDbParam request);
 
     List<OptionDTO> getOptions(@Param("orgId") String orgId);
-
-    List<OptionDTO> getProductOptions(@Param("keyword") String keyword, @Param("orgId") String orgId);
 
     Long getPos(@Param("orgId") String orgId);
 

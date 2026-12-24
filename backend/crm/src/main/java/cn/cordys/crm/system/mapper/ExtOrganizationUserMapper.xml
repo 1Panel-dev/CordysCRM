@@ -455,13 +455,6 @@
         where id = #{organizationUser.id}
     </update>
 
-    <delete id="deleteUserByIds">
-        DELETE FROM sys_organization_user WHERE id in
-        <foreach collection="ids" item="id" open="(" separator="," close=")">
-            #{id}
-        </foreach>
-    </delete>
-
 
     <select id="selectUserByUserIds" resultType="cn.cordys.crm.system.domain.OrganizationUser">
         select id,user_id,department_id,supervisor_id,organization_id from sys_organization_user

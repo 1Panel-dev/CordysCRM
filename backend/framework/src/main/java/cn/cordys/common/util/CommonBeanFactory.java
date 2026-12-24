@@ -162,28 +162,6 @@ public class CommonBeanFactory implements ApplicationContextAware {
     }
 
     /**
-     * 调用指定类的静态方法，丢弃返回值；反射调用失败时忽略异常。
-     *
-     * @param className      类的全名，例如 "com.example.MyClass"
-     * @param methodName     方法名
-     * @param parameterTypes 方法参数类型
-     * @param args           方法参数
-     */
-    public static void invokeStatic(String className, String methodName, Class<?>[] parameterTypes, Object... args) {
-        try {
-            // 1. 加载类
-            Class<?> clazz = Class.forName(className);
-
-            // 2. 获取方法
-            Method method = clazz.getMethod(methodName, parameterTypes);
-
-            // 3. 调用静态方法，第一个参数传 null
-            method.invoke(null, args);
-        } catch (Exception ignored) {
-        }
-    }
-
-    /**
      * 设置ApplicationContext，Spring容器会自动注入上下文。
      *
      * @param ctx 当前的Spring应用上下文
@@ -192,5 +170,4 @@ public class CommonBeanFactory implements ApplicationContextAware {
     public void setApplicationContext(ApplicationContext ctx) throws BeansException {
         context = ctx;
     }
-
 }

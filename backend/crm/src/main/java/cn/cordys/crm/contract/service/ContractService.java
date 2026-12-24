@@ -76,7 +76,6 @@ import cn.cordys.crm.system.constants.CirculationTypeEnum;
 import cn.cordys.crm.system.constants.DictModule;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.constants.NotificationConstants;
-import cn.cordys.crm.system.domain.MessageTaskConfig;
 import cn.cordys.crm.system.domain.StageAdvancedConfig;
 import cn.cordys.crm.system.dto.field.SerialNumberField;
 import cn.cordys.crm.system.dto.field.base.BaseField;
@@ -170,8 +169,6 @@ public class ContractService implements ApprovalResourceHandler {
     private BaseMapper<Customer> customerBaseMapper;
     @Resource
     private CommonNoticeSendService commonNoticeSendService;
-    @Resource
-    private BaseMapper<MessageTaskConfig> messageTaskConfigMapper;
     @Resource
     private ExtContractPaymentRecordMapper extContractPaymentRecordMapper;
     @Resource
@@ -936,24 +933,6 @@ public class ContractService implements ApprovalResourceHandler {
         }
     }
 
-    private void updateStatusSnapshot(String id, String stage, String approvalStatus) {
-        LambdaQueryWrapper<ContractSnapshot> delWrapper = new LambdaQueryWrapper<>();
-        delWrapper.eq(ContractSnapshot::getContractId, id);
-        List<ContractSnapshot> contractSnapshots = snapshotBaseMapper.selectListByLambda(delWrapper);
-        ContractSnapshot first = contractSnapshots.getFirst();
-        if (first != null) {
-            ContractGetResponse response = JSON.parseObject(first.getContractValue(), ContractGetResponse.class);
-            if (StringUtils.isNotBlank(stage)) {
-                response.setStage(stage);
-            }
-            if (StringUtils.isNotBlank(approvalStatus)) {
-                response.setApprovalStatus(approvalStatus);
-            }
-            first.setContractValue(JSON.toJSONString(response));
-            snapshotBaseMapper.update(first);
-        }
-    }
-
     /**
      * ⚠️反射调用: 由审批执行操作统一调用, 勿修改
      *
@@ -1223,10 +1202,6 @@ public class ContractService implements ApprovalResourceHandler {
     public String getContractName(String id) {
         Contract contract = contractMapper.selectByPrimaryKey(id);
         return Optional.ofNullable(contract).map(Contract::getName).orElse(null);
-    }
-
-    public Contract selectByPrimaryKey(String id) {
-        return contractMapper.selectByPrimaryKey(id);
     }
 
     /**

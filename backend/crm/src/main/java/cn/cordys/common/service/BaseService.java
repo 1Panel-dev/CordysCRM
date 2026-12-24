@@ -55,10 +55,6 @@ public class BaseService {
         return userQueryService.setCreateUpdateOwnerUserName(object);
     }
 
-    public <T> T setCreateAndUpdateOwnerUserName(T object) {
-        return userQueryService.setCreateAndUpdateOwnerUserName(object);
-    }
-
     public <T> List<T> setCreateUpdateOwnerUserName(List<T> list) {
         return userQueryService.setCreateUpdateOwnerUserName(list);
     }
@@ -105,10 +101,6 @@ public class BaseService {
 
     public Map<String, UserResponse> getUserDepAndPhoneByUserIds(List<String> ownerIds, String orgId) {
         return userQueryService.getUserDepAndPhoneByUserIds(ownerIds, orgId);
-    }
-
-    public <T> void handleAddLog(T resource, List<BaseModuleFieldValue> moduleFields) {
-        resourceLogService.handleAddLog(resource, moduleFields);
     }
 
     /**
@@ -191,18 +183,6 @@ public class BaseService {
             return Collections.emptyMap();
         }
         return extLeadMapper.selectOptionByIds(leadIds)
-                .stream()
-                .collect(Collectors.toMap(OptionDTO::getIdAsString, OptionDTO::getName));
-    }
-
-    /**
-     * 联系人id和电话映射
-     */
-    public Map<String, String> getContactPhone(List<String> contactIds) {
-        if (CollectionUtils.isEmpty(contactIds)) {
-            return Collections.emptyMap();
-        }
-        return extCustomerContactMapper.selectContactPhoneOptionByIds(contactIds)
                 .stream()
                 .collect(Collectors.toMap(OptionDTO::getIdAsString, OptionDTO::getName));
     }

@@ -2,10 +2,15 @@ package cn.cordys.common.util;
 
 import org.apache.commons.codec.binary.Base64;
 
-import java.io.*;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
-import java.util.zip.*;
+import java.util.zip.DeflaterOutputStream;
+import java.util.zip.InflaterOutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 
 public class CompressUtils {
 
@@ -33,92 +38,6 @@ public class CompressUtils {
         } catch (Exception e) {
             return data;
         }
-    }
-
-    private static File getFile(String filePath) throws IOException {
-        // 创建文件对象
-        File file = new File(filePath);
-
-        // 如果文件不存在，则尝试创建
-        if (!file.exists() && !file.createNewFile()) {
-            throw new IOException("Failed to create the file: " + filePath);
-        }
-
-        // 返回文件
-        return file;
-    }
-
-    public static FileOutputStream getFileStream(File file) throws FileNotFoundException {
-        return new FileOutputStream(file);
-    }
-
-    private static void zipFile(File file, ZipOutputStream zipOutputStream) throws IOException {
-        if (file.exists() && file.isFile()) {
-            try (FileInputStream fis = new FileInputStream(file);
-                    BufferedInputStream bis = new BufferedInputStream(fis)) {
-                ZipEntry entry = new ZipEntry(file.getName());
-                zipOutputStream.putNextEntry(entry);
-
-                // 使用固定大小的缓冲区
-                final int BUFFER_SIZE = 10 * 1024 * 1024; // 10MB
-                byte[] buffer = new byte[BUFFER_SIZE];
-                int bytesRead;
-
-                // 循环读取数据并写入压缩流
-                while ((bytesRead = bis.read(buffer)) != -1) {
-                    zipOutputStream.write(buffer, 0, bytesRead);
-                }
-
-                zipOutputStream.closeEntry(); // 关闭当前 ZipEntry
-            }
-        }
-    }
-
-    /**
-     * 将多个文件压缩
-     *
-     * @param zipFilePath 压缩文件所在路径
-     * @param fileList    要压缩的文件
-     */
-    public static File zipFiles(String zipFilePath, List<File> fileList) throws IOException {
-        File zipFile = getFile(zipFilePath);
-        // 文件输出流
-        FileOutputStream outputStream = getFileStream(zipFile);
-        // 压缩流
-        ZipOutputStream zipOutputStream = new ZipOutputStream(outputStream);
-
-        // 压缩列表中的文件
-        for (File file : fileList) {
-            zipFile(file, zipOutputStream);
-        }
-        // 关闭压缩流、文件流
-        zipOutputStream.close();
-        outputStream.close();
-        return zipFile;
-    }
-
-    /**
-     * 将多个文件压缩至指定路径
-     *
-     * @param zipFilePath 压缩文件路径
-     * @param fileList    待压缩的文件列表
-     * @return 返回压缩好的文件
-     */
-    public static File zipFilesToPath(String zipFilePath, List<File> fileList) throws IOException {
-        File zipFile = new File(zipFilePath);
-
-        // 创建输出流和压缩流
-        try (FileOutputStream outputStream = new FileOutputStream(zipFile);
-                ZipOutputStream zipOutputStream = new ZipOutputStream(outputStream)) {
-            // 遍历文件列表进行压缩
-            for (File file : fileList) {
-                if (file != null && file.exists() && file.isFile()) {
-                    zipFile(file, zipOutputStream);
-                }
-            }
-        }
-
-        return zipFile;
     }
 
     /**

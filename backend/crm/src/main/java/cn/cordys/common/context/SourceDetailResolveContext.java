@@ -56,10 +56,6 @@ public class SourceDetailResolveContext {
         CONTEXT.remove();
     }
 
-    public static void remove(String sourceId) {
-        CONTEXT.get().remove(sourceId);
-    }
-
     private SourceDetailResolveContext() {
     }
 }

@@ -12,7 +12,6 @@ import cn.cordys.crm.customer.dto.request.CustomerBatchTransferRequest;
 import cn.cordys.crm.customer.dto.request.CustomerChartAnalysisDbRequest;
 import cn.cordys.crm.customer.dto.request.CustomerPageRequest;
 import cn.cordys.crm.customer.dto.response.CustomerListResponse;
-import cn.cordys.crm.home.dto.request.HomeStatisticSearchWrapperRequest;
 import cn.cordys.crm.search.response.advanced.AdvancedCustomerPoolResponse;
 import cn.cordys.crm.search.response.advanced.AdvancedCustomerResponse;
 import cn.cordys.crm.search.response.global.GlobalCustomerPoolResponse;
@@ -82,9 +81,6 @@ public interface ExtCustomerMapper extends StatisticSqlMapper, ListStatisticMapp
             @Param("userId") String userId, @Param("pool") boolean pool,
             @Param("collaborationView") boolean collaborationView);
 
-    Long selectCustomerCount(@Param("request") HomeStatisticSearchWrapperRequest request,
-            @Param("unfollowed") boolean unfollowed);
-
     List<AdvancedCustomerPoolResponse> customerPoolList(@Param("request") BasePageRequest request,
             @Param("orgId") String orgId);
 
@@ -107,8 +103,6 @@ public interface ExtCustomerMapper extends StatisticSqlMapper, ListStatisticMapp
     int updateIncludeNullById(@Param("customer") Customer customer, @Param("poolId") String poolId);
 
     void batchUpdate(@Param("request") BatchUpdateDbParam request);
-
-    List<OptionDTO> getCustomerPoolId(@Param("ids") List<String> ids);
 
     List<ChartResult> chart(@Param("request") CustomerChartAnalysisDbRequest request, @Param("userId") String userId,
             @Param("orgId") String orgId,

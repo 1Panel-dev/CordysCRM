@@ -13,8 +13,6 @@ import cn.cordys.crm.customer.dto.request.ContactUniqueRequest;
 import cn.cordys.crm.customer.dto.request.CustomerContactPageRequest;
 import cn.cordys.crm.customer.dto.request.CustomerMergeRequest;
 import cn.cordys.crm.customer.dto.response.CustomerContactListResponse;
-import cn.cordys.crm.home.dto.request.HomeStatisticSearchWrapperRequest;
-import cn.cordys.crm.search.response.advanced.AdvancedCustomerContactResponse;
 import cn.cordys.crm.search.response.global.GlobalCustomerContactResponse;
 import org.apache.ibatis.annotations.Param;
 
@@ -35,11 +33,6 @@ public interface ExtCustomerContactMapper extends StatisticSqlMapper, ListStatis
 
     List<CustomerContactListResponse> getById(@Param("id") String id, @Param("orgId") String orgId);
 
-    List<OptionDTO> selectContactPhoneOptionByIds(@Param("contactIds") List<String> contactIds);
-
-    List<AdvancedCustomerContactResponse> getSimilarContactList(@Param("request") CustomerContactPageRequest request,
-            @Param("userId") String userId, @Param("orgId") String organizationId);
-
     /**
      * 获取联系人数量(唯一性校验)
      *
@@ -50,8 +43,6 @@ public interface ExtCustomerContactMapper extends StatisticSqlMapper, ListStatis
      */
     long getUniqueContactCount(@Param("request") ContactUniqueRequest uniqueRequest,
             @Param("customerId") String customerId, @Param("orgId") String orgId);
-
-    Long getNewContactCount(@Param("request") HomeStatisticSearchWrapperRequest request);
 
     void updateContactOwner(@Param("customerId") String customerId, @Param("newOwner") String newOwner,
             @Param("oldOwner") String oldOwner, @Param("orgId") String orgId);
@@ -95,8 +86,6 @@ public interface ExtCustomerContactMapper extends StatisticSqlMapper, ListStatis
             @Param("newOwner") String newOwner, @Param("orgId") String orgId);
 
     List<CustomerContactListResponse> getListByIds(@Param("ids") List<String> ids);
-
-    List<OptionDTO> getContactOptions(@Param("keyword") String keyword, @Param("orgId") String orgId);
 
     List<GlobalCustomerContactResponse> globalSearchList(@Param("request") BasePageRequest request,
             @Param("orgId") String orgId);

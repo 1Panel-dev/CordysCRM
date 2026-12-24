@@ -30,7 +30,6 @@ import cn.cordys.crm.approval.constants.ExecuteTimingEnum;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
 import cn.cordys.crm.approval.service.ApprovalResourceService;
 import cn.cordys.crm.approval.service.ApprovalTodoService;
-import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.lead.constants.LeadStatus;
 import cn.cordys.crm.lead.domain.Lead;
 import cn.cordys.crm.lead.domain.LeadField;

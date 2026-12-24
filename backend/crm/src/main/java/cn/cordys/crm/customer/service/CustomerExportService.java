@@ -12,7 +12,6 @@ import cn.cordys.crm.system.constants.ExportConstants;
 import cn.cordys.crm.system.excel.domain.MergeResult;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.tuple.Pair;
 import org.springframework.stereotype.Service;
@@ -22,7 +21,6 @@ import java.util.List;
 
 @Service
 @Transactional(rollbackFor = Exception.class)
-@Slf4j
 public class CustomerExportService extends BaseExportService {
 
     @Resource

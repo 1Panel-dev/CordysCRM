@@ -1,9 +1,7 @@
 package cn.cordys.crm.lead.service;
 
 import cn.cordys.common.constants.FormKey;
-import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.ExportDTO;
-import cn.cordys.common.dto.ExportFieldParam;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.service.BaseExportService;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
@@ -12,10 +10,8 @@ import cn.cordys.crm.lead.dto.response.LeadListResponse;
 import cn.cordys.crm.lead.mapper.ExtLeadMapper;
 import cn.cordys.crm.lead.utils.PoolLeadFieldUtils;
 import cn.cordys.crm.system.excel.domain.MergeResult;
-import cn.cordys.crm.system.service.ModuleFormService;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.tuple.Pair;
 import org.springframework.stereotype.Service;
@@ -29,15 +25,12 @@ import java.util.Map;
  */
 @Service
 @Transactional(rollbackFor = Exception.class)
-@Slf4j
 public class LeadExportService extends BaseExportService {
 
     @Resource
     private ExtLeadMapper extLeadMapper;
     @Resource
     private LeadService leadService;
-    @Resource
-    private ModuleFormService moduleFormService;
     @Resource
     private ApprovalFlowService approvalFlowService;
 
@@ -79,12 +72,5 @@ public class LeadExportService extends BaseExportService {
         var filtered = filterApprovalExportPermission(exportList, orgId, FormKey.CLUE.getKey(),
                 LeadListResponse::getId, LeadListResponse::getApprovalStatus, approvalFlowService);
         return Pair.of(filtered, queryCount);
-    }
-
-    private Map<String, List<OptionDTO>> buildOptionMap(List<LeadListResponse> dataList,
-            ExportFieldParam exportFieldParam) {
-        List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(dataList,
-                LeadListResponse::getModuleFields);
-        return moduleFormService.getOptionMap(exportFieldParam.getFormConfig(), moduleFieldValues);
     }
 }

@@ -18,7 +18,6 @@ import cn.cordys.crm.customer.dto.request.CustomerContractPageRequest;
 import cn.cordys.crm.system.excel.domain.MergeResult;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
@@ -34,7 +33,6 @@ import java.util.stream.Collectors;
 
 @Service
 @Transactional(rollbackFor = Exception.class)
-@Slf4j
 public class ContractExportService extends BaseExportService {
 
     private static final String STAGE_CONFIG_MAP_KEY = "stageConfigMap";

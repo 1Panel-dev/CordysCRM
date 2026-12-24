@@ -39,13 +39,6 @@ public abstract class TimeUtils extends DateUtils {
         }
     }
 
-    /**
-     * Format date by 'yyyy-MM-dd HH:mm:ss' pattern
-     */
-    public static String formatByDateTimePattern(Date date) {
-        return DateFormatUtils.format(date, DATETIME_PATTERN);
-    }
-
     public static String getMonthStr(Long timeStamp) {
         if (timeStamp == null) {
             return StringUtils.EMPTY;

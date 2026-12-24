@@ -1,7 +1,6 @@
 package cn.cordys.crm.system.service;
 
 import cn.cordys.common.constants.ModuleKey;
-import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.domain.Module;
 import cn.cordys.mybatis.BaseMapper;
@@ -20,15 +19,6 @@ public class SendModuleService {
 
     @Resource
     private BaseMapper<Module> moduleMapper;
-
-    /**
-     * 获取已开启的模块
-     *
-     * @return 已开启的模块列表
-     */
-    public List<String> getNoticeModules() {
-        return getNoticeModules(OrganizationContext.getOrganizationId());
-    }
 
     public List<String> getNoticeModules(String organizationId) {
         List<String> enabledModules = moduleMapper.selectListByLambda(

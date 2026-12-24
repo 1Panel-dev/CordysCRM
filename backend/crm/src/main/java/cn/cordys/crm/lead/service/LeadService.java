@@ -789,8 +789,6 @@ public class LeadService implements ApprovalResourceHandler {
         OperationLogContext.setResourceName(lead.getName());
 
         // 消息通知
-        // 线索池的线索没有负责人, List.of(null) 会直接抛 NPE; 审批通过后执行的删除也会走到这里
-        List<String> receivers = StringUtils.isBlank(lead.getOwner()) ? List.of() : List.of(lead.getOwner());
         commonNoticeSendService.sendNoticeByConfig(NotificationConstants.Module.CLUE,
                 NotificationConstants.Event.CLUE_DELETED, userId, orgId, true, true,
                 lead, null, null, null);

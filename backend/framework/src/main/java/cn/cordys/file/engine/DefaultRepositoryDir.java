@@ -73,24 +73,6 @@ public final class DefaultRepositoryDir {
     }
 
     /**
-     * 获取完整的临时目录路径
-     *
-     * @return 完整的临时目录路径
-     */
-    public static Path getFullTmpPath() {
-        return Paths.get(DEFAULT_DIR, TMP_DIR);
-    }
-
-    /**
-     * 获取完整的图片目录路径
-     *
-     * @return 完整的图片目录路径
-     */
-    public static Path getFullPicPath() {
-        return Paths.get(DEFAULT_DIR, PIC_DIR);
-    }
-
-    /**
      * 获取指定组织的完整导出目录路径
      *
      * @param orgId 组织ID

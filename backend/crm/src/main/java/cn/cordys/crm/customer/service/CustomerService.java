@@ -741,9 +741,6 @@ public class CustomerService implements ApprovalResourceHandler {
         // 设置操作对象
         OperationLogContext.setResourceName(originCustomer.getName());
 
-        // 公海客户没有负责人, List.of(null) 会直接抛 NPE; 审批通过后执行的删除也会走到这里
-        List<String> receivers = StringUtils.isBlank(originCustomer.getOwner()) ? List.of()
-                : List.of(originCustomer.getOwner());
         commonNoticeSendService.sendNoticeByConfig(NotificationConstants.Module.CUSTOMER,
                 NotificationConstants.Event.CUSTOMER_DELETED, userId, orgId, true, true,
                 originCustomer, null, null, null);
@@ -1710,11 +1707,6 @@ public class CustomerService implements ApprovalResourceHandler {
             return;
         }
         optionMap.put(businessKey, List.of(new OptionDTO(customerId, customerName)));
-    }
-
-    public boolean checkOwner(String customerId, String userId) {
-        Customer customer = customerMapper.selectByPrimaryKey(customerId);
-        return Strings.CI.equals(customer.getOwner(), userId);
     }
 
     @Override
