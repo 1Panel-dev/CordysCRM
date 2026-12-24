@@ -26,6 +26,7 @@ export default {
   'formCreate.richText.required': 'Enter {name}',
   'formCreate.richText.done': 'Done',
   'formCreate.richText.placeholder': 'Enter text',
+  'formCreate.richText.editorPlaceholder': 'Enter text or paste an image or screenshot',
   'formCreate.richText.discard': 'Discard your changes?',
   'formCreate.richText.discardTip': 'You’ll lose any unsaved changes.',
   'formCreate.richText.continueEditing': 'Keep editing',

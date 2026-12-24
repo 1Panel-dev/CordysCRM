@@ -18,9 +18,9 @@
       </button>
     </header>
     <div ref="scrollArea" class="editor-body" @click.self="editor?.commands.focus('end')">
-      <CrmRichText>
-        <span v-if="showPlaceholder" class="pointer-events-none absolute text-[var(--text-n6)]">
-          {{ t('formCreate.richText.placeholder') }}
+      <CrmRichText class="relative">
+        <span v-if="showPlaceholder" class="pointer-events-none absolute w-full text-[var(--text-n6)]">
+          {{ placeholder || t('formCreate.richText.editorPlaceholder') }}
         </span>
         <EditorContent v-if="editor" :editor="editor" />
       </CrmRichText>
@@ -70,6 +70,7 @@
   const props = defineProps<{
     value?: unknown;
     label: string;
+    placeholder?: string;
     uploadParams?: RichTextImageUploadParams;
     approvalTaskId?: string;
   }>();
