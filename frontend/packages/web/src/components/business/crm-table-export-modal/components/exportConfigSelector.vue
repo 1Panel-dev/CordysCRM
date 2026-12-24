@@ -69,7 +69,7 @@
 </template>
 
 <script setup lang="ts">
-  import { InputInst, NButton, NFormItem, NInput, NSelect, SelectOption, useMessage } from 'naive-ui';
+  import { InputInst, NButton, NEllipsis, NFormItem, NInput, NSelect, SelectOption, useMessage } from 'naive-ui';
 
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { characterLimit } from '@lib/shared/method';
@@ -86,7 +86,8 @@
   const message = useMessage();
 
   function renderOption(option: SelectOption) {
-    return h('span', { class: 'one-line-text', title: String(option.label) }, String(option.label));
+    // 可搜索选择框的已选文本层默认忽略鼠标事件，且会继承父层的原生提示。
+    return h(NEllipsis, { class: 'pointer-events-auto', title: '' }, () => String(option.label));
   }
 
   const showNameModal = ref(false);
