@@ -96,18 +96,21 @@ export interface AgentChatConfirmData {
   sessionId?: string;
   userId?: string;
   confirmation?: boolean;
+  module?: string;
+  values?: Record<string, unknown>;
   items: AgentChatConfirmItem[];
   createdAt?: number;
 }
 
 export interface AgentChatConfirmRequest {
   outcome: 'ANSWERED' | 'CONFIRMED' | 'CANCELLED';
-  answers: Record<string, string>;
+  answers: Record<string, string | string[]>;
 }
 
 export interface AgentChatConfirmItem {
   prompt: string;
   title: string;
+  hint?: string;
   selectionType: 'SINGLE' | 'MULTIPLE';
   options?: AgentChatConfirmOption[];
   textInput?: boolean;
@@ -123,11 +126,13 @@ export interface AgentChatProgressData {
   schemaVersion?: number;
   sequence: number;
   actionId: string;
+  actionTitle?: string;
   stage: string;
   status: string;
   title: string;
   description?: string;
-  timestamp?: number;
+  timestamp?: number | string;
+  durationMs?: number;
   details?: {
     input?: string;
     output?: string;
@@ -160,6 +165,7 @@ export interface AgentChatStreamEvent {
   confirm?: AgentChatConfirmData;
   data?: AgentChatDoneData;
   errorMessage?: string;
+  stopped?: boolean;
   raw?: unknown;
 }
 
@@ -179,7 +185,7 @@ export interface AgentConversationItem {
 
 export type AgentConversationPageResult = CommonList<AgentConversationItem>;
 
-export type AgentConversationMessageStatus = 'done' | 'stopped';
+export type AgentConversationMessageStatus = 'done' | 'stopped' | 'failed';
 
 export interface AgentConversationMessage {
   id: string;

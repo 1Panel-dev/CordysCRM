@@ -14,7 +14,7 @@
       </n-collapse>
     </template>
 
-    <div v-else :class="{ 'ai-answer': answer }" v-html="html" />
+    <div v-else class="ai-answer" v-html="html" />
   </div>
 </template>
 
@@ -86,7 +86,8 @@
   const html = computed(() =>
     renderMarkdown(props.part.text, {
       copyText: t('common.copy'),
-      answer: props.answer && !props.isGenerating ? { comparisonScale: t('aiChat.comparisonScale') } : undefined,
+      answer: props.answer && !props.isGenerating,
+      copyTableText: props.answer && !props.isGenerating ? t('aiChat.copyTable') : undefined,
     })
   );
 
@@ -149,7 +150,20 @@
   }
 
   async function handleMarkdownClick(event: MouseEvent): Promise<void> {
-    if (!(event.target instanceof HTMLElement)) {
+    if (!(event.target instanceof Element)) {
+      return;
+    }
+
+    const table = event.target.closest('[data-ai-table-copy]')?.nextElementSibling;
+    if (table instanceof HTMLTableElement) {
+      // 复制为可直接粘贴到表格的文本，避免单元格换行错列或被解释为公式。
+      const rows = Array.from(table.rows, (row) =>
+        Array.from(row.cells, (cell) => {
+          const value = cell.innerText.replace(/[\r\n\t]+/g, ' ').trim();
+          return /^[=+@-]/.test(value) && !/^[+-]\d+(?:\.\d+)?%?$/.test(value) ? `'${value}` : value;
+        }).join('\t')
+      );
+      await legacyCopy(rows.join('\n'));
       return;
     }
 

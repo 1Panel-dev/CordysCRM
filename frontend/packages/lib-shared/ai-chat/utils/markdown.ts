@@ -9,7 +9,8 @@ import type Token from 'markdown-it/lib/token.mjs';
 
 interface RenderMarkdownOptions {
   copyText?: string;
-  answer?: { comparisonScale: string };
+  answer?: boolean;
+  copyTableText?: string;
 }
 
 type RenderRule = (
@@ -173,7 +174,7 @@ markdown.use(MdKatex);
 
 // 仅装饰已生成的对话正文。保留原始消息、复制内容和 Markdown 的转义、清洗链路。
 markdown.core.ruler.push('ai_answer', ({ tokens, env }) => {
-  if (env.answer) decorateAnswer(tokens, env.answer.comparisonScale);
+  if (env.answer) decorateAnswer(tokens);
 });
 
 const defaultLinkOpen =
@@ -199,7 +200,14 @@ const defaultTableClose =
   (((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options)) as RenderRule);
 
 markdown.renderer.rules.table_open = (tokens, idx, options, env, self) => {
-  return `<div class="ai-table-wrapper">${defaultTableOpen(tokens, idx, options, env, self)}`;
+  const label = env.copyTableText && escapeHtml(env.copyTableText);
+  const copyButton = label
+    ? `<button type="button" class="ai-table-copy" data-ai-table-copy aria-label="${label}" title="${label}">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+          <rect x="5.5" y="5.5" width="8.5" height="9" rx="1.7"/><path d="M10.5 3.5v-.4A1.6 1.6 0 0 0 8.9 1.5H3.6A1.6 1.6 0 0 0 2 3.1V9a1.6 1.6 0 0 0 1.5 1.6"/>
+        </svg></button>`
+    : '';
+  return `<div class="ai-table-wrapper">${copyButton}${defaultTableOpen(tokens, idx, options, env, self)}`;
 };
 
 markdown.renderer.rules.table_close = (tokens, idx, options, env, self) => {

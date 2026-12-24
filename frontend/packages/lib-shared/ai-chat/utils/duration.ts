@@ -1,7 +1,9 @@
-export function formatAiChatDuration(duration?: number): string {
-  if (typeof duration !== 'number' || Number.isNaN(duration) || duration < 0) {
+export default function formatAiChatDuration(duration?: number): string {
+  if (typeof duration !== 'number' || !Number.isFinite(duration) || duration < 0) {
     return '';
   }
+
+  if (duration < 1000) return `${duration}ms`;
 
   const totalSeconds = duration / 1000;
 

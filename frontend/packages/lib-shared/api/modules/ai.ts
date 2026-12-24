@@ -60,6 +60,8 @@ interface SseBlock {
 interface AgentErrorEventData {
   error?: string;
   message?: string;
+  code?: string;
+  status?: string;
 }
 
 function getApiUrl(path: string): string {
@@ -122,15 +124,19 @@ function parseSseBlock(block: string): SseBlock {
   };
 }
 
-function getErrorMessage(data: string): string {
+function getStreamError(data: string) {
   const { t } = useI18n();
+  const fallback = t('common.operationFailed');
 
   try {
     const errorData = JSON.parse(data) as AgentErrorEventData;
-
-    return errorData.error || errorData.message || data || t('common.operationFailed');
+    const message = errorData?.error || errorData?.message;
+    return {
+      errorMessage: typeof message === 'string' && message.trim() ? message : fallback,
+      stopped: errorData?.code === 'STOPPED' || errorData?.status === 'stopped',
+    };
   } catch {
-    return data || t('common.operationFailed');
+    return { errorMessage: data || fallback };
   }
 }
 
@@ -205,7 +211,7 @@ function toStreamEvent(block: SseBlock, options: AgentChatStreamOptions): AgentC
     return {
       type: 'error',
       sequence,
-      errorMessage: getErrorMessage(block.data),
+      ...getStreamError(block.data),
       raw: block,
     };
   }

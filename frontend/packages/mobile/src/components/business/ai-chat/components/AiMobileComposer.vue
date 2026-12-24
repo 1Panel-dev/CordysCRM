@@ -38,7 +38,7 @@
           {{ detail }}
         </div>
       </div>
-      <div v-if="showQuickPrompts" class="mb-[8px] flex gap-[6px] overflow-x-auto">
+      <div v-if="showQuickPrompts && !suggestion && !composing" class="mb-[8px] flex gap-[6px] overflow-x-auto">
         <van-button
           v-for="key in suggestions"
           :key="key"
@@ -65,6 +65,16 @@
           @remove="removeAttachment"
         />
       </div>
+      <button
+        v-if="showSuggestion"
+        type="button"
+        class="w-full px-[16px] pb-[6px] pt-[12px] text-left text-[15px] leading-[22px] text-[var(--text-n3)] active:text-[var(--primary-0)]"
+        @mousedown.prevent
+        @click="acceptSuggestion"
+      >
+        <span class="sr-only">{{ t('aiChat.acceptSuggestion') }}</span>
+        <span class="line-clamp-2 [overflow-wrap:anywhere]">{{ suggestion }}</span>
+      </button>
       <div class="flex items-end gap-[4px] p-[8px]">
         <input
           ref="imageInputRef"
@@ -116,13 +126,15 @@
           enterkeyhint="send"
           rows="1"
           :border="false"
-          :placeholder="
-            props.placeholder || (isEditing ? t('aiChat.inputPlaceholder') : t('aiChat.promptPlaceholder', { at: '@' }))
-          "
+          :label="inputPlaceholder"
+          label-class="sr-only"
+          :placeholder="showSuggestion ? '' : inputPlaceholder"
           class="min-w-0 flex-1 !bg-transparent !px-[4px] !py-[6px] !text-[16px]"
+          @compositionstart="composing = true"
+          @compositionend="composing = false"
           @beforeinput="handleReferenceInput"
           @focus="handleFocus"
-          @blur="keyboardInset = 0"
+          @blur="handleBlur"
           @keydown.enter="handleEnter"
         />
         <van-button
@@ -171,6 +183,7 @@
     useAiChatRuntime,
     validateAgentChatFiles,
   } from '@lib/shared/ai-chat';
+  import useAiPromptSuggestion from '@lib/shared/ai-chat/composables/useAiPromptSuggestion';
   import { referenceLabel } from '@lib/shared/ai-chat/composables/useAiReferenceSearch';
   import { PreviewPictureUrl } from '@lib/shared/api/requrls/system/module';
   import { useI18n } from '@lib/shared/hooks/useI18n';
@@ -225,6 +238,20 @@
   const agentChatImageAccept = agentChatImageMimeTypes.join(',');
 
   const isEditing = computed(() => Boolean(runtime.state.editingMessageId.value));
+  const inputPlaceholder = computed(
+    () =>
+      props.placeholder || (isEditing.value ? t('aiChat.inputPlaceholder') : t('aiChat.promptPlaceholder', { at: '@' }))
+  );
+  const { suggestion, accept } = useAiPromptSuggestion(runtime);
+  const composing = ref(false);
+  const showSuggestion = computed(
+    () =>
+      props.submitMode === 'runtime' &&
+      !composing.value &&
+      !showPicker.value &&
+      !showAttachmentPopover.value &&
+      Boolean(suggestion.value)
+  );
   const attachments = computed(() => runtime.state.attachments.value);
   const composerValue = computed({
     get: () => (isEditing.value ? runtime.state.editingContent.value : runtime.state.input.value),
@@ -408,7 +435,7 @@
   }
 
   function handleEnter(event: KeyboardEvent) {
-    if (event.shiftKey || event.isComposing || event.keyCode === 229) return;
+    if (event.shiftKey || composing.value || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
     if (!event.repeat) handleSubmit();
   }
@@ -436,6 +463,11 @@
     updateKeyboardInset();
   }
 
+  function handleBlur() {
+    composing.value = false;
+    keyboardInset.value = 0;
+  }
+
   if (window.visualViewport) {
     useEventListener(window.visualViewport, 'resize', updateKeyboardInset);
     useEventListener(window.visualViewport, 'scroll', updateKeyboardInset);
@@ -454,6 +486,12 @@
 
   function applyPrompt(key: string) {
     usePrompt(key);
+    focusAtEnd();
+  }
+
+  function acceptSuggestion() {
+    if (!showSuggestion.value) return;
+    accept();
     focusAtEnd();
   }
 

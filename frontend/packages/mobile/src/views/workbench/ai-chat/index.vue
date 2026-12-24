@@ -1,27 +1,32 @@
 <template>
   <div class="flex h-full flex-col overflow-hidden bg-[var(--text-n10)]">
-    <van-nav-bar title="CORDYS AI" class="h-[48px]" fixed>
+    <van-nav-bar class="shrink-0" :border="false">
       <template #left>
-        <div class="inline-flex items-center gap-[14px]">
-          <CrmIcon name="iconview-list" width="24px" height="24px" @click="showHistory = true" />
-          <CrmIcon name="iconicon_close" width="24px" height="24px" @click="handleBack" />
-        </div>
+        <button type="button" class="p-[6px]" :aria-label="t('aiChat.history')" @click="showHistory = true">
+          <CrmIcon name="iconview-list" width="22px" height="22px" />
+        </button>
+        <button type="button" class="p-[6px]" :aria-label="t('common.close')" @click="handleBack">
+          <CrmIcon name="iconicon_close" width="20px" height="20px" />
+        </button>
+      </template>
+      <template #title>
+        <AiMobileModelSelector />
       </template>
       <template #right>
-        <CrmIcon name="iconicon_add" width="24px" height="24px" @click="handleNewConversation" />
+        <button type="button" class="p-[6px]" :aria-label="t('aiChat.newConversation')" @click="handleNewConversation">
+          <CrmIcon name="iconicon_add" width="22px" height="22px" />
+        </button>
       </template>
     </van-nav-bar>
 
-    <AiMobileModelSelector />
-
     <AiChatProvider v-if="runtime" :key="activeRuntimeKey" :runtime="runtime">
-      <main class="mt-[90px] min-h-0 flex-1 overflow-hidden">
+      <main class="min-h-0 flex-1 overflow-hidden">
         <AiMobileThread :scroll-to-bottom-key="activeHistoryId" @prompt="composer?.applyPrompt($event)" />
       </main>
 
       <AiMobileConfirmDialog v-if="pendingConfirm" :key="pendingConfirm.dialogId" :confirm="pendingConfirm" />
 
-      <AiMobileComposer ref="composer" :model="selectedModel" />
+      <AiMobileComposer v-show="!pendingConfirm || pendingConfirm.confirmation" ref="composer" :model="selectedModel" />
 
       <AiMobileHistoryDrawer
         v-model:show="showHistory"

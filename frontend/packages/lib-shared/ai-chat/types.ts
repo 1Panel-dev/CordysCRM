@@ -9,8 +9,7 @@ export interface AiChatError {
 export type AiFileKind = 'file' | 'image';
 
 export type AiChatAttachmentStatus = 'uploading' | 'done' | 'error';
-export type AiChatFinishReason = 'completed' | 'stopped';
-export type AiChatThoughtStatus = 'thinking' | 'completed' | 'stopped';
+export type AiChatFinishReason = 'completed' | 'stopped' | 'failed' | 'interrupted';
 
 // 附件
 export interface AiChatAttachment {
@@ -46,12 +45,13 @@ export interface AiChatMeta {
   attachments?: AiChatAttachment[];
   tokens?: number;
   runId?: string;
+  startedAt?: number;
   duration?: number;
   finishReason?: AiChatFinishReason;
   helpful?: boolean;
 }
 
-export type AiChatDataParts = Record<string, unknown> & {
+export type AiChatDataParts = {
   error: AiChatError;
   confirm: AgentChatConfirmData;
   progress: AgentChatProgressData;

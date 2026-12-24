@@ -9,8 +9,8 @@ export type * from './runtime/types';
 export { default as useAgentChatWorkbench } from './runtime/useAgentChatWorkbench';
 export { AI_CHAT_RUNTIME_KEY, useAiChatRuntime } from './runtime/useAiChatRuntime';
 export type * from './types';
-export { hasRenderableAiChatContent, toAiChatMessage } from './utils/conversation';
-export { formatAiChatDuration } from './utils/duration';
+export { default as toAiChatMessage } from './utils/conversation';
+export { default as formatAiChatDuration } from './utils/duration';
 export type { AgentChatAttachmentValidationError } from './utils/file';
 export {
   agentChatAttachmentAccept,
@@ -22,4 +22,4 @@ export {
 export { default as renderMarkdown } from './utils/markdown';
 export type { MatchedMcp } from './utils/mcp';
 export { getMatchedMcp, getMcpReferenceText } from './utils/mcp';
-export { getAiChatMessageCopyText, getAiChatMessageText } from './utils/message';
+export { canRetryAiChatMessage, getAiChatMessageCopyText, getAiChatMessageText } from './utils/message';
