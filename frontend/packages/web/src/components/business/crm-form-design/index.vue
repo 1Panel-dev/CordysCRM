@@ -10,6 +10,7 @@
     </div>
     <div class="crm-form-design--right">
       <formAttrConfig
+        ref="formAttrConfigRef"
         v-model:field="field"
         v-model:field-list="list"
         :form-config="formConfig"
@@ -46,6 +47,7 @@
 
   const field = ref<FormCreateField>();
   const formCompositionRef = ref<InstanceType<typeof formComposition>>();
+  const formAttrConfigRef = ref<InstanceType<typeof formAttrConfig>>();
 
   function handleFieldSelect(item: FormCreateField) {
     formCompositionRef.value?.addItem(item);
@@ -70,8 +72,10 @@
     { immediate: true }
   );
 
-  function setActiveField(item: FormCreateField) {
+  async function setActiveField(item: FormCreateField) {
     field.value = item;
+    await formAttrConfigRef.value?.showFieldConfig();
+    document.getElementById(item.id)?.scrollIntoView({ block: 'center', inline: 'center' });
   }
 
   defineExpose({

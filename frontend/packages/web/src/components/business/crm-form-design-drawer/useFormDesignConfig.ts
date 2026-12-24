@@ -9,6 +9,7 @@ import type { FormConfig } from '@lib/shared/models/system/module';
 import { getFormDesignConfig } from '@/api/modules';
 
 import type { FormCreateField } from '../crm-form-create/types';
+import { hasRequiredDefaultConflict } from '../crm-form-design/fieldValidation';
 
 export interface FormDesignSavePayload {
   formKey: FormDesignKeyEnum;
@@ -146,6 +147,18 @@ export function useFormDesignConfig(options: { formKey: Ref<FormDesignKeyEnum> }
   }
 
   function validate() {
+    const conflicts = fieldList.value
+      .filter((field) => field.show !== false)
+      .flatMap((field) => [field, ...(field.subFields || [])])
+      .filter(hasRequiredDefaultConflict);
+    if (conflicts.length) {
+      message.error(
+        conflicts.length === 1
+          ? t('crmFormDesign.requiredDefaultConflict', { name: conflicts[0].name })
+          : t('crmFormDesign.requiredDefaultConflicts', { count: conflicts.length })
+      );
+      return conflicts[0];
+    }
     const hasEmpty = checkRequired();
     if (hasEmpty !== true) {
       return hasEmpty;
@@ -265,7 +278,6 @@ export function useFormDesignConfig(options: { formKey: Ref<FormDesignKeyEnum> }
     fieldList,
     formConfig,
     unsaved,
-    checkRepeat,
     buildSavePayload,
     setFormConfigDetail,
     initFormConfig,

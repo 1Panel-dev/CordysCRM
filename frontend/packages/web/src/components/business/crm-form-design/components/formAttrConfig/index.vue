@@ -2,7 +2,7 @@
   <n-tabs v-model:value="configTab" :bar-width="140" justify-content="space-around" type="line" animated>
     <n-tab-pane name="field" :tab="t('crmFormDesign.fieldConfig')">
       <n-scrollbar>
-        <fieldAttr v-model:field-list="list" :field="fieldConfig" :form-key="props.formKey" />
+        <fieldAttr ref="fieldAttrRef" v-model:field-list="list" :field="fieldConfig" :form-key="props.formKey" />
       </n-scrollbar>
     </n-tab-pane>
     <n-tab-pane name="form" :tab="t('crmFormDesign.formConfig')">
@@ -43,6 +43,17 @@
   });
 
   const configTab = ref('field');
+  const fieldAttrRef = ref<InstanceType<typeof fieldAttr>>();
+
+  async function showFieldConfig() {
+    configTab.value = 'field';
+    await nextTick();
+    const error = fieldAttrRef.value?.permissionError;
+    error?.focus({ preventScroll: true });
+    error?.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }
+
+  defineExpose({ showFieldConfig });
 </script>
 
 <style lang="less">

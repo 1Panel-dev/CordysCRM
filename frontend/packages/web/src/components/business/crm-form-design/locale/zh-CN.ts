@@ -313,4 +313,9 @@ export default {
   'crmFormDesign.allCalculationTip': '(数量大，计算时间长)',
   'crmFormDesign.calculationByRange': '符合以下数据范围计算',
   'crmFormDesign.requiredFieldAttrNotEmpty': '必填属性不能为空',
+  'crmFormDesign.requiredDefaultTip': '必填字段不可编辑，请设置默认值或勾选「可编辑」。',
+  'crmFormDesign.requiredEditableTip': '该字段必填且无法设置默认值，请勾选「可编辑」。',
+  'crmFormDesign.noDefaultTip': '该字段无法设置默认值，请勾选「可编辑」或取消「必填」。',
+  'crmFormDesign.requiredDefaultConflict': '字段「{name}」必填且不可编辑，默认值为空，无法保存。',
+  'crmFormDesign.requiredDefaultConflicts': '有 {count} 个必填字段不可编辑且默认值为空，请检查标记的字段。',
 };
