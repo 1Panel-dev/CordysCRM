@@ -197,7 +197,7 @@ class LeadTransitionDetailTabTest {
         customTab.setRelatedField(new OptionDTO(relatedField.getId(), "旧字段名称"));
         FormProp prop = new FormProp();
         prop.setLayout(2);
-        prop.setDetailTabs(List.of(ownerTab, customTab));
+        prop.setDetailTabs(List.of(customTab, ownerTab));
         ModuleFormBlob formBlob = new ModuleFormBlob();
         formBlob.setId(leadForm.getId());
         formBlob.setProp(JSON.toJSONString(prop));
@@ -213,7 +213,9 @@ class LeadTransitionDetailTabTest {
         assertEquals(3, initialized.getDetailTabs().size());
         assertEquals(ownerName, initialized.getDetailTabs().getFirst().getName());
         assertFalse(initialized.getDetailTabs().getFirst().getEnable());
-        FormDetailTab initializedCustom = initialized.getDetailTabs().get(1);
+        assertEquals(InternalDetailTab.CLUE_TRANSITION_RECORD.name(),
+                initialized.getDetailTabs().get(1).getInternalKey());
+        FormDetailTab initializedCustom = initialized.getDetailTabs().getLast();
         assertEquals("线索关联记录", initializedCustom.getName());
         assertNull(initializedCustom.getInternalKey());
         assertEquals(relatedForm.getFormKey(), initializedCustom.getRelatedForm().getIdAsString());
