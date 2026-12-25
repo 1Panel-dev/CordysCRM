@@ -1,5 +1,7 @@
 package cn.cordys.mybatis.lambda;
 
+import java.util.Locale;
+
 /**
  * Lambda 信息
  */
@@ -16,6 +18,6 @@ public abstract class LambdaMeta {
         String fieldName = methodName.replaceAll("^get|set", "");
         // 使用正则将大写字母转换为小写并加上下划线
         String result = fieldName.replaceAll("([a-z])([A-Z])", "$1_$2");
-        return result.toLowerCase();
+        return result.toLowerCase(Locale.ROOT);
     }
 }
