@@ -238,8 +238,8 @@
     return dataIndicator.value === 'COUNT' ? t('crmViewSelect.count') : option.label;
   }
 
-  function getParams(): FilterResult {
-    const conditions: ConditionsItem[] = formModel.value.list.map((item: any) => ({
+  function getParams(form: FilterForm): FilterResult {
+    const conditions: ConditionsItem[] = form.list.map((item) => ({
       value: item.value,
       operator: item.operator,
       name: item.dataIndex ?? '',
@@ -248,7 +248,7 @@
     }));
 
     return {
-      searchMode: formModel.value.searchMode,
+      searchMode: form.searchMode,
       conditions,
     };
   }
@@ -290,8 +290,9 @@
       }
       try {
         loading.value = true;
-        const filterResult = getParams();
         // 引用已生成图表所用的条件，不把尚未应用的控件值或整份图表数据发给助手。
+        const appliedForm = cloneDeep(formModel.value);
+        const filterResult = getParams(appliedForm);
         const summary = describeAiChart(
           props.type,
           activeView.value,
@@ -301,7 +302,7 @@
             aggregation: aggregationMethodName.value,
           }),
           filterResult,
-          [...props.configList, ...(props.customList ?? [])]
+          appliedForm.list
         );
         const res = await generateChartApiMap[props.type]({
           filterCondition: filterResult,
@@ -333,7 +334,7 @@
             value: item.valueAxis,
           });
         });
-        emit('generatedChart', filterResult, formModel.value, activeView.value);
+        emit('generatedChart', filterResult, appliedForm, activeView.value);
       } catch (error) {
         // eslint-disable-next-line no-console
         console.log(error);
