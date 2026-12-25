@@ -7,6 +7,7 @@ import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.dto.BasePageRequest;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.uid.IDGenerator;
@@ -486,7 +487,7 @@ public class LeadPoolService {
         List<String> ownerIds = userExtendService.getScopeOwnerIds(JSON.parseArray(leadPool.getOwnerId(), String.class),
                 orgId);
         if (!ownerIds.contains(userId)) {
-            throw new GenericException(Translator.get("no.operation.permission"));
+            throw OperationFailure.OPERATION_FORBIDDEN.exception("no.operation.permission");
         }
     }
 }

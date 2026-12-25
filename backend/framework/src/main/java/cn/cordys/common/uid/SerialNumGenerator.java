@@ -115,7 +115,7 @@ public class SerialNumGenerator {
                 }
                 // 前缀可以为空或包含冒号，不能再次按冒号拆分前缀。
                 String[] parts = key.substring(scope.length()).split(":", 2);
-                if (rules == null || parts.length != 2 || !parts[0].matches("\\d*" + dateLength + "}")
+                if (rules == null || parts.length != 2 || !parts[0].matches("\\d{" + dateLength + "}")
                         || (!formulaPrefix && !Objects.equals(parts[1], rules.getFirst()))) {
                     redis.delete(key);
                 }

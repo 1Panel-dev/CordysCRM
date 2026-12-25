@@ -8,6 +8,7 @@ import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.InternalUser;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
@@ -15,6 +16,7 @@ import cn.cordys.common.dto.ChartAnalysisDbRequest;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.chart.ChartResult;
 import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.response.WriteReceiptEvidence;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseChartService;
 import cn.cordys.common.service.BaseService;
@@ -326,7 +328,7 @@ public class PoolCustomerService {
                 Customer::getId, Customer::getApprovalStatus,
                 PermissionConstants.CUSTOMER_MANAGEMENT_POOL_DELETE);
         if (CollectionUtils.isEmpty(permittedIds)) {
-            throw new GenericException(Translator.get("no.operation.permission"));
+            throw OperationFailure.OPERATION_FORBIDDEN.exception("no.operation.permission");
         }
         Objects.requireNonNull(CommonBeanFactory.getBean(CustomerService.class)).checkResourceRef(List.of(id));
         // 自调用不走代理, 需从容器取代理对象才能命中审批切面
@@ -468,7 +470,7 @@ public class PoolCustomerService {
         Customer customer = getPoolCustomer(request.getId(), orgId);
         long now = System.currentTimeMillis();
         if (isFrozen(customer, now)) {
-            throw new GenericException(Translator.getWithArgs("pool.resource.already_frozen", customer.getName()));
+            throw OperationFailure.RESOURCE_FROZEN.exception("pool.resource.already_frozen", customer.getName());
         }
         unfreezeExpired(customer, now);
 
@@ -476,7 +478,7 @@ public class PoolCustomerService {
                 ? null
                 : now + request.getFreezeDays() * DAY_MILLIS;
         if (extCustomerMapper.freeze(customer.getId(), orgId, request.getReason(), unfreezeTime) == 0) {
-            throw new GenericException(Translator.getWithArgs("pool.resource.already_frozen", customer.getName()));
+            throw OperationFailure.RESOURCE_FROZEN.exception("pool.resource.already_frozen", customer.getName());
         }
         addFreezeLog(customer, orgId, userId, LogType.FREEZE, request.getReason());
     }
@@ -488,14 +490,14 @@ public class PoolCustomerService {
             if (unfreezeExpired(customer, now)) {
                 return;
             }
-            throw new GenericException(Translator.getWithArgs("pool.resource.not_frozen", customer.getName()));
+            throw OperationFailure.RESOURCE_NOT_FROZEN.exception("pool.resource.not_frozen", customer.getName());
         }
         if (extCustomerMapper.unfreeze(customer.getId(), orgId, now, false) == 0) {
             Customer current = customerMapper.selectByPrimaryKey(customer.getId());
             if (current != null && unfreezeExpired(current, System.currentTimeMillis())) {
                 return;
             }
-            throw new GenericException(Translator.getWithArgs("pool.resource.not_frozen", customer.getName()));
+            throw OperationFailure.RESOURCE_NOT_FROZEN.exception("pool.resource.not_frozen", customer.getName());
         }
         addFreezeLog(customer, orgId, userId, LogType.UNFREEZE, request.getReason());
     }
@@ -531,8 +533,8 @@ public class PoolCustomerService {
         customerWrapper.eq(Customer::getOwner, ownUserId).eq(Customer::getInSharedPool, false);
         int ownCount = customerMapper.selectListByLambda(customerWrapper).size();
         if (customerCapacity.getCapacity() - (ownCount - filter) < processCount) {
-            throw new GenericException(Translator.getWithArgs("customer.capacity.over",
-                    Math.max(customerCapacity.getCapacity() - ownCount, 0)));
+            throw OperationFailure.CAPACITY_EXCEEDED.exception("customer.capacity.over",
+                    Math.max(customerCapacity.getCapacity() - ownCount, 0));
         }
     }
 
@@ -554,7 +556,7 @@ public class PoolCustomerService {
             List<Customer> customers = customerMapper.selectListByLambda(customerWrapper);
             int pickedCount = customers.size();
             if (pickingCount + pickedCount > pickRule.getPickNumber()) {
-                throw new GenericException(Translator.get("customer.daily.pick.over"));
+                throw OperationFailure.DAILY_LIMIT_EXCEEDED.exception("customer.daily.pick.over");
             }
         }
     }
@@ -585,7 +587,7 @@ public class PoolCustomerService {
         }
         validatePoolResource(customer, pickRule == null ? null : pickRule.getPoolId(), currentOrgId);
         if (!customer.getInSharedPool()) {
-            throw new GenericException(Translator.getWithArgs("customer.pool.occupied", customer.getName()));
+            throw OperationFailure.POOL_RESOURCE_OCCUPIED.exception("customer.pool.occupied", customer.getName());
         }
         validateNotFrozen(customer);
 
@@ -637,7 +639,7 @@ public class PoolCustomerService {
                 validatePoolResource(current, poolId, currentOrgId);
                 validateNotFrozen(current);
             }
-            throw new GenericException(Translator.getWithArgs("customer.pool.occupied", customer.getName()));
+            throw OperationFailure.POOL_RESOURCE_OCCUPIED.exception("customer.pool.occupied", customer.getName());
         }
 
         // 只更新最近一次销售负责人的联系人（联系人为空的）
@@ -739,7 +741,7 @@ public class PoolCustomerService {
             throw new GenericException(CrmHttpResultCode.NOT_FOUND, Translator.get("customer.not.exist"));
         }
         if (!Boolean.TRUE.equals(customer.getInSharedPool())) {
-            throw new GenericException(Translator.getWithArgs("customer.pool.occupied", customer.getName()));
+            throw OperationFailure.POOL_RESOURCE_OCCUPIED.exception("customer.pool.occupied", customer.getName());
         }
         return customer;
     }
@@ -763,7 +765,7 @@ public class PoolCustomerService {
     private void validateNotFrozen(Customer customer) {
         long now = System.currentTimeMillis();
         if (isFrozen(customer, now)) {
-            throw new GenericException(Translator.getWithArgs("pool.resource.frozen", customer.getName()));
+            throw OperationFailure.RESOURCE_FROZEN.exception("pool.resource.frozen", customer.getName());
         }
         unfreezeExpired(customer, now);
     }
@@ -847,6 +849,7 @@ public class PoolCustomerService {
             batchAssignRequest.setBatchIds(permittedIds);
             batchAssignRequest.setAssignUserId(request.getFieldValue().toString());
             batchAssign(batchAssignRequest, batchAssignRequest.getAssignUserId(), organizationId, userId);
+            WriteReceiptEvidence.transferred(permittedIds, permittedIds, batchAssignRequest.getAssignUserId());
             return BatchAffectReasonResponse.builder().success(permittedIds.size()).fail(fail).skip(0)
                     .errorMessages(Translator.get("batch.update.reason")).build();
         }

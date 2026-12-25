@@ -8,6 +8,7 @@ import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
+import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
@@ -61,7 +62,7 @@ public class ResultResponseBodyAdvice implements ResponseBodyAdvice<Object> {
         // 处理空值响应，转换为 JSON 格式的成功响应
         if (body == null && StringHttpMessageConverter.class.isAssignableFrom(converterType)) {
             serverHttpResponse.getHeaders().setContentType(MediaType.APPLICATION_JSON);
-            return JSON.toJSONString(ResultHolder.success(body));
+            return JSON.toJSONString(wrap(body, serverHttpRequest));
         }
 
         // 如果方法标注了 NoResultHolder 注解，则不做任何包装
@@ -69,16 +70,27 @@ public class ResultResponseBodyAdvice implements ResponseBodyAdvice<Object> {
             return body;
         }
 
-        // 如果响应体不是 ResultHolder 类型，则包装为 ResultHolder
-        if (!(body instanceof ResultHolder)) {
-            if (body instanceof String) {
-                serverHttpResponse.getHeaders().setContentType(MediaType.APPLICATION_JSON);
-                return JSON.toJSONString(ResultHolder.success(body));
-            }
-            return ResultHolder.success(body);
+        if (body instanceof String) {
+            serverHttpResponse.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+            return JSON.toJSONString(wrap(body, serverHttpRequest));
         }
+        return wrap(body, serverHttpRequest);
+    }
 
-        // 如果响应体已经是 ResultHolder 类型，则直接返回
-        return body;
+    private ResultHolder wrap(Object body, ServerHttpRequest request) {
+        ResultHolder result = body instanceof ResultHolder holder ? holder : ResultHolder.success(body);
+        if (!(request instanceof ServletServerHttpRequest servlet)
+                || !WriteReceipt.requested(servlet.getServletRequest())) {
+            if (result.getReasonCode() != null || result.getWriteReceipt() != null) {
+                return new ResultHolder(result.getCode(), result.getMessage(), result.getMessageDetail(),
+                        result.getData());
+            }
+            return result;
+        }
+        if (!(body instanceof ResultHolder)
+                && servlet.getServletRequest().getAttribute(WriteReceipt.class.getName()) instanceof WriteReceipt receipt) {
+            result.setWriteReceipt(receipt);
+        }
+        return result;
     }
 }

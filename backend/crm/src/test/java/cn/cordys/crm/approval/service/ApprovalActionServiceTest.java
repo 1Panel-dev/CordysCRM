@@ -584,6 +584,7 @@ class ApprovalActionServiceTest {
                     () -> ReflectionTestUtils.invokeMethod(service, "appendBackTasks", request, instance, "submitter",
                             "org-1"));
             assertEquals("自动节点无法退回!", exception.getMessage());
+            assertEquals("APPROVAL_RETURN_FORBIDDEN", exception.getReasonCode());
         }
         verifyNoInteractions(approvalFlowService);
     }
@@ -853,6 +854,7 @@ class ApprovalActionServiceTest {
                 () -> ReflectionTestUtils.invokeMethod(service, "revokeProcess", currentTask, instance, "org-1"));
 
         assertEquals("后续为加签节点，无法撤销", exception.getMessage());
+        assertEquals("APPROVAL_REVOKE_FORBIDDEN", exception.getReasonCode());
         assertEquals(ApprovalStatus.APPROVED.name(), currentTask.getStatus());
         assertEquals(ApprovalStatus.APPROVING.name(), nextTask.getStatus());
         verify(taskMapper, never()).updateById(any());

@@ -1,6 +1,7 @@
 package cn.cordys.common.service;
 
 import cn.cordys.common.constants.BusinessModuleField;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.context.SourceDetailResolveContext;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceField;
@@ -10,6 +11,7 @@ import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
+import cn.cordys.common.response.WriteReceiptEvidence;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.uid.SerialNumGenerator;
@@ -274,10 +276,12 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
 
         // 字段值入库
         if (CollectionUtils.isNotEmpty(customerFields)) {
-            getResourceFieldMapper().batchInsert(customerFields);
+            Integer rows = getResourceFieldMapper().batchInsert(customerFields);
+            WriteReceiptEvidence.fieldsInserted(customerFields, rows);
         }
         if (CollectionUtils.isNotEmpty(customerFieldBlobs)) {
-            getResourceFieldBlobMapper().batchInsert(customerFieldBlobs);
+            Integer rows = getResourceFieldBlobMapper().batchInsert(customerFieldBlobs);
+            WriteReceiptEvidence.fieldsInserted(customerFieldBlobs, rows);
         }
     }
 
@@ -427,7 +431,7 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
             boolean saveLog) {
         if (field.needRepeatCheck() && request.getIds().size() > 1 && isNotBlank(request.getFieldValue())) {
             // 如果字段唯一，则校验不能同时修改多条
-            throw new GenericException(Translator.getWithArgs("common.field_value.repeat", field.getName()));
+            throw OperationFailure.DUPLICATE_VALUE.exception("common.field_value.repeat", field.getName());
         }
 
         BatchUpdateDbParam updateParam = new BatchUpdateDbParam();
@@ -471,6 +475,7 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
         }
         // 批量修改业务字段和更新时间等
         batchInsertFunc.accept(updateParam);
+        WriteReceiptEvidence.batchUpdated(updateParam);
     }
 
     /**
@@ -680,7 +685,7 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
             request.setFieldValue(RichTextDocument.read(strValue));
         }
         if (moduleField == null) {
-            throw new GenericException(Translator.get("module.field.not_exist"));
+            throw OperationFailure.FIELD_NOT_FOUND.exception("module.field.not_exist");
         }
         if (BaseField.isBlob(moduleField.getType())) {
             List<V> resourceFields = request.getIds().stream()
@@ -702,7 +707,7 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
      */
     public void batchDeleteFieldValues(ResourceBatchEditRequest request, ModuleField moduleField) {
         if (moduleField == null) {
-            throw new GenericException(Translator.get("module.field.not_exist"));
+            throw OperationFailure.FIELD_NOT_FOUND.exception("module.field.not_exist");
         }
         if (BaseField.isBlob(moduleField.getType())) {
             // 先删除
@@ -739,7 +744,8 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
             return;
         }
         if (CollectionUtils.isEmpty(originCustomerFields)) {
-            saveModuleField(resource, orgId, userId, moduleFields, false);
+            // 首次补充自定义字段时主记录已存在，唯一性检查仍需排除自身，且不能重新生成流水号。
+            saveModuleField(resource, orgId, userId, moduleFields, true);
         } else {
             updateModuleField(resource, orgId, userId, moduleFields, true);
         }
@@ -836,11 +842,13 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
      */
     private void updateData(List<T> updateFields, List<V> updateBlobFields) {
         for (T resourceField : updateFields) {
-            getResourceFieldMapper().update(resourceField);
+            Integer rows = getResourceFieldMapper().update(resourceField);
+            WriteReceiptEvidence.fieldUpdated(resourceField, rows);
         }
 
         for (V updateBlobField : updateBlobFields) {
-            getResourceFieldBlobMapper().update(updateBlobField);
+            Integer rows = getResourceFieldBlobMapper().update(updateBlobField);
+            WriteReceiptEvidence.fieldUpdated(updateBlobField, rows);
         }
     }
 
@@ -1281,7 +1289,7 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
         wrapper.eq(BaseResourceField::getFieldId, fieldValue.getFieldId());
         wrapper.eq(BaseResourceField::getFieldValue, fieldValue.getFieldValue());
         if (!getResourceFieldMapper().selectListByLambda(wrapper).isEmpty()) {
-            throw new GenericException(Translator.getWithArgs("common.field_value.repeat", field.getName()));
+            throw OperationFailure.DUPLICATE_VALUE.exception("common.field_value.repeat", field.getName());
         }
     }
 
@@ -1297,7 +1305,7 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
                 .getFlattenFormFields(getFormKey(), organizationId);
         return flattenFormFields.stream().filter(f -> fieldId.equals(f.getId()))
                 .findFirst()
-                .orElseThrow(() -> new GenericException(Translator.get("module.field.not_exist")));
+                .orElseThrow(() -> OperationFailure.FIELD_NOT_FOUND.exception("module.field.not_exist"));
     }
 
     /**
@@ -1310,14 +1318,14 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
         BaseField field = forms.getBusinessFormConfig(getFormKey(), organizationId).getFields().stream()
                 .filter(f -> request.getFieldId().equals(f.getId()))
                 .findFirst()
-                .orElseThrow(() -> new GenericException(Translator.get("module.field.not_exist")));
+                .orElseThrow(() -> OperationFailure.FIELD_NOT_FOUND.exception("module.field.not_exist"));
         if (field.isSys() || Boolean.FALSE.equals(field.getEditable()) || field.isSubField()
                 || field.isSerialNumber() || field.isAttachment()
                 || StringUtils.isNotBlank(field.getSubTableFieldId())
                 || StringUtils.isNotBlank(field.getResourceFieldId())
                 || Strings.CS.equalsAny(field.getType(), FieldType.FORMULA.name(), FieldType.STATISTIC.name(),
                         FieldType.DIVIDER.name())) {
-            throw new GenericException(Translator.get("module.field.not_match_type"));
+            throw OperationFailure.FIELD_NOT_EDITABLE.exception("module.field.not_match_type");
         }
         if (field.needRequireCheck() && !isNotBlank(request.getFieldValue())) {
             throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED, Translator.getWithArgs(FIELD_VALIDATE_ERROR.getMessage(), field.getName()));
@@ -1354,7 +1362,7 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
                 repeat = commonMapper.checkAddExist(tableName, fieldName, fieldValue.toString(), orgId);
             }
             if (repeat) {
-                throw new GenericException(Translator.getWithArgs("common.field_value.repeat", field.getName()));
+                throw OperationFailure.DUPLICATE_VALUE.exception("common.field_value.repeat", field.getName());
             }
         }
     }

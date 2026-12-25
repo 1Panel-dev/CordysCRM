@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.cordys.common.mapper.WriteReceiptMapper">
+    <!-- 表名来自固定枚举，用户提供的模块名和 ID 均不用于 SQL 拼接。 -->
+    <select id="selectStates" resultType="cn.cordys.common.mapper.WriteReceiptMapper$State" useCache="false">
+        select id, create_user, create_time, update_user, update_time,
+        <choose>
+            <when test="module.approval">approval_status</when>
+            <otherwise>null as approval_status</otherwise>
+        </choose>,
+        <choose>
+            <when test="withOwner">owner</when>
+            <otherwise>null as owner</otherwise>
+        </choose>
+        from `${module.table}`
+        where organization_id = #{orgId} and id in
+        <foreach collection="ids" item="id" separator="," open="(" close=")">#{id}</foreach>
+    </select>
+</mapper>

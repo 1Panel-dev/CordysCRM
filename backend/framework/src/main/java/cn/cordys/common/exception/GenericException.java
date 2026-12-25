@@ -17,6 +17,22 @@ public class GenericException extends RuntimeException {
      */
     protected Object messageDetail;
 
+    private String reasonCode;
+
+    /**
+     * 为原有的文本业务异常补充稳定原因，保留原有状态码和本地化提示。
+     * 原因只接受业务枚举，不能填入异常原文或用户输入。
+     */
+    public static GenericException withReason(Enum<?> reason, String message) {
+        GenericException exception = new GenericException(message);
+        exception.reasonCode = reason.name();
+        return exception;
+    }
+
+    public String getReasonCode() {
+        return reasonCode;
+    }
+
     /**
      * 构造方法，接受错误信息。
      *

@@ -3,6 +3,7 @@ package cn.cordys.crm.approval.service;
 import cn.cordys.aspectj.constants.LogType;
 import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithCommentCount;
@@ -212,7 +213,7 @@ public class ApprovalCommentService {
     public ApprovalInstance getMentionInstance(String mentionId, String resourceId, String userId, String orgId) {
         ApprovalInstance instance = extCommentMapper.selectMentionInstance(mentionId, userId, orgId);
         if (instance == null || !Objects.equals(resourceId, instance.getResourceId())) {
-            throw new GenericException(Translator.get("approval.comment.no_permission"));
+            throw OperationFailure.OPERATION_FORBIDDEN.exception("approval.comment.no_permission");
         }
         return instance;
     }
@@ -232,23 +233,23 @@ public class ApprovalCommentService {
     private void checkPermission(String resourceId, String userId, String orgId, boolean readOnly) {
         ApprovalInstance instance = extCommentMapper.selectLatestInstance(resourceId, orgId);
         if (instance == null) {
-            throw new GenericException(Translator.get("approval.comment.instance_not_found"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("approval.comment.instance_not_found");
         }
         if (!hasCommentPermission(instance, userId, orgId)
                 && !(readOnly && relatedResourcePermissionService.hasRelatedReadPermission(instance.getType(),
                         resourceId, userId, orgId))) {
-            throw new GenericException(Translator.get("approval.comment.no_permission"));
+            throw OperationFailure.OPERATION_FORBIDDEN.exception("approval.comment.no_permission");
         }
     }
 
     private ApprovalComment getOwnComment(String id, String userId, String orgId) {
         ApprovalComment comment = extCommentMapper.selectCommentForUpdate(id, orgId);
         if (comment == null || !Strings.CS.equals(comment.getOrganizationId(), orgId)) {
-            throw new GenericException(Translator.get("approval.comment.not_found"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("approval.comment.not_found");
         }
         checkPermission(comment.getResourceId(), userId, orgId);
         if (!Strings.CS.equals(comment.getCreateUser(), userId)) {
-            throw new GenericException(Translator.get("approval.comment.only_creator"));
+            throw OperationFailure.OPERATION_FORBIDDEN.exception("approval.comment.only_creator");
         }
         return comment;
     }
@@ -321,7 +322,7 @@ public class ApprovalCommentService {
     private ApprovalCommentResponse getResponse(String id, String orgId) {
         ApprovalCommentResponse comment = extCommentMapper.selectDetail(id, orgId);
         if (comment == null) {
-            throw new GenericException(Translator.get("approval.comment.not_found"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("approval.comment.not_found");
         }
         return comment;
     }

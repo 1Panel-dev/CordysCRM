@@ -28,6 +28,7 @@ import cn.cordys.common.permission.PermissionCache;
 import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
+import cn.cordys.common.response.WriteReceiptEvidence;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseChartService;
 import cn.cordys.common.service.BaseService;
@@ -528,6 +529,7 @@ public class CustomerContactService {
         StatisticHostScope statisticScope = statisticFieldService.captureRelatedHosts(
                 FormKey.CONTACT.getKey(), contactIds, orgId);
         customerContactMapper.deleteByIds(contactIds);
+        WriteReceiptEvidence.batchDeleted(contacts);
         customerContactFieldService.deleteByResourceIds(contactIds);
         statisticFieldService.refreshAfterRelatedDelete(statisticScope);
 
