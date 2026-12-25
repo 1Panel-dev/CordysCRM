@@ -34,6 +34,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -425,6 +426,118 @@ class FollowUpRecordAddPermissionTest {
         writes.verify(queries).clearFollowTime(old.getId());
         writes.verify(queries).restoreCustomerIfLatest(old);
         verify(records, never()).deleteByIds(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void movingACustomerFollowUpRestoresThePreviousCustomerAndRefreshesTheNewOne(boolean clearTime) {
+        var old = linkedRecord("CUSTOMER", "old-customer", null);
+        var saved = linkedRecord("CUSTOMER", CUSTOMER, null);
+        var request = moveRequest(old);
+        request.setCustomerId(CUSTOMER);
+        if (clearTime) {
+            request.setClearFields(Set.of("followTime"));
+            saved.setFollowTime(null);
+        }
+        stubCustomer(USER, ORG, false);
+        when(records.selectByPrimaryKey(old.getId())).thenReturn(old, saved);
+        when(queries.selectRecord(CUSTOMER, null, null, ORG, "CUSTOMER")).thenReturn(saved);
+
+        try (var translator = mockStatic(Translator.class, call -> call.getArgument(0))) {
+            service.update(request, USER, ORG);
+        }
+
+        var writes = inOrder(records, queries, customers);
+        writes.verify(records).update(argThat(record -> CUSTOMER.equals(record.getCustomerId())));
+        if (clearTime) {
+            writes.verify(queries).clearFollowTime(old.getId());
+        }
+        writes.verify(queries).restoreCustomerIfLatest(old);
+        writes.verify(customers).update(argThat(customer -> CUSTOMER.equals(customer.getId())
+                && USER.equals(customer.getFollower())
+                && Objects.equals(saved.getFollowTime(), customer.getFollowTime())));
+    }
+
+    @Test
+    void changingOnlyTheOpportunityDoesNotRewriteTheUnchangedCustomer() {
+        var old = linkedRecord("CUSTOMER", CUSTOMER, "old-opportunity");
+        var saved = linkedRecord("CUSTOMER", CUSTOMER, OPPORTUNITY);
+        var request = moveRequest(old);
+        request.setOpportunityId(OPPORTUNITY);
+        stubCustomer(USER, ORG, false);
+        stubOpportunity(USER, CUSTOMER);
+        when(records.selectByPrimaryKey(old.getId())).thenReturn(old, saved);
+        when(queries.selectRecord(null, OPPORTUNITY, null, ORG, "CUSTOMER")).thenReturn(saved);
+
+        try (var translator = mockStatic(Translator.class, call -> call.getArgument(0))) {
+            service.update(request, USER, ORG);
+        }
+
+        verify(queries).restoreOpportunityIfLatest(argThat(record -> ORG.equals(record.getOrganizationId())
+                && old.getOpportunityId().equals(record.getOpportunityId())
+                && old.getFollowTime().equals(record.getFollowTime()) && USER.equals(record.getOwner())));
+        verify(opportunities).update(argThat(opportunity -> OPPORTUNITY.equals(opportunity.getId())
+                && old.getFollowTime().equals(opportunity.getFollowTime())));
+        verify(queries, never()).restoreCustomerIfLatest(any());
+        verify(queries, never()).selectRecord(CUSTOMER, null, null, ORG, "CUSTOMER");
+        verify(customers, never()).update(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "user-a,other-org", "other-user,org-a" })
+    void rejectsUnauthorizedReassignmentBeforeWritingTheRecord(String owner, String orgId) {
+        var old = linkedRecord("CUSTOMER", "old-customer", null);
+        var request = moveRequest(old);
+        request.setCustomerId(CUSTOMER);
+        stubCustomer(owner, orgId, false);
+        when(records.selectByPrimaryKey(old.getId())).thenReturn(old);
+
+        var error = assertThrows(GenericException.class, () -> service.update(request, USER, ORG));
+
+        assertEquals(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR, error.getErrorCode());
+        verify(records, never()).update(any());
+        verifyNoInteractions(queries, fields, statistics, notices);
+        verify(customers, never()).update(any());
+    }
+
+    @Test
+    void changingFromCustomerToLeadRestoresBothPreviousRelations() {
+        var old = linkedRecord("CUSTOMER", CUSTOMER, OPPORTUNITY);
+        var saved = linkedRecord("CLUE", CUSTOMER, OPPORTUNITY);
+        saved.setClueId(LEAD);
+        var request = moveRequest(old);
+        request.setType("CLUE");
+        request.setClueId(LEAD);
+        stubLead(USER);
+        when(records.selectByPrimaryKey(old.getId())).thenReturn(old, saved);
+        when(queries.selectRecord(null, null, LEAD, ORG, "CLUE")).thenReturn(saved);
+
+        try (var translator = mockStatic(Translator.class, call -> call.getArgument(0))) {
+            service.update(request, USER, ORG);
+        }
+
+        verify(queries).restoreCustomerIfLatest(old);
+        verify(queries).restoreOpportunityIfLatest(old);
+        verify(leads).update(argThat(lead -> LEAD.equals(lead.getId()) && USER.equals(lead.getFollower())));
+    }
+
+    private FollowUpRecord linkedRecord(String type, String customerId, String opportunityId) {
+        var record = new FollowUpRecord();
+        record.setId("record-a");
+        record.setOrganizationId(ORG);
+        record.setType(type);
+        record.setCustomerId(customerId);
+        record.setOpportunityId(opportunityId);
+        record.setOwner(USER);
+        record.setFollowTime(123456789L);
+        return record;
+    }
+
+    private FollowUpRecordUpdateRequest moveRequest(FollowUpRecord old) {
+        var request = new FollowUpRecordUpdateRequest();
+        request.setId(old.getId());
+        request.setType(old.getType());
+        return request;
     }
 
     @ParameterizedTest

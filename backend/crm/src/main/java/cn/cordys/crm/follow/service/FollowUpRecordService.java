@@ -164,7 +164,11 @@ public class FollowUpRecordService extends BaseFollowUpService {
             }
             return opportunity;
         }
-        String leadId = request.getClueId();
+        return checkRelatedPermission(customerId, opportunityId, request.getClueId(), userId, orgId);
+    }
+
+    private Opportunity checkRelatedPermission(String customerId, String opportunityId, String leadId,
+            String userId, String orgId) {
         if (StringUtils.isAnyBlank(userId, orgId) || StringUtils.isAllBlank(customerId, leadId, opportunityId)) {
             throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
         }
@@ -245,6 +249,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
     public FollowUpRecord update(FollowUpRecordUpdateRequest request, String userId, String orgId) {
         FollowUpRecord followUpRecord = followUpRecordMapper.selectByPrimaryKey(request.getId());
         Optional.ofNullable(followUpRecord).ifPresentOrElse(record -> {
+            boolean moved = checkReassignment(record, request, userId, orgId);
             //更新跟进记录
             FollowUpRecord newRecord = BeanUtils.copyBean(new FollowUpRecord(), record);
             FollowUpRecord updateFollowUpRecord = newRecord(newRecord, request, userId);
@@ -259,23 +264,26 @@ public class FollowUpRecordService extends BaseFollowUpService {
             updateModuleField(updateFollowUpRecord, request.getModuleFields(), orgId, userId);
             updateFollowUpRecord.setUpdateTime(System.currentTimeMillis());
             followUpRecordMapper.update(updateFollowUpRecord);
-            if (request.shouldClearFollowTime()) {
+            boolean clearTime = request.shouldClearFollowTime();
+            if (clearTime) {
                 extFollowUpRecordMapper.clearFollowTime(request.getId());
             } else if (request.getFollowTime() == null) {
                 updateFollowUpRecord.setFollowTime(followUpRecord.getFollowTime());
             }
             // 统计字段: 改前改后关联到的宿主记录都要重算(关联没动时这两批是同一批, 去重后只算一次)
             statisticFieldService.refreshAfterRelatedChange(statisticScope, List.of(request.getId()));
-            if (request.shouldClearFollowTime()) {
-                restoreAfterRemoval(followUpRecord);
-            } else if (changed(request.getFollowTime(), record.getFollowTime())
-                    || changed(request.getOwner(), record.getOwner())
-                    || changed(request.getType(), record.getType())
-                    || changed(request.getCustomerId(), record.getCustomerId())
-                    || changed(request.getOpportunityId(), record.getOpportunityId())
-                    || changed(request.getClueId(), record.getClueId())) {
-                // 局部修改可能省略关联 ID，回读实际保存的关联。仅改正文时无需改写关联对象。
-                refreshLatestFollowUp(followUpRecordMapper.selectByPrimaryKey(request.getId()));
+            boolean summaryChanged = changed(request.getFollowTime(), record.getFollowTime())
+                    || changed(request.getOwner(), record.getOwner());
+            if (clearTime) {
+                restoreAfterRemoval(record);
+            }
+            if (moved || (!clearTime && summaryChanged)) {
+                // 局部更新会省略关联 ID。清空日期时旧档案已回填，只需刷新新挂入的档案。
+                FollowUpRecord saved = followUpRecordMapper.selectByPrimaryKey(request.getId());
+                if (moved && !clearTime) {
+                    restoreAfterRemoval(changedRelations(record, saved));
+                }
+                refreshLatestFollowUp(!clearTime && summaryChanged ? saved : changedRelations(saved, record));
             }
             String followUpName = getFollowUpName(updateFollowUpRecord);
             baseService.handleUpdateLog(followUpRecord, updateFollowUpRecord, originCustomerFields,
@@ -295,6 +303,53 @@ public class FollowUpRecordService extends BaseFollowUpService {
 
     private static boolean changed(Object submitted, Object previous) {
         return submitted != null && !Objects.equals(submitted, previous);
+    }
+
+    /**
+     * 改挂前核验目标档案的写入范围。选择性更新省略的关联仍会保留，按变更后实际生效的类型校验。
+     */
+    private boolean checkReassignment(FollowUpRecord old, FollowUpRecordUpdateRequest request, String userId,
+            String orgId) {
+        boolean typeChanged = changed(request.getType(), old.getType());
+        if (FollowUpPlanType.CLUE.name().equals(request.getType())) {
+            if (!typeChanged && !changed(request.getClueId(), old.getClueId())) {
+                return false;
+            }
+            String leadId = request.getClueId() == null ? old.getClueId() : request.getClueId();
+            checkRelatedPermission(null, null, leadId, userId, orgId);
+        } else if (FollowUpPlanType.CUSTOMER.name().equals(request.getType())) {
+            if (!typeChanged && !changed(request.getCustomerId(), old.getCustomerId())
+                    && !changed(request.getOpportunityId(), old.getOpportunityId())) {
+                return false;
+            }
+            String customerId = request.getCustomerId() == null ? old.getCustomerId() : request.getCustomerId();
+            String opportunityId = request.getOpportunityId() == null ? old.getOpportunityId()
+                    : request.getOpportunityId();
+            checkRelatedPermission(customerId, opportunityId, null, userId, orgId);
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * 仅保留单侧关联，同时保留原跟进人、时间和组织供条件更新校验。只换商机时不改写同一客户的摘要。
+     */
+    private static FollowUpRecord changedRelations(FollowUpRecord source, FollowUpRecord other) {
+        if (!Objects.equals(source.getType(), other.getType())) {
+            return source;
+        }
+        FollowUpRecord links = BeanUtils.copyBean(new FollowUpRecord(), source);
+        if (Objects.equals(source.getCustomerId(), other.getCustomerId())) {
+            links.setCustomerId(null);
+        }
+        if (Objects.equals(source.getOpportunityId(), other.getOpportunityId())) {
+            links.setOpportunityId(null);
+        }
+        if (Objects.equals(source.getClueId(), other.getClueId())) {
+            links.setClueId(null);
+        }
+        return links;
     }
 
     private void updateModuleField(FollowUpRecord updateFollowUpRecord, List<BaseModuleFieldValue> moduleFields,

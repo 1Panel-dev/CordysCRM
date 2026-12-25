@@ -70,7 +70,7 @@
   const folderTreeRef = ref<InstanceType<typeof tree>>();
   const selectedKeys = ref<Array<string>>([]);
   const activeNode = ref<CrmTreeNodeData>();
-  useAiDashboardContext(() => activeNode.value?.name);
+  useAiDashboardContext(() => (activeNode.value?.type === 'DASHBOARD' ? activeNode.value.name : undefined));
   const offspringIds = ref<Array<string>>([]);
   const activeDashboardId = ref<string | undefined>('');
 

@@ -127,8 +127,11 @@ class FollowUpAddLogTest {
                 FollowUpRecord old = new FollowUpRecord();
                 old.setId("follow-up");
                 old.setOrganizationId("org");
-                old.setType("CLUE");
-                old.setClueId("lead");
+                // 本用例覆盖原关联名称的日志回退，包括商机已删除时的客户名。
+                old.setType(type);
+                old.setClueId("CLUE".equals(type) ? "lead" : null);
+                old.setCustomerId("CUSTOMER".equals(type) ? "customer" : null);
+                old.setOpportunityId(opportunityId);
                 when(records.selectByPrimaryKey("follow-up")).thenReturn(old);
                 setField(service, "followUpRecordMapper", records);
                 setField(service, "followUpRecordFieldService", mock(FollowUpRecordFieldService.class));

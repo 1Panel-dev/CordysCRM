@@ -125,11 +125,20 @@ export default {
   'aiChat.suggest.leadSource': 'Break down those leads by source and show each count and percentage.',
   'aiChat.suggest.priority': 'Which five of those records should I follow up on first, and why?',
   'aiChat.suggest.trend': 'Compare the same metrics with the previous period and highlight the biggest changes.',
+  'aiChat.suggest.targets':
+    'Check annual targets, attainment and gaps for the same scope. What do you need from me to verify missing targets?',
+  'aiChat.suggest.review':
+    'Make a stand-up checklist with owners, open questions and suggested review dates for these deals. Do not change any records.',
+  'aiChat.suggest.coverage':
+    'Which groups in this scope need a follow-up review first? Consider both the number and the share of customers to check.',
   'aiChat.suggest.nextSteps': 'Based on that answer, what are the three most important next steps in priority order?',
   'aiChat.sendAction': 'Send',
   'aiChat.stopAction': 'Stop generating',
   'aiChat.attach': 'Attach files',
   'aiChat.shortcutHint': 'Edit a suggestion, then press Enter to send',
+  'aiChat.sales': 'Daily sales',
+  'aiChat.management': 'Sales management',
+  'aiChat.dashboardHint': 'Uses CRM data you can access. Chart filters do not apply automatically.',
   'aiChat.short.connections': 'Relationships',
   'aiChat.connections': 'Show how the referenced records relate to each other',
   'aiChat.short.compare': 'Compare progress',
@@ -152,9 +161,12 @@ export default {
   'aiChat.short.closingSoon': 'Closing soon',
   'aiChat.short.risks': 'Deal risks',
   'aiChat.short.stage': 'Forecast',
-  'aiChat.short.reportSummary': 'Sales overview',
-  'aiChat.short.reportTrend': 'Sales trends',
-  'aiChat.emptyCustomerLookup': 'Show only the owner, tier and last follow-up date from the selected customer profiles',
+  'aiChat.short.reportSummary': 'Year-to-date results',
+  'aiChat.short.stalledDeals': 'Deals to review',
+  'aiChat.short.regionCoverage': 'Regional coverage',
+  'aiChat.short.reportTrend': 'Payment trends',
+  'aiChat.emptyCustomerLookup':
+    'Show only the owner, last follow-up date and available tier from the selected customer profiles',
   'aiChat.emptySalesBrief':
     'Summarize my leads, deals, pending follow-ups and contracts signed this month. State the scope and omit individual records.',
   'aiChat.emptyReceivablesSummary':
@@ -196,7 +208,13 @@ export default {
   'aiChat.closingSoon': 'Show the top 5 deals by value in this list due to close in the next 30 days',
   'aiChat.risks': 'Identify deal risks and blockers',
   'aiChat.stage': 'Review stage and estimated close date',
-  'aiChat.reportSummary': 'Summarize key metrics from accessible sales data',
-  'aiChat.reportTrend': 'Compare sales this month to last month',
+  'aiChat.reportSummary':
+    'Compare year-to-date closed-won value and payments received with the same period last year. Use actual close and payment dates. Show scope and differences.',
+  'aiChat.stalledDeals':
+    'Use only list data. Show the 3 largest open deals last followed up over 30 days ago. Include owner, value, stage, last follow-up and a question for today. Flag unknown owners.',
+  'aiChat.regionCoverage':
+    'Group new customers this year by sales region. Show counts and how many have a last follow-up date, including percentages, unassigned and totals. Ask if region is ambiguous.',
+  'aiChat.reportTrend':
+    'Compare month-to-date payments received with the same period last month by payment date. Show counts, amounts and differences. Distinguish no records from zero.',
   'aiChat.newEntry': 'Open AI assistant',
 };
