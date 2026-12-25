@@ -1,12 +1,23 @@
 import type { CommonList, TableQueryParams } from './common';
 
-export type AiEntityType = 'customer' | 'contact' | 'opportunity' | 'contract' | 'lead' | 'followRecord' | 'followPlan';
+export const aiEntityTypes = [
+  'customer',
+  'contact',
+  'opportunity',
+  'contract',
+  'lead',
+  'followRecord',
+  'followPlan',
+] as const;
+export type AiEntityType = (typeof aiEntityTypes)[number];
 
 export interface AiReference {
   type: AiEntityType;
   id: string;
   name: string;
 }
+
+export type AiAnswerSource = Pick<AiReference, 'type' | 'id'>;
 
 type AiFilterValue = string | number | boolean;
 
@@ -38,6 +49,7 @@ export interface AiBusinessContext extends Partial<AiPageContext> {
 export interface AgentChatStreamParams {
   context?: AiBusinessContext;
   message: string;
+  richAnswer?: boolean;
   conversationId?: string;
   /** 请求级幂等键（本轮唯一）。用于未产生 runId 前定位取消与保存兜底。 */
   requestId: string;
@@ -141,6 +153,10 @@ export interface AgentChatProgressData {
 }
 
 export interface AgentChatDoneData {
+  state?: string;
+  richAnswer?: boolean;
+  retryUnsafe?: boolean;
+  sources?: AiAnswerSource[];
   runId?: string;
   output?: number;
   conversationId?: string;

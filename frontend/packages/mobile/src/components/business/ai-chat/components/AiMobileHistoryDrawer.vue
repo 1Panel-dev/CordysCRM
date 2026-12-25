@@ -19,13 +19,17 @@
       </div>
 
       <van-list
-        v-model:loading="listLoading"
+        :loading="loading"
+        :disabled="!show"
+        :error="loadError"
+        :error-text="t('common.listLoadErrorTip')"
         :finished="noMore"
         :finished-text="items.length ? t('common.listFinishedTip') : ''"
         class="flex-1 overflow-y-auto"
         @load="handleReachBottom"
+        @update:error="handleReachBottom"
       >
-        <van-empty v-if="items.length === 0 && !loading" :description="t('aiChat.noConversation')" />
+        <van-empty v-if="items.length === 0 && !loading && !loadError" :description="t('aiChat.noConversation')" />
 
         <van-swipe-cell v-for="item in items" :key="item.id" :disabled="item.localPending">
           <div
@@ -124,6 +128,7 @@
       items?: AgentConversationItem[];
       activeId?: string;
       loading?: boolean;
+      loadError?: boolean;
       noMore?: boolean;
       runningIds?: string[];
     }>(),
@@ -131,6 +136,7 @@
       items: () => [],
       activeId: '',
       loading: false,
+      loadError: false,
       noMore: true,
       runningIds: () => [],
     }
@@ -149,7 +155,6 @@
   const { t } = useI18n();
 
   const keyword = ref('');
-  const listLoading = ref(false);
 
   function isHistoryRunning(id: string): boolean {
     return props.runningIds.includes(id);
@@ -160,12 +165,7 @@
   }, 300);
 
   function handleReachBottom(): void {
-    if (props.loading || props.noMore) {
-      listLoading.value = props.loading;
-      return;
-    }
-
-    emit('reachBottom');
+    if (show.value && !props.loading && !props.noMore) emit('reachBottom');
   }
 
   function handleClick(id: string): void {
@@ -218,18 +218,11 @@
   }
 
   watch(show, (value) => {
+    handleSearchChange.cancel();
     if (value) {
       emit('search', keyword.value.trim());
     }
   });
-
-  watch(
-    () => props.loading,
-    (value) => {
-      listLoading.value = value;
-    },
-    { immediate: true }
-  );
 
   onBeforeUnmount(() => {
     handleSearchChange.cancel();

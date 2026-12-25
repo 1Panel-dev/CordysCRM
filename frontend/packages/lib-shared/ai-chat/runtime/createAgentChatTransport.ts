@@ -1,4 +1,5 @@
 import type { AiChatMessage, AiChatMeta } from '../types';
+import parseAnswerSources from '../utils/answerSources';
 import type { AgentChatStreamEvent } from '@lib/shared/models/ai';
 import type { ChatTransport, UIMessageChunk } from 'ai';
 
@@ -227,6 +228,9 @@ function createReadableAgentUiStream(
       }
 
       async function consume(): Promise<void> {
+        // XPack 把同一个终态拆为无序号的正文和紧随其后的 done。等到 done 确认格式，
+        // 才能在新答复的草稿、代码里保留字面标签，旧流依然交给思考标签解析器。
+        let finalChunk: string | undefined;
         // SSE 必须按序消费，提前结束时由异步迭代器释放底层连接。
         // eslint-disable-next-line no-restricted-syntax
         for await (const event of events) {
@@ -236,6 +240,12 @@ function createReadableAgentUiStream(
           }
 
           options.onEvent?.(event);
+          const richAnswer = event.type === 'done' && event.data?.state === 'SUCCESS' && event.data.richAnswer === true;
+          if (finalChunk !== undefined) {
+            if (richAnswer) enqueuePiece({ kind: 'text', content: finalChunk });
+            else parser.append(finalChunk).forEach(enqueuePiece);
+            finalChunk = undefined;
+          }
 
           if (event.type === 'run') {
             runStartedAt ??= Date.now();
@@ -250,7 +260,8 @@ function createReadableAgentUiStream(
             });
             partIndex += 1;
           } else if (event.type === 'chunk') {
-            parser.append(event.content ?? '').forEach(enqueuePiece);
+            if (event.sequence === undefined) finalChunk = event.content;
+            else parser.append(event.content ?? '').forEach(enqueuePiece);
           } else if (event.type === 'confirm') {
             closeActivePart();
             enqueueStart();
@@ -283,6 +294,9 @@ function createReadableAgentUiStream(
             finish({
               tokens: event.data?.totalTokens,
               runId: event.data?.runId,
+              richAnswer,
+              retryUnsafe: richAnswer && event.data?.retryUnsafe === true,
+              sources: richAnswer ? parseAnswerSources(event.data?.sources) : undefined,
               duration,
               finishReason: 'completed',
             });
@@ -295,6 +309,8 @@ function createReadableAgentUiStream(
           return;
         }
 
+        // 终态正文没有独立游标，断线后会随 done 一起重放，避免重复展示。
+        if (!started && finalChunk) parser.append(finalChunk).forEach(enqueuePiece);
         // 首个事件之前断开时没有可续接的运行。已启动的流交给工作台按游标恢复。
         finish(started || streamContext.messageId ? undefined : { finishReason: 'failed' });
       }

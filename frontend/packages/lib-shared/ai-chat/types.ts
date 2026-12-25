@@ -1,5 +1,12 @@
-import type { AgentChatConfirmData, AgentChatProgressData, AiBusinessContext } from '@lib/shared/models/ai';
+import type {
+  AgentChatConfirmData,
+  AgentChatProgressData,
+  AiAnswerSource,
+  AiBusinessContext,
+} from '@lib/shared/models/ai';
 import type { UIMessage, UITools } from 'ai';
+
+export type { AiAnswerSource };
 
 export interface AiChatError {
   message: string;
@@ -40,6 +47,9 @@ export interface AiChatModel {
 
 export interface AiChatMeta {
   context?: AiBusinessContext;
+  richAnswer?: boolean;
+  retryUnsafe?: boolean;
+  sources?: AiAnswerSource[];
   model?: AiChatModel;
   mcps?: AiChatMcp[];
   attachments?: AiChatAttachment[];

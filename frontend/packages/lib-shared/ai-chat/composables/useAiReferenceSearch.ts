@@ -122,11 +122,23 @@ type ReferenceQuery<ViewId extends string = CustomerSearchTypeEnum> = (
   options: RequestOptions
 ) => Promise<{ list: ReferenceRow[]; total: number }>;
 
-type ApprovalAccess = {
+export type ApprovalAccess = {
   approvalPermissionReady: Readonly<Ref<boolean>>;
-  initApprovalPermission: () => Promise<void>;
+  initApprovalPermission: (forceRefresh?: boolean) => Promise<void>;
   hasApprovalScopedPermission: (row: ReferenceRow, permissions: string[]) => boolean;
 };
+
+export function needsReferenceApproval(type: AiEntityType) {
+  return ['customer', 'opportunity', 'contract', 'lead'].includes(type);
+}
+
+export function canReadReferenceRow(type: AiEntityType, row: ReferenceRow, approval: ApprovalAccess) {
+  if (!row.id || row.hasPermission === false) return false;
+  return (
+    !needsReferenceApproval(type) ||
+    (approval.approvalPermissionReady.value && approval.hasApprovalScopedPermission(row, [permissions[type][1]]))
+  );
+}
 
 export function useAiReferenceSearch(
   show: Ref<boolean>,
@@ -139,7 +151,7 @@ export function useAiReferenceSearch(
   const currentType = ref<AiEntityType>('customer');
   const options = computed(() => (Object.keys(permissions) as AiEntityType[]).filter(canRead));
   const formType = computed(() => toCrmFormKey(currentType.value));
-  const { approvalPermissionReady, initApprovalPermission, hasApprovalScopedPermission } = useApproval(formType);
+  const approval = useApproval(formType);
   // 跟进记录和计划各自沿用列表筛选，弹窗中的临时搜索也按页签隔离。
   const terms = ref<Partial<Record<FollowType | 'common', string>>>({});
   const termKey = computed(() => (getFollowConditions && isFollowUp(currentType.value) ? currentType.value : 'common'));
@@ -177,7 +189,7 @@ export function useAiReferenceSearch(
     const id = sequence;
     loading.value = true;
     page.value = current;
-    const withApproval = ['customer', 'opportunity', 'contract', 'lead'].includes(type);
+    const withApproval = needsReferenceApproval(type);
     try {
       const request = { current, pageSize, keyword: keyword.value.trim(), sourceId: '' };
       const requestOptions = { cancelScope: 'ai-reference' };
@@ -193,17 +205,16 @@ export function useAiReferenceSearch(
       } else {
         pending = queries[type]({ ...request, viewId: CustomerSearchTypeEnum.ALL }, requestOptions);
       }
-      const [result] = await Promise.all([pending, withApproval && initApprovalPermission()]);
+      const [result] = await Promise.all([pending, withApproval && approval.initApprovalPermission()]);
       if (id !== sequence || !canRead(type)) return;
-      if (withApproval && !approvalPermissionReady.value) {
+      if (withApproval && !approval.approvalPermissionReady.value) {
         failed.value = true;
         return;
       }
       total.value = result.total;
       const unique = new Map<string, AiReference>();
       result.list.forEach((row) => {
-        if (!row.id || row.hasPermission === false) return;
-        if (withApproval && !hasApprovalScopedPermission(row, [permissions[type][1]])) return;
+        if (!canReadReferenceRow(type, row, approval)) return;
         const item = toAiReference(type, row);
         unique.set(item.id, item);
         // 时间只用于本页显示，不附加到发送给助手的引用中。
