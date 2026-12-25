@@ -1,5 +1,7 @@
 package cn.cordys.common.constants;
 
+import java.util.Locale;
+
 /**
  * 部门来源类型
  */
@@ -40,7 +42,7 @@ public enum ThirdConfigTypeConstants {
 
     public static ThirdConfigTypeConstants fromString(String type) {
         try {
-            return ThirdConfigTypeConstants.valueOf(type.toUpperCase());
+            return ThirdConfigTypeConstants.valueOf(type.toUpperCase(Locale.ROOT));
         } catch (Exception e) {
             return null;
         }
