@@ -523,11 +523,13 @@
   const filterConfigList = computed(() => getModuleFilterConfigList('contact'));
 
   const checkedRowKeys = ref<DataTableRowKey[]>([]);
+  const advancedOriginalForm = ref<FilterForm | undefined>();
   useAiListContext(
     'contact',
     () => !props.detailTabResourceId && props.formKey === FormDesignKeyEnum.CONTACT,
     checkedRowKeys,
-    useTableRes
+    useTableRes,
+    advancedOriginalForm
   );
 
   const exportColumns = computed<ExportTableColumnItem[]>(() =>
@@ -656,7 +658,6 @@
 
   const tableAdvanceFilterRef = ref<InstanceType<typeof CrmAdvanceFilter>>();
   const isAdvancedSearchMode = ref(false);
-  const advancedOriginalForm = ref<FilterForm | undefined>();
   function handleAdvSearch(filter: FilterResult, isAdvancedMode: boolean, originalForm?: FilterForm) {
     advancedOriginalForm.value = originalForm;
     keyword.value = '';
@@ -669,7 +670,7 @@
   function handleGeneratedChart(res: FilterResult, _form: FilterForm) {
     advancedOriginalForm.value = _form;
     setAdvanceFilter(res);
-    tableAdvanceFilterRef.value?.setAdvancedFilter(res, true);
+    tableAdvanceFilterRef.value?.initFormModal(_form, true);
     searchData();
   }
 
@@ -755,6 +756,7 @@
   const { initTableViewChartParams, getChartViewId } = useViewChartParams();
   function viewChartCallBack(params: ViewChartResult) {
     const { viewId, formModel, filterResult } = params;
+    advancedOriginalForm.value = formModel;
     tableAdvanceFilterRef.value?.initFormModal(formModel, true);
     setAdvanceFilter(filterResult);
     activeTab.value = viewId;

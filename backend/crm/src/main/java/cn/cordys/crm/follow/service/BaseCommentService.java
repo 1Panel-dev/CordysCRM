@@ -137,7 +137,7 @@ public abstract class BaseCommentService<C extends Comment> {
         OperationLogContext.setContext(
                 LogContextInfo.builder()
                         .resourceId(comment.getResourceId())
-                        .resourceName(Translator.get("permission.add") + Translator.get("log.comment"))
+                        .resourceName(Translator.get("log.comment.add"))
                         .modifiedValue(Map.of("comment", comment.getContent()))
                         .build());
         return comment;
@@ -194,7 +194,7 @@ public abstract class BaseCommentService<C extends Comment> {
         OperationLogContext.setContext(
                 LogContextInfo.builder()
                         .resourceId(comment.getResourceId())
-                        .resourceName(Translator.get("permission.update") + Translator.get("log.comment"))
+                        .resourceName(Translator.get("log.comment.update"))
                         .originalValue(Map.of("comment", originContent))
                         .modifiedValue(Map.of("comment", comment.getContent()))
                         .build());
@@ -220,7 +220,7 @@ public abstract class BaseCommentService<C extends Comment> {
         OperationLogContext.setContext(
                 LogContextInfo.builder()
                         .resourceId(comment.getResourceId())
-                        .resourceName(Translator.get("permission.delete") + Translator.get("log.comment"))
+                        .resourceName(Translator.get("log.comment.delete"))
                         .originalValue(Map.of("comment", originContent))
                         .build());
         return comment;

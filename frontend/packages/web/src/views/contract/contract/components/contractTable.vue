@@ -760,11 +760,13 @@
     setLoadListParams,
     setAdvanceFilter,
   } = useTableRes;
+  const advancedOriginalForm = ref<FilterForm | undefined>();
   useAiListContext(
     'contract',
     () => !props.detailTabResourceId && !props.customerId,
     () => (activeShowType.value === 'billboard' ? [] : checkedRowKeys.value),
     useTableRes,
+    advancedOriginalForm,
     {
       ready: approvalPermissionReady,
       canRead: (row) => hasApprovalScopedPermission(row, ['CONTRACT:READ']),
@@ -844,7 +846,6 @@
   const crmTableRef = ref<InstanceType<typeof CrmTable>>();
 
   const isAdvancedSearchMode = ref(false);
-  const advancedOriginalForm = ref<FilterForm | undefined>();
   function handleAdvSearch(filter: FilterResult, isAdvancedMode: boolean, originalForm?: FilterForm) {
     keyword.value = '';
     advancedOriginalForm.value = originalForm;

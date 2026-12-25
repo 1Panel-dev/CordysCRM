@@ -739,11 +739,13 @@
   });
   const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
     useTableRes;
+  const advancedOriginalForm = ref<FilterForm | undefined>();
   useAiListContext(
     'customer',
     () => !props.detailTabResourceId && props.formKey === FormDesignKeyEnum.CUSTOMER,
     checkedRowKeys,
     useTableRes,
+    advancedOriginalForm,
     {
       ready: approvalPermissionReady,
       canRead: (row) => hasApprovalScopedPermission(row, ['CUSTOMER_MANAGEMENT:READ']),
@@ -791,7 +793,6 @@
   );
 
   const isAdvancedSearchMode = ref(false);
-  const advancedOriginalForm = ref<FilterForm | undefined>();
   function handleAdvSearch(filter: FilterResult, isAdvancedMode: boolean, originalForm?: FilterForm) {
     keyword.value = '';
     advancedOriginalForm.value = originalForm;
@@ -858,7 +859,7 @@
     isAdvancedSearchMode.value = true;
     advancedOriginalForm.value = form;
     setAdvanceFilter(res);
-    tableAdvanceFilterRef.value?.setAdvancedFilter(res, true);
+    tableAdvanceFilterRef.value?.initFormModal(form, true);
     refreshCurrentView();
   }
 
@@ -866,6 +867,7 @@
 
   function viewChartCallBack(params: ViewChartResult) {
     const { viewId, formModel, filterResult } = params;
+    advancedOriginalForm.value = formModel;
     isAdvancedSearchMode.value = true;
     tableAdvanceFilterRef.value?.initFormModal(formModel, true);
     setAdvanceFilter(filterResult);

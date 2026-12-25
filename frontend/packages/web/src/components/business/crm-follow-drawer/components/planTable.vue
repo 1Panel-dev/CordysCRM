@@ -691,11 +691,13 @@
   let useTableResultAsTimelineFirstPage = false;
   let hasTableLoadedOnce = false;
   const activeShowType = ref<'table' | 'timeline'>();
+  const advancedOriginalForm = ref<FilterForm | undefined>();
   useAiListContext(
     'followPlan',
     () => !props.detailTabResourceId,
     () => (activeShowType.value === 'timeline' ? [] : checkedRowKeys.value),
-    useTableRes
+    useTableRes,
+    advancedOriginalForm
   );
 
   function syncTimelineWithTableResult() {
@@ -776,7 +778,6 @@
   const crmTableRef = ref<InstanceType<typeof CrmTable>>();
   const isFullScreen = computed(() => crmTableRef.value?.isFullScreen);
   const isAdvancedSearchMode = ref(false);
-  const advancedOriginalForm = ref<FilterForm | undefined>();
   async function handleAdvSearch(filter: FilterResult, isAdvancedMode: boolean, originalForm?: FilterForm) {
     keyword.value = '';
     advancedOriginalForm.value = originalForm;
@@ -824,7 +825,7 @@
   async function handleGeneratedChart(res: FilterResult, form: FilterForm) {
     advancedOriginalForm.value = form;
     setAdvanceFilter(res);
-    tableAdvanceFilterRef.value?.setAdvancedFilter(res, true);
+    tableAdvanceFilterRef.value?.initFormModal(form, true);
     await searchData();
   }
 

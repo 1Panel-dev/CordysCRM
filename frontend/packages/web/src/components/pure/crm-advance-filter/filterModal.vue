@@ -81,9 +81,7 @@
   }
 
   function initFormModal(newFormModel: FilterForm) {
-    formModel.value = {
-      ...newFormModel,
-    } as FilterForm;
+    formModel.value = cloneDeep(newFormModel);
   }
 
   // 过滤
