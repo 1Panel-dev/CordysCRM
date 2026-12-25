@@ -41,11 +41,6 @@ public @interface HitApproval {
     String resourceId() default "";
 
     /**
-     * TODO: 是否触发自动提审
-     */
-    boolean autoSubmit() default false;
-
-    /**
      * 操作人 (审批流触发的用户ID)
      */
     String operatorId();
