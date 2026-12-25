@@ -8,6 +8,7 @@ import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
@@ -208,7 +209,7 @@ public class ContractService implements ApprovalResourceHandler {
         List<BaseModuleFieldValue> moduleFields = request.getModuleFields() == null ? new ArrayList<>()
                 : request.getModuleFields();
         if (moduleFormConfigDTO == null) {
-            throw new GenericException(Translator.get("contract.form.config.required"));
+            throw OperationFailure.FORM_CONFIG_REQUIRED.exception("contract.form.config.required");
         }
         ModuleFormConfigDTO saveModuleFormConfigDTO = JSON.parseObject(JSON.toJSONString(moduleFormConfigDTO),
                 ModuleFormConfigDTO.class);
@@ -455,7 +456,7 @@ public class ContractService implements ApprovalResourceHandler {
                 : request.getModuleFields();
         ModuleFormConfigDTO moduleFormConfigDTO = request.getModuleFormConfigDTO();
         if (moduleFormConfigDTO == null) {
-            throw new GenericException(Translator.get("contract.form.config.required"));
+            throw OperationFailure.FORM_CONFIG_REQUIRED.exception("contract.form.config.required");
         }
         ModuleFormConfigDTO saveModuleFormConfigDTO = JSON.parseObject(JSON.toJSONString(moduleFormConfigDTO),
                 ModuleFormConfigDTO.class);
@@ -515,7 +516,7 @@ public class ContractService implements ApprovalResourceHandler {
                     NotificationConstants.Event.CONTRACT_UPDATE, userId, orgId, true, false,
                     oldContract, originFields, contract, moduleFields);
         }, () -> {
-            throw new GenericException(Translator.get("contract.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("contract.not.exist");
         });
         return contractMapper.selectByPrimaryKey(request.getId());
     }
@@ -524,7 +525,7 @@ public class ContractService implements ApprovalResourceHandler {
         if (StringUtils.isNotBlank(amount)) {
             contract.setAmount(new BigDecimal(amount));
             if (contract.getAmount().compareTo(MAX_AMOUNT) > 0) {
-                throw new GenericException(Translator.get("contract.amount.exceed.max"));
+                throw OperationFailure.AMOUNT_EXCEEDS_LIMIT.exception("contract.amount.exceed.max");
             }
         } else {
             contract.setAmount(BigDecimal.ZERO);
@@ -641,7 +642,7 @@ public class ContractService implements ApprovalResourceHandler {
     public void delete(String id, String userId, String orgId) {
         Contract contract = contractMapper.selectByPrimaryKey(id);
         if (contract == null) {
-            throw new GenericException(Translator.get("contract.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("contract.not.exist");
         }
         checkContractRelated(id);
 
@@ -794,7 +795,7 @@ public class ContractService implements ApprovalResourceHandler {
         ModuleFormConfigDTO moduleFormConfigDTO = new ModuleFormConfigDTO();
         Contract contract = contractMapper.selectByPrimaryKey(id);
         if (contract == null) {
-            throw new GenericException(Translator.get("contract.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("contract.not.exist");
         }
         LambdaQueryWrapper<ContractSnapshot> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ContractSnapshot::getContractId, id);
@@ -820,7 +821,7 @@ public class ContractService implements ApprovalResourceHandler {
     public void updateStage(ContractStageRequest request, String userId, String orgId) {
         Contract oldContract = contractMapper.selectByPrimaryKey(request.getId());
         if (oldContract == null) {
-            throw new GenericException(Translator.get("contract.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("contract.not.exist");
         }
 
         if (!stageAdvancedConfigService.checkStage(oldContract.getStage(), request.getStage(),
@@ -1344,10 +1345,10 @@ public class ContractService implements ApprovalResourceHandler {
      */
     private void checkContractRelated(String contractId) {
         if (extContractPaymentRecordMapper.hasContractPaymentRecord(contractId)) {
-            throw new GenericException(Translator.get("contract.has.payment.record"));
+            throw OperationFailure.CONTRACT_HAS_PAYMENT.exception("contract.has.payment.record");
         }
         if (extContractInvoiceMapper.hasContractInvoice(contractId)) {
-            throw new GenericException(Translator.get("contract.has.invoice.cannot.delete"));
+            throw OperationFailure.CONTRACT_HAS_INVOICE.exception("contract.has.invoice.cannot.delete");
         }
     }
 
@@ -1393,7 +1394,7 @@ public class ContractService implements ApprovalResourceHandler {
         //拖拽节点
         Contract contract = contractMapper.selectByPrimaryKey(request.getDragNodeId());
         if (contract == null) {
-            throw new GenericException(Translator.get("contract.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("contract.not.exist");
         }
         if (Strings.CI.equals(contract.getStage(), request.getStage())) {
             doSort(request, contract, userId);
@@ -1411,7 +1412,7 @@ public class ContractService implements ApprovalResourceHandler {
     public void sortWithApproval(StageSortRequest request, String userId) {
         Contract contract = contractMapper.selectByPrimaryKey(request.getDragNodeId());
         if (contract == null) {
-            throw new GenericException(Translator.get("contract.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("contract.not.exist");
         }
         final Map<String, String> stageMap = extContractStageConfigMapper
                 .getStageConfigList(contract.getOrganizationId()).stream()

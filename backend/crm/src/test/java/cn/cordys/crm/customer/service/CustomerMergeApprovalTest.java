@@ -272,6 +272,7 @@ class CustomerMergeApprovalTest {
                 () -> service.merge(request, USER_ID, ORG_ID));
         // 提示要指向"这几个客户里有的合不了", 而不是笼统的没有操作权限 —— 用户得知道去重挑
         assertEquals("no.customer.merge.permission", exception.getMessage());
+        assertEquals("OPERATION_FORBIDDEN", exception.getReasonCode());
 
         // 与批量操作不同: 无权的那几个不能被跳过接着并剩下的, 否则合并结果少几个客户是无声无息的
         verify(customerMapper, never()).deleteByIds(anyList());

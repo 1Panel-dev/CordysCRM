@@ -6,6 +6,7 @@ import cn.cordys.aspectj.constants.LogType;
 import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.dto.OptionDTO;
@@ -207,7 +208,7 @@ public class ProductPriceService {
     public ProductPrice update(ProductPriceEditRequest request, String currentUser, String currentOrg) {
         ProductPrice oldPrice = productPriceMapper.selectByPrimaryKey(request.getId());
         if (oldPrice == null) {
-            throw new GenericException(Translator.get("product.price.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("product.price.not.exist");
         }
         List<BaseModuleFieldValue> originFields = productPriceFieldService
                 .getModuleFieldValuesByResourceId(request.getId());
@@ -313,10 +314,8 @@ public class ProductPriceService {
     @OperationLog(module = LogModule.PRODUCT_PRICE_MANAGEMENT, type = LogType.DELETE, resourceId = "{#id}")
     public void delete(String id) {
         // 1. 查询价格表，不存在则抛错
-        ProductPrice price = Optional.ofNullable(
-                productPriceMapper.selectByPrimaryKey(id)).orElseThrow(
-                        () -> new GenericException(
-                                Translator.get("product.price.not.exist")));
+        ProductPrice price = Optional.ofNullable(productPriceMapper.selectByPrimaryKey(id))
+                .orElseThrow(() -> OperationFailure.RESOURCE_NOT_FOUND.exception("product.price.not.exist"));
 
         // 2. 检查是否被引用（报价单等）
         List<OpportunityQuotationField> opportunityFields = opportunityFieldMapper.selectListByLambda(
@@ -329,8 +328,7 @@ public class ProductPriceService {
                                 .eq(OpportunityQuotationFieldBlob::getFieldValue, id));
 
         if (!opportunityFields.isEmpty() || !opportunityBlobFields.isEmpty()) {
-            throw new GenericException(
-                    Translator.get("product.price.in.use.cannot.delete"));
+            throw OperationFailure.RESOURCE_REFERENCED.exception("product.price.in.use.cannot.delete");
         }
 
         // 3. 删除主表和自定义字段表数据
@@ -358,7 +356,7 @@ public class ProductPriceService {
     public ProductPrice copy(String id, String currentUser, String currentOrg) {
         // 1. 查询价格表，不存在则抛错
         ProductPrice price = Optional.ofNullable(productPriceMapper.selectByPrimaryKey(id))
-                .orElseThrow(() -> new GenericException(Translator.get("product.price.not.exist")));
+                .orElseThrow(() -> OperationFailure.RESOURCE_NOT_FOUND.exception("product.price.not.exist"));
         // 2. 复制价格表基础信息
         price.setId(IDGenerator.nextStr());
         price.setPos(getNextOrder(currentOrg));

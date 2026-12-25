@@ -6,6 +6,7 @@ import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.InternalUser;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.exception.GenericException;
@@ -15,6 +16,7 @@ import cn.cordys.common.permission.ResourceAccessContext;
 import cn.cordys.common.permission.ResourceAccessContextProvider;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
+import cn.cordys.common.response.WriteReceiptEvidence;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.uid.IDGenerator;
@@ -350,7 +352,7 @@ public class ApprovalResourceService {
             String orgId) {
         String tableName = resolveApprovalTableName(formKey);
         if (StringUtils.isBlank(tableName)) {
-            throw new GenericException(Translator.get("module.form.illegal"));
+            throw OperationFailure.INVALID_FORM.exception("module.form.illegal");
         }
         // 当前读避免外层事务的旧快照导致状态更新被错误跳过。
         String oldApprovalStatus = extApprovalInstanceMapper.selectApprovalStatusForUpdate(tableName, resourceId);
@@ -453,7 +455,7 @@ public class ApprovalResourceService {
     public String getInstanceResourceName(FormKey formKey, String resourceId) {
         String tableName = resolveApprovalTableName(formKey);
         if (StringUtils.isBlank(tableName)) {
-            throw new GenericException(Translator.get("module.form.illegal"));
+            throw OperationFailure.INVALID_FORM.exception("module.form.illegal");
         }
         return extApprovalInstanceMapper.selectBusinessName(tableName, resourceId);
     }
@@ -605,15 +607,15 @@ public class ApprovalResourceService {
     @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public ApprovalPushResponse manualPush(ApprovalResourceBaseParam param, String userId, String orgId) {
         if (StringUtils.isBlank(userId)) {
-            throw new GenericException(Translator.get("no.operation.permission"));
+            throw OperationFailure.OPERATION_FORBIDDEN.exception("no.operation.permission");
         }
         // 标识先行校验（与 lockResource 一致）, 避免非法入参在提审配置查询处 NPE 或产生多余查询。
         if (param == null || StringUtils.isAnyBlank(param.getResourceId(), param.getFormKey(), orgId)) {
-            throw new GenericException(Translator.get("module.form.illegal"));
+            throw OperationFailure.INVALID_FORM.exception("module.form.illegal");
         }
         ApprovalFlow flow = approvalFlowService.getEnabledFlow(param.getFormKey(), orgId);
         if (flow == null) {
-            throw new GenericException(Translator.get("module.form.illegal"));
+            throw OperationFailure.INVALID_FORM.exception("module.form.illegal");
         }
         ApprovalResourceState state = lockResource(param, orgId);
         if (!userId.equals(state.getCreateUser()) && !userId.equals(state.getOwner())) {
@@ -625,7 +627,7 @@ public class ApprovalResourceService {
         if (!Boolean.TRUE.equals(flow.getCreateExecute()) || Boolean.TRUE.equals(state.getApproved())
                 || !Strings.CS.equalsAny(state.getApprovalStatus(), ApprovalStatus.PENDING.name(),
                         ApprovalStatus.UNAPPROVED.name(), ApprovalStatus.REVOKED.name())) {
-            throw new GenericException(Translator.get("no.operation.permission"));
+            throw OperationFailure.OPERATION_FORBIDDEN.exception("no.operation.permission");
         }
         return executePush(ApprovalPushParam.builder().resourceId(param.getResourceId()).formKey(param.getFormKey())
                 .orgId(orgId).userId(userId).executeTimingEnum(ExecuteTimingEnum.CREATE).build(), flow);
@@ -638,7 +640,7 @@ public class ApprovalResourceService {
     @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public void batchManualPush(ApprovalResourceBatchParam param, String userId, String orgId) {
         if (param == null || CollectionUtils.isEmpty(param.getResourceIds())) {
-            throw new GenericException(Translator.get("module.form.illegal"));
+            throw OperationFailure.INVALID_FORM.exception("module.form.illegal");
         }
         for (String resourceId : param.getResourceIds()) {
             ApprovalResourceBaseParam baseParam = new ApprovalResourceBaseParam();
@@ -653,6 +655,7 @@ public class ApprovalResourceService {
      */
     public ApprovalPushResponse push(ApprovalPushParam param) {
         String currentOrgId = param.getOrgId();
+        WriteReceiptEvidence.approvalExpected(param.getResourceId());
         ApprovalResourceState state = lockResource(param, currentOrgId);
         // 锁定读取最新状态，不依赖外层可重复读事务已经建立的快照。
         if (ApprovalStatus.APPROVING.name().equals(state.getApprovalStatus())) {
@@ -668,16 +671,16 @@ public class ApprovalResourceService {
 
     private ApprovalResourceState lockResource(ApprovalResourceBaseParam param, String orgId) {
         if (param == null || StringUtils.isAnyBlank(param.getResourceId(), param.getFormKey(), orgId)) {
-            throw new GenericException(Translator.get("module.form.illegal"));
+            throw OperationFailure.INVALID_FORM.exception("module.form.illegal");
         }
         String tableName = resolveApprovalTableName(resolveApprovalFormKey(param.getFormKey()));
         if (StringUtils.isBlank(tableName)) {
-            throw new GenericException(Translator.get("module.form.illegal"));
+            throw OperationFailure.INVALID_FORM.exception("module.form.illegal");
         }
         ApprovalResourceState state = extApprovalInstanceMapper.selectResourceForUpdate(tableName,
                 param.getResourceId(), orgId, param.getFormKey());
         if (state == null) {
-            throw new GenericException(Translator.get("no.operation.permission"));
+            throw OperationFailure.OPERATION_FORBIDDEN.exception("no.operation.permission");
         }
         return state;
     }
@@ -734,7 +737,7 @@ public class ApprovalResourceService {
             instance.setApprovalStatus(ApprovalStatus.UNAPPROVED.name());
             instance.setResubmitStartNodeNumber(null);
             instance.setApprovalTime(System.currentTimeMillis());
-            approvalInstanceMapper.insert(instance);
+            WriteReceiptEvidence.approvalCreated(instance, approvalInstanceMapper.insert(instance));
 
             sendFinishNotice(currentOrgId, currentUserId, instance);
             return response;
@@ -745,7 +748,7 @@ public class ApprovalResourceService {
                     ApprovalStatus.APPROVED.name(), currentUserId, currentOrgId);
             instance.setApprovalStatus(ApprovalStatus.APPROVED.name());
             instance.setApprovalTime(System.currentTimeMillis());
-            approvalInstanceMapper.insert(instance);
+            WriteReceiptEvidence.approvalCreated(instance, approvalInstanceMapper.insert(instance));
             // DELETE审批通过后，执行实际的删除操作
             if (Strings.CI.equals(instance.getExecuteTime(), ExecuteTimingEnum.DELETE.name())) {
                 executeDeleteAction(instance.getType(), instance.getResourceId(), currentUserId, currentOrgId);
@@ -761,7 +764,7 @@ public class ApprovalResourceService {
          */
         updateResourceApprovalStatus(resolveApprovalFormKey(param.getFormKey()), param.getResourceId(),
                 ApprovalStatus.APPROVING.name(), currentUserId, currentOrgId);
-        approvalInstanceMapper.insert(instance);
+        WriteReceiptEvidence.approvalCreated(instance, approvalInstanceMapper.insert(instance));
         ApprovalNodeApproverResponse approverNode = (ApprovalNodeApproverResponse) firstApprovalNode;
         approvalActionService.handlerNextNodeApproverTasks(approverNode, instance, currentUserId, null, currentOrgId);
         return response;
@@ -804,14 +807,14 @@ public class ApprovalResourceService {
     public void revoke(ApprovalResourceBaseParam param, String currentUserId, String currentOrgId) {
         if (param == null || StringUtils.isAnyBlank(param.getResourceId(), param.getFormKey(), currentUserId,
                 currentOrgId)) {
-            throw new GenericException(Translator.get("no.revoke.approval"));
+            throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
         }
         ApprovalInstance instance = extApprovalInstanceMapper.selectLatestByResourceIdForUpdate(param.getResourceId(),
                 param.getFormKey(), currentOrgId);
         if (instance == null || !ApprovalStatus.APPROVING.name().equals(instance.getApprovalStatus())
                 || !param.getResourceId().equals(instance.getResourceId())
                 || !param.getFormKey().equals(instance.getType())) {
-            throw new GenericException(Translator.get("no.revoke.approval"));
+            throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
         }
         FormKey formKey = resolveApprovalFormKey(instance.getType());
         ResourceAccessContext context;
@@ -819,7 +822,7 @@ public class ApprovalResourceService {
             CustomFormData data = customFormDataMapper.selectByPrimaryKey(instance.getResourceId());
             if (data == null || !currentOrgId.equals(data.getOrganizationId())
                     || !instance.getType().equals(data.getCustomFormId())) {
-                throw new GenericException(Translator.get("no.revoke.approval"));
+                throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
             }
             context = new ResourceAccessContext();
             context.setOwnerId(data.getOwner());
@@ -828,7 +831,7 @@ public class ApprovalResourceService {
             String tableName = resolveApprovalTableName(formKey);
             if (StringUtils.isBlank(tableName) || !currentOrgId.equals(extApprovalInstanceMapper
                     .selectResourceOrganizationId(tableName, instance.getResourceId()))) {
-                throw new GenericException(Translator.get("no.revoke.approval"));
+                throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
             }
             ResourceAccessContextProvider provider = getResourceAccessContextProvider(instance.getType());
             context = provider != null ? provider.getAccessContext(instance.getResourceId(), currentOrgId) : null;
@@ -837,14 +840,14 @@ public class ApprovalResourceService {
         if (context == null || !ApprovalStatus.APPROVING.name().equals(context.getApprovalStatus())
                 || (!currentUserId.equals(instance.getSubmitterId())
                         && (formKey == FormKey.QUOTATION || !currentUserId.equals(context.getOwnerId())))) {
-            throw new GenericException(Translator.get("no.revoke.approval"));
+            throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
         }
         ApprovalFlow flow = approvalFlowService.selectApprovalFlowByFormType(instance.getType(), currentOrgId);
         if (flow == null || (!Boolean.TRUE.equals(flow.getSubmitterCanRevoke())
                 && !Boolean.FALSE.equals(approvalResourceQueryService
                         .getApprovingResourceFirstNodeApproved(List.of(instance.getResourceId()), currentOrgId)
                         .get(instance.getResourceId())))) {
-            throw new GenericException(Translator.get("no.revoke.approval"));
+            throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
         }
         updateResourceApprovalStatus(formKey, instance.getResourceId(), ApprovalStatus.REVOKED.name(), currentUserId,
                 currentOrgId);
@@ -1084,6 +1087,7 @@ public class ApprovalResourceService {
             return Collections.emptyList();
         }
 
+        WriteReceiptEvidence.batchDeleteEligible(resourceIds);
         // 检查是否命中删除审批流
         ApprovalFlow flow = approvalFlowService.getEnabledFlow(formKey.getKey(), organizationId);
         if (flow == null || !Boolean.TRUE.equals(flow.getDeleteExecute())) {

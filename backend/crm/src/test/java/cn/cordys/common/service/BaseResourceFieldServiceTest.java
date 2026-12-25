@@ -3,7 +3,9 @@ package cn.cordys.common.service;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.uid.IDGenerator;
+import cn.cordys.common.uid.SerialNumGenerator;
 import cn.cordys.common.uid.impl.DefaultUidGenerator;
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.JSON;
@@ -11,6 +13,9 @@ import cn.cordys.common.util.Translator;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.base.TestUidGenerators;
 import cn.cordys.crm.contract.service.ContractPaymentPlanFieldService;
+import cn.cordys.crm.customer.domain.Customer;
+import cn.cordys.crm.customer.domain.CustomerField;
+import cn.cordys.crm.customer.service.CustomerFieldService;
 import cn.cordys.crm.form.domain.CustomFormData;
 import cn.cordys.crm.form.domain.CustomFormDataField;
 import cn.cordys.crm.form.domain.CustomFormDataFieldBlob;
@@ -21,6 +26,7 @@ import cn.cordys.crm.system.dto.field.InputNumberField;
 import cn.cordys.crm.system.dto.field.PictureField;
 import cn.cordys.crm.system.dto.field.ProductSubField;
 import cn.cordys.crm.system.dto.field.RichTextField;
+import cn.cordys.crm.system.dto.field.SerialNumberField;
 import cn.cordys.crm.system.dto.field.TextAreaField;
 import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.field.base.RuleProp;
@@ -159,6 +165,73 @@ class BaseResourceFieldServiceTest {
         request.setFieldId(field.getId());
         request.setFieldValue(value);
         return new ContractPaymentPlanFieldService().getAndCheckBatchUpdateField(request, "org-1");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void firstAgentFieldUpdateExcludesOnlyTheCurrentCustomerFromNameChecks() {
+        InputField name = new InputField();
+        name.setId("10001");
+        name.setName("客户名称");
+        name.setInternalKey("customerName");
+        name.setType("INPUT");
+        name.setRules(List.of(new RuleProp("unique")));
+        InputField note = new InputField();
+        note.setId("note");
+        note.setType("INPUT");
+        ModuleFormService forms = mock(ModuleFormService.class);
+        when(forms.getAllFields(FormKey.CUSTOMER.getKey(), "org-1")).thenReturn(List.of(name, note));
+        ApplicationContext context = mock(ApplicationContext.class);
+        when(context.getBean(ModuleFormService.class)).thenReturn(forms);
+        when(context.getBean(DefaultUidGenerator.class)).thenReturn(TestUidGenerators.create());
+        new CommonBeanFactory().setApplicationContext(context);
+        OrganizationContext.setOrganizationId("org-1");
+
+        CustomerFieldService service = new CustomerFieldService();
+        BaseMapper<CustomerField> fields = mock(BaseMapper.class);
+        CommonMapper common = mock(CommonMapper.class);
+        ReflectionTestUtils.setField(service, "customerFieldMapper", fields);
+        ReflectionTestUtils.setField(service, "commonMapper", common);
+        Customer customer = new Customer();
+        customer.setId("customer-1");
+        customer.setName("原客户");
+        when(common.checkAddExist("customer", "name", "原客户", "org-1")).thenReturn(true);
+        when(common.checkUpdateExist("customer", "name", "另一客户", "org-1", List.of("customer-1")))
+                .thenReturn(true);
+        var changes = List.of(new BaseModuleFieldValue("note", "首次补充"));
+
+        service.updateModuleFieldByAgent(customer, List.of(), changes, "org-1", "user-1");
+        verify(common).checkUpdateExist("customer", "name", "原客户", "org-1", List.of("customer-1"));
+        verify(fields).batchInsert(argThat(rows -> rows.size() == 1
+                && "customer-1".equals(rows.getFirst().getResourceId())
+                && "首次补充".equals(rows.getFirst().getFieldValue())));
+
+        customer.setName("另一客户");
+        GenericException error = assertThrows(GenericException.class,
+                () -> service.updateModuleFieldByAgent(customer, List.of(), changes, "org-1", "user-1"));
+        assertEquals("DUPLICATE_VALUE", error.getReasonCode());
+    }
+
+    @Test
+    void firstAgentFieldUpdateKeepsTheExistingSerialNumber() {
+        SerialNumberField serial = new SerialNumberField();
+        serial.setId("serial");
+        serial.setType("SERIAL_NUMBER");
+        serial.setSerialNumberRules(List.of("ABC"));
+        AttachmentFixture fixture = attachmentFixture(List.of(serial));
+        ApplicationContext context = (ApplicationContext) ReflectionTestUtils.getField(CommonBeanFactory.class, "context");
+        when(context.getBean(DefaultUidGenerator.class)).thenReturn(TestUidGenerators.create());
+        SerialNumGenerator generator = mock(SerialNumGenerator.class);
+        ReflectionTestUtils.setField(fixture.service(), "serialNumGenerator", generator);
+        CustomFormData record = new CustomFormData();
+        record.setId("record-1");
+
+        fixture.service().updateModuleFieldByAgent(record, List.of(),
+                List.of(new BaseModuleFieldValue("serial", "ABC-007")), "org-1", "user-1");
+
+        verifyNoInteractions(generator);
+        verify(fixture.values()).batchInsert(argThat(rows -> rows.size() == 1
+                && "ABC-007".equals(rows.getFirst().getFieldValue())));
     }
 
     @Test

@@ -8,10 +8,12 @@ import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.InternalUser;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.response.WriteReceiptEvidence;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.statistic.ListStatisticResponse;
@@ -441,7 +443,7 @@ public class PoolLeadService {
         Lead lead = getPoolLead(request.getId(), orgId);
         long now = System.currentTimeMillis();
         if (isFrozen(lead, now)) {
-            throw new GenericException(Translator.getWithArgs("pool.resource.already_frozen", lead.getName()));
+            throw OperationFailure.RESOURCE_FROZEN.exception("pool.resource.already_frozen", lead.getName());
         }
         unfreezeExpired(lead, now);
 
@@ -449,7 +451,7 @@ public class PoolLeadService {
                 ? null
                 : now + request.getFreezeDays() * DAY_MILLIS;
         if (extLeadMapper.freeze(lead.getId(), orgId, request.getReason(), unfreezeTime) == 0) {
-            throw new GenericException(Translator.getWithArgs("pool.resource.already_frozen", lead.getName()));
+            throw OperationFailure.RESOURCE_FROZEN.exception("pool.resource.already_frozen", lead.getName());
         }
         addFreezeLog(lead, orgId, userId, LogType.FREEZE, request.getReason());
     }
@@ -461,14 +463,14 @@ public class PoolLeadService {
             if (unfreezeExpired(lead, now)) {
                 return;
             }
-            throw new GenericException(Translator.getWithArgs("pool.resource.not_frozen", lead.getName()));
+            throw OperationFailure.RESOURCE_NOT_FROZEN.exception("pool.resource.not_frozen", lead.getName());
         }
         if (extLeadMapper.unfreeze(lead.getId(), orgId, now, false) == 0) {
             Lead current = leadMapper.selectByPrimaryKey(lead.getId());
             if (current != null && unfreezeExpired(current, System.currentTimeMillis())) {
                 return;
             }
-            throw new GenericException(Translator.getWithArgs("pool.resource.not_frozen", lead.getName()));
+            throw OperationFailure.RESOURCE_NOT_FROZEN.exception("pool.resource.not_frozen", lead.getName());
         }
         addFreezeLog(lead, orgId, userId, LogType.UNFREEZE, request.getReason());
     }
@@ -490,8 +492,8 @@ public class PoolLeadService {
         Integer capacity = getUserCapacity(ownUserId, currentOrgId);
         int ownCount = (int) extLeadMapper.getOwnerCount(ownUserId);
         if (capacity != null && capacity - ownCount < processCount) {
-            throw new GenericException(
-                    Translator.getWithArgs("customer.capacity.over", Math.max(capacity - ownCount, 0)));
+            throw OperationFailure.CAPACITY_EXCEEDED.exception("customer.capacity.over",
+                    Math.max(capacity - ownCount, 0));
         }
     }
 
@@ -513,7 +515,7 @@ public class PoolLeadService {
             List<Lead> leads = leadMapper.selectListByLambda(leadWrapper);
             int pickedCount = leads.size();
             if (pickingCount + pickedCount > pickRule.getPickNumber()) {
-                throw new GenericException(Translator.get("customer.daily.pick.over"));
+                throw OperationFailure.DAILY_LIMIT_EXCEEDED.exception("customer.daily.pick.over");
             }
         }
     }
@@ -544,7 +546,7 @@ public class PoolLeadService {
         }
         validatePoolResource(lead, pickRule == null ? null : pickRule.getPoolId(), currentOrgId);
         if (!lead.getInSharedPool()) {
-            throw new GenericException(Translator.getWithArgs("clue.pool.occupied", lead.getName()));
+            throw OperationFailure.POOL_RESOURCE_OCCUPIED.exception("clue.pool.occupied", lead.getName());
         }
         validateNotFrozen(lead);
         if (!isPoolAdmin && pickRule != null && pickRule.getLimitNew()) {
@@ -590,7 +592,7 @@ public class PoolLeadService {
                 validatePoolResource(current, poolId, currentOrgId);
                 validateNotFrozen(current);
             }
-            throw new GenericException(Translator.getWithArgs("clue.pool.occupied", lead.getName()));
+            throw OperationFailure.POOL_RESOURCE_OCCUPIED.exception("clue.pool.occupied", lead.getName());
         }
 
         // 日志
@@ -662,7 +664,7 @@ public class PoolLeadService {
     public String getPoolIdByLeadId(String leadId) {
         Lead lead = leadMapper.selectByPrimaryKey(leadId);
         if (lead == null) {
-            throw new GenericException(Translator.get("clue.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("clue.not.exist");
         }
         return lead.getPoolId();
     }
@@ -670,10 +672,10 @@ public class PoolLeadService {
     private Lead getPoolLead(String id, String orgId) {
         Lead lead = leadMapper.selectByPrimaryKey(id);
         if (lead == null || !Objects.equals(lead.getOrganizationId(), orgId)) {
-            throw new GenericException(Translator.get("clue.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("clue.not.exist");
         }
         if (!Boolean.TRUE.equals(lead.getInSharedPool())) {
-            throw new GenericException(Translator.getWithArgs("clue.pool.occupied", lead.getName()));
+            throw OperationFailure.POOL_RESOURCE_OCCUPIED.exception("clue.pool.occupied", lead.getName());
         }
         return lead;
     }
@@ -697,7 +699,7 @@ public class PoolLeadService {
     private void validateNotFrozen(Lead lead) {
         long now = System.currentTimeMillis();
         if (isFrozen(lead, now)) {
-            throw new GenericException(Translator.getWithArgs("pool.resource.frozen", lead.getName()));
+            throw OperationFailure.RESOURCE_FROZEN.exception("pool.resource.frozen", lead.getName());
         }
         unfreezeExpired(lead, now);
     }
@@ -781,6 +783,7 @@ public class PoolLeadService {
             batchAssignRequest.setBatchIds(permittedIds);
             batchAssignRequest.setAssignUserId(request.getFieldValue().toString());
             batchAssign(batchAssignRequest, batchAssignRequest.getAssignUserId(), organizationId, userId);
+            WriteReceiptEvidence.transferred(permittedIds, permittedIds, batchAssignRequest.getAssignUserId());
             return BatchAffectReasonResponse.builder().success(permittedIds.size()).fail(fail).skip(0)
                     .errorMessages(Translator.get("batch.update.reason")).build();
         }

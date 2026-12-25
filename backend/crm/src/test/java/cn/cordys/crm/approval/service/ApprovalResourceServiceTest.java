@@ -237,6 +237,15 @@ class ApprovalResourceServiceTest {
     }
 
     @Test
+    void missingFormRejectedBeforeQueryingApprovalFlow() {
+        var param = new ApprovalResourceBaseParam();
+        param.setResourceId("resource-a");
+        var error = assertThrows(GenericException.class, () -> service.manualPush(param, "submitter", "org-a"));
+        assertEquals("INVALID_FORM", error.getReasonCode());
+        verifyNoInteractions(flowService, extInstanceMapper);
+    }
+
+    @Test
     void revokeRejectsMissingInstanceBeforeWritingResource() {
         assertThrows(GenericException.class, () -> service.revoke(revokeParam(), "submitter", "org-a"));
         verify(extInstanceMapper).selectLatestByResourceIdForUpdate("resource-a", "contract", "org-a");

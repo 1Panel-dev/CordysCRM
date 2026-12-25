@@ -7,6 +7,7 @@ import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
@@ -21,6 +22,7 @@ import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.PermissionCache;
 import cn.cordys.common.permission.PermissionUtils;
+import cn.cordys.common.response.WriteReceiptEvidence;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.statistic.ListStatisticService;
@@ -194,7 +196,7 @@ public class ContractPaymentRecordService {
             String currentOrg) {
         ContractPaymentRecord oldRecord = contractPaymentRecordMapper.selectByPrimaryKey(request.getId());
         if (oldRecord == null) {
-            throw new GenericException(Translator.get("record.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("record.not.exist");
         }
         checkRecordAmount(request.getRecordAmount());
         // 统计字段: 关联字段在下面会被覆盖(主表列与字段值表都是), 改之前先把它当前指向的宿主捕下来 ——
@@ -284,7 +286,7 @@ public class ContractPaymentRecordService {
     public void delete(String id) {
         ContractPaymentRecord oldRecord = contractPaymentRecordMapper.selectByPrimaryKey(id);
         if (oldRecord == null) {
-            throw new GenericException(Translator.get("record.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("record.not.exist");
         }
         // 删除会同时毁掉关联字段的值, 所以「这条回款记录关联了谁」只能删前先捕; 重算又要等删完才准。
         // 本方法拿不到 orgId 入参, 只能取上下文, 与其它没有 orgId 入参的删除方法一致。
@@ -315,6 +317,7 @@ public class ContractPaymentRecordService {
         StatisticHostScope statisticScope = statisticFieldService.captureRelatedHosts(
                 FormKey.CONTRACT_PAYMENT_RECORD.getKey(), recordIds, orgId);
         contractPaymentRecordMapper.deleteByIds(recordIds);
+        WriteReceiptEvidence.batchDeleted(records);
         contractPaymentRecordFieldService.deleteByResourceIds(recordIds);
         statisticFieldService.refreshAfterRelatedDelete(statisticScope);
 
@@ -337,7 +340,7 @@ public class ContractPaymentRecordService {
     public ContractPaymentRecordGetResponse get(String id) {
         ContractPaymentRecord paymentRecord = contractPaymentRecordMapper.selectByPrimaryKey(id);
         if (paymentRecord == null) {
-            throw new GenericException(Translator.get("record.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("record.not.exist");
         }
         ContractPaymentRecordGetResponse recordDetail = BeanUtils.copyBean(new ContractPaymentRecordGetResponse(),
                 paymentRecord);
@@ -667,7 +670,8 @@ public class ContractPaymentRecordService {
 
     private void checkRecordAmount(BigDecimal payAmount) {
         if (payAmount == null || payAmount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new GenericException(Translator.getWithArgs("record.amount.illegal"));
+            throw GenericException.withReason(OperationFailure.INVALID_AMOUNT,
+                    Translator.getWithArgs("record.amount.illegal"));
         }
     }
 

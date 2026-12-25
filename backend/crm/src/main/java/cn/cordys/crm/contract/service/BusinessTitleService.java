@@ -6,6 +6,7 @@ import cn.cordys.aspectj.constants.LogType;
 import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.aspectj.dto.LogDTO;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.constants.ThirdConfigTypeConstants;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.pager.PageUtils;
@@ -315,7 +316,7 @@ public class BusinessTitleService {
         String revoked = ContractApprovalStatus.REVOKED.name();
         if (!ContractApprovalStatus.APPROVING.name().equals(currentStatus)
                 || extBusinessTitleMapper.revokeApprovingTitle(title, revoked, System.currentTimeMillis()) != 1) {
-            throw new GenericException(Translator.get("no.revoke.approval"));
+            throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
         }
 
         logService.add(getApprovalLogDTO(orgId, id, userId, title.getName(), currentStatus, revoked));

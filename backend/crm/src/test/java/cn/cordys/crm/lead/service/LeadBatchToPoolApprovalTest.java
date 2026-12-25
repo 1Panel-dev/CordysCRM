@@ -147,6 +147,7 @@ class LeadBatchToPoolApprovalTest {
                 () -> service.batchToPool(request, USER_ID, ORG_ID));
 
         assertEquals("clue.to.pool.approval.permission.denied", exception.getMessage());
+        assertEquals("OPERATION_FORBIDDEN", exception.getReasonCode());
         verifyNoInteractions(leadPoolService, extLeadMapper, ownerHistoryService, logService, noticeSendService);
     }
 
