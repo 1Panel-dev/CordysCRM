@@ -1,6 +1,7 @@
 export default {
   'exportConfig.label': 'Export preset',
   'exportConfig.all': 'All fields',
+  'exportConfig.loaded': 'Loaded preset “{name}”',
   'exportConfig.save': 'Save as new preset',
   'exportConfig.create': 'Save export preset',
   'exportConfig.update': 'Update current preset',
