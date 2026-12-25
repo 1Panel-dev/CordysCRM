@@ -34,7 +34,7 @@
       round
       size="small"
       class="base-box-shadow absolute z-[1]"
-      :style="{ left: quote.x + 'px', top: quote.y + 'px' }"
+      :style="{ left: quote.x + 'px', top: quote.y + 'px', backgroundColor: 'var(--text-n10)' }"
       @mousedown.prevent
       @click="insertQuote"
     >
@@ -121,11 +121,13 @@
     const text = selection.toString().trim();
     if (!text) return;
     const bounds = thread.getBoundingClientRect();
-    const rect = range.getClientRects()[0];
-    if (!rect) return;
+    const rect = range.getBoundingClientRect();
+    if (!rect.height) return;
+    // 上方空间不足时避开整个多行选区，并将气泡留在可视区域内。
+    const top = rect.top - bounds.top;
     quote.value = {
       x: Math.max(4, Math.min(rect.left - bounds.left, bounds.width - 156)),
-      y: rect.top - bounds.top >= 40 ? rect.top - bounds.top - 36 : rect.bottom - bounds.top + 4,
+      y: top >= 40 ? top - 36 : Math.min(rect.bottom - bounds.top + 4, bounds.height - 36),
       text,
     };
   }
