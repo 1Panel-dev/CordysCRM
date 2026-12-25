@@ -160,9 +160,9 @@ public class RichTextImageService {
     }
 
     /**
-     * 根据上传内容识别允许的格式并检查图片尺寸。
+     * 根据上传内容识别允许的格式并检查图片尺寸，预览时使用识别出的 MIME 类型。
      */
-    private String imageMime(MultipartFile file) {
+    static String imageMime(MultipartFile file) {
         if (file.isEmpty()) {
             throw new GenericException("Empty rich text image");
         }
@@ -179,6 +179,13 @@ public class RichTextImageService {
                             case "gif" -> "image/gif";
                             case "webp" -> "image/webp";
                             case "bmp" -> "image/bmp";
+                            case "ico" -> {
+                                // ICO 的宽高仅来自目录，还需检查首幅内嵌位图或 PNG 的图片头。
+                                if (!reader.getImageTypes(0).hasNext()) {
+                                    throw new GenericException(Translator.get("rich_text.image.invalid"));
+                                }
+                                yield "image/vnd.microsoft.icon";
+                            }
                             default -> throw new GenericException("Unsupported rich text image format");
                         };
                         // 上传阶段仅读取图片头和尺寸，避免完整解码分配整张图片的像素内存。
@@ -190,7 +197,7 @@ public class RichTextImageService {
                     }
                 }
             }
-        } catch (IOException e) {
+        } catch (IOException | IllegalArgumentException | IndexOutOfBoundsException e) {
             throw new GenericException(Translator.get("rich_text.image.invalid"), e);
         }
         throw new GenericException(Translator.get("rich_text.image.invalid"));
