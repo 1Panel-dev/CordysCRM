@@ -8,6 +8,7 @@ import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
@@ -201,7 +202,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         List<BaseModuleFieldValue> moduleFields = request.getModuleFields();
         ModuleFormConfigDTO moduleFormConfigDTO = request.getModuleFormConfigDTO();
         if (moduleFormConfigDTO == null) {
-            throw new GenericException(Translator.get("invoice.form.config.required"));
+            throw OperationFailure.FORM_CONFIG_REQUIRED.exception("invoice.form.config.required");
         }
 
         ModuleFormConfigDTO saveModuleFormConfigDTO = JSON.parseObject(JSON.toJSONString(moduleFormConfigDTO),
@@ -288,7 +289,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         List<BaseModuleFieldValue> moduleFields = request.getModuleFields();
         ModuleFormConfigDTO moduleFormConfigDTO = request.getModuleFormConfigDTO();
         if (moduleFormConfigDTO == null) {
-            throw new GenericException(Translator.get("invoice.form.config.required"));
+            throw OperationFailure.FORM_CONFIG_REQUIRED.exception("invoice.form.config.required");
         }
 
         ModuleFormConfigDTO saveModuleFormConfigDTO = JSON.parseObject(JSON.toJSONString(moduleFormConfigDTO),
@@ -346,7 +347,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
                     NotificationConstants.Event.INVOICE_UPDATE, userId, orgId, true, false,
                     originContractInvoice, originFields, invoice, moduleFields);
         }, () -> {
-            throw new GenericException(Translator.get("invoice.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("invoice.not.exist");
         });
         return invoiceMapper.selectByPrimaryKey(request.getId());
     }
@@ -371,7 +372,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
     public void delete(String id, String userId, String orgId) {
         ContractInvoice invoice = invoiceMapper.selectByPrimaryKey(id);
         if (invoice == null) {
-            throw new GenericException(Translator.get("invoice.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("invoice.not.exist");
         }
 
         // 删除会同时毁掉关联字段的值, 所以「这张发票关联了谁」只能删前先捕; 重算又要等删完才准。
@@ -567,7 +568,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
     public ModuleFormConfigDTO getFormSnapshot(String id, String orgId) {
         ContractInvoice invoice = invoiceMapper.selectByPrimaryKey(id);
         if (invoice == null) {
-            throw new GenericException(Translator.get("resource.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("resource.not.exist");
         }
         LambdaQueryWrapper<ContractInvoiceSnapshot> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ContractInvoiceSnapshot::getInvoiceId, id);

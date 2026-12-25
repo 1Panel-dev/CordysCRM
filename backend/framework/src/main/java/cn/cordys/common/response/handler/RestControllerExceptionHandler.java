@@ -16,6 +16,7 @@ import org.apache.shiro.lang.ShiroException;
 import org.eclipse.jetty.io.EofException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -62,7 +63,7 @@ public class RestControllerExceptionHandler {
     }
 
     /**
-     * 处理数据校验异常，返回具体字段的校验信息。
+     * 字段校验错误按字段名返回，跨字段校验错误按对象名返回。
      *
      * @param ex MethodArgumentNotValidException 异常
      * @return ResultHolder 返回封装的错误信息，HTTP 状态码 400
@@ -72,11 +73,24 @@ public class RestControllerExceptionHandler {
     public ResultHolder handleValidationExceptions(MethodArgumentNotValidException ex) {
         Map<String, String> errors = new HashMap<>();
         ex.getBindingResult().getAllErrors().forEach((error) -> {
-            String fieldName = ((FieldError) error).getField();
-            String errorMessage = error.getDefaultMessage();
-            errors.put(fieldName, errorMessage);
+            String name = error instanceof FieldError fieldError ? fieldError.getField() : error.getObjectName();
+            errors.put(name, error.getDefaultMessage());
         });
         return validationError(errors);
+    }
+
+    /**
+     * 请求体缺失或无法解析时保留原有客户端提示，不回显原始值或异常详情。
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ResultHolder> handleUnreadableBody(HttpServletRequest request) {
+        // 旧客户端按原有服务端错误分支显示提示。只有请求机器回执的调用方区分反序列化失败。
+        if (!WriteReceipt.requested(request)) {
+            return ResponseEntity.internalServerError().body(ResultHolder.error(
+                    CrmHttpResultCode.FAILED.getCode(), CrmHttpResultCode.FAILED.getMessage()));
+        }
+        return ResponseEntity.badRequest().body(ResultHolder.error(
+                CrmHttpResultCode.VALIDATE_FAILED.getCode(), CrmHttpResultCode.VALIDATE_FAILED.getMessage()));
     }
 
     /**
@@ -118,18 +132,18 @@ public class RestControllerExceptionHandler {
     }
 
     /**
-     * 处理 MSException 异常，根据 errorCode 设置 HTTP 状态码和业务状态码。
+     * 处理业务异常，独立返回已明确标记的原因码，保留原有 HTTP 状态码和业务状态码。
      *
-     * @param e MSException 异常
+     * @param e 业务异常
      * @return ResponseEntity 返回响应实体，包含错误信息
      */
     @ExceptionHandler(GenericException.class)
     public ResponseEntity<ResultHolder> handlerGenericException(GenericException e) {
         IResultCode errorCode = e.getErrorCode();
         if (errorCode == null) {
-            // 未设置 errorCode，返回内部服务器错误
-            return ResponseEntity.internalServerError()
-                    .body(ResultHolder.error(CrmHttpResultCode.FAILED.getCode(), e.getMessage()));
+            ResultHolder body = ResultHolder.error(CrmHttpResultCode.FAILED.getCode(), e.getMessage());
+            body.setReasonCode(e.getReasonCode());
+            return ResponseEntity.internalServerError().body(body);
         }
 
         int code = errorCode.getCode();

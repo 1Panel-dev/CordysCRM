@@ -8,6 +8,7 @@ import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.FormKeyConstants;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
@@ -210,7 +211,7 @@ public class FollowUpPlanService extends BaseFollowUpService {
                     followUpPlan, originCustomerFields, updateFollowUpPlan,
                     withResourceName(request.getModuleFields(), followUpName));
         }, () -> {
-            throw new GenericException(Translator.get("plan_not_found"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("plan_not_found");
         });
         return followUpPlanMapper.selectByPrimaryKey(request.getId());
     }
@@ -440,7 +441,7 @@ public class FollowUpPlanService extends BaseFollowUpService {
     public void cancelPlan(String id, String operator) {
         FollowUpPlan followUpPlan = followUpPlanMapper.selectByPrimaryKey(id);
         if (followUpPlan == null) {
-            throw new GenericException(Translator.get("plan_not_found"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("plan_not_found");
         }
         if (extFollowUpPlanMapper.updateStatusIfNotConverted(id, followUpPlan.getOrganizationId(), operator,
                 FollowUpPlanStatusType.CANCELLED.name(), System.currentTimeMillis()) == 1) {
@@ -455,7 +456,7 @@ public class FollowUpPlanService extends BaseFollowUpService {
     public void delete(String id) {
         FollowUpPlan followUpPlan = followUpPlanMapper.selectByPrimaryKey(id);
         if (followUpPlan == null) {
-            throw new GenericException(Translator.get("plan_not_found"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("plan_not_found");
         }
         deleteByIds(List.of(id));
 
@@ -512,7 +513,7 @@ public class FollowUpPlanService extends BaseFollowUpService {
     public void updateStatus(FollowUpPlanStatusRequest request, String userId, String orgId) {
         FollowUpPlan oldPlan = followUpPlanMapper.selectByPrimaryKey(request.getId());
         if (oldPlan == null) {
-            throw new GenericException(Translator.get("plan_not_found"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("plan_not_found");
         }
         if (StringUtils.isBlank(orgId) || !orgId.equals(oldPlan.getOrganizationId())) {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);

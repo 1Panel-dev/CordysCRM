@@ -8,6 +8,7 @@ import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
@@ -29,6 +30,7 @@ import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
+import cn.cordys.common.response.WriteReceiptEvidence;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseChartService;
 import cn.cordys.common.service.BaseService;
@@ -465,7 +467,7 @@ public class OpportunityService implements ApprovalResourceHandler {
                     NotificationConstants.Event.BUSINESS_UPDATE, userId, orgId, true, false,
                     item, originCustomerFields, newOpportunity, newFields);
         }, () -> {
-            throw new GenericException("opportunity_not_found");
+            throw GenericException.withReason(OperationFailure.RESOURCE_NOT_FOUND, "opportunity_not_found");
         });
         return opportunityMapper.selectByPrimaryKey(request.getId());
     }
@@ -524,7 +526,7 @@ public class OpportunityService implements ApprovalResourceHandler {
             // 清理审批待办
             approvalTodoService.deletePendingTasksByResourceIds(List.of(opportunity.getId()));
         }, () -> {
-            throw new GenericException("opportunity_not_found");
+            throw GenericException.withReason(OperationFailure.RESOURCE_NOT_FOUND, "opportunity_not_found");
         });
         // 删完再重算, 此时被删的那条已经不在, 不会被统计进去。
         statisticFieldService.refreshAfterRelatedDelete(statisticScope);
@@ -611,6 +613,7 @@ public class OpportunityService implements ApprovalResourceHandler {
         }
         sqlSession.flushStatements();
         SqlSessionUtils.closeSqlSession(sqlSession, sqlSessionFactory);
+        WriteReceiptEvidence.transferred(permittedIds, changedIds, request.getOwner());
 
         // 记录日志
         List<LogDTO> logs = new ArrayList<>();
@@ -723,7 +726,7 @@ public class OpportunityService implements ApprovalResourceHandler {
     public OpportunityDetailResponse getWithDataPermissionCheck(String id, String userId, String orgId) {
         OpportunityDetailResponse getResponse = get(id);
         if (getResponse == null) {
-            throw new GenericException(Translator.get("opportunity_not_found"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("opportunity_not_found");
         }
         List<String> operationPermissions = new ArrayList<>();
         for (String permission : List.of(PermissionConstants.OPPORTUNITY_MANAGEMENT_UPDATE,
@@ -899,7 +902,7 @@ public class OpportunityService implements ApprovalResourceHandler {
         }
         final Opportunity oldOpportunity = opportunityMapper.selectByPrimaryKey(request.getId());
         if (oldOpportunity == null) {
-            throw new GenericException(Translator.get("opportunity_not_found"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("opportunity_not_found");
         }
 
         // 使用实际商机的组织和负责人校验，避免依赖资源 provider 的选择结果。
@@ -1028,7 +1031,7 @@ public class OpportunityService implements ApprovalResourceHandler {
     public CustomerContactListAllResponse getContactList(String opportunityId, String orgId) {
         Opportunity opportunity = opportunityMapper.selectByPrimaryKey(opportunityId);
         if (opportunity == null) {
-            throw new GenericException(Translator.get("opportunity_not_found"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("opportunity_not_found");
         }
         return customerContactService.getOpportunityContactList(opportunity.getContactId(), orgId);
     }
@@ -1273,7 +1276,7 @@ public class OpportunityService implements ApprovalResourceHandler {
         //拖拽节点
         Opportunity opportunity = opportunityMapper.selectByPrimaryKey(request.getDragNodeId());
         if (opportunity == null) {
-            throw new GenericException(Translator.get("opportunity_not_found"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("opportunity_not_found");
         }
         if (Strings.CI.equals(opportunity.getStage(), request.getStage())) {
             doSort(request, opportunity, userId);
@@ -1291,7 +1294,7 @@ public class OpportunityService implements ApprovalResourceHandler {
     public void sortWithApproval(StageSortRequest request, String userId) {
         Opportunity opportunity = opportunityMapper.selectByPrimaryKey(request.getDragNodeId());
         if (opportunity == null) {
-            throw new GenericException(Translator.get("opportunity_not_found"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("opportunity_not_found");
         }
         final Map<String, String> stageMap = extOpportunityStageConfigMapper
                 .getStageConfigList(opportunity.getOrganizationId()).stream()

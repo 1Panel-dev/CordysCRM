@@ -1,6 +1,7 @@
 package cn.cordys.common.response.handler;
 
 import cn.cordys.common.response.result.CrmHttpResultCode;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 
 /**
@@ -10,9 +11,21 @@ import lombok.Data;
 public class ResultHolder {
 
     /**
-     * 请求是否成功的状态码，默认值为 200（成功）。
+     * 请求是否成功的状态码，默认值为 100200（成功）。
      */
     private int code = CrmHttpResultCode.SUCCESS.getCode();
+
+    /**
+     * 已明确分类的业务错误原因。与展示用的 messageDetail 分开，不表示操作的提交或核验状态。
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String reasonCode;
+
+    /**
+     * 仅请求了写入回执的客户端接收，原有 data 仍由业务接口原样提供。
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private WriteReceipt writeReceipt;
 
     /**
      * 返回给前端的描述信息，一般是错误信息或成功信息。

@@ -48,7 +48,10 @@ public class OrganizationContextWebFilter extends OncePerRequestFilter {
         }
     }
 
-    private Locale parseLocale(String acceptLanguage) {
+    /**
+     * 过滤器与 MVC 统一解析请求语言，兼容用户设置中的下划线格式。
+     */
+    public static Locale parseLocale(String acceptLanguage) {
         if (StringUtils.isBlank(acceptLanguage)) {
             return DEFAULT_LOCALE;
         }

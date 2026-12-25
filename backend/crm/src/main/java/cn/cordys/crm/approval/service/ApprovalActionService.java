@@ -5,6 +5,7 @@ import cn.cordys.aspectj.constants.LogType;
 import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.InternalUser;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.BeanUtils;
@@ -145,7 +146,7 @@ public class ApprovalActionService {
         // 审批流是否允许加签
         ApprovalFlow approvalFlow = approvalFlowService.selectApprovalFlowByFormType(instance.getType(), orgId);
         if (approvalFlow == null || !approvalFlow.getAllowAddSign()) {
-            throw new GenericException(Translator.get("no.operation.permission"));
+            throw OperationFailure.OPERATION_FORBIDDEN.exception("no.operation.permission");
         }
         // 刷新被加签任务状态并插入审批记录
         ApprovalAddSignType signType = ApprovalAddSignType.valueOf(request.getType());
@@ -204,18 +205,18 @@ public class ApprovalActionService {
         ApprovalTask currentTask = getTaskById(request.getId());
         // 校验当前用户是否是该任务的审批人，防止越权操作
         if (!Strings.CI.equals(currentTask.getApproverId(), currentUserId)) {
-            throw new GenericException(Translator.get("not.approval.task.owner"));
+            throw OperationFailure.APPROVAL_NOT_OWNER.exception("not.approval.task.owner");
         }
         if (!ApprovalStatus.APPROVING.name().equals(instance.getApprovalStatus())
                 || !ApprovalStatus.APPROVED.name().equals(currentTask.getStatus())
                 || ApprovalTaskType.CC.name().equals(currentTask.getType())
                 || isTaskRoundInvalid(currentTask)) {
-            throw new GenericException(Translator.get("no.revoke.approval"));
+            throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
         }
         // 审批流是否允许撤回
         ApprovalFlow approvalFlow = approvalFlowService.selectApprovalFlowByFormType(instance.getType(), orgId);
         if (approvalFlow == null || !approvalFlow.getAllowWithdraw()) {
-            throw new GenericException(Translator.get("no.operation.permission"));
+            throw OperationFailure.OPERATION_FORBIDDEN.exception("no.operation.permission");
         }
         revokeProcess(currentTask, instance, orgId);
         refreshRevokeTask(currentTask, instance, currentUserId);
@@ -438,7 +439,7 @@ public class ApprovalActionService {
         ApprovalNodeApprover approvalNodeApprover = approvalNodeApproverMapper.selectByPrimaryKey(returnToNodeId);
         if (approvalNodeApprover != null && Strings.CI.equalsAny(approvalNodeApprover.getApprovalType(),
                 ApprovalTypeEnum.AUTO_PASS.name(), ApprovalTypeEnum.AUTO_REJECT.name())) {
-            throw new GenericException(Translator.get("no.back.auto.approval"));
+            throw OperationFailure.APPROVAL_RETURN_FORBIDDEN.exception("no.back.auto.approval");
         }
         if (StringUtils.isNotBlank(backRequest.getReturnToTaskId())) {
             appendBackSignTasks(backRequest, instance, userId, currentOrgId);
@@ -468,7 +469,7 @@ public class ApprovalActionService {
                 || !Strings.CI.equals(oldRootTask.getInstanceId(), instance.getId())
                 || !Strings.CI.equals(oldSignTask.getNodeId(), returnToNodeId)
                 || !Strings.CI.equals(oldRootTask.getNodeId(), returnToNodeId)) {
-            throw new GenericException(Translator.get("no.back.approval"));
+            throw OperationFailure.APPROVAL_RETURN_FORBIDDEN.exception("no.back.approval");
         }
 
         LambdaQueryWrapper<ApprovalAddSignTask> queryWrapper = new LambdaQueryWrapper<>();
@@ -583,7 +584,7 @@ public class ApprovalActionService {
     private ApprovalTask getTaskById(String taskId) {
         ApprovalTask currentTask = approvalTaskMapper.selectByPrimaryKey(taskId);
         if (currentTask == null) {
-            throw new GenericException("审批任务不存在!");
+            throw GenericException.withReason(OperationFailure.RESOURCE_NOT_FOUND, "审批任务不存在!");
         }
         return currentTask;
     }
@@ -592,7 +593,7 @@ public class ApprovalActionService {
         // 先锁实例，再处理任务；读已提交可避免批量审批沿用等待锁前的旧快照。
         ApprovalInstance instance = extApprovalInstanceMapper.selectByTaskIdForUpdate(taskId, orgId);
         if (instance == null) {
-            throw new GenericException("审批任务不存在!");
+            throw GenericException.withReason(OperationFailure.RESOURCE_NOT_FOUND, "审批任务不存在!");
         }
         return instance;
     }
@@ -603,7 +604,7 @@ public class ApprovalActionService {
         if (!ApprovalStatus.APPROVING.name().equals(instance.getApprovalStatus())
                 || !Strings.CS.equals(task.getNodeId(), instance.getCurrentNodeId())
                 || isTaskRoundInvalid(task)) {
-            throw new GenericException(Translator.get("approval.task.already.processed"));
+            throw OperationFailure.APPROVAL_ALREADY_PROCESSED.exception("approval.task.already.processed");
         }
         return instance;
     }
@@ -619,11 +620,11 @@ public class ApprovalActionService {
                 || !Objects.equals(request.getInstanceId(), task.getInstanceId())
                 || !Objects.equals(request.getNodeId(), task.getNodeId())
                 || !Strings.CI.equals(request.getApproverId(), task.getApproverId())) {
-            throw new GenericException(Translator.get("not.approval.task.owner"));
+            throw OperationFailure.APPROVAL_NOT_OWNER.exception("not.approval.task.owner");
         }
         if (!ApprovalStatus.APPROVING.name().equals(task.getStatus())
                 || ApprovalTaskType.CC.name().equals(task.getType())) {
-            throw new GenericException(Translator.get("approval.task.already.processed"));
+            throw OperationFailure.APPROVAL_ALREADY_PROCESSED.exception("approval.task.already.processed");
         }
     }
 
@@ -632,11 +633,11 @@ public class ApprovalActionService {
         ApprovalInstance instance = lockApprovingInstance(taskId, orgId);
         ApprovalTask task = getTaskById(taskId);
         if (StringUtils.isBlank(userId) || !Strings.CI.equals(task.getApproverId(), userId)) {
-            throw new GenericException(Translator.get("not.approval.task.owner"));
+            throw OperationFailure.APPROVAL_NOT_OWNER.exception("not.approval.task.owner");
         }
         if (!ApprovalStatus.APPROVING.name().equals(task.getStatus())
                 || ApprovalTaskType.CC.name().equals(task.getType())) {
-            throw new GenericException(Translator.get("approval.task.already.processed"));
+            throw OperationFailure.APPROVAL_ALREADY_PROCESSED.exception("approval.task.already.processed");
         }
         return buildResubmitNodes(instance, taskId, orgId);
     }
@@ -675,7 +676,7 @@ public class ApprovalActionService {
         ApprovalNode target = approvalNodeMapper.selectByPrimaryKey(request.getReturnToFlowNodeId());
         if (target == null || !Objects.equals(target.getFlowVersionId(), instance.getFlowVersionId())
                 || !ApprovalNodeTypeEnum.APPROVER.name().equals(target.getNodeType())) {
-            throw new GenericException(Translator.get("no.back.approval"));
+            throw OperationFailure.APPROVAL_RETURN_FORBIDDEN.exception("no.back.approval");
         }
         // 沿用详情中的实际执行顺序，兼容同一真实节点内的前置加签；详情会改写展示节点，必须使用副本。
         ApprovalInstanceDetail detail = approvalInstanceService.getApprovalInstanceDetail(
@@ -696,7 +697,7 @@ public class ApprovalActionService {
                         : StringUtils.isBlank(request.getReturnToTaskId());
             }
         }
-        throw new GenericException(Translator.get("no.back.approval"));
+        throw OperationFailure.APPROVAL_RETURN_FORBIDDEN.exception("no.back.approval");
     }
 
     /**
@@ -846,7 +847,7 @@ public class ApprovalActionService {
                     ? extApprovalTaskMapper.approvePendingTask(currentTask)
                     : extApprovalTaskMapper.rejectPendingTask(currentTask);
             if (updated != 1) {
-                throw new GenericException(Translator.get("approval.task.already.processed"));
+                throw OperationFailure.APPROVAL_ALREADY_PROCESSED.exception("approval.task.already.processed");
             }
         } else {
             approvalTaskMapper.updateById(currentTask);
@@ -1127,7 +1128,7 @@ public class ApprovalActionService {
     private void backProcess(ApprovalInstance instance, ApprovalReturnBackRequest request, String orgId) {
         if (ApprovalStatus.valueOf(instance.getApprovalStatus()) != ApprovalStatus.APPROVING) {
             // 非审批中, 无法进行节点退回
-            throw new GenericException(Translator.get("no.back.approval"));
+            throw OperationFailure.APPROVAL_RETURN_FORBIDDEN.exception("no.back.approval");
         }
         // 清理后续所有执行过的节点待办轮次
         clearBackToCurrentNode(request.getReturnToFlowNodeId(), request.getNodeId(), instance, orgId);
@@ -1213,23 +1214,23 @@ public class ApprovalActionService {
             if (!nodeApproving && MultiApproverModeEnum
                     .valueOf(nodeApprover.getMultiApproverMode()) == MultiApproverModeEnum.ALL) {
                 // 多人会签, 但当前节点非审批中, 节点任务不允许撤回
-                throw new GenericException(Translator.get("no.revoke.approval"));
+                throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
             }
             if (MultiApproverModeEnum.valueOf(nodeApprover.getMultiApproverMode()) == MultiApproverModeEnum.ANY
                     && isCurrentNodeNotApproving(nextNode.getId(), instance, currentOrgId)) {
                 // 多人或签, 但下一个节点非审批中, 节点任务不允许撤回
-                throw new GenericException(Translator.get("no.revoke.approval"));
+                throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
             }
             if (MultiApproverModeEnum
                     .valueOf(nodeApprover.getMultiApproverMode()) == MultiApproverModeEnum.SEQUENTIAL) {
                 // 多人依次审批, 但当前节点非审批中, 节点任务不允许撤回
                 if (!nodeApproving) {
-                    throw new GenericException(Translator.get("no.revoke.approval"));
+                    throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
                 }
                 String nextUserId = getMultiSeqCurrentNextOne(currentTask.getNodeId(), currentTask.getInstanceId(),
                         currentOrgId, currentTask.getApproverId());
                 if (StringUtils.isBlank(nextUserId)) {
-                    throw new GenericException(Translator.get("no.revoke.approval"));
+                    throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
                 }
                 ApprovalTask taskCriteria = new ApprovalTask();
                 taskCriteria.setApproverId(nextUserId);
@@ -1239,7 +1240,7 @@ public class ApprovalActionService {
                 ApprovalTask nextTask = approvalTaskMapper.selectOne(taskCriteria);
                 if (nextTask == null) {
                     // 多人依次审批, 撤销任务的下一个审批任务已经执行, 无法撤销
-                    throw new GenericException(Translator.get("no.revoke.approval"));
+                    throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
                 }
                 // 否则清理掉, 后续重新生成
                 approvalTaskMapper.delete(nextTask);
@@ -1248,12 +1249,12 @@ public class ApprovalActionService {
             // 单人审批
             if (ApprovalNodeTypeEnum.valueOf(nextNode.getNodeType()) == ApprovalNodeTypeEnum.END) {
                 // 后续节点已结束, 不允许撤回
-                throw new GenericException(Translator.get("no.revoke.approval"));
+                throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
             }
             if (ApprovalNodeTypeEnum.valueOf(nextNode.getNodeType()) == ApprovalNodeTypeEnum.APPROVER
                     && isCurrentNodeNotApproving(nextNode.getId(), instance, currentOrgId)) {
                 // 后续审批节点不为审批中, 不允许撤回
-                throw new GenericException(Translator.get("no.revoke.approval"));
+                throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
             }
         }
         // 清理后续审批节点的待办任务, 后续执行重新生成
@@ -1268,7 +1269,7 @@ public class ApprovalActionService {
         if (Strings.CI.equals(currentTask.getType(), ApprovalTaskType.SN.name())) {
             currentSign = getAddSignByTaskId(currentTask.getId());
             if (currentSign == null) {
-                throw new GenericException(Translator.get("no.revoke.approval"));
+                throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
             }
         }
         String rootTaskId = currentSign == null ? currentTask.getId() : currentSign.getRootTaskId();
@@ -1279,7 +1280,7 @@ public class ApprovalActionService {
             if (currentSign == null) {
                 return false;
             }
-            throw new GenericException(Translator.get("no.revoke.approval"));
+            throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
         }
         ApprovalTask rootTask = currentSign == null ? currentTask : approvalTaskMapper.selectByPrimaryKey(rootTaskId);
         if (rootTask == null || !Strings.CI.equals(currentTask.getStatus(), ApprovalStatus.APPROVED.name())
@@ -1288,12 +1289,12 @@ public class ApprovalActionService {
                 || !Objects.equals(rootTask.getInstanceId(), currentTask.getInstanceId())
                 || !Objects.equals(rootTask.getNodeId(), currentTask.getNodeId())
                 || !Objects.equals(rootTask.getNodeRound(), currentTask.getNodeRound())) {
-            throw new GenericException(Translator.get("no.revoke.approval"));
+            throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
         }
         // 同意并后加签是一个整体操作，不能单独撤回同意。
         if (signTasks.stream().anyMatch(sign -> Strings.CI.equals(sign.getSignTaskId(), currentTask.getId())
                 && Strings.CI.equals(sign.getType(), ApprovalAddSignType.AFTER.name()))) {
-            throw new GenericException(Translator.get("no.revoke.approval.next.sign"));
+            throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval.next.sign");
         }
         LambdaQueryWrapper<ApprovalTask> taskQuery = new LambdaQueryWrapper<>();
         taskQuery.in(ApprovalTask::getId, signTasks.stream().map(ApprovalAddSignTask::getTaskId).toList())
@@ -1302,7 +1303,7 @@ public class ApprovalActionService {
                 .eq(ApprovalTask::getNodeRound, currentTask.getNodeRound())
                 .eq(ApprovalTask::getStatus, ApprovalStatus.APPROVING.name());
         if (CollectionUtils.isNotEmpty(approvalTaskMapper.selectListByLambda(taskQuery))) {
-            throw new GenericException(Translator.get("no.revoke.approval.next.sign"));
+            throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval.next.sign");
         }
         if (currentSign == null) {
             return false;
@@ -1310,18 +1311,18 @@ public class ApprovalActionService {
         Long currentSort = currentSign.getSort();
         if (signTasks.stream().anyMatch(sign -> !Strings.CI.equals(sign.getTaskId(), currentTask.getId())
                 && sign.getSort() >= currentSort)) {
-            throw new GenericException(Translator.get("no.revoke.approval"));
+            throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
         }
         if (Strings.CI.equals(rootTask.getStatus(), ApprovalStatus.APPROVING.name())) {
             if (!Strings.CI.equals(instance.getCurrentNodeId(), currentTask.getNodeId())) {
-                throw new GenericException(Translator.get("no.revoke.approval"));
+                throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
             }
             rootTask.setStatus(ApprovalStatus.PENDING.name());
             approvalTaskMapper.updateById(rootTask);
             return true;
         }
         if (!Strings.CI.equals(rootTask.getStatus(), ApprovalStatus.APPROVED.name())) {
-            throw new GenericException(Translator.get("no.revoke.approval"));
+            throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
         }
         // 前加签内部的后加签仍发生在原审批人之前，不能越过已完成的原审批任务。
         ApprovalAddSignTask sourceSign = currentSign;
@@ -1329,10 +1330,10 @@ public class ApprovalActionService {
             String sourceTaskId = sourceSign.getSignTaskId();
             sourceSign = signTasks.stream().filter(sign -> Strings.CI.equals(sign.getTaskId(), sourceTaskId))
                     .findFirst()
-                    .orElseThrow(() -> new GenericException(Translator.get("no.revoke.approval")));
+                    .orElseThrow(() -> OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval"));
         }
         if (Strings.CI.equals(sourceSign.getType(), ApprovalAddSignType.BEFORE.name())) {
-            throw new GenericException(Translator.get("no.revoke.approval"));
+            throw OperationFailure.APPROVAL_REVOKE_FORBIDDEN.exception("no.revoke.approval");
         }
         return false;
     }

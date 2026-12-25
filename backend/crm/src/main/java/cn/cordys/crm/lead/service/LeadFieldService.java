@@ -1,10 +1,9 @@
 package cn.cordys.crm.lead.service;
 
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.domain.BaseModuleFieldValue;
-import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.service.BaseResourceFieldService;
-import cn.cordys.common.util.Translator;
 import cn.cordys.crm.lead.domain.LeadField;
 import cn.cordys.crm.lead.domain.LeadFieldBlob;
 import cn.cordys.crm.lead.mapper.ExtLeadMapper;
@@ -45,7 +44,7 @@ public class LeadFieldService extends BaseResourceFieldService<LeadField, LeadFi
     @Override
     protected void checkUnique(BaseModuleFieldValue fieldValue, BaseField field) {
         if (extLeadMapper.checkFieldValueRepeat(fieldValue)) {
-            throw new GenericException(Translator.getWithArgs("common.field_value.repeat", field.getName()));
+            throw OperationFailure.DUPLICATE_VALUE.exception("common.field_value.repeat", field.getName());
         }
     }
 }

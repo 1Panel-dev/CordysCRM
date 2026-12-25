@@ -7,12 +7,13 @@ import {
   toAiReference,
   toCrmFormKey,
 } from '@lib/shared/ai-chat/composables/useAiReferenceSearch';
+import { FieldTypeEnum } from '@lib/shared/enums/formDesignEnum';
 import { useI18n } from '@lib/shared/hooks/useI18n';
 import type { AiEntityType, AiFilterCondition, AiPageContext, AiReference } from '@lib/shared/models/ai';
 import type { TableQueryParams } from '@lib/shared/models/common';
 
 import { operatorOptionsMap } from '@/components/pure/crm-advance-filter';
-import type { ConditionsItem, FilterResult } from '@/components/pure/crm-advance-filter/type';
+import type { ConditionsItem, FilterFormItem, FilterResult } from '@/components/pure/crm-advance-filter/type';
 import type { CrmDataTableColumn } from '@/components/pure/crm-table/type';
 
 import useAppStore from '@/store/modules/app';
@@ -131,29 +132,44 @@ function toListFilter(query: TableQueryParams, selectionIncomplete: boolean): Ai
   return { all, any: advanced };
 }
 
+type FilterLabel = Pick<FilterFormItem, 'dataIndex' | 'title' | 'selectedUserList'>;
+
 function describeFilters(
   query: TableQueryParams,
-  columns: Pick<CrmDataTableColumn, 'title' | 'fieldId' | 'key' | 'filterOptions'>[]
+  columns: Pick<CrmDataTableColumn, 'title' | 'fieldId' | 'key' | 'filterOptions'>[],
+  appliedFields?: FilterLabel[]
 ) {
   const { t } = useI18n();
-  const describe = (condition: ConditionsItem) => {
+  const describe = (condition: ConditionsItem, field?: FilterLabel) => {
     if (!condition || typeof condition !== 'object') return '';
-    const { name, operator, value } = condition;
+    const { name, operator, type, value } = condition;
     const column = columns.find((item) => item.key === name || item.fieldId === name);
-    const title = typeof column?.title === 'string' ? column.title : name;
+    const title = typeof column?.title === 'string' ? column.title : field?.title ?? name;
     const label = operator && operators.get(operator);
+    const isUser =
+      type === FieldTypeEnum.USER_SELECT || type === FieldTypeEnum.MEMBER || type === FieldTypeEnum.MEMBER_MULTIPLE;
     const values: unknown[] = Array.isArray(value) ? value : [value];
     const text = values
       .filter((item) => ['string', 'boolean', 'number'].includes(typeof item))
-      .map((item) => column?.filterOptions?.find((option) => option.value === item)?.label ?? item);
+      .map((item) => {
+        const selected = field?.selectedUserList?.find((user) => String(user.id) === String(item));
+        const option = column?.filterOptions?.find((entry) => entry.value === item);
+        return selected?.name ?? option?.label ?? (isUser ? t('common.optionNotExist') : item);
+      });
     return [title, label ? t(label) : operator, text.join(', ')].filter(Boolean).join(' ');
   };
   const combined: FilterResult = query.combineSearch ?? {};
   const filters: ConditionsItem[] = query.filters ?? [];
   return [
-    ...(Array.isArray(filters) ? filters.map(describe) : []),
+    ...(Array.isArray(filters) ? filters.map((item) => describe(item)) : []),
     Array.isArray(combined.conditions) &&
-      combined.conditions.map(describe).join(combined.searchMode === 'OR' ? ' OR ' : ' AND '),
+      combined.conditions
+        .map((item, index) => {
+          // 同一字段可重复筛选，按已应用的条件顺序取名称，查询仍使用原始 ID。
+          const field = appliedFields?.[index];
+          return describe(item, field?.dataIndex === item?.name ? field : undefined);
+        })
+        .join(combined.searchMode === 'OR' ? ' OR ' : ' AND '),
   ];
 }
 
@@ -170,6 +186,7 @@ export function useAiListContext<Row extends Record<string, unknown>>(
   active: () => boolean,
   checked: MaybeRefOrGetter<(string | number)[]>,
   { propsRes: table, listConditions: conditions, tableQueryParams }: AiContextTable<Row>,
+  appliedForm: Readonly<Ref<{ list: FilterLabel[] } | undefined>>,
   approval?: { ready: Ref<boolean>; canRead: (row: Row) => boolean }
 ) {
   const { t } = useI18n();
@@ -241,7 +258,7 @@ export function useAiListContext<Row extends Record<string, unknown>>(
       selected.value.length < Math.min(selectedKeys.length, MAX_SELECTED) &&
         t('aiContext.incomplete', { count: selected.value.length }),
       describeListScope(query, view?.name),
-      ...describeFilters(query, table.value.columns),
+      ...describeFilters(query, table.value.columns, appliedForm.value?.list),
     ]
       .filter(Boolean)
       .join(' · ');
@@ -268,13 +285,12 @@ export function describeAiChart(
   viewId: string,
   metric: string,
   filters: FilterResult,
-  fields: { dataIndex?: string | null; title?: string }[]
+  fields: FilterLabel[]
 ) {
   const { t } = useI18n();
   const views = useViewStore();
   const view = [...(views.internalViews[page] ?? []), ...(views.customViews[page] ?? [])].find(
     ({ id }) => id === viewId
   );
-  const columns = fields.map(({ dataIndex, title }) => ({ key: dataIndex ?? undefined, title }));
-  return [view?.name, metric, ...describeFilters({ combineSearch: filters }, columns)].filter(Boolean).join(' · ');
+  return [view?.name, metric, ...describeFilters({ combineSearch: filters }, [], fields)].filter(Boolean).join(' · ');
 }

@@ -8,6 +8,7 @@ import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
@@ -196,7 +197,7 @@ public class OrderService implements ApprovalResourceHandler {
         List<BaseModuleFieldValue> moduleFields = request.getModuleFields();
         ModuleFormConfigDTO moduleFormConfigDTO = request.getModuleFormConfigDTO();
         if (moduleFormConfigDTO == null) {
-            throw new GenericException(Translator.get("order.form.config.required"));
+            throw OperationFailure.FORM_CONFIG_REQUIRED.exception("order.form.config.required");
         }
         List<StageConfigResponse> stageConfigList = extOrderStageConfigMapper.getStageConfigList(orgId);
         Long nextPos = getNextPos(orgId, stageConfigList.getFirst().getId());
@@ -444,7 +445,7 @@ public class OrderService implements ApprovalResourceHandler {
         List<BaseModuleFieldValue> moduleFields = request.getModuleFields();
         ModuleFormConfigDTO moduleFormConfigDTO = request.getModuleFormConfigDTO();
         if (moduleFormConfigDTO == null) {
-            throw new GenericException(Translator.get("order.form.config.required"));
+            throw OperationFailure.FORM_CONFIG_REQUIRED.exception("order.form.config.required");
         }
         ModuleFormConfigDTO saveModuleFormConfigDTO = JSON.parseObject(JSON.toJSONString(moduleFormConfigDTO),
                 ModuleFormConfigDTO.class);
@@ -509,7 +510,7 @@ public class OrderService implements ApprovalResourceHandler {
         if (StringUtils.isNotBlank(amount)) {
             order.setAmount(new BigDecimal(amount));
             if (order.getAmount().compareTo(MAX_AMOUNT) > 0) {
-                throw new GenericException(Translator.get("order.amount.exceed.max"));
+                throw OperationFailure.AMOUNT_EXCEEDS_LIMIT.exception("order.amount.exceed.max");
             }
         } else {
             order.setAmount(BigDecimal.ZERO);
@@ -1166,7 +1167,7 @@ public class OrderService implements ApprovalResourceHandler {
     public void download(String id, String userId, String organizationId) {
         OrderGetResponse getResponse = get(id, organizationId);
         if (getResponse == null) {
-            throw new GenericException(Translator.get("order_not_exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("order_not_exist");
         }
 
         LogDTO logDTO = new LogDTO(organizationId, id, userId, LogType.DOWNLOAD, LogModule.ORDER_INDEX,
@@ -1236,7 +1237,7 @@ public class OrderService implements ApprovalResourceHandler {
         //拖拽节点
         Order order = orderMapper.selectByPrimaryKey(request.getDragNodeId());
         if (order == null) {
-            throw new GenericException(Translator.get("order_not_exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("order_not_exist");
         }
         if (Strings.CI.equals(order.getStage(), request.getStage())) {
             doSort(request, order, userId);
@@ -1254,7 +1255,7 @@ public class OrderService implements ApprovalResourceHandler {
     public void sortWithApproval(StageSortRequest request, String userId) {
         Order order = orderMapper.selectByPrimaryKey(request.getDragNodeId());
         if (order == null) {
-            throw new GenericException(Translator.get("order_not_exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("order_not_exist");
         }
         final Map<String, String> stageMap = extOrderStageConfigMapper.getStageConfigList(order.getOrganizationId())
                 .stream()

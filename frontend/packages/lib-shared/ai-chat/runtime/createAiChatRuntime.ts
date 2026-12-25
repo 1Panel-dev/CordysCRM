@@ -305,12 +305,16 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
       return;
     }
 
-    const metadata = getRetryMetadata(messageId);
+    const previous = getRetryMetadata(messageId);
 
     await chat.value.regenerate({
       messageId,
       // 历史消息没有保存模型元数据时，使用界面当前选择的模型；内存消息仍优先沿用原模型。
-      metadata: retryOptions.model && !metadata?.model ? { ...metadata, model: retryOptions.model } : metadata,
+      metadata: {
+        ...previous,
+        model: previous?.model ?? retryOptions.model,
+        context: getSubmitContext(previous),
+      },
     });
   }
 
@@ -334,6 +338,7 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
       model: editOptions.model ?? targetMessage.metadata?.model,
       mcps: editOptions.mcps ?? targetMessage.metadata?.mcps,
     };
+    metadata.context = getSubmitContext(metadata);
 
     await chat.value.sendMessage(
       {

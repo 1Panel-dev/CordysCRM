@@ -4,8 +4,8 @@ import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.ModuleKey;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.constants.PermissionConstants;
-import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithCommentCount;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
@@ -137,7 +137,7 @@ public abstract class BaseCommentService<C extends Comment> {
         OperationLogContext.setContext(
                 LogContextInfo.builder()
                         .resourceId(comment.getResourceId())
-                        .resourceName(Translator.get("permission.add") + Translator.get("log.comment"))
+                        .resourceName(Translator.get("log.comment.add"))
                         .modifiedValue(Map.of("comment", comment.getContent()))
                         .build());
         return comment;
@@ -194,7 +194,7 @@ public abstract class BaseCommentService<C extends Comment> {
         OperationLogContext.setContext(
                 LogContextInfo.builder()
                         .resourceId(comment.getResourceId())
-                        .resourceName(Translator.get("permission.update") + Translator.get("log.comment"))
+                        .resourceName(Translator.get("log.comment.update"))
                         .originalValue(Map.of("comment", originContent))
                         .modifiedValue(Map.of("comment", comment.getContent()))
                         .build());
@@ -220,7 +220,7 @@ public abstract class BaseCommentService<C extends Comment> {
         OperationLogContext.setContext(
                 LogContextInfo.builder()
                         .resourceId(comment.getResourceId())
-                        .resourceName(Translator.get("permission.delete") + Translator.get("log.comment"))
+                        .resourceName(Translator.get("log.comment.delete"))
                         .originalValue(Map.of("comment", originContent))
                         .build());
         return comment;
@@ -257,7 +257,7 @@ public abstract class BaseCommentService<C extends Comment> {
     private C getComment(String id, String orgId) {
         C comment = getCommentMapper().selectByPrimaryKey(id);
         if (comment == null || !Objects.equals(comment.getOrganizationId(), orgId)) {
-            throw new GenericException(Translator.get("follow.comment.not_found"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("follow.comment.not_found");
         }
         return comment;
     }
@@ -265,7 +265,7 @@ public abstract class BaseCommentService<C extends Comment> {
     private C getAndCheckOwnComment(String id, String userId, String orgId) {
         C comment = getComment(id, orgId);
         if (!Strings.CS.equals(comment.getCreateUser(), userId)) {
-            throw new GenericException(Translator.get("follow.comment.only_creator"));
+            throw OperationFailure.OPERATION_FORBIDDEN.exception("follow.comment.only_creator");
         }
         return comment;
     }

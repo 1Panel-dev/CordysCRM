@@ -13,6 +13,7 @@ import cn.cordys.common.dto.request.PosRequest;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
+import cn.cordys.common.response.WriteReceiptEvidence;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.statistic.ListStatisticResponse;
@@ -329,6 +330,7 @@ public class ProductService {
         StatisticHostScope statisticScope = statisticFieldService.captureRelatedHosts(
                 FormKey.PRODUCT.getKey(), ids, OrganizationContext.getOrganizationId());
         productBaseMapper.deleteByIds(ids);
+        WriteReceiptEvidence.batchDeleted(products);
         productFieldService.deleteByResourceIds(ids);
         statisticFieldService.refreshAfterRelatedDelete(statisticScope);
 

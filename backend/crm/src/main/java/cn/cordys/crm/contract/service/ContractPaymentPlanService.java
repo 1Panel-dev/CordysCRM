@@ -20,6 +20,7 @@ import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.PermissionCache;
 import cn.cordys.common.permission.PermissionUtils;
+import cn.cordys.common.response.WriteReceiptEvidence;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.statistic.ListStatisticRequest;
@@ -477,6 +478,7 @@ public class ContractPaymentPlanService {
                 FormKey.CONTRACT_PAYMENT_PLAN.getKey(), planIds, orgId);
         contractPaymentPlanFieldService.deleteByResourceIds(planIds);
         contractPaymentPlanMapper.deleteByIds(planIds);
+        WriteReceiptEvidence.batchDeleted(plans);
         statisticFieldService.refreshAfterRelatedDelete(statisticScope);
 
         List<LogDTO> logs = plans.stream()

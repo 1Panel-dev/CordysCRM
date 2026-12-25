@@ -6,6 +6,7 @@ import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.dto.JsonDifferenceDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.permission.ResourcePermissionService;
+import cn.cordys.common.response.WriteReceiptEvidence;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.FieldSourceServiceProvider;
 import cn.cordys.common.util.JSON;
@@ -148,6 +149,7 @@ public class HitApprovalAspect {
             String comment = resolveParamFromArgs(method, joinPoint.getArgs(), annotation.comment());
 
             if (hit) {
+                WriteReceiptEvidence.approvalExpected(resourceId);
                 if (executeTiming == ExecuteTimingEnum.CREATE) {
                     approvalResourceService.updateResourceApprovalStatus(enumKey, resourceId,
                             ApprovalStatus.PENDING.name(), operator, organizationId);
@@ -273,6 +275,7 @@ public class HitApprovalAspect {
                         approvalResourceService.getFormKeyDisplayName(enumKey),
                         approvalResourceService.getInstanceResourceName(enumKey, resourceId)))
                 .build();
+        WriteReceiptEvidence.approvalExpected(resourceId);
         pushAfterCommit(pushParam);
         return null;
     }

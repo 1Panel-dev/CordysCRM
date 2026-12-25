@@ -3,9 +3,8 @@ package cn.cordys.crm.follow.service;
 import cn.cordys.aspectj.annotation.OperationLog;
 import cn.cordys.aspectj.constants.LogModule;
 import cn.cordys.aspectj.constants.LogType;
-import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.pager.PagerWithCommentCount;
-import cn.cordys.common.util.Translator;
 import cn.cordys.crm.follow.constants.FollowUpCommentTargetType;
 import cn.cordys.crm.follow.domain.FollowUpRecord;
 import cn.cordys.crm.follow.domain.FollowUpRecordComment;
@@ -83,7 +82,7 @@ public class FollowUpRecordCommentService extends BaseCommentService<FollowUpRec
     protected CommentResourceInfo getNoticeResource(String resourceId, String orgId) {
         FollowUpRecord record = recordMapper.selectByPrimaryKey(resourceId);
         if (record == null || !Objects.equals(record.getOrganizationId(), orgId)) {
-            throw new GenericException(Translator.get("follow.comment.target_not_found"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("follow.comment.target_not_found");
         }
         return buildTargetInfo(record.getType(), record.getOwner(), record.getClueId(), record.getCustomerId(),
                 record.getOpportunityId());
