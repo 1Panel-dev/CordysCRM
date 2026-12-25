@@ -7,7 +7,7 @@
       :value="config.activeId"
       :options="config.options"
       :render-label="renderOption"
-      @update:value="config.select"
+      @update:value="handleConfigChange"
     />
     <n-button
       v-if="!config.current"
@@ -99,6 +99,12 @@
     if (mode.value === 'rename') return t('exportConfig.rename');
     return props.config.current ? t('exportConfig.saveAs') : t('exportConfig.create');
   });
+
+  function handleConfigChange(id: string) {
+    props.config.select(id);
+    const configName = props.config.current?.name ?? t('exportConfig.all');
+    message.success(t('exportConfig.loaded', { name: configName }));
+  }
 
   function openNameModal(action: 'create' | 'rename') {
     mode.value = action;
