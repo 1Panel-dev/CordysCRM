@@ -115,6 +115,17 @@ class LeadUniqueSqlRenderTest {
                         """, List.of("company-field", "重复公司"));
     }
 
+    @Test
+    @DisplayName("原地更新线索自定义字段时只排除当前线索")
+    void updateExcludesOnlyCurrentLeadFromCustomFieldCheck() {
+        assertSql(ExtLeadMapper.class, "checkFieldValueRepeat",
+                Map.of("field", Map.of("fieldId", "company-field", "fieldValue", "重复公司"),
+                        "excludeResourceId", "lead-1"), """
+                        select count(1) > 0 from clue_field cf join clue c on cf.resource_id = c.id
+                        where cf.field_id = ? and cf.field_value = ? and cf.resource_id != ?
+                        """, List.of("company-field", "重复公司", "lead-1"));
+    }
+
     private static void assertSql(Class<?> mapper, String statement, Map<String, Object> parameters,
             String expectedSql, List<String> expectedValues) {
         BoundSql boundSql = configuration.getMappedStatement(mapper.getName() + "." + statement)

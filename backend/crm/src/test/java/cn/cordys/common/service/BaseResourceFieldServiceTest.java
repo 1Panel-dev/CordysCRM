@@ -14,7 +14,10 @@ import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.base.TestUidGenerators;
 import cn.cordys.crm.contract.service.ContractPaymentPlanFieldService;
 import cn.cordys.crm.customer.domain.Customer;
+import cn.cordys.crm.customer.domain.CustomerContact;
+import cn.cordys.crm.customer.domain.CustomerContactField;
 import cn.cordys.crm.customer.domain.CustomerField;
+import cn.cordys.crm.customer.service.CustomerContactFieldService;
 import cn.cordys.crm.customer.service.CustomerFieldService;
 import cn.cordys.crm.form.domain.CustomFormData;
 import cn.cordys.crm.form.domain.CustomFormDataField;
@@ -23,6 +26,7 @@ import cn.cordys.crm.form.service.CustomFormDataFieldService;
 import cn.cordys.crm.system.dto.field.AttachmentField;
 import cn.cordys.crm.system.dto.field.InputField;
 import cn.cordys.crm.system.dto.field.InputNumberField;
+import cn.cordys.crm.system.dto.field.PhoneField;
 import cn.cordys.crm.system.dto.field.PictureField;
 import cn.cordys.crm.system.dto.field.ProductSubField;
 import cn.cordys.crm.system.dto.field.RichTextField;
@@ -38,6 +42,7 @@ import cn.cordys.crm.system.mapper.ExtRichTextImageMapper;
 import cn.cordys.crm.system.service.ModuleFormService;
 import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.mybatis.BaseMapper;
+import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -209,6 +214,67 @@ class BaseResourceFieldServiceTest {
         customer.setName("另一客户");
         GenericException error = assertThrows(GenericException.class,
                 () -> service.updateModuleFieldByAgent(customer, List.of(), changes, "org-1", "user-1"));
+        assertEquals("DUPLICATE_VALUE", error.getReasonCode());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void agentCanAddContactEmailWithoutMatchingItsOwnUniquePhone() {
+        PhoneField phone = new PhoneField();
+        phone.setId("mobile");
+        phone.setName("联系人手机");
+        phone.setType("PHONE");
+        phone.setRules(List.of(new RuleProp("unique")));
+        InputField email = new InputField();
+        email.setId("email");
+        email.setType("INPUT");
+        ModuleFormService forms = mock(ModuleFormService.class);
+        when(forms.getAllFields(FormKey.CONTACT.getKey(), "org-1")).thenReturn(List.of(phone, email));
+        ApplicationContext context = mock(ApplicationContext.class);
+        when(context.getBean(ModuleFormService.class)).thenReturn(forms);
+        when(context.getBean(DefaultUidGenerator.class)).thenReturn(TestUidGenerators.create());
+        new CommonBeanFactory().setApplicationContext(context);
+        OrganizationContext.setOrganizationId("org-1");
+
+        CustomerContact contact = new CustomerContact();
+        contact.setId("contact-1");
+        CustomerContactField stored = new CustomerContactField();
+        stored.setId("row-1");
+        stored.setResourceId(contact.getId());
+        stored.setFieldId(phone.getId());
+        stored.setFieldValue("10001");
+        CustomerContactField other = new CustomerContactField();
+        other.setResourceId("contact-2");
+        other.setFieldId(phone.getId());
+        other.setFieldValue("10002");
+        CustomerContactFieldService service = new CustomerContactFieldService();
+        BaseMapper<CustomerContactField> fields = mock(BaseMapper.class);
+        ReflectionTestUtils.setField(service, "customerContactFieldMapper", fields);
+        ReflectionTestUtils.setField(service, "customerContactFieldBlobMapper", mock(BaseMapper.class));
+        when(fields.selectListByLambda(any())).thenAnswer(call -> {
+            LambdaQueryWrapper<CustomerContactField> query = call.getArgument(0);
+            Map<String, Object> params = query.getParams();
+            if (params.containsKey("array_resource_id")) {
+                return List.of(stored);
+            }
+            return List.of(stored, other).stream()
+                    .filter(row -> row.getFieldId().equals(params.get("field_id_eq")))
+                    .filter(row -> row.getFieldValue().equals(params.get("field_value_eq")))
+                    .filter(row -> !row.getResourceId().equals(params.get("resource_id_nq")))
+                    .toList();
+        });
+        var original = List.of(new BaseModuleFieldValue("mobile", "10001"));
+        var changes = List.of(original.getFirst(), new BaseModuleFieldValue("email", "user@example.com"));
+
+        service.updateModuleFieldByAgent(contact, original, changes, "org-1", "user-1");
+        verify(fields).batchInsert(argThat(rows -> rows.size() == 1
+                && "contact-1".equals(rows.getFirst().getResourceId())
+                && "email".equals(rows.getFirst().getFieldId())
+                && "user@example.com".equals(rows.getFirst().getFieldValue())));
+
+        var duplicate = List.of(new BaseModuleFieldValue("mobile", "10002"));
+        GenericException error = assertThrows(GenericException.class,
+                () -> service.updateModuleFieldByAgent(contact, original, duplicate, "org-1", "user-1"));
         assertEquals("DUPLICATE_VALUE", error.getReasonCode());
     }
 

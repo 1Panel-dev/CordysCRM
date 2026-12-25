@@ -770,6 +770,9 @@
     <select id="checkFieldValueRepeat" resultType="java.lang.Boolean">
         select count(1) > 0 from clue_field cf join clue c on cf.resource_id = c.id
         where cf.field_id = #{field.fieldId} and cf.field_value = #{field.fieldValue}
+        <if test="excludeResourceId != null">
+            and cf.resource_id != #{excludeResourceId}
+        </if>
     </select>
 
     <update id="updateLead">
