@@ -45,6 +45,7 @@ export default {
   'aiChat.confirmWarning': '请核对操作对象和变更内容。确认后将执行这项操作。',
   'aiChat.confirmExecute': '确认执行',
   'aiChat.confirmCancel': '取消',
+  'aiChat.confirmExpired': '本次请求已失效，请点击“取消”关闭后重新发起请求。',
   'aiChat.questionTitle': '补充创建信息',
   'aiChat.questionWarning': '确认后，AI 可直接创建这条记录，无需再次授权。',
   'aiChat.knownFields': '已有信息',
@@ -54,6 +55,8 @@ export default {
   'aiChat.dislike': '回答没帮助',
   'aiContext.view': '视图 {name}',
   'aiContext.keyword': '关键词 {keyword}',
+  'aiContext.pageRemoved':
+    '当前未关联页面，默认查询范围为全部可见数据。此前页面带入的视图、关键词、筛选、勾选和详情不再生效。用户明确指定的条件和引用仍有效。',
   'aiChat.welcome': '想先处理什么？',
   'aiChat.you': '我',
   'aiChat.copyTable': '复制表格',
