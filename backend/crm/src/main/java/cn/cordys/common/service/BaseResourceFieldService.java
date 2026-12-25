@@ -249,7 +249,7 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
                     }
 
                     if (field.needRepeatCheck()) {
-                        checkUnique(fieldValue, field);
+                        checkUnique(fieldValue, field, null);
                     }
 
                     // 获取字段解析器
@@ -462,7 +462,7 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
             // 删除旧值 && 唯一性校验 && 添加新值
             batchDeleteFieldValues(request, moduleField);
             if (field.needRepeatCheck() && isNotBlank(request.getFieldValue())) {
-                checkUnique(BeanUtils.copyBean(new BaseModuleFieldValue(), request), field);
+                checkUnique(BeanUtils.copyBean(new BaseModuleFieldValue(), request), field, null);
             }
             if (isNotBlank(request.getFieldValue())) {
                 batchUpdateFieldValues(request, field, moduleField);
@@ -788,8 +788,9 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
                         .filter(baseField -> baseField.getId().equals(resourceField.getFieldId())).findFirst()
                         .orElse(null);
                 if (base != null) {
-                    if (base.needRepeatCheck()) {
-                        checkUnique(fieldValue, base);
+                    if (base.needRepeatCheck() && fieldValue.valid()) {
+                        // Agent 补齐的未变字段仍在库中，原地更新只排除当前记录。
+                        checkUnique(fieldValue, base, resourceId);
                     }
                     // 获取字段解析器
                     AbstractModuleFieldResolver customFieldResolver = ModuleFieldResolverFactory
@@ -1281,13 +1282,15 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
     /**
      * 字段值唯一性校验
      *
-     * @param fieldValue 字段值
-     * @param field      字段信息
+     * @param fieldValue        字段值
+     * @param field             字段信息
+     * @param excludeResourceId 原地更新时需排除的记录 ID，插入时为空
      */
-    protected void checkUnique(BaseModuleFieldValue fieldValue, BaseField field) {
+    protected void checkUnique(BaseModuleFieldValue fieldValue, BaseField field, String excludeResourceId) {
         LambdaQueryWrapper<T> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(BaseResourceField::getFieldId, fieldValue.getFieldId());
         wrapper.eq(BaseResourceField::getFieldValue, fieldValue.getFieldValue());
+        wrapper.nq(BaseResourceField::getResourceId, excludeResourceId);
         if (!getResourceFieldMapper().selectListByLambda(wrapper).isEmpty()) {
             throw OperationFailure.DUPLICATE_VALUE.exception("common.field_value.repeat", field.getName());
         }

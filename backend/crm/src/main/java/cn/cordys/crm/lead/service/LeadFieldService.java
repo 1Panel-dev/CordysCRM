@@ -42,8 +42,8 @@ public class LeadFieldService extends BaseResourceFieldService<LeadField, LeadFi
     }
 
     @Override
-    protected void checkUnique(BaseModuleFieldValue fieldValue, BaseField field) {
-        if (extLeadMapper.checkFieldValueRepeat(fieldValue)) {
+    protected void checkUnique(BaseModuleFieldValue fieldValue, BaseField field, String excludeResourceId) {
+        if (extLeadMapper.checkFieldValueRepeat(fieldValue, excludeResourceId)) {
             throw OperationFailure.DUPLICATE_VALUE.exception("common.field_value.repeat", field.getName());
         }
     }

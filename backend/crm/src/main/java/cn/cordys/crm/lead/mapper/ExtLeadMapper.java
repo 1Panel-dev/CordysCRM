@@ -97,10 +97,12 @@ public interface ExtLeadMapper extends StatisticSqlMapper, ListStatisticMapper {
     /**
      * 检查字段值是否唯一
      *
-     * @param field 字段值
-     * @return bool
+     * @param field             字段值
+     * @param excludeResourceId 原地更新时需排除的线索 ID
+     * @return 是否存在重复值
      */
-    boolean checkFieldValueRepeat(@Param("field") BaseModuleFieldValue field);
+    boolean checkFieldValueRepeat(@Param("field") BaseModuleFieldValue field,
+            @Param("excludeResourceId") String excludeResourceId);
 
     void batchUpdate(@Param("request") BatchUpdateDbParam request);
 
