@@ -11,7 +11,7 @@
         :before-read="handleBeforeRead"
         :before-delete="handleBeforeDelete"
         :after-read="handleAfterRead"
-        :max-count="props.fieldConfig.uploadLimit || 10"
+        :max-count="maxCount"
         multiple
       />
     </template>
@@ -19,13 +19,15 @@
 </template>
 
 <script setup lang="ts">
-  import { FieldRule, showToast, UploaderFileListItem } from 'vant';
+  import { FieldRule, UploaderFileListItem } from 'vant';
 
   import { PreviewPictureUrl } from '@lib/shared/api/requrls/system/module';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import { createUploadBatch } from '@lib/shared/method/uploadValidation';
 
   import { uploadTempFile } from '@/api/modules';
 
+  import useUploadBatch from './useUploadBatch';
   import { FormCreateField } from '@cordys/web/src/components/business/crm-form-create/types';
 
   const props = defineProps<{
@@ -41,6 +43,7 @@
     default: [],
   });
   const fileList = ref<UploaderFileListItem[]>([]);
+  const maxCount = computed(() => props.fieldConfig.uploadLimit || 10);
   const required = computed(() => props.fieldConfig.rules.some((rule) => rule.key === 'required'));
   const uploadRules = computed<FieldRule[]>(() => [
     ...(props.fieldConfig.rules as FieldRule[]),
@@ -54,26 +57,12 @@
     },
   ]);
 
-  function handleBeforeRead(file: File | File[]) {
-    if (fileList.value.length > 0) {
-      // 附件上传校验名称重复
-      const isRepeat =
-        fileList.value.filter((item) =>
-          Array.isArray(file) ? file.some((e) => e.name === item.file?.name) : item.file?.name === file.name
-        ).length >= 1;
-      if (isRepeat) {
-        showToast(t('formCreate.upload.repeatFileTip'));
-        return false;
-      }
-    }
-    const maxSize = props.fieldConfig.uploadSizeLimit || 20;
-    const _maxSize = maxSize * 1024 * 1024;
-    if (Array.isArray(file) ? file.some((f) => f.size > _maxSize) : file.size > _maxSize) {
-      showToast(t('formCreate.advanced.overSize', { size: maxSize }));
-      return false;
-    }
-    return true;
-  }
+  const handleBeforeRead = useUploadBatch(fileList, (names) =>
+    createUploadBatch(
+      { kind: 'picture', sizeMb: props.fieldConfig.uploadSizeLimit || 20, maxCount: maxCount.value },
+      names
+    )
+  );
 
   async function handleAfterRead(file: UploaderFileListItem | UploaderFileListItem[]) {
     if (Array.isArray(file)) {

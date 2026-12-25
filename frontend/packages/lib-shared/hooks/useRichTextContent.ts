@@ -1,6 +1,7 @@
 import { onBeforeUnmount, reactive, ref } from 'vue';
 
 import { getGenerateId } from '@lib/shared/method';
+import { createUploadBatch, richTextImageTypes } from '@lib/shared/method/uploadValidation';
 import { richTextFieldLimits } from '@lib/shared/models/richText';
 import {
   type ChainedCommands,
@@ -60,7 +61,7 @@ export function useRichTextContent(options: {
   imageView: NodeViewRenderer;
   upload: (file: File) => Promise<string | undefined>;
   approvalTaskId: () => string | undefined;
-  invalidImage: (reason: 'type' | 'size') => void;
+  invalidImage: (warning: string) => void;
   imageTypes?: string[];
   newLineAfterImages?: boolean;
 }) {
@@ -73,7 +74,7 @@ export function useRichTextContent(options: {
 
   // uploadId 关联文档中的占位节点和内存中的上传状态，成功后将预览路径写入节点。
   const uploads = reactive(new Map<string, ImageUpload>());
-  const imageTypes = options.imageTypes ?? ['image/jpeg', 'image/png', 'image/gif', 'image/bmp', 'image/webp'];
+  const imageTypes = options.imageTypes ?? richTextImageTypes;
 
   function syncCounts(instance: Editor) {
     let pending = 0;
@@ -102,19 +103,6 @@ export function useRichTextContent(options: {
   function serialize(instance: Editor) {
     // 空文档使用空字符串，让动态表单的必填规则能识别空段落和纯空白。
     return hasContent.value ? writeRichText(instance.getJSON()) : '';
-  }
-
-  function isValidImage(file: File) {
-    if (!imageTypes.includes(file.type)) {
-      options.invalidImage('type');
-      return false;
-    }
-    const maxSize = richTextFieldLimits.imageSizeMb;
-    if (file.size > maxSize * 1024 * 1024) {
-      options.invalidImage('size');
-      return false;
-    }
-    return true;
   }
 
   function finishUploadedImages(instance: Editor) {
@@ -163,8 +151,12 @@ export function useRichTextContent(options: {
 
   function insertImages(instance: Editor, selected: File[]) {
     if (!instance.isEditable) return;
+    const batch = createUploadBatch({ kind: 'richText', imageTypes, sizeMb: richTextFieldLimits.imageSizeMb });
+    const valid = selected.filter(batch.acceptFile);
+    const warning = batch.getWarning();
+    if (warning) options.invalidImage(warning);
     // 按选取顺序一次插入占位，图片展示顺序不受各请求完成先后的影响。
-    const nodes = selected.filter(isValidImage).map((file) => {
+    const nodes = valid.map((file) => {
       const uploadId = getGenerateId();
       uploads.set(uploadId, { status: 'uploading', file });
       return { type: 'image', attrs: { uploadId } };

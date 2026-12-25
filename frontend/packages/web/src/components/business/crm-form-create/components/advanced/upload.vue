@@ -23,7 +23,7 @@
     <n-divider v-if="props.isSubTableField && !props.isSubTableRender" class="!my-0" />
     <n-upload
       v-model:file-list="fileList"
-      :max="props.fieldConfig.uploadLimit || 10"
+      :max="fileList.length >= maxCount ? maxCount : undefined"
       :accept="props.fieldConfig.type === FieldTypeEnum.PICTURE ? 'image/*' : '*/*'"
       :list-type="props.fieldConfig.pictureShowType === 'card' ? 'image-card' : 'text'"
       :custom-request="customRequest"
@@ -59,12 +59,12 @@
     UploadCustomRequestOptions,
     UploadFileInfo,
     UploadSettledFileInfo,
-    useMessage,
   } from 'naive-ui';
 
   import { PreviewPictureUrl } from '@lib/shared/api/requrls/system/module';
   import { FieldTypeEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import { createUploadBatch } from '@lib/shared/method/uploadValidation';
   import type { FormConfig } from '@lib/shared/models/system/module';
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
@@ -73,6 +73,7 @@
   import useUserStore from '@/store/modules/user';
 
   import { FormCreateField } from '../../types';
+  import useUploadBatch from './useUploadBatch';
 
   const props = defineProps<{
     fieldConfig: FormCreateField;
@@ -88,13 +89,14 @@
   }>();
 
   const { t } = useI18n();
-  const Message = useMessage();
   const userStore = useUserStore();
 
   const fileKeys = defineModel<string[]>('value', {
     default: () => [],
   });
   const fileList = ref<UploadFileInfo[]>([]);
+  // NUpload 会在校验前截取文件，仅在名额用完时禁用入口，其余情况由批次校验控制数量。
+  const maxCount = computed(() => props.fieldConfig.uploadLimit || 10);
   const fileKeysMap = ref<Record<string, string>>({});
   const crmFormItemRef = ref<FormItemInst>();
   const uploadRules = computed(() => [
@@ -121,32 +123,17 @@
     return undefined;
   });
 
-  async function beforeUpload({
-    file,
-  }: {
-    file: UploadSettledFileInfo;
-    fileList: UploadSettledFileInfo[];
-  }): Promise<boolean> {
-    if (fileList.value.length > 0) {
-      // 附件上传校验名称重复
-      const isRepeat = fileList.value.filter((item) => item.name === file.name).length >= 1;
-      if (isRepeat) {
-        Message.warning(t('crm.upload.repeatFileTip'));
-        return Promise.resolve(false);
-      }
-    }
-    if ((file.type && !['jpeg', 'png', 'jpg', 'gif', 'bmp', 'webp'].includes(file.type.split('/')[1])) || !file.type) {
-      Message.warning(t('crmFormCreate.advanced.typeNotValid'));
-      return Promise.resolve(false);
-    }
-    const maxSize = props.fieldConfig.uploadSizeLimit || 20;
-    const _maxSize = maxSize * 1024 * 1024;
-    if (file.file && file.file.size > _maxSize) {
-      Message.warning(t('crmFormCreate.advanced.overSize', { size: `${maxSize}MB` }));
-      return Promise.resolve(false);
-    }
-    return Promise.resolve(true);
-  }
+  const beforeUpload = useUploadBatch((names) =>
+    createUploadBatch(
+      {
+        kind: 'picture',
+        sizeMb: props.fieldConfig.uploadSizeLimit || 20,
+        maxCount: maxCount.value,
+        mimeSubtypes: ['jpeg', 'png', 'jpg', 'gif', 'bmp', 'webp'],
+      },
+      names
+    )
+  );
 
   async function customRequest({ file, onFinish, onError, onProgress }: UploadCustomRequestOptions) {
     let timer: NodeJS.Timeout | null = null;
@@ -178,7 +165,6 @@
     } catch (error) {
       // eslint-disable-next-line no-console
       console.error(error);
-      // Message.error(t('crm.upload.uploadFail'));
       clearInterval(timer as unknown as number);
       file.status = 'error';
       onError();

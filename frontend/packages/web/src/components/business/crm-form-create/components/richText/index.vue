@@ -93,7 +93,7 @@
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { useRichTextContent } from '@lib/shared/hooks/useRichTextContent';
   import { readRichText } from '@lib/shared/method/richText';
-  import { richTextFieldLimits, type RichTextImageUploadParams } from '@lib/shared/models/richText';
+  import type { RichTextImageUploadParams } from '@lib/shared/models/richText';
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import ImageNode from './imageNode.vue';
@@ -146,12 +146,7 @@
       if (!props.uploadParams) throw new Error('Missing rich text upload parameters');
       return (await uploadRichTextImage(file, props.uploadParams)).data?.previewUrl;
     },
-    invalidImage: (reason) =>
-      message.warning(
-        reason === 'type'
-          ? t('crmFormCreate.advanced.typeNotValid')
-          : t('crmFormCreate.advanced.overSize', { size: `${richTextFieldLimits.imageSizeMb}MB` })
-      ),
+    invalidImage: (warning) => message.warning(warning),
   });
 
   function downloadPreviewImage(event: MouseEvent) {
