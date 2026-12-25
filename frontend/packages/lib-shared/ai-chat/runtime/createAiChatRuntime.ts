@@ -1,25 +1,16 @@
 import { computed, markRaw, ref, shallowRef, watch } from 'vue';
 
+import { useI18n } from '../../hooks/useI18n';
 import type { AiChatAttachment, AiChatMessage, AiChatMeta, AiChatSendOptions, AiChatSubmitPayload } from '../types';
 import { getAiChatMessageText } from '../utils/message';
 import type { AiChatRuntime, CreateAiChatRuntimeOptions } from './types';
 import { Chat } from '@ai-sdk/vue';
+import { AgentChatConfirmExpiredError } from '@lib/shared/api/modules/ai';
 import type { AgentChatConfirmData, AgentChatConfirmRequest, AiPageContext, AiReference } from '@lib/shared/models/ai';
 import type { ChatTransport, FileUIPart } from 'ai';
 
 function createDefaultAiChatId(): string {
   return `ai_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-}
-
-// 每次提交时把 MCP、附件等业务上下文挂到 message metadata。
-// Transport 会从 metadata 中读取这些信息并转换成后端参数。
-function toMessageMetadata(payload: AiChatSubmitPayload): AiChatMeta {
-  return {
-    context: payload.options?.context,
-    model: payload.options?.model,
-    mcps: payload.options?.mcps,
-    attachments: payload.attachments,
-  };
 }
 
 // AI SDK 的用户消息附件使用 file part；本地未上传成功、没有 URL 的附件只保留在 metadata 中展示。
@@ -48,6 +39,7 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
   const pageContext = ref<AiPageContext>();
   const omitPage = ref(false);
   const currentConfirm = ref<AgentChatConfirmData>();
+  let expiredConfirm: AgentChatConfirmExpiredError | undefined;
   const editingMessageId = ref('');
   const editingContent = ref('');
 
@@ -63,7 +55,7 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
       onData(dataPart) {
         if (dataPart.type === 'data-confirm') {
           const dialog = dataPart.data as AgentChatConfirmData;
-          if (currentConfirm.value?.dialogId !== dialog.dialogId) {
+          if (currentConfirm.value?.dialogId !== dialog.dialogId && expiredConfirm?.dialogId !== dialog.dialogId) {
             currentConfirm.value = dialog;
           }
         } else if (dataPart.type === 'data-error') {
@@ -189,6 +181,14 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
     reset();
   }
 
+  function getSubmitContext(sendOptions?: AiChatSendOptions) {
+    if (sendOptions?.mcps?.length) return undefined;
+    if (!omitPage.value) return sendOptions?.context;
+
+    // 省略上下文时，模型可能继续沿用上轮的页面范围。显式说明页面已移除，只保留手动引用。
+    return { filters: useI18n().t('aiContext.pageRemoved'), references: sendOptions?.context?.references };
+  }
+
   async function submit(payload: AiChatSubmitPayload = {}): Promise<void> {
     const content = payload.content ?? input.value;
     const submitAttachments = payload.attachments ?? attachments.value;
@@ -197,10 +197,11 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
       return;
     }
 
-    const metadata = toMessageMetadata({
-      ...payload,
+    const metadata: AiChatMeta = {
+      ...payload.options,
+      context: getSubmitContext(payload.options),
       attachments: submitAttachments,
-    });
+    };
 
     // 发送后立即清空输入草稿，消息列表由 AI SDK Chat 自己追加 user message。
     input.value = '';
@@ -366,10 +367,21 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
   }
 
   async function confirm(data: AgentChatConfirmData, request: AgentChatConfirmRequest): Promise<void> {
-    await options.onConfirm?.(data, request);
-    if (currentConfirm.value?.dialogId === data.dialogId) {
-      currentConfirm.value = undefined;
+    const { dialogId } = data;
+    if (!dialogId || currentConfirm.value?.dialogId !== dialogId) return;
+
+    // 失效的交互不再提交，保留弹窗供用户取消或关闭。
+    if (expiredConfirm?.dialogId !== dialogId) {
+      try {
+        await options.onConfirm?.(data, request);
+      } catch (confirmError) {
+        if (!(confirmError instanceof AgentChatConfirmExpiredError)) throw confirmError;
+        if (currentConfirm.value?.dialogId !== dialogId) return;
+        expiredConfirm = confirmError;
+      }
     }
+    if (expiredConfirm?.dialogId === dialogId && request.outcome !== 'CANCELLED') throw expiredConfirm;
+    if (currentConfirm.value?.dialogId === dialogId) currentConfirm.value = undefined;
   }
 
   const runtime: AiChatRuntime = {

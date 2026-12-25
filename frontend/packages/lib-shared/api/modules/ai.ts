@@ -64,6 +64,12 @@ interface AgentErrorEventData {
   status?: string;
 }
 
+export class AgentChatConfirmExpiredError extends Error {
+  constructor(readonly dialogId: string) {
+    super(useI18n().t('aiChat.confirmExpired'));
+  }
+}
+
 function getApiUrl(path: string): string {
   const baseUrl = String(import.meta.env.VITE_API_BASE_URL ?? '')
     .trim()
@@ -381,6 +387,8 @@ export default function useAiApi(CDR: CordysAxios) {
       data: request,
     });
     if (result?.success === false) {
+      // 确认接口暂未返回错误码，只有明确失效的交互才可在本地关闭。
+      if (result.errorMessage === '交互已失效') throw new AgentChatConfirmExpiredError(dialogId);
       throw new Error(result.errorMessage || useI18n().t('common.operationFailed'));
     }
   }

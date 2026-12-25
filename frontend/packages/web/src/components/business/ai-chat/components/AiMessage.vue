@@ -12,8 +12,8 @@
     <slot v-else name="avatar" :message="message" />
     <div class="flex min-w-0 flex-1 flex-col" :class="isUser && !isEditing ? 'items-end' : 'items-stretch'">
       <AiContext
-        v-if="isUser && message.metadata?.context"
-        :context="message.metadata.context"
+        v-if="isUser && (messageContext?.page || messageContext?.references?.length)"
+        :context="messageContext"
         class="mb-[6px] justify-end"
       />
       <template v-if="isEditing">
@@ -209,6 +209,7 @@
   const { legacyCopy } = useLegacyCopy();
 
   const isUser = computed(() => props.message.role === 'user');
+  const messageContext = computed(() => props.message.metadata?.context);
 
   const isEditing = ref(false);
   const editContent = ref('');

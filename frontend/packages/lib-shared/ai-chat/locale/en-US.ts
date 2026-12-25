@@ -46,6 +46,7 @@ export default {
   'aiChat.confirmWarning': 'Check the target and changes. Confirming will run this action.',
   'aiChat.confirmExecute': 'Confirm action',
   'aiChat.confirmCancel': 'Cancel',
+  'aiChat.confirmExpired': 'This request has expired. Select Cancel to close it, then send your request again.',
   'aiChat.questionTitle': 'Complete record details',
   'aiChat.questionWarning': 'Once authorized, AI can create this record without asking again.',
   'aiChat.knownFields': 'Existing details',
@@ -55,6 +56,8 @@ export default {
   'aiChat.dislike': 'Not helpful',
   'aiContext.view': 'View {name}',
   'aiContext.keyword': 'Keyword {keyword}',
+  'aiContext.pageRemoved':
+    'No page is linked. The default scope is all accessible data. Views, keywords, filters, selections and record details from previous pages no longer apply. Explicit user criteria and references still apply.',
   'aiChat.welcome': 'What would you like to do?',
   'aiChat.you': 'You',
   'aiChat.copyTable': 'Copy table',
