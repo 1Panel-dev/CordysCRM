@@ -106,12 +106,7 @@
       if (src) previews.remember(file, src, taskId);
       return src;
     },
-    invalidImage: (reason) =>
-      showToast(
-        reason === 'type'
-          ? t('formCreate.richText.invalidImage')
-          : t('formCreate.advanced.overSize', { size: richTextFieldLimits.imageSizeMb })
-      ),
+    invalidImage: showToast,
   });
 
   // 每次打开使用独立文档，只有“完成”会将内容回填给表单。

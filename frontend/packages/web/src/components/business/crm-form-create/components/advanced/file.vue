@@ -19,7 +19,7 @@
     ></div>
     <n-upload
       v-model:file-list="fileList"
-      :max="props.fieldConfig.onlyOne ? 1 : 10"
+      :max="fileList.length >= attachment.maxCount ? attachment.maxCount : undefined"
       :accept="props.fieldConfig.accept || '*/*'"
       :custom-request="customRequest"
       :disabled="props.fieldConfig.editable === false || !!props.fieldConfig.resourceFieldId"
@@ -42,8 +42,8 @@
             {{
               `${t('crmFormCreate.advanced.uploadFileTip', {
                 type: props.fieldConfig.accept || t('crmFormCreate.advanced.anyType'),
-                size: props.fieldConfig.limitSize || '20MB',
-              })}${t('crmFormCreate.advanced.limitCount', { count: props.fieldConfig.onlyOne ? 1 : 10 })}`
+                size: attachment.sizeLimit.label,
+              })}${t('crmFormCreate.advanced.limitCount', { count: attachment.maxCount })}`
             }}
           </div>
         </div>
@@ -60,10 +60,9 @@
     NUploadDragger,
     UploadCustomRequestOptions,
     UploadFileInfo,
-    UploadSettledFileInfo,
-    useMessage,
   } from 'naive-ui';
 
+  import useAttachmentUpload from '@lib/shared/hooks/useAttachmentUpload';
   import { useI18n } from '@lib/shared/hooks/useI18n';
 
   import CrmSvg from '@/components/pure/crm-svg/index.vue';
@@ -71,6 +70,7 @@
   import { uploadTempAttachment } from '@/api/modules';
 
   import { FormCreateField } from '../../types';
+  import useUploadBatch from './useUploadBatch';
 
   const props = defineProps<{
     fieldConfig: FormCreateField;
@@ -82,7 +82,7 @@
   }>();
 
   const { t } = useI18n();
-  const Message = useMessage();
+  const attachment = useAttachmentUpload(() => props.fieldConfig);
 
   const fileKeys = defineModel<string[]>('value', {
     default: [],
@@ -104,40 +104,7 @@
     },
   ]);
 
-  async function beforeUpload({
-    file,
-  }: {
-    file: UploadSettledFileInfo;
-    fileList: UploadSettledFileInfo[];
-  }): Promise<boolean> {
-    if (fileList.value.length > 0) {
-      // 附件上传校验名称重复
-      const isRepeat = fileList.value.filter((item) => item.name === file.name).length >= 1;
-      if (isRepeat) {
-        Message.warning(t('crm.upload.repeatFileTip'));
-        return Promise.resolve(false);
-      }
-    }
-    if (props.fieldConfig.accept) {
-      const acceptedTypes = props.fieldConfig.accept.split(',').map((type) => type.trim().replace('.', ''));
-      const fileExtension = file.name.split('.').pop();
-      if ((file.type && !acceptedTypes.includes(fileExtension || '')) || !file.type) {
-        Message.warning(t('crmFormCreate.advanced.typeNotValid'));
-        return Promise.resolve(false);
-      }
-    }
-    const maxSize = parseInt(props.fieldConfig.limitSize || '', 10) || 20;
-    const _maxSize = props.fieldConfig.limitSize?.includes('KB') ? maxSize * 1024 : maxSize * 1024 * 1024;
-    if (file.file && file.file.size > _maxSize) {
-      Message.warning(
-        t('crmFormCreate.advanced.overSize', {
-          size: props.fieldConfig.limitSize || '20MB',
-        })
-      );
-      return Promise.resolve(false);
-    }
-    return Promise.resolve(true);
-  }
+  const beforeUpload = useUploadBatch(attachment.createBatch);
 
   async function customRequest({ file, onFinish, onError, onProgress }: UploadCustomRequestOptions) {
     let timer: NodeJS.Timeout | null = null;

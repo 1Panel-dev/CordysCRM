@@ -12,7 +12,7 @@
         :before-delete="handleBeforeDelete"
         :after-read="handleAfterRead"
         :accept="props.fieldConfig.accept || '*/*'"
-        :max-count="props.fieldConfig.onlyOne ? 1 : 10"
+        :max-count="attachment.maxCount"
         multiple
       >
         <div class="flex items-center gap-[8px]">
@@ -23,8 +23,8 @@
             {{
               `${t('formCreate.advanced.uploadFileTip', {
                 type: props.fieldConfig.accept || t('formCreate.advanced.anyType'),
-                size: props.fieldConfig.limitSize || '20MB',
-              })}${t('formCreate.advanced.limitCount', { count: props.fieldConfig.onlyOne ? 1 : 10 })}`
+                size: attachment.sizeLimit.label,
+              })}${t('formCreate.advanced.limitCount', { count: attachment.maxCount })}`
             }}
           </div>
         </div>
@@ -34,14 +34,17 @@
 </template>
 
 <script setup lang="ts">
-  import { FieldRule, showToast, UploaderFileListItem } from 'vant';
+  import { FieldRule, UploaderFileListItem } from 'vant';
 
   import { PreviewAttachmentUrl } from '@lib/shared/api/requrls/system/module';
+  import useAttachmentUpload from '@lib/shared/hooks/useAttachmentUpload';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+
   import CrmIconFont from '@/components/pure/crm-icon-font/index.vue';
 
   import { uploadTempAttachment } from '@/api/modules';
 
+  import useUploadBatch from './useUploadBatch';
   import { FormCreateField } from '@cordys/web/src/components/business/crm-form-create/types';
 
   const props = defineProps<{
@@ -52,6 +55,11 @@
   }>();
 
   const { t } = useI18n();
+  // 移动端仅通过文件选择器限制格式。
+  const attachment = useAttachmentUpload(() => ({
+    onlyOne: props.fieldConfig.onlyOne,
+    limitSize: props.fieldConfig.limitSize,
+  }));
 
   const fileKeys = defineModel<string[]>('value', {
     default: [],
@@ -70,26 +78,7 @@
     },
   ]);
 
-  function handleBeforeRead(file: File | File[]) {
-    if (fileList.value.length > 0) {
-      // 附件上传校验名称重复
-      const isRepeat =
-        fileList.value.filter((item) =>
-          Array.isArray(file) ? file.some((e) => e.name === item.file?.name) : item.file?.name === file.name
-        ).length >= 1;
-      if (isRepeat) {
-        showToast(t('formCreate.upload.repeatFileTip'));
-        return false;
-      }
-    }
-    const maxSize = parseInt(props.fieldConfig.limitSize || '', 10) || 20;
-    const _maxSize = props.fieldConfig.limitSize?.includes('KB') ? maxSize * 1024 : maxSize * 1024 * 1024;
-    if (Array.isArray(file) ? file.some((f) => f.size > _maxSize) : file.size > _maxSize) {
-      showToast(t('formCreate.advanced.overSize', { size: props.fieldConfig.limitSize || '20' }));
-      return false;
-    }
-    return true;
-  }
+  const handleBeforeRead = useUploadBatch(fileList, attachment.createBatch);
 
   async function handleAfterRead(file: UploaderFileListItem | UploaderFileListItem[]) {
     if (Array.isArray(file)) {
