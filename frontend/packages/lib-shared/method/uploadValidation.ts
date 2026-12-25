@@ -1,6 +1,14 @@
 import { useI18n } from '../hooks/useI18n';
 
-export const richTextImageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/bmp', 'image/webp'];
+export const richTextImageTypes = [
+  'image/jpeg',
+  'image/png',
+  'image/gif',
+  'image/bmp',
+  'image/webp',
+  'image/x-icon',
+  'image/vnd.microsoft.icon'
+];
 
 export function uploadSizeLimit(size: number, unit = 'MB') {
   return { label: `${size} ${unit}`, bytes: size * (unit === 'KB' ? 1024 : 1024 * 1024) };
