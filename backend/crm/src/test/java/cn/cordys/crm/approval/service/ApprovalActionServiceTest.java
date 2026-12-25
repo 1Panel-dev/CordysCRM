@@ -31,6 +31,9 @@ import cn.cordys.crm.system.dto.request.UploadTransferRequest;
 import cn.cordys.crm.system.service.AttachmentService;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
+import org.apache.ibatis.session.ExecutorType;
+import org.apache.ibatis.session.SqlSession;
+import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -424,7 +427,7 @@ class ApprovalActionServiceTest {
                 .thenReturn(List.of(current.getApproverId()));
 
         ReflectionTestUtils.invokeMethod(service, "approvedProcess", instance, current, current.getApproverId(),
-                "org-1", "示例客户");
+                "org-1");
 
         assertEquals("END001", instance.getCurrentNodeId());
         assertEquals(ApprovalStatus.APPROVED.name(), instance.getApprovalStatus());
@@ -589,6 +592,21 @@ class ApprovalActionServiceTest {
     }
 
     @Test
+    void disabledUserTransferClosesBatchSessionOnFailure() {
+        SqlSessionFactory factory = mock(SqlSessionFactory.class);
+        SqlSession session = mock(SqlSession.class);
+        ReflectionTestUtils.setField(service, "sqlSessionFactory", factory);
+        ApprovalTask pending = task("task-1", ApprovalTaskType.NL, ApprovalStatus.APPROVING, 1);
+        when(taskMapper.selectListByLambda(any())).thenReturn(List.of(pending));
+        when(factory.openSession(ExecutorType.BATCH)).thenReturn(session);
+        when(session.getMapper(ExtApprovalTaskMapper.class)).thenThrow(new IllegalStateException("获取映射器失败"));
+
+        service.refreshApprovingTasksForDisabledUser(List.of(pending.getApproverId()), "org-1");
+
+        verify(session).close();
+    }
+
+    @Test
     void sequentialApprovalReentryIgnoresApprovedTasksFromExpiredRound() {
         ApprovalInstance instance = new ApprovalInstance();
         instance.setId("instance-1");
@@ -741,7 +759,7 @@ class ApprovalActionServiceTest {
         }).when(extInstanceMapper).loseApprovingTask("instance-1", "NODE001", 1);
 
         ReflectionTestUtils.invokeMethod(service, "approvedProcess", instance, signTask,
-                signTask.getApproverId(), "org-1", "示例客户");
+                signTask.getApproverId(), "org-1");
 
         ArgumentCaptor<ApprovalTask> restoredCaptor = ArgumentCaptor.forClass(ApprovalTask.class);
         verify(taskMapper).insert(restoredCaptor.capture());
@@ -768,7 +786,7 @@ class ApprovalActionServiceTest {
         });
 
         ReflectionTestUtils.invokeMethod(service, "approvedProcess", instance, currentTask,
-                currentTask.getApproverId(), "org-1", "示例客户");
+                currentTask.getApproverId(), "org-1");
 
         assertEquals("END001", instance.getCurrentNodeId());
         assertEquals(ApprovalStatus.APPROVED.name(), instance.getApprovalStatus());
@@ -809,7 +827,7 @@ class ApprovalActionServiceTest {
 
         signTask.setStatus(ApprovalStatus.APPROVED.name());
         ReflectionTestUtils.invokeMethod(service, "approvedProcess", instance, signTask,
-                signTask.getApproverId(), "org-1", "示例客户");
+                signTask.getApproverId(), "org-1");
 
         ArgumentCaptor<ApprovalTask> restoredCaptor = ArgumentCaptor.forClass(ApprovalTask.class);
         verify(taskMapper).insert(restoredCaptor.capture());

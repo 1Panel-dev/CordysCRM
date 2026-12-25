@@ -79,6 +79,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @Transactional(rollbackFor = Exception.class)
@@ -93,8 +94,6 @@ public class ApprovalActionService {
     private BaseMapper<ApprovalInstance> approvalInstanceMapper;
     @Resource
     private BaseMapper<ApprovalTask> approvalTaskMapper;
-    @Resource
-    private BaseMapper<ApprovalAddSignTask> approvalAddSignTasMapper;
     @Resource
     private BaseMapper<ApprovalReturnBackRecord> approvalReturnBackRecordMapper;
     @Resource
@@ -128,6 +127,7 @@ public class ApprovalActionService {
     @Resource
     private BaseMapper<CustomForm> customFormMapper;
 
+    private static final String REPEATED_APPROVER_COMMENT = "审批人重复出现, 后续节点自动通过";
     public static final Long DEFAULT_SIGN_SORT_STEP = 100L;
     @Resource
     private SqlSessionFactory sqlSessionFactory;
@@ -147,16 +147,16 @@ public class ApprovalActionService {
         if (approvalFlow == null || !approvalFlow.getAllowAddSign()) {
             throw new GenericException(Translator.get("no.operation.permission"));
         }
-        // 刷新被加签任务状态 && 插入审批记录
-        ApprovalTask currentTask = saveActionTask(request, ApprovalAction.SIGN, userId, orgId,
-                ApprovalAddSignType.valueOf(request.getType()));
+        // 刷新被加签任务状态并插入审批记录
+        ApprovalAddSignType signType = ApprovalAddSignType.valueOf(request.getType());
+        ApprovalTask currentTask = saveActionTask(request, ApprovalAction.SIGN, userId, orgId, signType);
         // 加签操作的待办任务
         ApprovalTask appendActionTask = appendSignTask(request, userId, currentTask.getNodeRound());
         // 发送待办消息通知
         sendApprovalTaskNotice(List.of(appendActionTask), instance, orgId);
         ApprovalAddSignTask addSignTask = saveAddSignTask(request, appendActionTask.getId());
         // 之后加签(多人或签), 需要刷新实例当前审批节点
-        if (ApprovalAddSignType.valueOf(request.getType()) == ApprovalAddSignType.AFTER
+        if (signType == ApprovalAddSignType.AFTER
                 && isMultiAnyMode(appendActionTask.getNodeId(), instance.getSubmitterId(), orgId)) {
             approvalFlowService.updateApprovalPostField(instance, currentTask.getNodeId(), ApprovalAction.APPROVE,
                     userId);
@@ -165,11 +165,7 @@ public class ApprovalActionService {
             // 发送当前节点的抄送, 放在节点流转后, 获取最新的实例状态
             handlePreCcTasks(currentTask.getNodeId(), instance, userId, orgId);
         }
-        // 保存加签附件
-        if (CollectionUtils.isNotEmpty(request.getAttachmentIds())) {
-            saveInstanceAttachment(request.getAttachmentIds(), request.getInstanceId(), addSignTask.getId(), userId,
-                    orgId);
-        }
+        saveInstanceAttachment(request.getAttachmentIds(), request.getInstanceId(), addSignTask.getId(), userId, orgId);
         saveLogAndNotice(instance, userId, orgId, ApprovalAction.SIGN);
     }
 
@@ -191,11 +187,7 @@ public class ApprovalActionService {
         // 追加退回操作的待办任务 && 保存退回记录
         backProcess(instance, request, orgId);
         ApprovalReturnBackRecord backRecord = saveBackRecord(request, instance.getId(), userId);
-        // 保存退回附件
-        if (CollectionUtils.isNotEmpty(request.getAttachmentIds())) {
-            saveInstanceAttachment(request.getAttachmentIds(), request.getInstanceId(), backRecord.getId(), userId,
-                    orgId);
-        }
+        saveInstanceAttachment(request.getAttachmentIds(), request.getInstanceId(), backRecord.getId(), userId, orgId);
         saveLogAndNotice(instance, userId, orgId, ApprovalAction.BACK);
     }
 
@@ -241,8 +233,9 @@ public class ApprovalActionService {
     public void approve(ApprovalActionRequest request, String currentUserId, String currentOrgId) {
         ApprovalInstance instance = lockApprovingInstance(request.getId(), currentOrgId);
         ApprovalTask currentTask = saveActionTask(request, ApprovalAction.APPROVE, currentUserId, currentOrgId, null);
+        // 删除审批通过后业务记录可能已不存在，提前保留日志和通知所需的名称。
         String resourceName = getResourceName(instance);
-        approvedProcess(instance, currentTask, currentUserId, currentOrgId, resourceName);
+        approvedProcess(instance, currentTask, currentUserId, currentOrgId);
         saveLogAndNotice(instance, currentUserId, currentOrgId, ApprovalAction.APPROVE, resourceName);
     }
 
@@ -322,17 +315,8 @@ public class ApprovalActionService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public void batchApprove(ApprovalActionBatchRequest request, String userId, String organizationId) {
-        List<ApprovalTask> approvalTasks = approvalTaskMapper.selectByIds(request.getIds());
-        // 批量按固定顺序取得实例锁，避免不同批次反向持锁。
-        approvalTasks.stream()
-                .sorted(Comparator.comparing(ApprovalTask::getInstanceId).thenComparing(ApprovalTask::getId))
-                .forEach(approvalTask -> approve(
-                        ApprovalActionRequest.builder().id(approvalTask.getId())
-                                .instanceId(approvalTask.getInstanceId())
-                                .nodeId(approvalTask.getNodeId()).approverId(approvalTask.getApproverId())
-                                .comment(request.getComment()).attachmentIds(request.getAttachmentIds())
-                                .build(),
-                        userId, organizationId));
+        orderedBatchTasks(request.getIds())
+                .forEach(task -> approve(toActionRequest(task, request), userId, organizationId));
     }
 
     /**
@@ -344,19 +328,28 @@ public class ApprovalActionService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public void batchReject(ApprovalActionBatchRequest request, String userId, String orgId) {
-        List<ApprovalTask> approvalTasks = approvalTaskMapper.selectByIds(request.getIds());
         Set<String> rejectedInstances = new HashSet<>();
-        approvalTasks.stream()
-                .sorted(Comparator.comparing(ApprovalTask::getInstanceId).thenComparing(ApprovalTask::getId))
-                .forEach(approvalTask -> {
-                    // 同一实例可能同时选中普通审批和加签任务，只需驳回一次。
-                    if (rejectedInstances.add(approvalTask.getInstanceId())) {
-                        reject(ApprovalActionRequest.builder().id(approvalTask.getId())
-                                .nodeId(approvalTask.getNodeId()).instanceId(approvalTask.getInstanceId())
-                                .approverId(approvalTask.getApproverId()).comment(request.getComment())
-                                .attachmentIds(request.getAttachmentIds()).build(), userId, orgId);
-                    }
-                });
+        orderedBatchTasks(request.getIds()).forEach(task -> {
+            // 同一实例可能同时选中普通审批和加签任务，只需驳回一次。
+            if (rejectedInstances.add(task.getInstanceId())) {
+                reject(toActionRequest(task, request), userId, orgId);
+            }
+        });
+    }
+
+    /**
+     * 批量同意和驳回按相同顺序取得实例锁，避免不同批次反向持锁。
+     */
+    private Stream<ApprovalTask> orderedBatchTasks(List<String> taskIds) {
+        return approvalTaskMapper.selectByIds(taskIds).stream()
+                .sorted(Comparator.comparing(ApprovalTask::getInstanceId).thenComparing(ApprovalTask::getId));
+    }
+
+    private ApprovalActionRequest toActionRequest(ApprovalTask task, ApprovalActionBatchRequest batch) {
+        return ApprovalActionRequest.builder()
+                .id(task.getId()).instanceId(task.getInstanceId()).nodeId(task.getNodeId())
+                .approverId(task.getApproverId()).comment(batch.getComment()).attachmentIds(batch.getAttachmentIds())
+                .build();
     }
 
     /**
@@ -376,7 +369,7 @@ public class ApprovalActionService {
         // 设置扩展字段
         approvalAddSignTask.setRootTaskId(signSortInfo.getRootTaskId());
         approvalAddSignTask.setSort(signSortInfo.getSort());
-        approvalAddSignTasMapper.insert(approvalAddSignTask);
+        approvalAddSignTaskMapper.insert(approvalAddSignTask);
         return approvalAddSignTask;
     }
 
@@ -391,6 +384,9 @@ public class ApprovalActionService {
      */
     private void saveInstanceAttachment(List<String> attachmentIds, String instanceId, String elementId, String userId,
             String orgId) {
+        if (CollectionUtils.isEmpty(attachmentIds)) {
+            return;
+        }
         ApprovalInstance instance = approvalInstanceMapper.selectByPrimaryKey(instanceId);
         // 转存成功后再保存关联，两类记录均随审批事务提交。
         UploadTransferRequest transferRequest = new UploadTransferRequest(orgId, instance.getResourceId(), userId,
@@ -453,14 +449,7 @@ public class ApprovalActionService {
                 SameSubmitterActionEnum.valueOf(approvalNodeApprover.getSameSubmitterAction()),
                 MultiApproverModeEnum.valueOf(approvalNodeApprover.getMultiApproverMode()),
                 instance, userId, ApprovalTaskType.NL.name(), currentOrgId);
-        if (CollectionUtils.isNotEmpty(approvalTasks)) {
-            approvalTaskMapper.batchInsert(approvalTasks);
-            if (approvalTasks.stream().allMatch(task -> ApprovalStatus.AUTO_APPROVED.name().equals(task.getStatus()))) {
-                approvedProcess(instance, approvalTasks.getLast(), userId, currentOrgId, getResourceName(instance));
-            } else {
-                sendApprovalTaskNotice(approvalTasks, instance, currentOrgId);
-            }
-        }
+        saveNodeApproverTasks(approvalTasks, instance, userId, currentOrgId);
     }
 
     /**
@@ -470,9 +459,7 @@ public class ApprovalActionService {
             String currentOrgId) {
         String returnToNodeId = backRequest.getReturnToFlowNodeId();
         ApprovalTask oldSignTask = approvalTaskMapper.selectByPrimaryKey(backRequest.getReturnToTaskId());
-        ApprovalAddSignTask signCriteria = new ApprovalAddSignTask();
-        signCriteria.setTaskId(backRequest.getReturnToTaskId());
-        ApprovalAddSignTask targetSign = approvalAddSignTaskMapper.selectOne(signCriteria);
+        ApprovalAddSignTask targetSign = getAddSignByTaskId(backRequest.getReturnToTaskId());
         ApprovalTask oldRootTask = targetSign == null ? null
                 : approvalTaskMapper.selectByPrimaryKey(targetSign.getRootTaskId());
         if (oldSignTask == null || oldRootTask == null || targetSign == null
@@ -584,9 +571,7 @@ public class ApprovalActionService {
         record.setUpdateTime(System.currentTimeMillis());
         record.setUpdateUser(currentUserId);
         approvalRecordMapper.insert(record);
-        if (CollectionUtils.isNotEmpty(attachmentIds)) {
-            saveInstanceAttachment(attachmentIds, currentTask.getInstanceId(), record.getId(), currentUserId, orgId);
-        }
+        saveInstanceAttachment(attachmentIds, currentTask.getInstanceId(), record.getId(), currentUserId, orgId);
     }
 
     /**
@@ -722,63 +707,10 @@ public class ApprovalActionService {
      * @param currentOrgId  当前组织ID
      */
     private void approvedProcess(ApprovalInstance instance, ApprovalTask currentTask, String currentUserId,
-            String currentOrgId, String resourceName) {
+            String currentOrgId) {
         // 加签类型的待办任务
         appendProcessSignTask(instance, currentTask, currentOrgId);
-        // 多人依次审批类型的待办
-        List<ApprovalTask> multiSeqApprovalTasks = new ArrayList<>();
-        ApprovalNodeApprover nodeApprover = getNodeApprover(currentTask.getNodeId());
-        if (MultiApproverModeEnum.valueOf(nodeApprover.getMultiApproverMode()) == MultiApproverModeEnum.SEQUENTIAL) {
-            // 依次审批, 如果存在审批中任务(加签生成的)则跳过
-            LambdaQueryWrapper<ApprovalTask> queryWrapper = new LambdaQueryWrapper<>();
-            queryWrapper.eq(ApprovalTask::getNodeId, currentTask.getNodeId())
-                    .eq(ApprovalTask::getInstanceId, currentTask.getInstanceId())
-                    .eq(ApprovalTask::getNodeRound, currentTask.getNodeRound())
-                    .eq(ApprovalTask::getStatus, ApprovalStatus.APPROVING.name())
-                    .nq(ApprovalTask::getType, ApprovalTaskType.CC);
-            List<ApprovalTask> approvingTasks = approvalTaskMapper.selectListByLambda(queryWrapper);
-            if (approvingTasks.isEmpty()) {
-                List<String> autoSkipUserIds = approvalFlowService.getFlowAutoSkipUser(instance,
-                        currentTask.getNodeId(), List.of(currentTask.getApproverId()));
-                SameSubmitterActionEnum sameAction = SameSubmitterActionEnum
-                        .valueOf(nodeApprover.getSameSubmitterAction());
-                String sameSubmitterComment = sameAction == SameSubmitterActionEnum.ASSIGN_SUPERIOR
-                        ? "审批人与提交人为同一人时, 直属上级为空, 自动通过"
-                        : "审批人与提交人为同一人时, 自动同意跳过";
-                // 如果依次审批的节点存在跳过的情况, 一直往后取
-                int seq = 0;
-                String nextSeqUserId = getMultiSeqAfterOne(currentTask.getNodeId(), currentTask.getInstanceId(),
-                        currentOrgId, seq);
-                while (StringUtils.isNotBlank(nextSeqUserId)) {
-                    ApprovalTask nextTask = buildTask(currentTask.getNodeId(), currentTask.getInstanceId(),
-                            nextSeqUserId, ApprovalTaskType.NL.name(), currentUserId, currentTask.getNodeRound(), seq);
-                    boolean autoSkip = autoSkipUserIds.contains(nextSeqUserId);
-                    // 有直属上级的提交人已替换为上级，仍在名单中的提交人按无上级自动跳过。
-                    boolean sameSubmitterSkip = sameAction != SameSubmitterActionEnum.ALLOW
-                            && Strings.CI.equals(nextSeqUserId, instance.getSubmitterId());
-                    if (autoSkip || sameSubmitterSkip) {
-                        // 自动同意 (重复审批跳过, 提审人相同跳过)
-                        nextTask.setAction(ApprovalAction.APPROVE.name());
-                        nextTask.setStatus(ApprovalStatus.AUTO_APPROVED.name());
-                        approvalFlowService.saveAutoRecord(instance, currentTask.getNodeId(),
-                                ApprovalStatus.AUTO_APPROVED,
-                                autoSkipUserIds.contains(nextSeqUserId) ? "审批人重复出现, 后续节点自动通过" : sameSubmitterComment,
-                                nextTask.getId(), null, false, nextTask.getNodeRound(), currentOrgId);
-                        seq++;
-                        nextSeqUserId = getMultiSeqAfterOne(currentTask.getNodeId(), currentTask.getInstanceId(),
-                                currentOrgId, seq);
-                    } else {
-                        nextSeqUserId = null;
-                    }
-                    multiSeqApprovalTasks.add(nextTask);
-                }
-            }
-        }
-        if (CollectionUtils.isNotEmpty(multiSeqApprovalTasks)) {
-            approvalTaskMapper.batchInsert(multiSeqApprovalTasks);
-            // 发送待办消息通知
-            sendApprovalTaskNotice(multiSeqApprovalTasks, instance, currentOrgId);
-        }
+        appendSequentialTasks(instance, currentTask, currentUserId, currentOrgId);
 
         // 单人节点不应用或签规则，前加签通过后仍需等待原审批人。
         boolean multiApprover = approvalFlowService.isCurrentNodeMultiApprover(currentTask.getNodeId(),
@@ -794,9 +726,58 @@ public class ApprovalActionService {
             ApprovalNodeResponse nextNode = approvalFlowService.getTaskNextNode(currentTask, instance, currentOrgId);
             handleNextApprovalNode(nextNode, instance, currentUserId, currentOrgId);
             // 发送当前节点的抄送, 放在节点流转后, 获取最新的实例状态
-            handlePreCcTasks(currentTask.getNodeId(), instance, currentUserId, currentOrgId, resourceName);
+            handlePreCcTasks(currentTask.getNodeId(), instance, currentUserId, currentOrgId);
             // 多人或签, 移除审批中的任务
             loseCurrentNode(instance.getId(), currentTask.getNodeId());
+        }
+    }
+
+    /**
+     * 依次审批时，先等本轮加签结束，再追加自动通过的任务和首个需要人工处理的任务。
+     */
+    private void appendSequentialTasks(ApprovalInstance instance, ApprovalTask currentTask, String userId,
+            String orgId) {
+        String nodeId = currentTask.getNodeId();
+        String instanceId = currentTask.getInstanceId();
+        ApprovalNodeApprover node = getNodeApprover(nodeId);
+        if (MultiApproverModeEnum.valueOf(node.getMultiApproverMode()) != MultiApproverModeEnum.SEQUENTIAL) {
+            return;
+        }
+        LambdaQueryWrapper<ApprovalTask> query = new LambdaQueryWrapper<>();
+        query.eq(ApprovalTask::getNodeId, nodeId)
+                .eq(ApprovalTask::getInstanceId, instanceId)
+                .eq(ApprovalTask::getNodeRound, currentTask.getNodeRound())
+                .eq(ApprovalTask::getStatus, ApprovalStatus.APPROVING.name())
+                .nq(ApprovalTask::getType, ApprovalTaskType.CC);
+        if (!approvalTaskMapper.selectListByLambda(query).isEmpty()) {
+            return;
+        }
+
+        List<String> autoSkipUsers = approvalFlowService.getFlowAutoSkipUser(instance, nodeId,
+                List.of(currentTask.getApproverId()));
+        SameSubmitterActionEnum sameAction = SameSubmitterActionEnum.valueOf(node.getSameSubmitterAction());
+        List<ApprovalTask> tasks = new ArrayList<>();
+        for (int seq = 0; ; seq++) {
+            String approver = getMultiSeqAfterOne(nodeId, instanceId, orgId, seq);
+            if (StringUtils.isBlank(approver)) {
+                break;
+            }
+            ApprovalTask task = buildTask(nodeId, instanceId, approver, ApprovalTaskType.NL.name(), userId,
+                    currentTask.getNodeRound(), seq);
+            tasks.add(task);
+            // 续办时重复审批的原因优先，首次进入节点时则优先记录同人原因。
+            if (autoSkipUsers.contains(approver)) {
+                autoApproveTask(instance, task, REPEATED_APPROVER_COMMENT, orgId);
+            } else if (sameAction != SameSubmitterActionEnum.ALLOW
+                    && Strings.CI.equals(approver, instance.getSubmitterId())) {
+                autoApproveTask(instance, task, sameSubmitterComment(sameAction), orgId);
+            } else {
+                break;
+            }
+        }
+        if (!tasks.isEmpty()) {
+            approvalTaskMapper.batchInsert(tasks);
+            sendApprovalTaskNotice(tasks, instance, orgId);
         }
     }
 
@@ -909,9 +890,7 @@ public class ApprovalActionService {
      * @return 包含 rootTaskId, sort 的计算结果
      */
     private AddSignSortInfo calculateAddSignSort(String sourceTaskId, String addSignType) {
-        ApprovalAddSignTask signCriteria = new ApprovalAddSignTask();
-        signCriteria.setTaskId(sourceTaskId);
-        ApprovalAddSignTask sourceAddSignTask = approvalAddSignTaskMapper.selectOne(signCriteria);
+        ApprovalAddSignTask sourceAddSignTask = getAddSignByTaskId(sourceTaskId);
         String rootTaskId = sourceAddSignTask == null ? sourceTaskId : sourceAddSignTask.getRootTaskId();
         LambdaQueryWrapper<ApprovalAddSignTask> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(ApprovalAddSignTask::getRootTaskId, rootTaskId).orderByAsc(ApprovalAddSignTask::getSort);
@@ -939,6 +918,12 @@ public class ApprovalActionService {
                 .sort(DEFAULT_SIGN_SORT_STEP * (insertIndex + 1L)).build();
     }
 
+    private ApprovalAddSignTask getAddSignByTaskId(String taskId) {
+        ApprovalAddSignTask criteria = new ApprovalAddSignTask();
+        criteria.setTaskId(taskId);
+        return approvalAddSignTaskMapper.selectOne(criteria);
+    }
+
     /**
      * 获取当前加签任务的下一个待办任务 (同一加签链路)
      *
@@ -946,11 +931,7 @@ public class ApprovalActionService {
      * @return 下一个待办任务
      */
     private ApprovalTask getNextAddSignTask(String currentTaskId) {
-        // 1. 查询当前任务的加签记录
-        ApprovalAddSignTask currentAddSign = new ApprovalAddSignTask();
-        currentAddSign.setTaskId(currentTaskId);
-        currentAddSign = approvalAddSignTaskMapper.selectOne(currentAddSign);
-
+        ApprovalAddSignTask currentAddSign = getAddSignByTaskId(currentTaskId);
         if (currentAddSign == null) {
             return null;
         }
@@ -958,7 +939,7 @@ public class ApprovalActionService {
         ApprovalTask currentTask = approvalTaskMapper.selectByPrimaryKey(currentTaskId);
         String rootTaskId = currentAddSign.getRootTaskId();
         Long currentSort = currentAddSign.getSort();
-        // 2. 查询同一个根任务节点下，sort比当前任务大的记录
+        // 按顺序查找同一加签链中排在当前任务之后的任务。
         LambdaQueryWrapper<ApprovalAddSignTask> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(ApprovalAddSignTask::getRootTaskId, rootTaskId)
                 .gt(ApprovalAddSignTask::getSort, currentSort)
@@ -977,7 +958,7 @@ public class ApprovalActionService {
             return newTask;
         }
 
-        // 4. 没有下一个加签任务了，返回根任务（原始流程节点的任务）
+        // 加签链结束后，恢复仍在等待的原审批任务。
         ApprovalTask rootTask = approvalTaskMapper.selectByPrimaryKey(currentAddSign.getRootTaskId());
         if (ApprovalStatus.valueOf(rootTask.getStatus()) == ApprovalStatus.PENDING) {
             ApprovalTask copyRoot = copyEmptyTask(rootTask);
@@ -1285,9 +1266,7 @@ public class ApprovalActionService {
     private boolean revokeAddSignTask(ApprovalTask currentTask, ApprovalInstance instance) {
         ApprovalAddSignTask currentSign = null;
         if (Strings.CI.equals(currentTask.getType(), ApprovalTaskType.SN.name())) {
-            ApprovalAddSignTask criteria = new ApprovalAddSignTask();
-            criteria.setTaskId(currentTask.getId());
-            currentSign = approvalAddSignTaskMapper.selectOne(criteria);
+            currentSign = getAddSignByTaskId(currentTask.getId());
             if (currentSign == null) {
                 throw new GenericException(Translator.get("no.revoke.approval"));
             }
@@ -1384,7 +1363,7 @@ public class ApprovalActionService {
      * @param currentOrgId  当前组织ID
      */
     private void handlePreCcTasks(String currentNodeId, ApprovalInstance instance, String currentUserId,
-            String currentOrgId, String resourceName) {
+            String currentOrgId) {
         List<User> ccList = approvalFlowService.getCurrentNodeCcList(currentNodeId, instance.getSubmitterId(),
                 currentOrgId);
         List<ApprovalTask> ccTasks = getNodeCcTasks(currentNodeId, ccList.stream().map(User::getId).toList(),
@@ -1393,12 +1372,6 @@ public class ApprovalActionService {
             approvalTaskMapper.batchInsert(ccTasks);
             sendCcNotice(ccTasks, instance, currentOrgId);
         }
-    }
-
-    private void handlePreCcTasks(String currentNodeId, ApprovalInstance instance, String currentUserId,
-            String currentOrgId) {
-        String resourceName = getResourceName(instance);
-        handlePreCcTasks(currentNodeId, instance, currentUserId, currentOrgId, resourceName);
     }
 
     /**
@@ -1418,14 +1391,7 @@ public class ApprovalActionService {
         if (ccUserIds.isEmpty()) {
             return;
         }
-        String type = Translator.get(instance.getType(), instance.getType());
-        if (Strings.CS.equals(type, instance.getType())) {
-            // 自定义表单
-            CustomForm customForm = customFormMapper.selectByPrimaryKey(instance.getType());
-            if (customForm != null) {
-                type = customForm.getName();
-            }
-        }
+        String type = getFormDisplayName(instance.getType());
         String name = resourceService.getInstanceResourceName(FormKey.ofKey(instance.getType()),
                 instance.getResourceId());
         String state = Translator.get("contract.approval_status." + instance.getApprovalStatus().toLowerCase());
@@ -1462,11 +1428,11 @@ public class ApprovalActionService {
         instance.setApprovalStatus(ApprovalStatus.APPROVING.name());
         instance.setUpdateTime(System.currentTimeMillis());
         instance.setUpdateUser(currentUserId);
-        if (ApprovalNodeTypeEnum.valueOf(node.getNodeType()) == ApprovalNodeTypeEnum.END) {
+        ApprovalNodeTypeEnum nodeType = ApprovalNodeTypeEnum.valueOf(node.getNodeType());
+        if (nodeType == ApprovalNodeTypeEnum.END) {
             instance.setApprovalStatus(ApprovalStatus.APPROVED.name());
             instance.setApprovalTime(System.currentTimeMillis());
-        }
-        if (ApprovalNodeTypeEnum.valueOf(node.getNodeType()) == ApprovalNodeTypeEnum.EXCEPTION) {
+        } else if (nodeType == ApprovalNodeTypeEnum.EXCEPTION) {
             instance.setApprovalStatus(ApprovalStatus.UNAPPROVED.name());
             instance.setResubmitStartNodeNumber("");
             instance.setApprovalTime(System.currentTimeMillis());
@@ -1476,18 +1442,14 @@ public class ApprovalActionService {
         if (resourceService != null) {
             resourceService.updateResourceApprovalStatus(FormKey.ofKey(instance.getType()), instance.getResourceId(),
                     instance.getApprovalStatus(), currentUserId, currentOrgId);
-            // 审批流程结束，删除中间数据
-            if (ApprovalNodeTypeEnum.valueOf(node.getNodeType()) == ApprovalNodeTypeEnum.END
-                    || ApprovalNodeTypeEnum.valueOf(node.getNodeType()) == ApprovalNodeTypeEnum.EXCEPTION) {
-                // DELETE审批通过后，执行实际的删除操作
-                if (ApprovalNodeTypeEnum.valueOf(node.getNodeType()) == ApprovalNodeTypeEnum.END
-                        && Strings.CI.equals(instance.getExecuteTime(), ExecuteTimingEnum.DELETE.name())) {
-                    resourceService.executeDeleteAction(instance.getType(), instance.getResourceId(), currentUserId,
-                            currentOrgId);
-                }
+            // 仅删除审批通过后执行实际删除。
+            if (nodeType == ApprovalNodeTypeEnum.END
+                    && Strings.CI.equals(instance.getExecuteTime(), ExecuteTimingEnum.DELETE.name())) {
+                resourceService.executeDeleteAction(instance.getType(), instance.getResourceId(), currentUserId,
+                        currentOrgId);
             }
         }
-        if (ApprovalNodeTypeEnum.valueOf(node.getNodeType()) == ApprovalNodeTypeEnum.APPROVER) {
+        if (nodeType == ApprovalNodeTypeEnum.APPROVER) {
             handlerNextNodeApproverTasks((ApprovalNodeApproverResponse) node, instance, currentUserId,
                     ApprovalTaskType.NL.name(), currentOrgId);
         }
@@ -1508,28 +1470,37 @@ public class ApprovalActionService {
                 SameSubmitterActionEnum.valueOf(approverNode.getSameSubmitterAction()),
                 MultiApproverModeEnum.valueOf(approverNode.getMultiApproverMode()), instance, userId, taskType,
                 currentOrgId);
-        if (CollectionUtils.isNotEmpty(approvalTasks)) {
-            approvalTaskMapper.batchInsert(approvalTasks);
-            if (approvalTasks.stream().allMatch(task -> ApprovalStatus.AUTO_APPROVED.name().equals(task.getStatus()))) {
-                // 全部自动同意后继续流转，避免节点没有待办却仍停留在审批中。
-                approvedProcess(instance, approvalTasks.getLast(), userId, currentOrgId, getResourceName(instance));
-            } else {
-                // 发送待办消息通知
-                sendApprovalTaskNotice(approvalTasks, instance, currentOrgId);
-            }
+        saveNodeApproverTasks(approvalTasks, instance, userId, currentOrgId);
+    }
+
+    /**
+     * 正常流转和退回都先保存本轮任务。全部自动通过时继续流转，否则通知待审批人。
+     */
+    private void saveNodeApproverTasks(List<ApprovalTask> tasks, ApprovalInstance instance, String userId,
+            String orgId) {
+        if (CollectionUtils.isEmpty(tasks)) {
+            return;
+        }
+        approvalTaskMapper.batchInsert(tasks);
+        if (tasks.stream().allMatch(task -> ApprovalStatus.AUTO_APPROVED.name().equals(task.getStatus()))) {
+            approvedProcess(instance, tasks.getLast(), userId, orgId);
+        } else {
+            sendApprovalTaskNotice(tasks, instance, orgId);
         }
     }
 
     /**
      * 获取节点上的待办任务
      *
-     * @param nodeId     节点ID
-     * @param approvers  审批人集合
-     * @param sameAction 提审人相同配置项
-     * @param multiMode  多人审批方式
-     * @param instance   审批实例
-     * @param userId     当前用户ID
-     * @param taskType   任务类型
+     * @param nodeId       节点ID
+     * @param approvers    审批人集合
+     * @param autoSkipUser 需要因重复审批而跳过的用户
+     * @param sameAction   提审人相同配置项
+     * @param multiMode    多人审批方式
+     * @param instance     审批实例
+     * @param userId       当前用户ID
+     * @param taskType     任务类型
+     * @param currentOrgId 当前组织ID
      * @return 待办任务集合
      */
     public List<ApprovalTask> getNodeApproverTasks(String nodeId, List<String> approvers, List<String> autoSkipUser,
@@ -1540,101 +1511,41 @@ public class ApprovalActionService {
             return approvalTasks;
         }
         Integer nextRound = extApprovalInstanceMapper.getNextNodeRound(instance.getId(), nodeId);
-        if (sameAction != SameSubmitterActionEnum.ALLOW) {
-            // 同人自动跳过、转交但无上级时逐人跳过；有上级的提交人已在取人时替换。
-            String sameSubmitterComment = sameAction == SameSubmitterActionEnum.ASSIGN_SUPERIOR
-                    ? "审批人与提交人为同一人时, 直属上级为空, 自动通过"
-                    : "审批人与提交人为同一人时, 自动同意跳过";
-            switch (multiMode) {
-            case SEQUENTIAL -> {
-                // 依次审批需要循环发送待办, 直到该待办审批人没有跳过
-                for (int i = 0; i < approvers.size(); i++) {
-                    String seqUser = approvers.get(i);
-                    ApprovalTask firstTask = buildTask(nodeId, instance.getId(), seqUser, taskType, userId, nextRound,
-                            i);
-                    if (Strings.CI.equals(seqUser, instance.getSubmitterId()) || autoSkipUser.contains(seqUser)) {
-                        // 触发了自动同意, 跳过
-                        firstTask.setAction(ApprovalAction.APPROVE.name());
-                        firstTask.setStatus(ApprovalStatus.AUTO_APPROVED.name());
-                        approvalFlowService.saveAutoRecord(instance, nodeId, ApprovalStatus.AUTO_APPROVED,
-                                Strings.CI.equals(seqUser, instance.getSubmitterId()) ? sameSubmitterComment
-                                        : "审批人重复出现, 后续节点自动通过",
-                                firstTask.getId(), null, false, firstTask.getNodeRound(), currentOrgId);
-                        approvalTasks.add(firstTask);
-                    } else {
-                        // 找到未自动跳过的审批人, 跳出循环
-                        approvalTasks.add(firstTask);
-                        break;
-                    }
-                }
+        // 或签且不允许本人审批时，选人阶段已处理同人和重复审批，直接为剩余审批人建待办。
+        boolean skipHandled = sameAction != SameSubmitterActionEnum.ALLOW
+                && multiMode.equals(MultiApproverModeEnum.ANY);
+        for (int i = 0; i < approvers.size(); i++) {
+            String approver = approvers.get(i);
+            ApprovalTask task = buildTask(nodeId, instance.getId(), approver, taskType, userId, nextRound, i);
+            approvalTasks.add(task);
+            if (skipHandled) {
+                continue;
             }
-            case ALL -> {
-                // 如果是会签, 需要发送所有审批人的待办
-                for (int i = 0; i < approvers.size(); i++) {
-                    String approver = approvers.get(i);
-                    ApprovalTask approvalTask = buildTask(nodeId, instance.getId(), approver, taskType, userId,
-                            nextRound, i);
-                    if (Strings.CI.equals(approver, instance.getSubmitterId()) || autoSkipUser.contains(approver)) {
-                        // 触发了自动同意
-                        approvalTask.setAction(ApprovalAction.APPROVE.name());
-                        approvalTask.setStatus(ApprovalStatus.AUTO_APPROVED.name());
-                        approvalFlowService.saveAutoRecord(instance, nodeId, ApprovalStatus.AUTO_APPROVED,
-                                Strings.CI.equals(approver, instance.getSubmitterId()) ? sameSubmitterComment
-                                        : "审批人重复出现, 后续节点自动通过",
-                                approvalTask.getId(), null, false, approvalTask.getNodeRound(), currentOrgId);
-                    }
-                    approvalTasks.add(approvalTask);
-                }
-            }
-            default -> {
-                // 或签流程执行的时候, 已经处理了提审人相同, 和自动跳过的逻辑
-                for (int i = 0; i < approvers.size(); i++) {
-                    String approver = approvers.get(i);
-                    approvalTasks.add(buildTask(nodeId, instance.getId(), approver, taskType, userId, nextRound, i));
-                }
-            }
-            }
-        } else {
-            // 并未配置自动跳过的逻辑, 正常逻辑
-            if (multiMode == MultiApproverModeEnum.SEQUENTIAL) {
-                // 依次审批需要循环发送待办, 直到该待办审批人没有跳过
-                for (int i = 0; i < approvers.size(); i++) {
-                    String seqUser = approvers.get(i);
-                    ApprovalTask firstTask = buildTask(nodeId, instance.getId(), seqUser, taskType, userId, nextRound,
-                            i);
-                    if (autoSkipUser.contains(seqUser)) {
-                        // 触发了自动同意, 跳过
-                        firstTask.setAction(ApprovalAction.APPROVE.name());
-                        firstTask.setStatus(ApprovalStatus.AUTO_APPROVED.name());
-                        approvalFlowService.saveAutoRecord(instance, nodeId, ApprovalStatus.AUTO_APPROVED,
-                                "审批人重复出现, 后续节点自动通过", firstTask.getId(), null, false, firstTask.getNodeRound(),
-                                currentOrgId);
-                        approvalTasks.add(firstTask);
-                    } else {
-                        // 找到未自动跳过的审批人, 跳出循环
-                        approvalTasks.add(firstTask);
-                        break;
-                    }
-                }
-            } else {
-                // 会签, 或签需要发送所有待办
-                for (int i = 0; i < approvers.size(); i++) {
-                    String approver = approvers.get(i);
-                    ApprovalTask approvalTask = buildTask(nodeId, instance.getId(), approver, taskType, userId,
-                            nextRound, i);
-                    if (autoSkipUser.contains(approver)) {
-                        // 触发了自动同意
-                        approvalTask.setAction(ApprovalAction.APPROVE.name());
-                        approvalTask.setStatus(ApprovalStatus.AUTO_APPROVED.name());
-                        approvalFlowService.saveAutoRecord(instance, nodeId, ApprovalStatus.AUTO_APPROVED,
-                                "审批人重复出现, 后续节点自动通过", approvalTask.getId(), null, false, approvalTask.getNodeRound(),
-                                currentOrgId);
-                    }
-                    approvalTasks.add(approvalTask);
-                }
+            if (sameAction != SameSubmitterActionEnum.ALLOW
+                    && Strings.CI.equals(approver, instance.getSubmitterId())) {
+                autoApproveTask(instance, task, sameSubmitterComment(sameAction), currentOrgId);
+            } else if (autoSkipUser.contains(approver)) {
+                autoApproveTask(instance, task, REPEATED_APPROVER_COMMENT, currentOrgId);
+            } else if (multiMode == MultiApproverModeEnum.SEQUENTIAL) {
+                // 依次审批只生成到首个需要人工处理的任务。
+                break;
             }
         }
         return approvalTasks;
+    }
+
+    private String sameSubmitterComment(SameSubmitterActionEnum sameAction) {
+        // 配置转交直属上级时，仍在审批人名单中的提交人没有可用上级。
+        return sameAction == SameSubmitterActionEnum.ASSIGN_SUPERIOR
+                ? "审批人与提交人为同一人时, 直属上级为空, 自动通过"
+                : "审批人与提交人为同一人时, 自动同意跳过";
+    }
+
+    private void autoApproveTask(ApprovalInstance instance, ApprovalTask task, String comment, String orgId) {
+        task.setAction(ApprovalAction.APPROVE.name());
+        task.setStatus(ApprovalStatus.AUTO_APPROVED.name());
+        approvalFlowService.saveAutoRecord(instance, task.getNodeId(), ApprovalStatus.AUTO_APPROVED, comment,
+                task.getId(), null, false, task.getNodeRound(), orgId);
     }
 
     /**
@@ -1753,15 +1664,7 @@ public class ApprovalActionService {
                 ? Translator.get("contract.approval_status.approved")
                 : Translator.get("contract.approval_status.unapproved");
 
-        String type = Translator.get(instance.getType(), instance.getType());
-
-        if (Strings.CS.equals(type, instance.getType())) {
-            // 自定义表单
-            CustomForm customForm = customFormMapper.selectByPrimaryKey(instance.getType());
-            if (customForm != null) {
-                type = customForm.getName();
-            }
-        }
+        String type = getFormDisplayName(instance.getType());
 
         String module;
         String event;
@@ -1836,36 +1739,26 @@ public class ApprovalActionService {
      * @return 日志模块
      */
     private String getLogModuleOfFormKey(FormKey formKey) {
-        if (formKey == null) {
-            // 自定义表单（非 FormKey 枚举）
-            return LogModule.CUSTOM_FORM_DATA;
+        return switch (formKey) {
+        case null -> LogModule.CUSTOM_FORM_DATA;
+        case CLUE -> LogModule.LEAD_INDEX;
+        case CUSTOMER -> LogModule.CUSTOMER_INDEX;
+        case OPPORTUNITY -> LogModule.OPPORTUNITY_INDEX;
+        case QUOTATION -> LogModule.OPPORTUNITY_QUOTATION;
+        case CONTRACT -> LogModule.CONTRACT_INDEX;
+        case INVOICE -> LogModule.CONTRACT_INVOICE;
+        case ORDER -> LogModule.ORDER_INDEX;
+        default -> null;
+        };
+    }
+
+    private String getFormDisplayName(String type) {
+        String name = Translator.get(type, type);
+        if (!Strings.CS.equals(name, type)) {
+            return name;
         }
-        switch (formKey) {
-        case CLUE -> {
-            return LogModule.LEAD_INDEX;
-        }
-        case CUSTOMER -> {
-            return LogModule.CUSTOMER_INDEX;
-        }
-        case OPPORTUNITY -> {
-            return LogModule.OPPORTUNITY_INDEX;
-        }
-        case QUOTATION -> {
-            return LogModule.OPPORTUNITY_QUOTATION;
-        }
-        case CONTRACT -> {
-            return LogModule.CONTRACT_INDEX;
-        }
-        case INVOICE -> {
-            return LogModule.CONTRACT_INVOICE;
-        }
-        case ORDER -> {
-            return LogModule.ORDER_INDEX;
-        }
-        default -> {
-            return null;
-        }
-        }
+        CustomForm customForm = customFormMapper.selectByPrimaryKey(type);
+        return customForm == null ? name : customForm.getName();
     }
 
     /**
@@ -1889,14 +1782,7 @@ public class ApprovalActionService {
         if (resourceService == null) {
             return;
         }
-        String formName = Translator.get(instance.getType(), instance.getType());
-        if (Strings.CS.equals(formName, instance.getType())) {
-            // 自定义表单
-            CustomForm customForm = customFormMapper.selectByPrimaryKey(instance.getType());
-            if (customForm != null) {
-                formName = customForm.getName();
-            }
-        }
+        String formName = getFormDisplayName(instance.getType());
         String resourceName = resourceService.getInstanceResourceName(FormKey.ofKey(instance.getType()),
                 instance.getResourceId());
         Map<String, Object> paramMap = new HashMap<>(2);
@@ -1940,25 +1826,27 @@ public class ApprovalActionService {
                 return;
             }
 
-            Map<String, List<ApprovalTask>> userTaskMaps = approvingTasks.stream()
+            Map<String, List<ApprovalTask>> tasksByUser = approvingTasks.stream()
                     .collect(Collectors.groupingBy(ApprovalTask::getApproverId));
             SqlSession sqlSession = sqlSessionFactory.openSession(ExecutorType.BATCH);
-            ExtApprovalTaskMapper mapper = sqlSession.getMapper(ExtApprovalTaskMapper.class);
-
-            // 批量更新待办任务的审批人
-            userIds.forEach(userId -> {
-                if (userTaskMaps.containsKey(userId)) {
+            try {
+                ExtApprovalTaskMapper mapper = sqlSession.getMapper(ExtApprovalTaskMapper.class);
+                for (String userId : userIds) {
+                    List<ApprovalTask> userTasks = tasksByUser.get(userId);
+                    if (userTasks == null) {
+                        continue;
+                    }
                     String targetApprover = getTargetApproverId(userId, organizationId);
-                    List<ApprovalTask> userTasks = userTaskMaps.get(userId);
                     for (ApprovalTask userTask : userTasks) {
                         userTask.setApproverId(targetApprover);
                         userTask.setUpdateTime(System.currentTimeMillis());
                         mapper.updateTaskById(userTask);
                     }
                 }
-            });
-            sqlSession.flushStatements();
-            SqlSessionUtils.closeSqlSession(sqlSession, sqlSessionFactory);
+                sqlSession.flushStatements();
+            } finally {
+                SqlSessionUtils.closeSqlSession(sqlSession, sqlSessionFactory);
+            }
         } catch (Exception e) {
             log.error("转移待办任务失败, error:{}", e.getMessage(), e);
         }

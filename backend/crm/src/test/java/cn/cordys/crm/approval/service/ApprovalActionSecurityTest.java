@@ -131,7 +131,6 @@ class ApprovalActionSecurityTest {
         ReflectionTestUtils.setField(service, "approvalInstanceMapper", instanceMapper);
         ReflectionTestUtils.setField(service, "approvalTaskMapper", taskMapper);
         ReflectionTestUtils.setField(service, "approvalAddSignTaskMapper", signTaskMapper);
-        ReflectionTestUtils.setField(service, "approvalAddSignTasMapper", signTaskMapper);
         ReflectionTestUtils.setField(service, "approvalReturnBackRecordMapper", backRecordMapper);
         ReflectionTestUtils.setField(service, "approvalRecordMapper", recordMapper);
         ReflectionTestUtils.setField(service, "approvalNodeMapper", nodeMapper);

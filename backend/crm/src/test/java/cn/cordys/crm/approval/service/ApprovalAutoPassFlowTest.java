@@ -621,7 +621,7 @@ class ApprovalAutoPassFlowTest {
 
     private void process(ApprovalTask task) {
         ReflectionTestUtils.invokeMethod(actionService, "approvedProcess", instance, task, task.getApproverId(),
-                "org-1", "示例商机");
+                "org-1");
     }
 
     private void verifyTodoNotice(String approver) {
