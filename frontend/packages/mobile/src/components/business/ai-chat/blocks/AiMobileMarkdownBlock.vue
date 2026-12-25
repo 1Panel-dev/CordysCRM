@@ -6,19 +6,44 @@
   >
     <van-collapse v-if="isThinkingBlock" v-model="activeNames" :border="false">
       <van-collapse-item :name="partId" :title="t('aiChat.thinking')">
-        <div @click="handleMarkdownClick" v-html="html" />
+        <div @click="handleMarkdownClick" v-html="blocks[0].html" />
       </van-collapse-item>
     </van-collapse>
-    <div v-else class="ai-answer" @click="handleMarkdownClick" v-html="html" />
+    <template v-else>
+      <template v-for="(block, i) in blocks" :key="i">
+        <div v-if="block.type === 'markdown'" class="ai-answer" @click="handleMarkdownClick" v-html="block.html" />
+        <AiAnswerChart
+          v-else-if="block.type === 'chart'"
+          :chart="answer ? block.chart : undefined"
+          :text="block.text"
+        />
+        <AiDraft
+          v-else-if="block.type === 'draft'"
+          :text="block.text"
+          :ready="answer && block.closed && !!block.text.trim()"
+          :generating="isGenerating"
+          @copy-text="copyText"
+        />
+        <AiScenario v-else-if="answer && block.closed" v-slot="{ label, checked, update }" :text="block.text">
+          <van-checkbox class="option" shape="square" :model-value="checked" @update:model-value="update">
+            {{ label }}
+          </van-checkbox>
+        </AiScenario>
+        <div v-else class="whitespace-pre-wrap">{{ block.text }}</div>
+      </template>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-  import { computed, ref, watch } from 'vue';
   import { showToast } from 'vant';
 
-  import { renderMarkdown } from '@lib/shared/ai-chat';
+  import AiAnswerChart from '@lib/shared/ai-chat/AiAnswerChart.vue';
+  import AiDraft from '@lib/shared/ai-chat/AiDraft.vue';
+  import AiScenario from '@lib/shared/ai-chat/AiScenario.vue';
+  import { getSourceLabels, renderMarkdownBlocks } from '@lib/shared/ai-chat/utils/markdown';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import type { AiAnswerSource } from '@lib/shared/models/ai';
 
   import '@lib/shared/ai-chat/answer.less';
   import type { ReasoningUIPart, TextUIPart } from 'ai';
@@ -28,18 +53,33 @@
     index?: number;
     isGenerating?: boolean;
     answer?: boolean;
+    richAnswer?: boolean;
+    sources?: AiAnswerSource[];
   }>();
 
   const { t } = useI18n();
   const partId = computed(() => `${props.part.type}_${props.index ?? 0}`);
   const isThinkingBlock = computed(() => props.part.type === 'reasoning');
   const activeNames = ref<string[]>(props.isGenerating ? [partId.value] : []);
-  const html = computed(() =>
-    renderMarkdown(props.part.text, {
+  const answer = computed(() => Boolean(props.answer && !props.isGenerating));
+  const blocks = computed(() =>
+    renderMarkdownBlocks(props.part.text, {
       copyText: t('common.copy'),
-      answer: Boolean(props.answer && !props.isGenerating),
+      reasoning: isThinkingBlock.value,
+      answer: answer.value,
+      richAnswer: props.richAnswer,
+      sourceLabels: getSourceLabels(props.sources, t),
     })
   );
+
+  async function copyText(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(t('common.copySuccess'));
+    } catch {
+      showToast(t('common.copyNotSupport'));
+    }
+  }
 
   async function handleMarkdownClick(event: MouseEvent): Promise<void> {
     if (!(event.target instanceof HTMLElement)) {
@@ -54,16 +94,7 @@
 
     const code = copyButton.parentElement?.nextElementSibling?.textContent;
 
-    if (!code) {
-      return;
-    }
-
-    try {
-      await navigator.clipboard.writeText(code);
-      showToast(t('common.copySuccess'));
-    } catch {
-      showToast(t('common.copyNotSupport'));
-    }
+    if (code) await copyText(code);
   }
 
   watch(
@@ -179,6 +210,32 @@
     :deep(td) {
       color: var(--text-n1);
       background: var(--text-n10);
+    }
+    @media (max-width: 640px) {
+      :deep(.ai-answer .ai-table-wrapper .ai-source-name) {
+        min-width: 32px;
+        min-height: 32px;
+        text-wrap: balance;
+      }
+      // 横滑查阅日期、金额时保留记录名称。普通表格和单行摘要沿用原布局。
+      :deep(.ai-table-wrapper table:not(.ai-snapshot):has(td:first-child:not(:last-child) > .ai-source-name)) {
+        --ai-name-width: min(38vw, 180px);
+        th:first-child,
+        td:first-child {
+          position: sticky;
+          left: 0;
+          z-index: 1;
+          min-width: var(--ai-name-width);
+          max-width: var(--ai-name-width);
+          background-color: var(--text-n10);
+          box-shadow: 1px 0 var(--text-n8);
+        }
+        // 滑到末尾时让最后一列填满余下的窄屏空间，避免前一列露出零散数字。
+        th:last-child,
+        td:last-child {
+          min-width: calc(min(100cqi, 420px) - var(--ai-name-width));
+        }
+      }
     }
     :deep(code:not(.hljs)) {
       padding: 1px 4px;

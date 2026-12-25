@@ -3,6 +3,7 @@
     class="ai-chat-message group"
     :class="{ 'ai-chat-message--user': isUser, 'ai-chat-message--editing': isEditing }"
     :aria-label="isUser ? t('aiChat.you') : 'CORDYS AI'"
+    @click="handleSourceClick"
   >
     <div v-if="isUser" class="mt-[4px] shrink-0">
       <slot name="avatar" :message="message">
@@ -74,6 +75,8 @@
             :index="index"
             :is-generating="isGenerating && part.type === 'text'"
             :answer="part.type === 'text' && message.metadata?.finishReason === 'completed'"
+            :sources="message.metadata?.sources"
+            :rich-answer="message.metadata?.richAnswer"
           />
         </AiExecution>
       </template>
@@ -159,6 +162,22 @@
         </n-tooltip>
       </div>
     </div>
+    <CrmModal
+      v-if="source"
+      :show="true"
+      :title="t('aiChat.sourcePreview', { type: t('aiChat.entity.' + source.type) })"
+      :width="480"
+      :footer="false"
+      @update:show="source = undefined"
+    >
+      <AiSourcePreview
+        :key="source.type + source.id"
+        :source="source"
+        :load="sourceRequests[source.type]"
+        :can-read="canReference"
+        :use-approval="(formType) => useApprovalOperation({ formType, dataActionMap: {} })"
+      />
+    </CrmModal>
   </article>
 </template>
 
@@ -174,10 +193,14 @@
     useAiChatRuntime,
   } from '@lib/shared/ai-chat';
   import AiExecution from '@lib/shared/ai-chat/AiExecution.vue';
+  import AiSourcePreview from '@lib/shared/ai-chat/AiSourcePreview.vue';
+  import { getClickedAnswerSource } from '@lib/shared/ai-chat/utils/message';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { formatThousands } from '@lib/shared/method';
+  import type { AiAnswerSource } from '@lib/shared/models/ai';
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
+  import CrmModal from '@/components/pure/crm-modal/index.vue';
   import CrmAvatar from '@/components/business/crm-avatar/index.vue';
   import AiMarkdownBlock from '../blocks/AiMarkdownBlock.vue';
   import AiTextBlock from '../blocks/AiTextBlock.vue';
@@ -185,10 +208,23 @@
   import AiComposer from './AiComposer.vue';
   import AiContext from './AiContext.vue';
 
-  import { cancelAgentChatFeedback, dislikeAgentChat, likeAgentChat } from '@/api/modules';
+  import {
+    cancelAgentChatFeedback,
+    dislikeAgentChat,
+    getContractDetail,
+    getCustomer,
+    getCustomerContact,
+    getFollowPlanDetail,
+    getFollowRecordDetail,
+    getLead,
+    getOpportunityDetail,
+    likeAgentChat,
+  } from '@/api/modules';
+  import useApprovalOperation from '@/hooks/useApprovalOperation';
   import useLegacyCopy from '@/hooks/useLegacyCopy';
 
   import useAiModelOptions from '../composables/useAiModelOptions';
+  import { canReference } from '../composables/useAiPageContext';
 
   const props = defineProps<{
     message: AiChatMessage;
@@ -209,6 +245,23 @@
   const { legacyCopy } = useLegacyCopy();
 
   const isUser = computed(() => props.message.role === 'user');
+
+  const source = shallowRef<AiAnswerSource>();
+  const sourceRequests = {
+    customer: getCustomer,
+    contact: getCustomerContact,
+    contract: getContractDetail,
+    lead: getLead,
+    opportunity: getOpportunityDetail,
+    followRecord: getFollowRecordDetail,
+    followPlan: getFollowPlanDetail,
+  };
+
+  function handleSourceClick(event: MouseEvent) {
+    const selected = getClickedAnswerSource(props.message, event);
+    if (selected) source.value = selected;
+  }
+
   const messageContext = computed(() => props.message.metadata?.context);
 
   const isEditing = ref(false);

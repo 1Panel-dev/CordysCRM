@@ -1,6 +1,9 @@
 import 'highlight.js/styles/github.css';
 import 'katex/dist/katex.min.css';
-import decorateAnswer from './answer';
+import type { useI18n } from '../../hooks/useI18n';
+import type { AiAnswerSource } from '../../models/ai';
+import decorateAnswer, { type SourceLabel } from './answer';
+import splitAnswerParts from './answerParts';
 import MdKatex from '@vscode/markdown-it-katex';
 import DOMPurify from 'dompurify';
 import hljs from 'highlight.js';
@@ -10,7 +13,19 @@ import type Token from 'markdown-it/lib/token.mjs';
 interface RenderMarkdownOptions {
   copyText?: string;
   answer?: boolean;
+  richAnswer?: boolean;
+  sourceLabels?: SourceLabel[];
   copyTableText?: string;
+}
+
+export function getSourceLabels(sources: AiAnswerSource[] | undefined, t: ReturnType<typeof useI18n>['t']) {
+  return sources?.map((source, index) => {
+    const type = t(`aiChat.entity.${source.type}`);
+    return {
+      citation: t('aiChat.openSource', { index: index + 1, type }),
+      record: t('aiChat.viewRecord', { type }),
+    };
+  });
 }
 
 type RenderRule = (
@@ -174,7 +189,7 @@ markdown.use(MdKatex);
 
 // 仅装饰已生成的对话正文。保留原始消息、复制内容和 Markdown 的转义、清洗链路。
 markdown.core.ruler.push('ai_answer', ({ tokens, env }) => {
-  if (env.answer) decorateAnswer(tokens);
+  if (env.answer) decorateAnswer(tokens, env.sourceLabels);
 });
 
 const defaultLinkOpen =
@@ -299,6 +314,7 @@ export default function renderMarkdown(content: string, options: RenderMarkdownO
       'data-ai-chart',
       'data-ai-code-copy',
       'data-ai-mermaid',
+      'data-ai-source',
       'disabled',
       'encoding',
       'focusable',
@@ -308,4 +324,13 @@ export default function renderMarkdown(content: string, options: RenderMarkdownO
       'xmlns',
     ],
   });
+}
+
+// 补全 Markdown、转义金额前先取出草稿和试算，这些内容只能由 Vue 作为文本使用。
+export function renderMarkdownBlocks(content: string, options: RenderMarkdownOptions & { reasoning: boolean }) {
+  const toHtml = (text: string) => ({ type: 'markdown' as const, html: renderMarkdown(text, options) });
+  if (options.reasoning || !options.richAnswer) return [toHtml(content)];
+  return splitAnswerParts(content)
+    .filter((part) => part.type !== 'markdown' || part.text.trim())
+    .map((part) => (part.type === 'markdown' ? toHtml(part.text) : { ...part, html: '' }));
 }

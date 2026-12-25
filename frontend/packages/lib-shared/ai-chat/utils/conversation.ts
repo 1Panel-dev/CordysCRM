@@ -1,5 +1,11 @@
-import type { AgentChatProgressData, AgentConversationMessage, AiBusinessContext } from '../../models/ai';
+import type {
+  AgentChatProgressData,
+  AgentConversationMessage,
+  AiAnswerSource,
+  AiBusinessContext,
+} from '../../models/ai';
 import type { AiChatAttachment, AiChatFinishReason, AiChatMessage, AiChatMessagePart } from '../types';
+import parseAnswerSources from './answerSources';
 
 type AiChatRole = AiChatMessage['role'];
 type ParsedContentPiece =
@@ -16,6 +22,9 @@ type ParsedContentPiece =
 interface HistoryContentItem {
   type?: string;
   text?: string;
+  answerLength?: number;
+  retryUnsafe?: unknown;
+  sources?: unknown;
   context?: AiBusinessContext;
   fileId?: string;
   name?: string;
@@ -25,6 +34,9 @@ interface HistoryContentItem {
 
 interface ParsedMessageContent {
   text: string;
+  answer?: string;
+  retryUnsafe?: boolean;
+  sources?: AiAnswerSource[];
   context?: AiBusinessContext;
   attachments: AiChatAttachment[];
 }
@@ -117,17 +129,41 @@ function toHistoryAttachment(item: HistoryContentItem): AiChatAttachment | undef
   };
 }
 
-function parseStructuredMessageContent(content: string): ParsedMessageContent | undefined {
+function parseStructuredMessageContent(message: AgentConversationMessage): ParsedMessageContent | undefined {
+  const { content, role, status } = message;
   if (!content) {
     return undefined;
   }
 
   try {
     const parsedContent = JSON.parse(content) as unknown;
-    const items = Array.isArray(parsedContent) ? parsedContent.filter(isHistoryContentItem) : [];
+    if (!Array.isArray(parsedContent)) return undefined;
+    const items = parsedContent.filter(isHistoryContentItem);
 
     if (!items.some((item) => item.type !== 'context')) {
       return undefined;
+    }
+
+    // 只信任成功助手消息最外层的单个文本片段。Java 和 JS 都按 UTF-16 长度截取尾部正文。
+    const [part] = items;
+    if (
+      role === 'ASSISTANT' &&
+      status === 'done' &&
+      parsedContent.length === 1 &&
+      part.type === 'text' &&
+      typeof part.text === 'string' &&
+      typeof part.answerLength === 'number' &&
+      Number.isSafeInteger(part.answerLength) &&
+      part.answerLength > 0 &&
+      part.answerLength <= part.text.length
+    ) {
+      return {
+        text: part.text.slice(0, -part.answerLength),
+        answer: part.text.slice(-part.answerLength),
+        retryUnsafe: part.retryUnsafe === true,
+        sources: parseAnswerSources(part.sources),
+        attachments: [],
+      };
     }
 
     return {
@@ -141,12 +177,6 @@ function parseStructuredMessageContent(content: string): ParsedMessageContent | 
   } catch {
     return undefined;
   }
-}
-
-function parseMessageContent(content: AgentConversationMessage['content']): ParsedMessageContent {
-  const structuredContent = parseStructuredMessageContent(content);
-
-  return structuredContent ?? { text: content || '', attachments: [] };
 }
 
 // 从 content 的某个 "{" 开始读取一个完整 JSON 对象。
@@ -309,7 +339,10 @@ function toAiChatMessageParts(
 
   const parts: AiChatMessagePart[] = [];
   progress.forEach((data, id) => parts.push({ type: 'data-progress', id, data }));
-  if (status === 'failed' || status === 'stopped') {
+  if (parsedContent.answer !== undefined) {
+    // 新版正文不再参与进度、元数据或思考标签解析，即使正文恰好是协议示例。
+    parts.push({ type: 'text', text: parsedContent.answer });
+  } else if (status === 'failed' || status === 'stopped') {
     // 终态异常由服务端以纯文本保存，不能按成功答复渲染或复制。
     const terminal: AiChatMessagePart[] = [];
     appendThinkingTextParts(terminal, body);
@@ -334,7 +367,10 @@ function toFinishReason(status?: AgentConversationMessage['status']): AiChatFini
 }
 
 export default function toAiChatMessage(message: AgentConversationMessage, index: number): AiChatMessage {
-  const parsedContent = parseMessageContent(message.content);
+  const parsedContent: ParsedMessageContent = parseStructuredMessageContent(message) ?? {
+    text: message.content || '',
+    attachments: [],
+  };
   const role = normalizeRole(message.role);
   const parts = toAiChatMessageParts(role, parsedContent, message.status);
   // 早期历史没有 status，仍保留已有答复；实时流缺少终态则需提示断开。
@@ -349,6 +385,9 @@ export default function toAiChatMessage(message: AgentConversationMessage, index
       helpful: message.helpful ?? undefined,
       finishReason: toFinishReason(message.status) ?? (legacyAnswer ? 'completed' : undefined),
       context: role === 'user' ? parsedContent.context : undefined,
+      sources: parsedContent.sources,
+      richAnswer: parsedContent.answer !== undefined,
+      retryUnsafe: parsedContent.retryUnsafe,
       attachments: parsedContent.attachments,
     },
     parts,

@@ -9,21 +9,45 @@
     <template v-if="isThinkingBlock">
       <n-collapse v-model:expanded-names="expandedNames" arrow-placement="right">
         <n-collapse-item :title="t('aiChat.thinking')" :name="partId">
-          <div v-html="html" />
+          <div v-html="blocks[0].html" />
         </n-collapse-item>
       </n-collapse>
     </template>
 
-    <div v-else class="ai-answer" v-html="html" />
+    <template v-else>
+      <template v-for="(block, i) in blocks" :key="i">
+        <div v-if="block.type === 'markdown'" class="ai-answer" v-html="block.html" />
+        <AiAnswerChart
+          v-else-if="block.type === 'chart'"
+          :chart="answer ? block.chart : undefined"
+          :text="block.text"
+        />
+        <AiDraft
+          v-else-if="block.type === 'draft'"
+          :text="block.text"
+          :ready="answer && block.closed && !!block.text.trim()"
+          :generating="isGenerating"
+          downloadable
+          @copy-text="legacyCopy"
+        />
+        <AiScenario v-else-if="answer && block.closed" v-slot="{ label, checked, update }" :text="block.text">
+          <n-checkbox class="option" :checked="checked" @update:checked="update">{{ label }}</n-checkbox>
+        </AiScenario>
+        <div v-else class="whitespace-pre-wrap">{{ block.text }}</div>
+      </template>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-  import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-  import { NCollapse, NCollapseItem } from 'naive-ui';
+  import { NCheckbox, NCollapse, NCollapseItem } from 'naive-ui';
 
-  import { renderMarkdown } from '@lib/shared/ai-chat';
+  import AiAnswerChart from '@lib/shared/ai-chat/AiAnswerChart.vue';
+  import AiDraft from '@lib/shared/ai-chat/AiDraft.vue';
+  import AiScenario from '@lib/shared/ai-chat/AiScenario.vue';
+  import { getSourceLabels, renderMarkdownBlocks } from '@lib/shared/ai-chat/utils/markdown';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import type { AiAnswerSource } from '@lib/shared/models/ai';
 
   import useLegacyCopy from '@/hooks/useLegacyCopy';
 
@@ -56,6 +80,8 @@
     index?: number;
     isGenerating?: boolean;
     answer?: boolean;
+    richAnswer?: boolean;
+    sources?: AiAnswerSource[];
   }>();
 
   const { t } = useI18n();
@@ -83,11 +109,15 @@
     }
   );
 
-  const html = computed(() =>
-    renderMarkdown(props.part.text, {
+  const answer = computed(() => Boolean(props.answer && !props.isGenerating));
+  const blocks = computed(() =>
+    renderMarkdownBlocks(props.part.text, {
       copyText: t('common.copy'),
-      answer: props.answer && !props.isGenerating,
-      copyTableText: props.answer && !props.isGenerating ? t('aiChat.copyTable') : undefined,
+      reasoning: isThinkingBlock.value,
+      answer: answer.value,
+      richAnswer: props.richAnswer,
+      copyTableText: answer.value ? t('aiChat.copyTable') : undefined,
+      sourceLabels: getSourceLabels(props.sources, t),
     })
   );
 
@@ -109,6 +139,8 @@
   function disposeAiCharts(): void {
     markdownRef.value?.querySelectorAll<HTMLElement>('.ai-chart__render').forEach((item) => {
       disposeAiChartBlock(item);
+      // 当只有其他段落更新时，原图表的 DOM 会被复用，需要允许重新初始化。
+      item.parentElement?.removeAttribute('data-rendered');
     });
   }
 
@@ -182,10 +214,11 @@
 
   onMounted(renderDynamicBlocks);
   onBeforeUnmount(disposeAiCharts);
+  const html = computed(() => blocks.value.map((block) => block.html).join('\0'));
   watch(html, disposeAiCharts, { flush: 'pre' });
 
   watch(
-    () => html.value,
+    html,
     () => {
       renderDynamicBlocks().catch(() => undefined);
     },

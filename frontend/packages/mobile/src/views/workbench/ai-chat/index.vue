@@ -33,6 +33,7 @@
         :items="historyItems"
         :active-id="activeHistoryId"
         :loading="historyLoading"
+        :load-error="historyLoadFailed"
         :no-more="historyNoMore"
         :running-ids="runningHistoryIds"
         @search="searchHistory"
@@ -88,6 +89,7 @@
     activeRuntimeKey,
     historyItems,
     historyLoading,
+    historyLoadFailed,
     historyNoMore,
     runningHistoryIds,
     pendingConfirm,

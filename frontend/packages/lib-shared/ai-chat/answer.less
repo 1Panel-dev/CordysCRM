@@ -1,18 +1,15 @@
+// 同一段答复里只在相邻块之间留白，段内的标题和列表仍由 Markdown 样式控制。
+.ai-chat-block:is(.ai-chat-block-markdown, .ai-mobile-markdown) {
+  &:not(.ai-chat-block-markdown--thinking, .ai-mobile-markdown--thinking) > * + * {
+    margin-top: 12px;
+  }
+}
 .ai-chat-block:is(.ai-chat-block-markdown, .ai-mobile-markdown) > .ai-answer {
   container-type: inline-size;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--text-n1);
-  line-height: 1.75;
+  line-height: 1.7;
   overflow-wrap: anywhere;
-  @media (max-width: 640px) {
-    font-size: 14px;
-  }
-  > :first-child {
-    margin-top: 0;
-  }
-  > :last-child {
-    margin-bottom: 0;
-  }
   > p,
   > ol,
   > ul {
@@ -22,16 +19,19 @@
   > h2,
   > h3,
   > h4 {
-    margin: 22px 0 8px;
+    margin: 18px 0 8px;
     padding-bottom: 0;
-    font-size: 16px;
+    font-size: 14px;
     line-height: 1.55;
   }
   > h1 {
-    font-size: 20px;
+    font-size: 17px;
   }
   > h2 {
-    font-size: 18px;
+    font-size: 16px;
+  }
+  > h3 {
+    font-size: 15px;
   }
   > p,
   > ol > li,
@@ -42,8 +42,98 @@
   > ol {
     padding-left: 1.6em;
   }
+  li > p {
+    margin: 0;
+  }
+  li > :is(ol, ul) {
+    margin: 4px 0 0;
+    padding-left: 1.5em;
+  }
   li + li {
-    margin-top: 7px;
+    margin-top: 6px;
+  }
+  li > p + p,
+  li li + li {
+    margin-top: 4px;
+  }
+  > .ai-lead:not(.ai-notice) {
+    font-variant-numeric: tabular-nums;
+  }
+  > .ai-lead strong,
+  > ol > li strong {
+    font-weight: 600;
+  }
+  > ol > li {
+    padding-left: 3px;
+    &::marker {
+      font-weight: 600;
+      color: var(--primary-0);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+  .ai-source-name {
+    margin: 0;
+    padding: 0;
+    min-width: 24px;
+    max-width: 100%;
+    min-height: 24px;
+    font: inherit;
+    font-weight: 400;
+    border: 0;
+    border-radius: 3px;
+    text-align: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--primary-4);
+    text-underline-offset: 3px;
+    white-space: normal;
+    color: color-mix(in srgb, var(--primary-0) 78%, var(--text-n1));
+    background: transparent;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    &:hover,
+    &:focus-visible {
+      text-decoration-color: currentcolor;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--primary-0);
+      outline-offset: -1px;
+    }
+    @media (pointer: coarse) {
+      min-width: 32px;
+      min-height: 32px;
+    }
+  }
+  .ai-source {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    margin: 0 3px;
+    padding: 0 5px;
+    min-width: 22px;
+    height: 22px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 0;
+    border-radius: 6px;
+    color: var(--primary-0);
+    background: var(--primary-6);
+    vertical-align: 1px;
+    cursor: pointer;
+    &::before {
+      content: attr(data-ai-source);
+    }
+    &:hover,
+    &:focus-visible {
+      background: var(--primary-5);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--primary-8);
+      outline-offset: 2px;
+    }
+    @media (pointer: coarse) {
+      min-width: 28px;
+      height: 28px;
+    }
   }
   li::marker {
     font-weight: 500;
@@ -78,8 +168,7 @@
     color: var(--text-n2);
   }
   .ai-field-value {
-    font-size: 16px;
-    font-weight: 600;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
   .ai-node {
@@ -180,18 +269,34 @@
     }
     th {
       font-size: 13px;
-      font-weight: 600;
-      color: var(--text-n1);
+      font-weight: 500;
+      color: var(--text-n2);
       background: var(--text-n10);
     }
     .ai-table-copy + table :is(th, td):last-child {
       padding-right: 38px;
     }
+    // 桌面三列表让长文本在列内换行，避免表头伸到复制按钮下方。窄屏和更多列保留横向滚动。
+    @container (min-width: 481px) {
+      .ai-table-copy + table:has(th:nth-child(3):last-child) {
+        width: 100%;
+        td.ai-amount {
+          overflow-wrap: normal;
+          word-break: normal;
+        }
+      }
+    }
     .ai-total td {
       font-weight: 600;
     }
-    td {
-      font-size: 14px;
+    @media (min-width: 641px) and (pointer: fine) {
+      th,
+      td {
+        padding-block: 7px;
+      }
+      td {
+        font-size: 13px;
+      }
     }
     tbody tr:hover td {
       background-color: var(--text-n9);
@@ -207,8 +312,8 @@
       }
       td {
         padding: 2px 16px 12px;
-        font-size: 16px;
-        font-weight: 600;
+        font-size: 14px;
+        font-weight: 500;
         border: 0;
         background: var(--text-n9);
       }
@@ -233,7 +338,6 @@
         align-items: baseline;
         padding: 9px 12px;
         max-width: none;
-        font-size: 14px;
         gap: 10px;
         &::before {
           font-size: 13px;
@@ -244,9 +348,28 @@
       }
     }
     .ai-fields {
-      padding: 12px;
       grid-template-columns: 1fr;
-      gap: 10px;
+      gap: 8px;
+      li {
+        display: grid;
+        align-items: baseline;
+        grid-template-columns: min(34%, 6.5em) minmax(0, 1fr);
+        justify-items: start;
+        column-gap: 8px;
+      }
+      // Markdown 的松散列表会给字段和值再包一层段落。
+      li > p {
+        display: contents;
+      }
+      .ai-field-label {
+        margin-bottom: 0;
+      }
     }
+  }
+  > :first-child {
+    margin-top: 0;
+  }
+  > :last-child {
+    margin-bottom: 0;
   }
 }

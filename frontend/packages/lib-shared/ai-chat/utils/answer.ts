@@ -1,9 +1,15 @@
 import Token from 'markdown-it/lib/token.mjs';
 
+export interface SourceLabel {
+  citation: string;
+  record: string;
+}
+
 // 只标记明确写出的状态，不从金额、日期或动作描述推断业务结果。
 function statusClass(value: string) {
   if (/^(?:已逾期|逾期|未完成（已逾期\s*\d+\s*天）|失败|已驳回|overdue|failed)$/i.test(value)) return 'ai-state-danger';
-  if (/^(?:待确认|待审批|未完成|部分完成|待核实|已提交待确认|pending)$/i.test(value)) return 'ai-state-pending';
+  if (/^(?:待确认|待提审|待审批|审批中|未完成|部分完成|待核实|已提交待确认|pending)$/i.test(value))
+    return 'ai-state-pending';
   if (/^(?:已完成|已回款|已签约|已通过|已成交|completed|paid)$/i.test(value)) return 'ai-state-done';
   return '';
 }
@@ -29,7 +35,7 @@ function plainText(token: Token) {
     .trim();
 }
 
-const statusHeader = /(?:状态|进度|\bstatus)$/i;
+const statusHeader = /(?:状态|进度|处理结果|审批结果|\bstatus)$/i;
 const metricHeader =
   /(?:金额|总额|余额|应收款|回款额|数量|笔数|个数|客户数|商机数|次数|合同数|占比|百分比|比例|比率|转化率|\b(?:amount|count|share|percentage|ratio))\s*(?:[（(](?:元|万元|亿元|笔|个|条|万|亿|CNY|USD|%)[）)])?$/i;
 const totalLabel = /^(?:总计|合计|小计|总数|(?:grand )?total|subtotal)$/i;
@@ -62,7 +68,18 @@ function decorateColumn(header: Cell, cells: Cell[]) {
   cells.forEach(({ open }) => open.attrJoin('class', 'ai-amount'));
 }
 
-function decorateTable(table: Token, body: Token[]) {
+function sourceButton(index: string, label: SourceLabel, name?: string) {
+  const button = new Token('button_open', 'button', 1);
+  button.attrSet('type', 'button');
+  button.attrSet('class', name ? 'ai-source-name' : 'ai-source');
+  button.attrSet('data-ai-source', index);
+  button.attrSet('aria-haspopup', 'dialog');
+  button.attrSet('title', name ? label.record : label.citation);
+  button.attrSet('aria-label', name ? `${name} · ${label.record}` : label.citation);
+  return [button, ...(name ? [text(name)] : []), new Token('button_close', 'button', -1)];
+}
+
+function decorateTable(table: Token, body: Token[], labels?: SourceLabel[]) {
   const headers: Cell[] = [];
   const columns: Cell[][] = [];
   let column = 0;
@@ -80,6 +97,17 @@ function decorateTable(table: Token, body: Token[]) {
       columns.push([]);
     } else {
       if (column === 0 && totalLabel.test(cell.value)) row.attrJoin('class', 'ai-total');
+      // 一个名称明确对应一条来源时，直接点击名称。多来源、链接或代码不合并，避免误指向。
+      const header = headers[column]?.value ?? '';
+      const match = /^([^〔〕]+)〔([1-9]\d*)〕$/.exec(cell.value);
+      if (labels && match && !statusHeader.test(header) && !metricHeader.test(header)) {
+        const name = match[1].trim();
+        const label = labels[Number(match[2]) - 1];
+        if (name && label) {
+          cell.value = name;
+          inline.children = sourceButton(match[2], label, name);
+        }
+      }
       columns[column]?.push(cell);
       column += 1;
     }
@@ -109,7 +137,7 @@ function decorateFields(list: Token, items: Token[]) {
   const pairs = fields
     .map(plainText)
     .map((line) => line.match(/^([\p{L}][\p{L}\d ()（）/_-]{0,15})([：:]\s*)(.{1,32})$/u));
-  if (pairs.some((match) => !match || notice.test(match[0]))) return;
+  if (pairs.some((match) => !match || notice.test(match[0]) || /[。！？；;!?]/.test(match[3]))) return;
 
   list.attrJoin('class', 'ai-fields');
   fields.forEach((field, i) => {
@@ -140,14 +168,42 @@ function decorateRelation(inline: Token) {
   ];
 }
 
-export default function decorateAnswer(tokens: Token[]) {
+// 按钮只携带顺序号。编号由 CSS 显示，避免复制表格时把它混进业务数据。
+function decorateSources(inline: Token, labels: SourceLabel[]) {
+  let inLink = false;
+  inline.children = (inline.children ?? []).flatMap((part) => {
+    if (part.type === 'link_open') inLink = true;
+    if (part.type === 'link_close') inLink = false;
+    if (inLink || part.type !== 'text' || !part.content.includes('〔')) return [part];
+    const pieces: Token[] = [];
+    let start = 0;
+    Array.from(part.content.matchAll(/〔([1-9]\d*)〕/g)).forEach((match) => {
+      const label = labels[Number(match[1]) - 1];
+      if (!label) return;
+      pieces.push(text(part.content.slice(start, match.index)), ...sourceButton(match[1], label));
+      start = match.index + match[0].length;
+    });
+    return [...pieces, text(part.content.slice(start))];
+  });
+}
+
+export default function decorateAnswer(tokens: Token[], sourceLabels?: SourceLabel[]) {
+  // 多组并列建议保持同一种列表布局，避免某一组因文字较短被单独排成字段卡片。
+  const singleList = tokens.filter((token) => token.level === 0 && token.type === 'bullet_list_open').length === 1;
   let start = 0;
   tokens.forEach((token, i) => {
     if (token.level !== 0) return;
     if (token.type === 'table_open' || token.type === 'bullet_list_open') start = i;
-    if (token.type === 'table_close') decorateTable(tokens[start], tokens.slice(start + 1, i));
-    if (token.type === 'bullet_list_close') decorateFields(tokens[start], tokens.slice(start + 1, i));
-    if (token.type === 'paragraph_open') decorateRelation(tokens[i + 1]);
+    if (token.type === 'table_close') decorateTable(tokens[start], tokens.slice(start + 1, i), sourceLabels);
+    if (singleList && token.type === 'bullet_list_close') decorateFields(tokens[start], tokens.slice(start + 1, i));
+    if (token.type === 'paragraph_open') {
+      const inline = tokens[i + 1];
+      // 只突出有后文的简短首段，单句回答保持对话原貌。
+      if (i === 0 && tokens.length > 3 && inline.content.length <= 150 && !inline.content.includes('\n')) {
+        token.attrJoin('class', 'ai-lead');
+      }
+      decorateRelation(inline);
+    }
   });
 
   tokens.forEach((token, i) => {
@@ -155,4 +211,10 @@ export default function decorateAnswer(tokens: Token[]) {
     const block = tokens[i - 1]?.type === 'list_item_open' ? tokens[i - 1] : token;
     if (notice.test(plainText(tokens[i + 1]))) block.attrJoin('class', 'ai-notice');
   });
+
+  if (sourceLabels?.length) {
+    tokens.forEach((token) => {
+      if (token.type === 'inline') decorateSources(token, sourceLabels);
+    });
+  }
 }

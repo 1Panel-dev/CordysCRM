@@ -10,24 +10,15 @@ import type {
   AgentChatConfirmData,
   AgentChatConfirmRequest,
   AgentChatStreamEvent,
+  AgentChatStreamParams,
   AgentConversationDetail,
   AgentConversationItem,
   AgentConversationPageResult,
-  AiBusinessContext,
 } from '@lib/shared/models/ai';
 
 interface AgentChatWorkbenchApis {
   streamAgentChat: (
-    data: {
-      context?: AiBusinessContext;
-      message: string;
-      requestId: string;
-      conversationId?: string;
-      modelId?: string;
-      mcpIds?: string[];
-      attachmentIds?: string[];
-      picIds?: string[];
-    },
+    data: AgentChatStreamParams,
     options: {
       signal?: AbortSignal;
       onSession: (sessionId: string, conversationId?: string) => void;
@@ -128,6 +119,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
   const activeRuntimeKey = computed(() => activeEntry.value?.key ?? '');
   const historyItems = ref<AgentConversationItem[]>([]);
   const historyLoading = ref(false);
+  const historyLoadFailed = ref(false);
   const historyNoMore = ref(true);
   const historyKeyword = ref('');
   const historyCurrent = ref(1);
@@ -141,6 +133,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
   let runningStatusPollTimer: number | undefined;
   let runningStatusPolling = false;
   let historyRefreshTimer: number | undefined;
+  let historyRequestVersion = 0;
 
   function getUniqueRuntimeEntries(): ConversationRuntimeEntry[] {
     return Array.from(new Set(runtimeEntries.values()));
@@ -303,24 +296,33 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
       historyNoMore.value = false;
     }
 
+    // 抽屉打开、搜索、首屏加载可能重叠。被替代的请求不能提前解锁并再次触发触底加载。
+    const version = ++historyRequestVersion;
+    const current = historyCurrent.value;
     historyLoading.value = true;
+    historyLoadFailed.value = false;
 
     try {
       const res = await options.apis.getAgentConversationPage({
-        current: historyCurrent.value,
+        current,
         pageSize: historyPageSize,
         keyword: historyKeyword.value || undefined,
       });
-      const list = mergeLocalRunningHistoryItems(res.list ?? []);
+      if (version !== historyRequestVersion) return;
+      const page = res.list ?? [];
+      const list = mergeLocalRunningHistoryItems(page);
 
-      historyItems.value = reset ? list : mergeHistoryItems(historyItems.value, list);
-      historyNoMore.value = historyItems.value.length >= (res.total ?? 0);
-      historyCurrent.value += 1;
+      historyItems.value = current === 1 ? list : mergeHistoryItems(historyItems.value, list);
+      // 分页只看服务端返回的页，不把本地运行中的会话或跨页去重计入总数。
+      historyNoMore.value = page.length < historyPageSize || current * historyPageSize >= res.total;
+      historyCurrent.value = current + 1;
     } catch (error) {
+      if (version !== historyRequestVersion) return;
+      historyLoadFailed.value = true;
       // eslint-disable-next-line no-console
       console.log(error);
     } finally {
-      historyLoading.value = false;
+      if (version === historyRequestVersion) historyLoading.value = false;
     }
   }
 
@@ -457,6 +459,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
             {
               context: context.metadata?.mcps?.length ? undefined : context.metadata?.context,
               message: context.content,
+              richAnswer: true,
               requestId: entry.streamSession.requestId,
               conversationId: entry.conversationId || undefined,
               modelId: context.metadata?.model?.id,
@@ -695,6 +698,8 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
   }
 
   function clear(): void {
+    historyRequestVersion += 1;
+    historyLoading.value = false;
     if (runningStatusPollTimer) {
       window.clearInterval(runningStatusPollTimer);
       runningStatusPollTimer = undefined;
@@ -738,6 +743,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
     activeRuntimeKey,
     historyItems,
     historyLoading,
+    historyLoadFailed,
     historyNoMore,
     runningHistoryIds,
     pendingConfirm,
