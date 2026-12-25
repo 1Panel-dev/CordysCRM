@@ -21,12 +21,14 @@
 
   const props = defineProps<{ item?: AgentChatConfirmItem; values?: Record<string, unknown> }>();
   const { t } = useI18n();
+  const isBatchApproval = computed(() => props.item?.title?.trim() === '批量提审');
 
   const title = computed(() => {
     if (props.values) return t('aiChat.knownFields');
     if (!props.item) return '';
     const name = props.item.title?.trim();
-    return name && !props.item.prompt.trimStart().startsWith(name) ? name : '';
+    if (!name || props.item.prompt.trimStart().startsWith(name)) return '';
+    return isBatchApproval.value ? t('aiChat.batchApproval') : name;
   });
 
   function fieldValues(value: string): string[] {
@@ -72,7 +74,16 @@
       .map((row) => row.match(/^- ([^：:\r\n]+)(?:：|:[ \t]+)([\s\S]*)$/u));
     if (!rows.every((row) => row !== null)) return plain;
 
-    const fields = rows.map(([, label, value]) => ({ label, values: fieldValues(value).map(displayValue) }));
+    const fields = rows.map(([, label, value]) => {
+      // 只翻译审批预览的固定文案，记录名称按核实的原文展示。
+      if (isBatchApproval.value && label === '审批对象') {
+        return { label: t('aiChat.approvalTargets'), values: [displayValue(value)] };
+      }
+      if (isBatchApproval.value && label === '审批操作' && value === '提交审批') {
+        return { label: t('aiChat.approvalAction'), values: [displayValue(t('aiChat.submitApproval'))] };
+      }
+      return { label, values: fieldValues(value).map(displayValue) };
+    });
     return { text: prompt.slice(0, header.index).trimEnd(), fields };
   });
 </script>
