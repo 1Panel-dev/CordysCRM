@@ -204,16 +204,20 @@
     background: var(--success-4);
   }
   .ai-table-wrapper {
-    position: relative;
     overflow-x: auto;
     margin: 4px 0 16px;
     max-width: 100%;
     scrollbar-width: thin;
+    &:has(> .ai-table-copy) {
+      display: flex;
+      flex-direction: column;
+    }
     .ai-table-copy {
-      position: absolute;
-      top: 4px;
-      right: 2px;
+      position: sticky;
+      left: 0;
       display: grid;
+      order: 1;
+      margin-top: 4px;
       padding: 0;
       width: 28px;
       height: 28px;
@@ -230,6 +234,7 @@
       }
       &:focus-visible {
         outline: 2px solid var(--primary-8);
+        outline-offset: -2px;
       }
     }
     @media (hover: hover) {
@@ -273,10 +278,7 @@
       color: var(--text-n2);
       background: var(--text-n10);
     }
-    .ai-table-copy + table :is(th, td):last-child {
-      padding-right: 38px;
-    }
-    // 桌面三列表让长文本在列内换行，避免表头伸到复制按钮下方。窄屏和更多列保留横向滚动。
+    // 桌面三列表让长文本在列内换行，窄屏和更多列保留横向滚动。
     @container (min-width: 481px) {
       .ai-table-copy + table:has(th:nth-child(3):last-child) {
         width: 100%;
