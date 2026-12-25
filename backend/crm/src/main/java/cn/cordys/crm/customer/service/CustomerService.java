@@ -628,9 +628,8 @@ public class CustomerService implements ApprovalResourceHandler {
     @HitApproval(formKey = FormKey.CUSTOMER, executeType = ExecuteTimingEnum.UPDATE, resourceId = "{#request.id}", operatorId = "{#userId}", comment = "{#request.comment}")
     public Customer update(CustomerUpdateRequest request, String userId, String orgId) {
         Customer originCustomer = customerMapper.selectByPrimaryKey(request.getId());
-        // 审批回退是把客户还给原负责人, 不是一次新的分配, 不该受负责人容量限制;
-        // 若在这里抛异常, 会被 revertToSnapshot 的 catch 吞掉, 业务数据会原地不动
-        if (!Strings.CS.equals(originCustomer.getOwner(), request.getOwner())
+        // 局部更新省略负责人时保留原值。审批回退也要跳过容量校验，避免回退因原负责人已满而失败。
+        if (request.getOwner() != null && !Strings.CS.equals(originCustomer.getOwner(), request.getOwner())
                 && !(request instanceof CustomerApprovalSnapshotRequest)) {
             poolCustomerService.validateCapacity(1, request.getOwner(), orgId);
         }

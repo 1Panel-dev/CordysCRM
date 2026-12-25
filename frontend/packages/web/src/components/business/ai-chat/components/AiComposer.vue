@@ -32,7 +32,7 @@
             size="tiny"
             round
             :title="t('aiChat.' + key)"
-            @click="usePrompt(key)"
+            @click="applyPrompt(key)"
           >
             {{ t('aiChat.short.' + key) }}
           </n-button>
@@ -280,7 +280,7 @@
   import useModal from '@/hooks/useModal';
 
   import useAiModelOptions from '../composables/useAiModelOptions';
-  import { useAiPageContext } from '../composables/useAiPageContext';
+  import { canReference, useAiPageContext } from '../composables/useAiPageContext';
 
   const props = withDefaults(
     defineProps<{
@@ -397,6 +397,13 @@
   const activeModelOptions = computed(() =>
     modelOptions.value.filter((model) => model.source === activeModelSource.value)
   );
+
+  function applyPrompt(key: string) {
+    usePrompt(key);
+    if (key === 'emptyCustomerLookup' && !runtime.state.selectedMcps.value.length && canReference('customer')) {
+      showPicker.value = true;
+    }
+  }
 
   function focusInput(): void {
     nextTick(() => {
@@ -846,7 +853,7 @@
       if (value && props.showFooter && !isLoading.value) {
         nextTick(() => {
           const editor = editorRef.value;
-          if (!editor?.lastChild) return;
+          if (!editor?.lastChild || showPicker.value) return;
           editor.focus();
           setCaretAfter(editor.lastChild);
           editor.scrollTop = editor.scrollHeight;
@@ -1230,6 +1237,7 @@
   });
 
   defineExpose({
+    applyPrompt,
     focusInput,
     getSubmitPayload,
   });

@@ -53,7 +53,7 @@
                 @compositionstart="handleCompositionStart"
                 @compositionend="handleCompositionEnd"
               />
-              <n-tooltip v-else trigger="hover">
+              <n-tooltip v-else trigger="hover" placement="right" :keep-alive-on-hover="false" :delay="350">
                 <template #trigger>
                   <div
                     class="flex min-w-0 items-center gap-[4px] overflow-hidden"
@@ -82,12 +82,13 @@
         <AiChatProvider :key="props.activeRuntimeKey || 'inner'" :runtime="runtime">
           <AiChatContent :scroll-to-bottom-key="props.activeHistoryId">
             <template #empty>
-              <AiSuggestions />
+              <AiSuggestions @prompt="composer?.applyPrompt($event)" />
             </template>
 
             <template #composer>
               <div class="mx-auto w-full max-w-[888px] px-[24px] pb-[24px]">
                 <AiComposer
+                  ref="composer"
                   class="rounded-[20px] border border-solid border-[var(--text-n7)]"
                   :placeholder="props.placeholder"
                   :mcp-options="props.mcpOptions"
@@ -161,6 +162,7 @@
     (e: 'mcpUpdated'): void;
   }>();
 
+  const composer = ref<InstanceType<typeof AiComposer>>();
   const keyword = ref('');
   const focusHistoryId = ref('');
   const editingHistoryId = ref('');

@@ -359,7 +359,7 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
     );
   }
 
-  async function submitEditMessage(): Promise<void> {
+  async function submitEditMessage(editOptions?: AiChatSendOptions): Promise<void> {
     if (!canSubmitEdit.value) {
       return;
     }
@@ -368,7 +368,7 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
     const content = editingContent.value.trim();
 
     cancelEditMessage();
-    await edit(messageId, content);
+    await edit(messageId, content, editOptions);
   }
 
   async function confirm(data: AgentChatConfirmData, request: AgentChatConfirmRequest): Promise<void> {

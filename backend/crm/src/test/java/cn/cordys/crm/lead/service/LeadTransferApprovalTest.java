@@ -13,6 +13,7 @@ import cn.cordys.crm.approval.service.ApprovalResourceService;
 import cn.cordys.crm.lead.domain.Lead;
 import cn.cordys.crm.lead.dto.request.LeadApprovalSnapshotRequest;
 import cn.cordys.crm.lead.dto.request.LeadBatchTransferRequest;
+import cn.cordys.crm.lead.dto.request.LeadUpdateRequest;
 import cn.cordys.crm.lead.mapper.ExtLeadMapper;
 import cn.cordys.crm.product.service.ProductService;
 import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
@@ -98,6 +99,22 @@ class LeadTransferApprovalTest {
     @AfterEach
     void tearDown() {
         translator.close();
+    }
+
+    @Test
+    void agentEditChecksCapacityOnlyWhenAssigningANewOwner() {
+        when(leadMapper.selectByPrimaryKey("clue-1")).thenReturn(lead("clue-1", "old-owner"));
+        LeadUpdateRequest edit = new LeadUpdateRequest();
+        edit.setId("clue-1");
+        edit.setAgentInvoke(true);
+        edit.setPhone("10086");
+
+        service.update(edit, USER_ID, ORG_ID);
+        verify(poolLeadService, never()).validateCapacity(anyInt(), any(), any());
+
+        edit.setOwner(NEW_OWNER);
+        service.update(edit, USER_ID, ORG_ID);
+        verify(poolLeadService).validateCapacity(1, NEW_OWNER, ORG_ID);
     }
 
     @Test

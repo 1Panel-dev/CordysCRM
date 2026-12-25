@@ -17,7 +17,7 @@
         :key="key"
         type="button"
         class="suggestion flex min-w-0 cursor-pointer items-start gap-[12px] rounded-[12px] border border-solid border-[var(--text-n8)] bg-[var(--text-n10)] p-[16px] text-left hover:border-[var(--primary-8)] hover:bg-[var(--primary-7)]"
-        @click="usePrompt(key)"
+        @click="emit('prompt', key)"
       >
         <span
           class="mt-[1px] flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-[var(--text-n9)]"
@@ -40,7 +40,8 @@
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
 
   const { t } = useI18n();
-  const { suggestions, focusLabel, usePrompt } = useAiBusiness();
+  const emit = defineEmits<{ (e: 'prompt', key: string): void }>();
+  const { suggestions, focusLabel } = useAiBusiness();
   const icons = ['iconicon_flag', 'iconicon_order_form', 'iconicon_user_talk', 'iconicon_time'];
 </script>
 

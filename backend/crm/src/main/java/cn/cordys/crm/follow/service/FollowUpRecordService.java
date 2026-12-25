@@ -66,6 +66,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -137,8 +138,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
         statisticFieldService.refreshDataStatisticFields(FormKey.FOLLOW_RECORD.getKey(), followUpRecord.getId(), orgId);
         // 统计字段: 新数据可能关联到了别的表单记录, 被关联记录的统计值要跟着重算
         statisticFieldService.refreshByRelatedDataChange(FormKey.FOLLOW_RECORD.getKey(), followUpRecord.getId(), orgId);
-        handleFollowTimeAndFollower(followUpRecord.getCustomerId(), followUpRecord.getOpportunityId(),
-                followUpRecord.getClueId(), request.getFollowTime(), request.getOwner());
+        refreshLatestFollowUp(followUpRecord);
 
         String followUpName = getFollowUpName(followUpRecord);
         baseService.handleAddLog(followUpRecord, request.getModuleFields(),
@@ -239,36 +239,6 @@ public class FollowUpRecordService extends BaseFollowUpService {
     }
 
     /**
-     * 处理最新跟进使时间&amp;最新跟进人
-     */
-    private void handleFollowTimeAndFollower(String customerId, String opportunityId, String leadId, Long followTime,
-            String owner) {
-        if (StringUtils.isNotBlank(customerId)) {
-            Customer customer = new Customer();
-            customer.setId(customerId);
-            customer.setFollowTime(followTime);
-            customer.setFollower(owner);
-            customerMapper.update(customer);
-        }
-
-        if (StringUtils.isNotBlank(opportunityId)) {
-            Opportunity opportunity = new Opportunity();
-            opportunity.setId(opportunityId);
-            opportunity.setFollowTime(followTime);
-            opportunity.setFollower(owner);
-            opportunityMapper.update(opportunity);
-        }
-
-        if (StringUtils.isNotBlank(leadId)) {
-            Lead lead = new Lead();
-            lead.setId(leadId);
-            lead.setFollowTime(followTime);
-            lead.setFollower(owner);
-            leadMapper.update(lead);
-        }
-    }
-
-    /**
      * 更新跟进记录
      */
     @OperationLog(module = LogModule.FOLLOW_UP_RECORD, type = LogType.UPDATE, resourceId = "{#request.id}")
@@ -297,21 +267,15 @@ public class FollowUpRecordService extends BaseFollowUpService {
             // 统计字段: 改前改后关联到的宿主记录都要重算(关联没动时这两批是同一批, 去重后只算一次)
             statisticFieldService.refreshAfterRelatedChange(statisticScope, List.of(request.getId()));
             if (request.shouldClearFollowTime()) {
-                getFollowTimeAndFollower(followUpRecord);
-                if (followUpRecord.getFollowTime() != null) {
-                    if (StringUtils.isNotBlank(followUpRecord.getCustomerId())) {
-                        extFollowUpRecordMapper.clearCustomerTimeIfLast(followUpRecord);
-                    }
-                    if (StringUtils.isNotBlank(followUpRecord.getOpportunityId())) {
-                        extFollowUpRecordMapper.clearOpportunityTimeIfLast(followUpRecord);
-                    }
-                    if (StringUtils.isNotBlank(followUpRecord.getClueId())) {
-                        extFollowUpRecordMapper.clearLeadTimeIfLast(followUpRecord);
-                    }
-                }
-            } else {
-                handleFollowTimeAndFollower(updateFollowUpRecord.getCustomerId(), updateFollowUpRecord.getOpportunityId(),
-                        updateFollowUpRecord.getClueId(), request.getFollowTime(), updateFollowUpRecord.getOwner());
+                restoreAfterRemoval(followUpRecord);
+            } else if (changed(request.getFollowTime(), record.getFollowTime())
+                    || changed(request.getOwner(), record.getOwner())
+                    || changed(request.getType(), record.getType())
+                    || changed(request.getCustomerId(), record.getCustomerId())
+                    || changed(request.getOpportunityId(), record.getOpportunityId())
+                    || changed(request.getClueId(), record.getClueId())) {
+                // 局部修改可能省略关联 ID，回读实际保存的关联。仅改正文时无需改写关联对象。
+                refreshLatestFollowUp(followUpRecordMapper.selectByPrimaryKey(request.getId()));
             }
             String followUpName = getFollowUpName(updateFollowUpRecord);
             baseService.handleUpdateLog(followUpRecord, updateFollowUpRecord, originCustomerFields,
@@ -327,6 +291,10 @@ public class FollowUpRecordService extends BaseFollowUpService {
         });
 
         return followUpRecordMapper.selectByPrimaryKey(request.getId());
+    }
+
+    private static boolean changed(Object submitted, Object previous) {
+        return submitted != null && !Objects.equals(submitted, previous);
     }
 
     private void updateModuleField(FollowUpRecord updateFollowUpRecord, List<BaseModuleFieldValue> moduleFields,
@@ -571,8 +539,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
             throw GenericException.withReason(OperationFailure.RESOURCE_NOT_FOUND, "record_not_found");
         }
         deleteByIds(List.of(id));
-
-        getFollowTimeAndFollower(followUpRecord);
+        restoreAfterRemoval(followUpRecord);
 
         // 设置操作对象
         OperationLogContext.setResourceName(Translator.get("delete_follow_up_record"));
@@ -584,9 +551,25 @@ public class FollowUpRecordService extends BaseFollowUpService {
     }
 
     /**
-     * 删除跟进记录，更新客户/商机/线索的最新跟进时间和跟进人
+     * 删除记录或清空跟进日期后，按原关联分别回填仍属于这次跟进的档案摘要。
      */
-    private void getFollowTimeAndFollower(FollowUpRecord followUpRecord) {
+    private void restoreAfterRemoval(FollowUpRecord old) {
+        if (FollowUpPlanType.CUSTOMER.name().equals(old.getType())) {
+            if (StringUtils.isNotBlank(old.getCustomerId())) {
+                extFollowUpRecordMapper.restoreCustomerIfLatest(old);
+            }
+            if (StringUtils.isNotBlank(old.getOpportunityId())) {
+                extFollowUpRecordMapper.restoreOpportunityIfLatest(old);
+            }
+        } else if (FollowUpPlanType.CLUE.name().equals(old.getType()) && StringUtils.isNotBlank(old.getClueId())) {
+            extFollowUpRecordMapper.restoreLeadIfLatest(old);
+        }
+    }
+
+    /**
+     * 跟进写入后，分别按各关联资源的最新记录同步时间和跟进人。补录历史跟进时两者必须来自同一条记录。
+     */
+    private void refreshLatestFollowUp(FollowUpRecord followUpRecord) {
         switch (followUpRecord.getType()) {
         case "CUSTOMER" -> updateCustomerOrOpportunity(followUpRecord);
         case "CLUE" -> updateLead(followUpRecord);
@@ -596,7 +579,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
     }
 
     /**
-     * 跟新线索的最新跟进时间和跟进人
+     * 更新线索的最新跟进时间和跟进人。
      */
     private void updateLead(FollowUpRecord followUpRecord) {
         if (StringUtils.isNotBlank(followUpRecord.getClueId())) {

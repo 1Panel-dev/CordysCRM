@@ -520,9 +520,8 @@ public class LeadService implements ApprovalResourceHandler {
     public Lead update(LeadUpdateRequest request, String userId, String orgId) {
         productService.checkProductList(request.getProducts());
         Lead originLead = leadMapper.selectByPrimaryKey(request.getId());
-        // 审批回退是把线索还给原负责人, 不是一次新的分配, 不该受负责人容量限制;
-        // 若在这里抛异常, 会被 revertToSnapshot 的 catch 吞掉, 业务数据会原地不动
-        if (!Strings.CS.equals(originLead.getOwner(), request.getOwner())
+        // 局部更新省略负责人时保留原值。审批回退也要跳过容量校验，避免回退因原负责人已满而失败。
+        if (request.getOwner() != null && !Strings.CS.equals(originLead.getOwner(), request.getOwner())
                 && !(request instanceof LeadApprovalSnapshotRequest)) {
             poolLeadService.validateCapacity(1, request.getOwner(), orgId);
         }

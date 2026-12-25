@@ -13,6 +13,7 @@ import cn.cordys.crm.approval.service.ApprovalResourceService;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.dto.request.CustomerApprovalSnapshotRequest;
 import cn.cordys.crm.customer.dto.request.CustomerBatchTransferRequest;
+import cn.cordys.crm.customer.dto.request.CustomerUpdateRequest;
 import cn.cordys.crm.customer.mapper.ExtCustomerMapper;
 import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
@@ -103,6 +104,22 @@ class CustomerTransferApprovalTest {
     @AfterEach
     void tearDown() {
         translator.close();
+    }
+
+    @Test
+    void agentEditChecksCapacityOnlyWhenAssigningANewOwner() {
+        when(customerMapper.selectByPrimaryKey("customer-1")).thenReturn(customer("customer-1", "old-owner"));
+        CustomerUpdateRequest edit = new CustomerUpdateRequest();
+        edit.setId("customer-1");
+        edit.setAgentInvoke(true);
+        edit.setName("演示客户");
+
+        service.update(edit, USER_ID, ORG_ID);
+        verify(poolCustomerService, never()).validateCapacity(anyInt(), any(), any());
+
+        edit.setOwner(NEW_OWNER);
+        service.update(edit, USER_ID, ORG_ID);
+        verify(poolCustomerService).validateCapacity(1, NEW_OWNER, ORG_ID);
     }
 
     @Test

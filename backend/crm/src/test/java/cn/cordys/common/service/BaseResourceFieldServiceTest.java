@@ -174,7 +174,7 @@ class BaseResourceFieldServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void firstAgentFieldUpdateExcludesOnlyTheCurrentCustomerFromNameChecks() {
+    void agentUpdateChecksCustomerNameWithOrWithoutCustomFields() {
         InputField name = new InputField();
         name.setId("10001");
         name.setName("客户名称");
@@ -215,6 +215,14 @@ class BaseResourceFieldServiceTest {
         GenericException error = assertThrows(GenericException.class,
                 () -> service.updateModuleFieldByAgent(customer, List.of(), changes, "org-1", "user-1"));
         assertEquals("DUPLICATE_VALUE", error.getReasonCode());
+
+        // 仅改客户名时，省略自定义字段和显式传空集合都不能跳过业务查重。
+        GenericException omitted = assertThrows(GenericException.class,
+                () -> service.updateModuleFieldByAgent(customer, changes, null, "org-1", "user-1"));
+        assertEquals("DUPLICATE_VALUE", omitted.getReasonCode());
+        GenericException empty = assertThrows(GenericException.class,
+                () -> service.updateModuleFieldByAgent(customer, List.of(), List.of(), "org-1", "user-1"));
+        assertEquals("DUPLICATE_VALUE", empty.getReasonCode());
     }
 
     @Test
