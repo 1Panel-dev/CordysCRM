@@ -16,10 +16,11 @@ type AnswerPart =
 function answerChart(parsed: ParsedAiChart): AnswerChart {
   if (parsed.kind === 'pie') return { kind: 'pie', title: parsed.title, rows: parsed.data };
   const { title, indicatorName, series, xData } = parsed;
-  const unit = indicatorName.match(/[（(]([^()（）]+)[）)]$/)?.[1];
+  // 纵轴既可能写“回款金额（万元）”，也可能只写“万元”。图表和复制文本都要保留单位。
+  const indicator = indicatorName.match(/[（(]([^()（）]+)[）)]$/)?.[1] ?? indicatorName;
   return {
     kind: series[0].type,
-    title: unit && title && !title.includes(unit) ? `${title}（${unit}）` : title || indicatorName,
+    title: indicator && title && !title.includes(indicator) ? `${title}（${indicator}）` : title || indicatorName,
     rows: xData.map((name, i) => ({ name, value: series[0].data[i] })),
   };
 }

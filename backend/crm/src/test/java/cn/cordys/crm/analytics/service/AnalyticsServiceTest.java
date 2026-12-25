@@ -1,6 +1,9 @@
 package cn.cordys.crm.analytics.service;
 
+import cn.cordys.common.dto.stage.StageConfigResponse;
 import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.util.JSON;
+import cn.cordys.common.util.Translator;
 import cn.cordys.crm.analytics.dto.request.AnalyticsQueryRequest;
 import cn.cordys.crm.analytics.dto.request.AnalyticsQueryRequest.Aggregate;
 import cn.cordys.crm.analytics.dto.request.AnalyticsQueryRequest.Condition;
@@ -13,9 +16,12 @@ import cn.cordys.crm.analytics.dto.request.AnalyticsQueryRequest.TimeRange;
 import cn.cordys.crm.analytics.dto.request.AnalyticsQueryRequest.View;
 import cn.cordys.crm.analytics.dto.response.AnalyticsQueryResponse.Scope;
 import cn.cordys.crm.analytics.mapper.AnalyticsQueryMapper;
+import cn.cordys.crm.contract.service.ContractStageService;
 import cn.cordys.crm.opportunity.service.OpportunityService;
+import cn.cordys.crm.order.service.OrderStageService;
 import cn.cordys.crm.system.dto.field.DatasourceField;
 import cn.cordys.crm.system.dto.field.DateTimeField;
+import cn.cordys.crm.system.dto.field.FormulaField;
 import cn.cordys.crm.system.dto.field.InputField;
 import cn.cordys.crm.system.dto.field.InputNumberField;
 import cn.cordys.crm.system.dto.field.MemberField;
@@ -36,16 +42,23 @@ import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.test.util.ReflectionTestUtils;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.ResourceBundle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -57,6 +70,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
@@ -235,6 +249,124 @@ class AnalyticsServiceTest {
         var response = service.query(request, "viewer", "org-a");
         assertTrue(response.displayResolutionComplete());
         assertEquals("已成交", response.rows().getFirst().dimensions().get("stage-field"));
+    }
+
+    private static AnalyticsSchemaService salesSchema(String formKey, ModuleFormConfigDTO config) {
+        var schema = new AnalyticsSchemaService();
+        var cache = mock(ModuleFormCacheService.class);
+        when(cache.getConfig(formKey, "org-a")).thenReturn(config);
+        ReflectionTestUtils.setField(schema, "moduleFormCacheService", cache);
+        ReflectionTestUtils.setField(schema, "moduleFormService", new ModuleFormService());
+        return schema;
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "clue", "customer", "opportunity" })
+    void lastFollowUpGroupingUsesTheSameColumnsAsSalesLists(String formKey) {
+        var config = new ModuleFormConfigDTO();
+        config.setFields(List.of());
+        var schema = salesSchema(formKey, config);
+        ReflectionTestUtils.setField(schema, "opportunityService", mock(OpportunityService.class));
+        var scope = access(formKey, false);
+        var sales = schema.load(formKey, scope.source(), "org-a");
+        var request = request();
+        request.setFormKey(formKey);
+        request.setDimensions(List.of(dimension("follower", Granularity.RAW),
+                dimension("followTime", Granularity.MONTH)));
+        request.setMetrics(List.of(metric(Aggregate.COUNT, null, "count")));
+        var plan = AnalyticsSqlBuilder.compile(scope, sales, request);
+        assertTrue(plan.sql().contains("a.`follower`"));
+        assertTrue(plan.sql().contains("a.`follow_time`"));
+        assertEquals("MEMBER", sales.require("follower").schema().type());
+        if ("opportunity".equals(formKey)) {
+            assertTrue(sales.require("actualEndTime").schema().date());
+            assertEquals("`actual_end_time`", sales.require("actualEndTime").column());
+        } else {
+            assertFalse(sales.fields().containsKey("actualEndTime"));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "contract, stage, contractTotalAmount, contract-signed, 已签约, stage",
+            "order, stage, orderAmount, order-sent, 已发货, stage",
+            "plan, status, '', UNDERWAY, 进行中, status",
+            "contractPaymentPlan, planStatus, '', PARTIALLY_COMPLETED, 部分完成, plan_status"
+    })
+    void groupAndFilterByPersistedSalesStatus(String formKey, String key, String amountKey, String value,
+            String label, String column) {
+        var config = new ModuleFormConfigDTO();
+        var amount = field(new FormulaField(), "amount-field", "FORMULA", null);
+        amount.setInternalKey(amountKey);
+        config.setFields(amountKey.isEmpty() ? List.of() : List.of(amount));
+        var schema = salesSchema(formKey, config);
+        var contracts = mock(ContractStageService.class);
+        var orders = mock(OrderStageService.class);
+        ReflectionTestUtils.setField(schema, "contractStageService", contracts);
+        ReflectionTestUtils.setField(schema, "orderStageService", orders);
+        when(contracts.listStages("org-a")).thenReturn(List.of(stage("contract-signed", "已签约")));
+        when(orders.listStages("org-a")).thenReturn(List.of(stage("order-sent", "已发货")));
+        var scope = access(formKey, false);
+        var messages = ResourceBundle.getBundle("i18n.cordys-crm", Locale.SIMPLIFIED_CHINESE);
+        try (var ignored = mockStatic(Translator.class, call -> messages.getString(call.getArgument(0)))) {
+            var sales = schema.load(formKey, scope.source(), "org-a");
+            var request = request();
+            request.setFormKey(formKey);
+            request.setMetrics(amountKey.isEmpty() ? List.of(metric(Aggregate.COUNT, null, "count"))
+                    : List.of(metric(Aggregate.SUM, "amount", "total")));
+            var condition = new Condition();
+            condition.setField(key);
+            condition.setOperator(Operator.EQUALS);
+            condition.setValue(value);
+            request.setConditions(List.of(condition));
+            request.setDimensions(List.of(dimension(key, Granularity.RAW)));
+            var plan = AnalyticsSqlBuilder.compile(scope, sales, request);
+            assertTrue(plan.sql().contains("a.`" + column + "`"));
+            assertEquals(List.of("org-a", value, 200), plan.parameters());
+            assertTrue(sales.require(key).schema().options().contains(new OptionProp(value, label)));
+            assertEquals(amountKey.isEmpty() ? 0 : 1, config.getFields().size());
+        }
+    }
+
+    private static StageConfigResponse stage(String id, String name) {
+        var stage = new StageConfigResponse();
+        stage.setId(id);
+        stage.setName(name);
+        return stage;
+    }
+
+    @Test
+    void defaultQuotationAmountCanBeSummedWithoutInferringCustomFormulaTypes() throws IOException {
+        Map<String, List<Map<String, Object>>> templates;
+        try (var input = getClass().getResourceAsStream("/form/field.json")) {
+            templates = JSON.parseObject(input, new TypeReference<>() {
+            });
+        }
+        var template = templates.get("quotation").stream()
+                .filter(f -> "quotationTotalAmount".equals(f.get("internalKey"))).findFirst().orElseThrow();
+        var amount = JSON.parseObject(JSON.toJSONString(template), BaseField.class);
+        amount.setId("quotation-amount");
+        var custom = field(new FormulaField(), "unknown", "FORMULA", null);
+        var config = new ModuleFormConfigDTO();
+        config.setFields(List.of(amount, custom));
+        var scope = access("quotation", false);
+        var schema = salesSchema("quotation", config).load("quotation", scope.source(), "org-a");
+        var request = request();
+        request.setFormKey("quotation");
+        request.setMetrics(List.of(metric(Aggregate.SUM, "amount", "total")));
+        assertTrue(AnalyticsSqlBuilder.compile(scope, schema, request).sql().contains("a.`amount`"));
+        assertThrows(GenericException.class, () -> schema.require("unknown"));
+    }
+
+    @Test
+    void explicitHiddenContractStageCannotBeAddedByStatistics() {
+        var hidden = field(new SelectField(), "stage", "SELECT", "stage");
+        hidden.setReadable(false);
+        var config = new ModuleFormConfigDTO();
+        config.setFields(List.of(hidden));
+        var schema = salesSchema("contract", config);
+        var sales = schema.load("contract", access("contract", false).source(), "org-a");
+        assertThrows(GenericException.class, () -> sales.require("stage"));
     }
 
     @Test

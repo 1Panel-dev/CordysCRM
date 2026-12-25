@@ -542,6 +542,7 @@
     isEditing.value = false;
     editContent.value = '';
     await runtime.edit(props.message.id, content, {
+      model: selectedModel.value ?? undefined,
       mcps: editPayload?.options?.mcps ?? [],
     });
   }

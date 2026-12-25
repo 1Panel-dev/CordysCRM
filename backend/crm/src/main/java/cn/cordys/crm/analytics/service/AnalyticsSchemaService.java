@@ -1,11 +1,17 @@
 package cn.cordys.crm.analytics.service;
 
+import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.util.JSON;
+import cn.cordys.common.util.Translator;
 import cn.cordys.crm.analytics.dto.request.AnalyticsQueryRequest.Aggregate;
 import cn.cordys.crm.analytics.dto.request.AnalyticsQueryRequest.Operator;
 import cn.cordys.crm.analytics.dto.response.AnalyticsSchemaResponse;
 import cn.cordys.crm.analytics.dto.response.AnalyticsSchemaResponse.UnsupportedField;
+import cn.cordys.crm.contract.constants.ContractPaymentPlanStatus;
+import cn.cordys.crm.contract.service.ContractStageService;
+import cn.cordys.crm.follow.constants.FollowUpPlanStatusType;
 import cn.cordys.crm.opportunity.service.OpportunityService;
+import cn.cordys.crm.order.service.OrderStageService;
 import cn.cordys.crm.system.constants.FieldSourceType;
 import cn.cordys.crm.system.dto.field.DatasourceField;
 import cn.cordys.crm.system.dto.field.DateTimeField;
@@ -14,9 +20,11 @@ import cn.cordys.crm.system.dto.field.FormulaField;
 import cn.cordys.crm.system.dto.field.InputField;
 import cn.cordys.crm.system.dto.field.InputNumberField;
 import cn.cordys.crm.system.dto.field.MemberField;
+import cn.cordys.crm.system.dto.field.SelectField;
 import cn.cordys.crm.system.dto.field.StatisticField;
 import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.field.base.HasOption;
+import cn.cordys.crm.system.dto.field.base.OptionProp;
 import cn.cordys.crm.system.dto.field.base.SubField;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
@@ -28,12 +36,15 @@ import org.springframework.stereotype.Service;
 
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import static cn.cordys.crm.analytics.service.AnalyticsAccessService.invalid;
 
@@ -48,6 +59,10 @@ public class AnalyticsSchemaService {
     private ModuleFormService moduleFormService;
     @Resource
     private OpportunityService opportunityService;
+    @Resource
+    private ContractStageService contractStageService;
+    @Resource
+    private OrderStageService orderStageService;
 
     public Catalog load(String formKey, AnalyticsAccessService.Source source, String orgId) {
         ModuleFormConfigDTO config = moduleFormCacheService.getConfig(formKey, orgId);
@@ -60,16 +75,17 @@ public class AnalyticsSchemaService {
         fields.forEach(field -> {
             moduleFormService.setFieldBusinessParam(field);
             moduleFormService.setFieldRefOption(field);
-        });
-        if (formKey.equals("opportunity")) {
-            for (BaseField field : opportunityService.getChartFields(orgId)) {
-                if (!contains(fields, field.getBusinessKey())) {
-                    field.setName("商机阶段");
-                    field.setReadable(true);
-                    fields.add(field);
+            // 与列表汇总一致，预置金额公式未声明结果格式，但主表的 amount 是十进制列。
+            if (field instanceof FormulaField formula && StringUtils.isBlank(formula.getFormulaResultFormat())) {
+                var business = BusinessModuleField.ofKey(field.getInternalKey());
+                if (business != null && formKey.equals(business.getFormKey())
+                        && Set.of(BusinessModuleField.QUOTATION_TOTAL_AMOUNT, BusinessModuleField.CONTRACT_TOTAL_AMOUNT,
+                                BusinessModuleField.ORDER_TOTAL_AMOUNT).contains(business)) {
+                    formula.setFormulaResultFormat("number");
                 }
             }
-        }
+        });
+        addSalesFields(fields, formKey, orgId);
         Map<String, String> columns = new LinkedHashMap<>();
         for (var field : EntityTableMapper.filterFieldsWithoutNoColumnAnnotation(
                 EntityTableMapper.getAllFields(source.entity(), f -> !Modifier.isStatic(f.getModifiers())))) {
@@ -85,6 +101,42 @@ public class AnalyticsSchemaService {
             addSystemField(fields, "departmentId", "负责人部门", "DEPARTMENT");
         }
         return catalog(formKey, fields, columns);
+    }
+
+    /**
+     * 模块授权后补充列表可见、独立于表单持久化的跟进及阶段字段，按当前组织配置或业务枚举解析选项。
+     */
+    private void addSalesFields(List<BaseField> fields, String formKey, String orgId) {
+        if (List.of("clue", "customer", "opportunity").contains(formKey)) {
+            addSystemField(fields, "follower", "最新跟进人", "MEMBER");
+            addSystemField(fields, "followTime", "最近跟进时间", "DATE_TIME");
+        }
+        switch (formKey) {
+        case "opportunity" -> {
+            addSystemField(fields, "actualEndTime", "实际结束时间", "DATE_TIME");
+            for (BaseField field : opportunityService.getChartFields(orgId)) {
+                if (!contains(fields, field.getBusinessKey())) {
+                    field.setName("商机阶段");
+                    field.setReadable(true);
+                    fields.add(field);
+                }
+            }
+        }
+        case "contract", "order" -> {
+            boolean contract = "contract".equals(formKey);
+            addSystemSelect(fields, "stage", contract ? "log.contractStage" : "log.orderStage", () ->
+                    (contract ? contractStageService.listStages(orgId) : orderStageService.listStages(orgId))
+                            .stream().map(stage -> new OptionProp(stage.getId(), stage.getName())).toList());
+        }
+        case "plan" -> addSystemSelect(fields, "status", "log.follow_plan_status", () ->
+                Arrays.stream(FollowUpPlanStatusType.values())
+                        .map(status -> new OptionProp(status.name(), Translator.get(status.getI18nKey()))).toList());
+        case "contractPaymentPlan" -> addSystemSelect(fields, "planStatus", "log.planStatus", () ->
+                Arrays.stream(ContractPaymentPlanStatus.values())
+                        .map(status -> new OptionProp(status.name(), Translator.get(
+                                "contract.payment_plan.status." + status.name().toLowerCase(Locale.ROOT))))
+                        .toList());
+        }
     }
 
     static Catalog catalog(String formKey, List<BaseField> fields, Map<String, String> columns) {
@@ -173,7 +225,8 @@ public class AnalyticsSchemaService {
                 supported.values().stream().map(Field::schema).toList(), List.copyOf(unsupported),
                 Map.of("metrics", 8, "dimensions", 4, "conditions", 20, "inValues", 100, "groups", 500,
                         "timeoutSeconds", 10),
-                List.of("COUNT 无字段为当前粒度行数，有字段为非空值数；AVG 跳过空值；SUM 全空返回 null。",
+                List.of("COUNT 无字段为当前粒度行数，有字段为非空值数。空值数用两者之差或 EMPTY 条件统计。",
+                        "AVG 和 SUM 跳过空值，全空返回 null。分组有合计不代表组内每条都有值。",
                         "子表使用 line. 字段键；主记录金额在明细粒度禁止 SUM/AVG，避免重复累加。",
                         "多值条件按成员匹配；多值维度去重后展开，各组可能重叠，不可相加为总体。多值集合不支持直接 COUNT_DISTINCT。",
                         "数值使用持久化原值，保留 numberFormat；不进行币种换算，不重算公式，不展开未持久化引用字段。",
@@ -226,6 +279,16 @@ public class AnalyticsSchemaService {
         return fields.stream().anyMatch(f -> key.equals(f.getBusinessKey()) || key.equals(f.getId()));
     }
 
+    private static void addSystemSelect(List<BaseField> fields, String key, String nameKey,
+            Supplier<List<OptionProp>> options) {
+        if (contains(fields, key)) {
+            return;
+        }
+        SelectField field = new SelectField();
+        field.setOptions(options.get());
+        appendSystemField(fields, field, key, Translator.get(nameKey), "SELECT");
+    }
+
     private static void addSystemField(List<BaseField> fields, String key, String name, String type) {
         if (contains(fields, key)) {
             return;
@@ -236,6 +299,11 @@ public class AnalyticsSchemaService {
             case "DEPARTMENT" -> new DepartmentField();
             default -> new InputField();
         };
+        appendSystemField(fields, field, key, name, type);
+    }
+
+    private static void appendSystemField(List<BaseField> fields, BaseField field, String key, String name,
+            String type) {
         field.setId(key);
         field.setBusinessKey(key);
         field.setName(name);

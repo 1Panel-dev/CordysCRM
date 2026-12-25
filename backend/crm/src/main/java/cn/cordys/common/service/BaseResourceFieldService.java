@@ -728,7 +728,7 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
     }
 
     /**
-     * 更新自定义字段值 (MCP调用)
+     * MCP 更新已有记录时，按表单校验业务字段，仅写入本次提交的自定义字段。
      *
      * @param <K>                  资源类型
      * @param resource             资源对象
@@ -740,7 +740,11 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
     public <K> void updateModuleFieldByAgent(K resource, List<BaseModuleFieldValue> originCustomerFields,
             List<BaseModuleFieldValue> moduleFields, String orgId, String userId) {
         if (moduleFields == null) {
-            // 如果为 null，则不更新
+            // 只改名称等业务字段时，仍需排除当前记录查重，不触发自定义字段和附件写入。
+            List<BaseField> fields = Objects.requireNonNull(CommonBeanFactory.getBean(ModuleFormService.class))
+                    .getAllFields(getFormKey(), orgId);
+            String resourceId = (String) getResourceFieldValue(resource, "id");
+            businessFieldRepeatCheck(orgId, resource, List.of(resourceId), fields);
             return;
         }
         if (CollectionUtils.isEmpty(originCustomerFields)) {

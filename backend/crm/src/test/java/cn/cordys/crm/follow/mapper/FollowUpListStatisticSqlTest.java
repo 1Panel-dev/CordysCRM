@@ -16,10 +16,14 @@ import org.apache.ibatis.reflection.ParamNameResolver;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,6 +40,26 @@ class FollowUpListStatisticSqlTest {
                 new XMLMapperBuilder(xml, CONFIG, path, CONFIG.getSqlFragments()).parse();
             }
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "restoreCustomerIfLatest, customer, customer_id, customerId",
+            "restoreOpportunityIfLatest, opportunity, opportunity_id, opportunityId",
+            "restoreLeadIfLatest, clue, clue_id, clueId"
+    })
+    void latestUpdateKeepsUndatedOwnersAndGuardsBothOriginalValues(String method, String table, String column,
+            String field) {
+        var statement = CONFIG.getMappedStatement(ExtFollowUpRecordMapper.class.getName() + "." + method);
+        var bound = statement.getBoundSql(Map.of("old", Map.of()));
+        String sql = bound.getSql().replaceAll("\\s+", " ");
+        assertTrue(sql.contains("UPDATE " + table + " p LEFT JOIN"));
+        assertTrue(sql.contains("organization_id = ? AND type = ? AND " + column + " = ?"));
+        assertTrue(sql.contains("ORDER BY follow_time DESC, create_time DESC, id ASC LIMIT 1"));
+        assertTrue(sql.contains("SET p.follow_time = latest.follow_time, p.follower = latest.owner"));
+        assertTrue(sql.contains("p.id = ? AND p.organization_id = ? AND p.follow_time <=> ? AND p.follower <=> ?"));
+        assertEquals(List.of("old.organizationId", "old.type", "old." + field, "old." + field, "old.organizationId",
+                "old.followTime", "old.owner"), bound.getParameterMappings().stream().map(p -> p.getProperty()).toList());
     }
 
     @Test

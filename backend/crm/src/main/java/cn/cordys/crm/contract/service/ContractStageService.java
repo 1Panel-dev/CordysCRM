@@ -50,11 +50,18 @@ public class ContractStageService {
     private UserViewService userViewService;
 
     /**
+     * 按组织和展示顺序读取合同阶段。统计只需要阶段选项，无需加载流转规则或逐阶段统计记录数。
+     */
+    public List<StageConfigResponse> listStages(String orgId) {
+        return extContractStageConfigMapper.getStageConfigList(orgId);
+    }
+
+    /**
      * 按组织加载合同阶段和高级流转规则，使用合同表单的字段选项。
      */
     public StageConfigsResponse getStageConfigList(String orgId) {
         String formKey = FormKey.CONTRACT.getKey();
-        List<StageConfigResponse> stages = extContractStageConfigMapper.getStageConfigList(orgId);
+        List<StageConfigResponse> stages = listStages(orgId);
         List<StageAdvancedConfig> configs = extStageAdvancedConfigMapper.selectConfigByType(orgId, formKey);
         return StageConfigAssembler.buildList(stages, configs, stageId -> extContractMapper.countByStage(stageId),
                 conditions -> userViewService.buildOptionMap(orgId, formKey, conditions));

@@ -184,7 +184,7 @@
     validateAgentChatFiles,
   } from '@lib/shared/ai-chat';
   import useAiPromptSuggestion from '@lib/shared/ai-chat/composables/useAiPromptSuggestion';
-  import { referenceLabel } from '@lib/shared/ai-chat/composables/useAiReferenceSearch';
+  import { canReference, referenceLabel } from '@lib/shared/ai-chat/composables/useAiReferenceSearch';
   import { PreviewPictureUrl } from '@lib/shared/api/requrls/system/module';
   import { useI18n } from '@lib/shared/hooks/useI18n';
 
@@ -194,6 +194,8 @@
   import AiMobileReferencePicker from './AiMobileReferencePicker.vue';
 
   import { uploadAgentChatFile } from '@/api/modules';
+  import useAppStore from '@/store/modules/app';
+  import { hasPermission } from '@/utils/permission';
 
   const props = withDefaults(
     defineProps<{
@@ -426,7 +428,7 @@
     };
 
     if (isEditing.value) {
-      await runtime.submitEditMessage();
+      await runtime.submitEditMessage({ model: props.model ?? undefined });
     } else if (props.submitMode === 'emit') {
       emit('submit', submitPayload);
     } else {
@@ -486,6 +488,14 @@
 
   function applyPrompt(key: string) {
     usePrompt(key);
+    if (
+      key === 'emptyCustomerLookup' &&
+      !runtime.state.selectedMcps.value.length &&
+      canReference('customer', hasPermission, useAppStore().moduleConfigList)
+    ) {
+      showPicker.value = true;
+      return;
+    }
     focusAtEnd();
   }
 

@@ -69,8 +69,10 @@ export default function useAiBusiness(runtime: AiChatRuntime = useAiChatRuntime(
     if (entity === 'contract') return ['payments', 'terms', 'due', 'reminder'];
     if (entity === 'followRecord') return ['summarizeProgress', 'pending', 'talk', 'plan'];
     if (entity === 'followPlan') return ['pending', 'priority', 'talk', 'nextSteps'];
-    if (entity === 'opportunity') return ['risks', 'stage', 'pending', 'plan'];
-    if (scoped && (entity === 'customer' || entity === 'lead')) return ['summarizeProgress', 'talk', 'record', 'plan'];
+    if (entity === 'opportunity')
+      return scoped ? ['risks', 'stage', 'pending', 'plan'] : ['pipeline', 'closingSoon', 'risks', 'pending'];
+    if (scoped && entity === 'customer') return ['customerProgress', 'talk', 'record', 'plan'];
+    if (scoped && entity === 'lead') return ['summarizeProgress', 'talk', 'record', 'plan'];
     return [scoped ? 'summarizeProgress' : 'priority', entity === 'contact' ? 'contacts' : 'pending', 'talk', 'plan'];
   });
 
@@ -80,12 +82,18 @@ export default function useAiBusiness(runtime: AiChatRuntime = useAiChatRuntime(
     )
   );
 
+  let lastPrompt = '';
   function usePrompt(key: string) {
     const draft = runtime.state.input.value.trimEnd();
     const prompt = t(`aiChat.${key}`);
-    // 只替换尚未编辑的快捷提问。用户自己写的内容原样保留。
-    if (!draft || suggestions.value.some((item) => draft === t(`aiChat.${item}`))) runtime.setInput(prompt);
-    else if (!draft.split('\n').includes(prompt)) runtime.setInput(`${draft}\n${prompt}`);
+    // 选中引用会更换整组快捷提问。只替换上次填入且未经编辑的文本，保留手写草稿。
+    if (!draft || draft === lastPrompt) {
+      lastPrompt = prompt;
+      runtime.setInput(prompt);
+    } else if (!draft.split('\n').includes(prompt)) {
+      lastPrompt = '';
+      runtime.setInput(`${draft}\n${prompt}`);
+    }
   }
 
   function removeReference(index: number) {

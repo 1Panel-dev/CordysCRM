@@ -34,6 +34,13 @@ function nextPrompt(question: string, reply: AiChatMessage, page?: string) {
 
   const topic = question.toLowerCase();
   const result = answer.slice(0, 240).replace(/\*/g, '');
+  // 本期没有新增记录时，继续按这些记录分组或评估优先级没有意义。
+  if (
+    /今日|今天|本周|本月|\btoday\b|\bthis (?:week|month)\b/.test(topic) &&
+    /新增|新建|\bnew\b/.test(topic) &&
+    /^(?:[^。！？\n]*?)(?:新增|新建)[^\d。！？\n]{0,16}0\s*[条家个份笔]|^(?:[^.?!\n]*?)\b(?:no|0) new\b/i.test(result)
+  )
+    return 'recent';
   const noMatches =
     /未(?:找到|查到|匹配)|没有(?:符合|匹配)|(?:共|匹配|结果为|^)\s*0\s*[条家个份笔]|\bno (?:matching |results|records)/i;
   if (

@@ -6,29 +6,44 @@
         UPDATE follow_up_record SET follow_time = NULL WHERE id = #{id}
     </update>
 
-    <!-- 仅当原时间仍是关联对象的最近跟进时间，且没有其他有效日期时清空。 -->
-    <update id="clearCustomerTimeIfLast">
-        UPDATE customer SET follow_time = NULL
-        WHERE id = #{old.customerId} AND organization_id = #{old.organizationId} AND follow_time = #{old.followTime}
-          AND NOT EXISTS (SELECT 1 FROM follow_up_record WHERE customer_id = #{old.customerId}
-                          AND organization_id = #{old.organizationId} AND type = #{old.type} AND follow_time IS NOT NULL)
+    <!-- 删除或清空跟进时间后，仅替换仍与原记录匹配的摘要，保留并发更新和线索转换带入的其他跟进。
+         LEFT JOIN 无匹配时同时清空两列，仅剩无日期记录时保留其负责人。列名和属性名均由下方固定传入。 -->
+    <sql id="restoreLatestFollowUp">
+        LEFT JOIN (
+            SELECT follow_time, owner FROM follow_up_record
+            WHERE organization_id = #{old.organizationId} AND type = #{old.type}
+              AND ${relationColumn} = #{old.${relationField}}
+            ORDER BY follow_time DESC, create_time DESC, id ASC
+            LIMIT 1
+        ) latest ON TRUE
+        SET p.follow_time = latest.follow_time, p.follower = latest.owner
+        WHERE p.id = #{old.${relationField}} AND p.organization_id = #{old.organizationId}
+          AND p.follow_time &lt;=&gt; #{old.followTime} AND p.follower &lt;=&gt; #{old.owner}
+    </sql>
+
+    <update id="restoreCustomerIfLatest">
+        UPDATE customer p
+        <include refid="restoreLatestFollowUp">
+            <property name="relationColumn" value="customer_id"/>
+            <property name="relationField" value="customerId"/>
+        </include>
     </update>
 
-    <update id="clearOpportunityTimeIfLast">
-        UPDATE opportunity SET follow_time = NULL
-        WHERE id = #{old.opportunityId} AND organization_id = #{old.organizationId} AND follow_time = #{old.followTime}
-          AND NOT EXISTS (SELECT 1 FROM follow_up_record WHERE opportunity_id = #{old.opportunityId}
-                          AND organization_id = #{old.organizationId} AND type = #{old.type} AND follow_time IS NOT NULL)
+    <update id="restoreOpportunityIfLatest">
+        UPDATE opportunity p
+        <include refid="restoreLatestFollowUp">
+            <property name="relationColumn" value="opportunity_id"/>
+            <property name="relationField" value="opportunityId"/>
+        </include>
     </update>
 
-    <update id="clearLeadTimeIfLast">
-        UPDATE clue SET follow_time = NULL
-        WHERE id = #{old.clueId} AND organization_id = #{old.organizationId} AND follow_time = #{old.followTime}
-          AND NOT EXISTS (SELECT 1 FROM follow_up_record WHERE clue_id = #{old.clueId}
-                          AND organization_id = #{old.organizationId} AND type = #{old.type} AND follow_time IS NOT NULL)
+    <update id="restoreLeadIfLatest">
+        UPDATE clue p
+        <include refid="restoreLatestFollowUp">
+            <property name="relationColumn" value="clue_id"/>
+            <property name="relationField" value="clueId"/>
+        </include>
     </update>
-
-
 
     <update id="updateCommentCount">
         UPDATE follow_up_record
@@ -311,7 +326,8 @@
         <if test="opportunityId != null and opportunityId != ''">
             AND opportunity_id = #{opportunityId}
         </if>
-        order by follow_time desc
+        <!-- 有跟进时间的记录优先。同一时间或均未填写时间时，按列表顺序取最近创建的一条。 -->
+        order by follow_time desc, create_time desc, id asc
         limit 1
     </select>
 

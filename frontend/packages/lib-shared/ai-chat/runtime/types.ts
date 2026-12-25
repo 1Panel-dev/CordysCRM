@@ -82,7 +82,7 @@ export interface AiChatRuntime {
   startEditMessage: (messageId: string) => void;
   cancelEditMessage: () => void;
   setEditingContent: (value: string) => void;
-  submitEditMessage: () => Promise<void>;
+  submitEditMessage: (options?: AiChatSendOptions) => Promise<void>;
   confirm: (data: AgentChatConfirmData, request: AgentChatConfirmRequest) => Promise<void>;
   appendMessage: (message: AiChatMessage) => void;
   updateMessage: (messageId: string, patch: (message: AiChatMessage) => AiChatMessage) => void;

@@ -134,13 +134,10 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
   let runningStatusPolling = false;
   let historyRefreshTimer: number | undefined;
   let historyRequestVersion = 0;
+  let pendingHistoryOpen: { conversationId: string } | undefined;
 
   function getUniqueRuntimeEntries(): ConversationRuntimeEntry[] {
     return Array.from(new Set(runtimeEntries.values()));
-  }
-
-  function setActiveEntry(entry: ConversationRuntimeEntry): void {
-    activeEntry.value = entry;
   }
 
   function isEntryRunning(entry: ConversationRuntimeEntry): boolean {
@@ -191,12 +188,13 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
     await entry.runtime.disconnectStream();
   }
 
-  async function switchActiveEntry(entry: ConversationRuntimeEntry): Promise<void> {
+  function switchActiveEntry(entry: ConversationRuntimeEntry): void {
+    pendingHistoryOpen = undefined;
     if (activeEntry.value && activeEntry.value !== entry) {
       disconnectEntryStream(activeEntry.value);
     }
 
-    setActiveEntry(entry);
+    activeEntry.value = entry;
   }
 
   function cacheRuntimeEntry(entry: ConversationRuntimeEntry): void {
@@ -592,8 +590,6 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
   }
 
   function createConversation(initialMessages: AiChatMessage[] = []): AiChatRuntime {
-    disconnectEntryStream(activeEntry.value);
-
     const entry = shallowReactive<ConversationRuntimeEntry>({
       // 新会话还没有后端 id，用前端临时 key 区分多次新建。
       key: `__new__${newConversationIndex}`,
@@ -605,7 +601,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
     newConversationIndex += 1;
     entry.runtime = createRuntime(entry, initialMessages);
     cacheRuntimeEntry(entry);
-    setActiveEntry(entry);
+    switchActiveEntry(entry);
 
     return entry.runtime;
   }
@@ -622,11 +618,11 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
     await loadHistory({ reset: true, keyword });
   }
 
-  async function openHistoryConversation(conversationId: string): Promise<AiChatRuntime> {
+  async function openHistoryConversation(conversationId: string): Promise<AiChatRuntime | undefined> {
     const cachedEntry = runtimeEntries.get(conversationId);
 
     if (cachedEntry) {
-      await switchActiveEntry(cachedEntry);
+      switchActiveEntry(cachedEntry);
 
       if (cachedEntry.streamSession.status === 'disconnected') {
         reconnectRuntimeEntry(cachedEntry);
@@ -637,9 +633,12 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
       return cachedEntry.runtime;
     }
 
+    // 详情可能乱序返回。只有最后一次选择仍有效时才切换，加载失败也不打断当前会话。
+    const pending = { conversationId };
+    pendingHistoryOpen = pending;
     try {
-      disconnectEntryStream(activeEntry.value);
       const detail = await options.apis.getAgentConversationDetail(conversationId);
+      if (pendingHistoryOpen !== pending) return runtime.value;
       const messages = (detail.messages ?? []).map(toAiChatMessage);
 
       const entry = shallowReactive<ConversationRuntimeEntry>({
@@ -651,10 +650,12 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
       });
       entry.runtime = createRuntime(entry, messages);
       cacheRuntimeEntry(entry);
-      setActiveEntry(entry);
+      switchActiveEntry(entry);
 
       return entry.runtime;
     } catch (error) {
+      if (pendingHistoryOpen !== pending) return runtime.value;
+      pendingHistoryOpen = undefined;
       // eslint-disable-next-line no-console
       console.log(error);
       return runtime.value ?? createConversation();
@@ -664,6 +665,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
   async function deleteHistoryConversation(conversationId: string): Promise<void> {
     try {
       await options.apis.deleteAgentConversation(conversationId);
+      if (pendingHistoryOpen?.conversationId === conversationId) pendingHistoryOpen = undefined;
       historyItems.value = historyItems.value.filter((item) => item.id !== conversationId);
       const deletedEntry = runtimeEntries.get(conversationId);
 
@@ -698,6 +700,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
   }
 
   function clear(): void {
+    pendingHistoryOpen = undefined;
     historyRequestVersion += 1;
     historyLoading.value = false;
     if (runningStatusPollTimer) {
@@ -720,6 +723,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
   }
 
   async function disconnectActiveConversation(): Promise<void> {
+    pendingHistoryOpen = undefined;
     await disconnectEntryStream(activeEntry.value);
   }
 

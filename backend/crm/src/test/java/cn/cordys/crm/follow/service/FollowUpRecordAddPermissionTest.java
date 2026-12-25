@@ -1,32 +1,40 @@
 package cn.cordys.crm.follow.service;
 
+import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.uid.IDGenerator;
+import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.Translator;
+import cn.cordys.crm.base.TestUidGenerators;
 import cn.cordys.crm.customer.constants.CustomerCollaborationType;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.service.CustomerCollaborationService;
 import cn.cordys.crm.follow.domain.FollowUpRecord;
 import cn.cordys.crm.follow.dto.request.FollowUpRecordAddRequest;
+import cn.cordys.crm.follow.dto.request.FollowUpRecordUpdateRequest;
+import cn.cordys.crm.follow.mapper.ExtFollowUpRecordMapper;
 import cn.cordys.crm.lead.domain.Lead;
 import cn.cordys.crm.opportunity.domain.Opportunity;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.mybatis.BaseMapper;
+import cn.cordys.security.SessionUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -34,6 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -53,6 +62,8 @@ class FollowUpRecordAddPermissionTest {
     private final DataScopeService dataScope = mock(DataScopeService.class);
     private final CustomerCollaborationService collaborations = mock(CustomerCollaborationService.class);
     private final BaseMapper<FollowUpRecord> records = mock(BaseMapper.class);
+    private final ExtFollowUpRecordMapper queries = mock(ExtFollowUpRecordMapper.class);
+    private FollowUpRecord inserted;
     private final BaseMapper<Customer> customers = mock(BaseMapper.class);
     private final BaseMapper<Lead> leads = mock(BaseMapper.class);
     private final BaseMapper<Opportunity> opportunities = mock(BaseMapper.class);
@@ -67,6 +78,7 @@ class FollowUpRecordAddPermissionTest {
         ReflectionTestUtils.setField(service, "customerCollaborationService", collaborations);
         ReflectionTestUtils.setField(service, BaseFollowUpService.class, "customerMapper", customers, null);
         ReflectionTestUtils.setField(service, "followUpRecordMapper", records);
+        ReflectionTestUtils.setField(service, "extFollowUpRecordMapper", queries);
         ReflectionTestUtils.setField(service, "customerMapper", customers);
         ReflectionTestUtils.setField(service, "leadMapper", leads);
         ReflectionTestUtils.setField(service, "opportunityMapper", opportunities);
@@ -75,6 +87,14 @@ class FollowUpRecordAddPermissionTest {
         ReflectionTestUtils.setField(service, "statisticFieldService", statistics);
         ReflectionTestUtils.setField(service, "commonNoticeSendService", notices);
         ReflectionTestUtils.setField(service, "baseService", mock(BaseService.class));
+        // 默认只有本次插入的记录，补录用例再为关联资源单独指定时间更晚的记录。
+        when(records.insert(any())).thenAnswer(call -> {
+            inserted = call.getArgument(0);
+            return 1;
+        });
+        when(queries.selectRecord(CUSTOMER, null, null, ORG, "CUSTOMER")).thenAnswer(call -> inserted);
+        when(queries.selectRecord(null, OPPORTUNITY, null, ORG, "CUSTOMER")).thenAnswer(call -> inserted);
+        when(queries.selectRecord(null, null, LEAD, ORG, "CLUE")).thenAnswer(call -> inserted);
     }
 
     @ParameterizedTest
@@ -138,7 +158,8 @@ class FollowUpRecordAddPermissionTest {
         request.setContactId("contact-a");
         stubOpportunity(USER, boundCustomerId);
 
-        try (var ids = mockStatic(IDGenerator.class);
+        try (var beans = mockStatic(CommonBeanFactory.class);
+                var ids = TestUidGenerators.mockIds(beans);
                 var translator = mockStatic(Translator.class, invocation -> invocation.getArgument(0))) {
             ids.when(IDGenerator::nextStr).thenReturn("record-a");
             FollowUpRecord result = service.add(request, userId, ORG);
@@ -266,10 +287,12 @@ class FollowUpRecordAddPermissionTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "CUSTOMER", "CLUE" })
-    void addsRecordForMyRelatedResources(String type) {
+    @CsvSource({ "CUSTOMER,", "CLUE,", "CUSTOMER,assigned-user", "CLUE,assigned-user" })
+    void addsRecordForMyRelatedResources(String type, String owner) {
         FollowUpRecordAddRequest request = new FollowUpRecordAddRequest();
         request.setType(type);
+        request.setOwner(owner);
+        request.setFollowTime(123456789L);
         if ("CUSTOMER".equals(type)) {
             request.setCustomerId(CUSTOMER);
             request.setOpportunityId(OPPORTUNITY);
@@ -280,11 +303,166 @@ class FollowUpRecordAddPermissionTest {
             stubLead(USER);
         }
 
+        FollowUpRecord record = assertRecordAdded(request);
+        if ("CUSTOMER".equals(type)) {
+            verify(customers).update(argThat(customer -> CUSTOMER.equals(customer.getId())
+                    && record.getOwner().equals(customer.getFollower())
+                    && request.getFollowTime().equals(customer.getFollowTime())));
+            verify(opportunities).update(argThat(opportunity -> OPPORTUNITY.equals(opportunity.getId())
+                    && record.getOwner().equals(opportunity.getFollower())
+                    && request.getFollowTime().equals(opportunity.getFollowTime())));
+        } else {
+            verify(leads).update(argThat(lead -> LEAD.equals(lead.getId())
+                    && record.getOwner().equals(lead.getFollower())
+                    && request.getFollowTime().equals(lead.getFollowTime())));
+        }
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(longs = 1000L)
+    void earlierOrUndatedRecordCannotReplaceTheCustomersMoreRecentFollowUp(Long followTime) {
+        var request = customerRequest();
+        request.setOpportunityId(OPPORTUNITY);
+        request.setFollowTime(followTime);
+        stubCustomer(USER, ORG, false);
+        stubOpportunity(USER, CUSTOMER);
+        var latest = new FollowUpRecord();
+        latest.setCustomerId(CUSTOMER);
+        latest.setOwner("other-user");
+        latest.setFollowTime(2000L);
+        when(queries.selectRecord(CUSTOMER, null, null, ORG, "CUSTOMER")).thenReturn(latest);
+
         assertRecordAdded(request);
+
+        verify(customers).update(argThat(customer -> CUSTOMER.equals(customer.getId())
+                && latest.getOwner().equals(customer.getFollower())
+                && latest.getFollowTime().equals(customer.getFollowTime())));
+        verify(opportunities).update(argThat(opportunity -> OPPORTUNITY.equals(opportunity.getId())
+                && USER.equals(opportunity.getFollower())));
+    }
+
+    @Test
+    void reschedulingALeadFollowUpUsesItsPersistedLinkAndTheNextLatestOwner() {
+        var existing = new FollowUpRecord();
+        existing.setId("record-a");
+        existing.setOrganizationId(ORG);
+        existing.setType("CLUE");
+        existing.setClueId(LEAD);
+        existing.setOwner(USER);
+        existing.setFollowTime(3000L);
+        when(records.selectByPrimaryKey(existing.getId())).thenReturn(existing);
+        var latest = new FollowUpRecord();
+        latest.setClueId(LEAD);
+        latest.setOwner("other-user");
+        latest.setFollowTime(2000L);
+        when(queries.selectRecord(null, null, LEAD, ORG, "CLUE")).thenReturn(latest);
+        var request = new FollowUpRecordUpdateRequest();
+        request.setId(existing.getId());
+        request.setType(existing.getType());
+        request.setFollowTime(1000L);
+
+        try (var translator = mockStatic(Translator.class, invocation -> invocation.getArgument(0))) {
+            service.update(request, USER, ORG);
+        }
+
+        verify(leads).update(argThat(lead -> LEAD.equals(lead.getId())
+                && latest.getOwner().equals(lead.getFollower())
+                && latest.getFollowTime().equals(lead.getFollowTime())));
+        verifyNoInteractions(customers, opportunities);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void editingOnlyFollowUpContentDoesNotWriteCustomerSummary(boolean includeUnchangedFields) {
+        FollowUpRecord existing = new FollowUpRecord();
+        existing.setId("record-a");
+        existing.setType("CUSTOMER");
+        existing.setCustomerId(CUSTOMER);
+        existing.setOwner(USER);
+        existing.setFollowTime(123456789L);
+        when(records.selectByPrimaryKey(existing.getId())).thenReturn(existing);
+        FollowUpRecordUpdateRequest request = new FollowUpRecordUpdateRequest();
+        request.setId(existing.getId());
+        request.setType(existing.getType());
+        request.setCustomerId(CUSTOMER);
+        request.setContent("客户已确认下周演示");
+        if (includeUnchangedFields) {
+            request.setOwner(USER);
+            request.setFollowTime(existing.getFollowTime());
+        }
+
+        try (var translator = mockStatic(Translator.class, invocation -> invocation.getArgument(0))) {
+            service.update(request, USER, ORG);
+        }
+
+        verify(records).update(argThat(record -> existing.getId().equals(record.getId())
+                && request.getContent().equals(record.getContent())));
+        verify(customers, never()).update(any());
+        verifyNoInteractions(queries);
+    }
+
+    @Test
+    void clearingOnlyTheDateRestoresTheSummaryAfterKeepingTheUndatedRecord() {
+        var old = new FollowUpRecord();
+        old.setId("record-a");
+        old.setOrganizationId(ORG);
+        old.setType("CUSTOMER");
+        old.setCustomerId(CUSTOMER);
+        old.setOwner(USER);
+        old.setFollowTime(123456789L);
+        when(records.selectByPrimaryKey(old.getId())).thenReturn(old);
+        var request = new FollowUpRecordUpdateRequest();
+        request.setId(old.getId());
+        request.setType(old.getType());
+        request.setClearFields(Set.of("followTime"));
+
+        try (var translator = mockStatic(Translator.class, call -> call.getArgument(0))) {
+            service.update(request, USER, ORG);
+        }
+
+        var writes = inOrder(queries);
+        writes.verify(queries).clearFollowTime(old.getId());
+        writes.verify(queries).restoreCustomerIfLatest(old);
+        verify(records, never()).deleteByIds(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "CUSTOMER", "CLUE" })
+    void deletionRestoresOnlyTheOriginalRelationsAfterRemovingTheRecord(String type) {
+        var old = new FollowUpRecord();
+        old.setId("record-a");
+        old.setOrganizationId(ORG);
+        old.setType(type);
+        old.setOwner(USER);
+        old.setCustomerId(CUSTOMER);
+        old.setOpportunityId(OPPORTUNITY);
+        old.setClueId(LEAD);
+        when(records.selectByPrimaryKey(old.getId())).thenReturn(old);
+        try (var session = mockStatic(SessionUtils.class);
+                var translator = mockStatic(Translator.class, call -> call.getArgument(0))) {
+            session.when(SessionUtils::getUserId).thenReturn(USER);
+            service.delete(old.getId());
+        } finally {
+            OperationLogContext.clear();
+        }
+
+        var writes = inOrder(records, queries);
+        writes.verify(records).deleteByIds(List.of(old.getId()));
+        if ("CUSTOMER".equals(type)) {
+            writes.verify(queries).restoreCustomerIfLatest(old);
+            writes.verify(queries).restoreOpportunityIfLatest(old);
+            verify(queries, never()).restoreLeadIfLatest(any());
+        } else {
+            writes.verify(queries).restoreLeadIfLatest(old);
+            verify(queries, never()).restoreCustomerIfLatest(any());
+            verify(queries, never()).restoreOpportunityIfLatest(any());
+        }
     }
 
     private FollowUpRecord assertRecordAdded(FollowUpRecordAddRequest request) {
-        try (var ids = mockStatic(IDGenerator.class);
+        try (var beans = mockStatic(CommonBeanFactory.class);
+                var ids = TestUidGenerators.mockIds(beans);
                 var translator = mockStatic(Translator.class, invocation -> invocation.getArgument(0))) {
             ids.when(IDGenerator::nextStr).thenReturn("record-a");
             FollowUpRecord result = service.add(request, USER, ORG);

@@ -16,6 +16,7 @@ import cn.cordys.crm.follow.dto.request.FollowUpPlanAddRequest;
 import cn.cordys.crm.follow.dto.request.FollowUpPlanUpdateRequest;
 import cn.cordys.crm.follow.dto.request.FollowUpRecordAddRequest;
 import cn.cordys.crm.follow.dto.request.FollowUpRecordUpdateRequest;
+import cn.cordys.crm.follow.mapper.ExtFollowUpRecordMapper;
 import cn.cordys.crm.system.domain.OperationLog;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.service.LogService;
@@ -170,6 +171,9 @@ class FollowUpAddLogTest {
 
     @SuppressWarnings("unchecked")
     private <T> T withLogging(T service, BaseService base) {
+        if (service instanceof FollowUpRecordService) {
+            setField(service, "extFollowUpRecordMapper", mock(ExtFollowUpRecordMapper.class));
+        }
         setField(service, "baseService", base);
         setField(service, "statisticFieldService", mock(StatisticFieldService.class));
         setField(service, "commonNoticeSendService", notices);
