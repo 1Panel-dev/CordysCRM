@@ -209,12 +209,12 @@ export default {
   'aiChat.risks': 'Identify deal risks and blockers',
   'aiChat.stage': 'Review stage and estimated close date',
   'aiChat.reportSummary':
-    'Compare year-to-date closed-won value and payments received with the same period last year. Use actual close and payment dates. Show scope and differences.',
+    'Compare year-to-date closed-won value and payments received with the same period last year. Use our organization’s definitions. Show date fields, scope and differences. Clarify ambiguous definitions first.',
   'aiChat.stalledDeals':
     'Use only list data. Show the 3 largest open deals last followed up over 30 days ago. Include owner, value, stage, last follow-up and a question for today. Flag unknown owners.',
   'aiChat.regionCoverage':
     'Group new customers this year by sales region. Show counts and how many have a last follow-up date, including percentages, unassigned and totals. Ask if region is ambiguous.',
   'aiChat.reportTrend':
-    'Compare month-to-date payments received with the same period last month by payment date. Show counts, amounts and differences. Distinguish no records from zero.',
+    'Compare month-to-date payments received with the same period last month by payment date. Show counts, amounts and differences. Do not treat missing amounts as zero.',
   'aiChat.newEntry': 'Open AI assistant',
 };
