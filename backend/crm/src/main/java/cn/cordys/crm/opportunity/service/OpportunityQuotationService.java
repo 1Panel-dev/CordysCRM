@@ -8,6 +8,7 @@ import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.CommonResultCode;
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
@@ -305,7 +306,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
         OpportunityQuotationGetResponse response = new OpportunityQuotationGetResponse();
         OpportunityQuotation opportunityQuotation = opportunityQuotationMapper.selectByPrimaryKey(id);
         if (opportunityQuotation == null) {
-            throw new GenericException(Translator.get("opportunity.quotation.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("opportunity.quotation.not.exist");
         }
         // 已审核，查询最新快照
         LambdaQueryWrapper<OpportunityQuotationSnapshot> wrapper = new LambdaQueryWrapper<>();
@@ -333,7 +334,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
         OpportunityQuotationGetResponse response = new OpportunityQuotationGetResponse();
         OpportunityQuotation opportunityQuotation = opportunityQuotationMapper.selectByPrimaryKey(id);
         if (opportunityQuotation == null) {
-            throw new GenericException(Translator.get("opportunity.quotation.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("opportunity.quotation.not.exist");
         }
         // 已审核，查询最新快照
         LambdaQueryWrapper<OpportunityQuotationSnapshot> wrapper = new LambdaQueryWrapper<>();
@@ -460,7 +461,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
     public String revoke(String id, String userId, String orgId) {
         OpportunityQuotation opportunityQuotation = opportunityQuotationMapper.selectByPrimaryKey(id);
         if (opportunityQuotation == null) {
-            throw new GenericException(Translator.get("opportunity.quotation.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("opportunity.quotation.not.exist");
         }
         checkApprovalConfig(orgId);
 
@@ -494,7 +495,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
     public void voidQuotation(String id, String userId, String orgId) {
         OpportunityQuotation opportunityQuotation = opportunityQuotationMapper.selectByPrimaryKey(id);
         if (opportunityQuotation == null) {
-            throw new GenericException(Translator.get("opportunity.quotation.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("opportunity.quotation.not.exist");
         }
         checkQuotationLinked(id, "opportunity.quotation.no.voided");
         opportunityQuotation.setInvalid(true);
@@ -526,7 +527,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
         List<ContractFieldBlob> contractFieldBlobList = contractFieldBlobMapper.selectListByLambda(wrapperBlob);
 
         if (CollectionUtils.isNotEmpty(contractFieldList) || CollectionUtils.isNotEmpty(contractFieldBlobList)) {
-            throw new GenericException(Translator.get(key));
+            throw OperationFailure.RESOURCE_REFERENCED.exception(key);
         }
     }
 
@@ -542,7 +543,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
         ModuleFormConfigDTO moduleFormConfigDTO = request.getModuleFormConfigDTO();
         OpportunityQuotation oldOpportunityQuotation = opportunityQuotationMapper.selectByPrimaryKey(request.getId());
         if (oldOpportunityQuotation == null) {
-            throw new GenericException(Translator.get("opportunity.quotation.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("opportunity.quotation.not.exist");
         }
         String oldApprovalStatus = oldOpportunityQuotation.getApprovalStatus();
         OpportunityQuotation opportunityQuotation = updateApprovalState(oldOpportunityQuotation,
@@ -915,7 +916,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
 
         OpportunityQuotation oldOpportunityQuotation = opportunityQuotationMapper.selectByPrimaryKey(id);
         if (oldOpportunityQuotation == null) {
-            throw new GenericException(Translator.get("opportunity.quotation.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("opportunity.quotation.not.exist");
         }
         List<BaseModuleFieldValue> originFields = new ArrayList<>();
         // 统计字段: 关联字段在下面会被覆盖, 改之前先把它当前指向的宿主捕下来 ——
@@ -975,7 +976,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
         if (StringUtils.isNotBlank(amount)) {
             opportunityQuotation.setAmount(new BigDecimal(amount));
             if (opportunityQuotation.getAmount().compareTo(MAX_AMOUNT) > 0) {
-                throw new GenericException(Translator.get("opportunity.quotation.amount.exceed.max"));
+                throw OperationFailure.AMOUNT_EXCEEDS_LIMIT.exception("opportunity.quotation.amount.exceed.max");
             }
         } else {
             opportunityQuotation.setAmount(BigDecimal.ZERO);
@@ -989,7 +990,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
      */
     private void checkQuotationInfo(ModuleFormConfigDTO moduleFormConfigDTO) {
         if (moduleFormConfigDTO == null) {
-            throw new GenericException(Translator.get("opportunity.quotation.form.config.required"));
+            throw OperationFailure.FORM_CONFIG_REQUIRED.exception("opportunity.quotation.form.config.required");
         }
     }
 
@@ -1413,7 +1414,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
         ModuleFormConfigDTO moduleFormConfigDTO;
         OpportunityQuotation opportunityQuotation = opportunityQuotationMapper.selectByPrimaryKey(id);
         if (opportunityQuotation == null) {
-            throw new GenericException(Translator.get("opportunity.quotation.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("opportunity.quotation.not.exist");
         }
         //获取ApprovalState中所有状态的id属性(以后改成获取自定义的审批状态)
         LambdaQueryWrapper<OpportunityQuotationSnapshot> wrapper = new LambdaQueryWrapper<>();
@@ -1457,7 +1458,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
     public void download(String id, String userId, String organizationId) {
         OpportunityQuotation opportunityQuotation = opportunityQuotationMapper.selectByPrimaryKey(id);
         if (opportunityQuotation == null) {
-            throw new GenericException(Translator.get("opportunity.quotation.not.exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("opportunity.quotation.not.exist");
         }
         saveSateChangeLog(organizationId, null, userId, LogType.DOWNLOAD, opportunityQuotation);
     }

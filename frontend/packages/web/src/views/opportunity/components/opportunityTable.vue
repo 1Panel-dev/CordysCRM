@@ -855,11 +855,13 @@
     listConditions,
     advanceFilter,
   } = useTableRes;
+  const advancedOriginalForm = ref<FilterForm | undefined>();
   useAiListContext(
     'opportunity',
     () => !props.detailTabResourceId && props.formKey === FormDesignKeyEnum.BUSINESS && !props.isCustomerTab,
     () => (activeShowType.value === 'billboard' ? [] : checkedRowKeys.value),
     useTableRes,
+    advancedOriginalForm,
     {
       ready: approvalPermissionReady,
       canRead: (row) => hasApprovalScopedPermission(row, ['OPPORTUNITY_MANAGEMENT:READ']),
@@ -905,7 +907,6 @@
   }
 
   const isAdvancedSearchMode = ref(false);
-  const advancedOriginalForm = ref<FilterForm | undefined>();
   function handleAdvSearch(filter: FilterResult, isAdvancedMode: boolean, originalForm?: FilterForm) {
     keyword.value = '';
     isAdvancedSearchMode.value = isAdvancedMode;
@@ -982,7 +983,7 @@
     isAdvancedSearchMode.value = true;
     advancedOriginalForm.value = form;
     setAdvanceFilter(res);
-    tableAdvanceFilterRef.value?.setAdvancedFilter(res, true);
+    tableAdvanceFilterRef.value?.initFormModal(form, true);
     refreshCurrentView();
   }
 
@@ -1024,6 +1025,7 @@
 
   function viewChartCallBack(params: ViewChartResult) {
     const { viewId, formModel, filterResult } = params;
+    advancedOriginalForm.value = formModel;
     isAdvancedSearchMode.value = true;
     tableAdvanceFilterRef.value?.initFormModal(formModel, true);
     setAdvanceFilter(filterResult);

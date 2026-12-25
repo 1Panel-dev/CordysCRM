@@ -212,9 +212,11 @@
                 mode="remote"
                 :fetch-api="getUserOptions"
                 :options="item.selectProps?.options"
+                :fallback-option="(id: string | number) => selectedUserOption(item, id)"
                 show-include-disabled
                 max-tag-count="responsive"
                 @update:value="valueChange"
+                @change="(_, options) => updateSelectedUsers(item, options)"
               />
 
               <n-input
@@ -305,6 +307,7 @@
   import { operatorOptionsMap, scopeOptions } from '../index';
   import type { FilterForm, FilterFormItem } from '../type';
   import { getDefaultOperator } from '../utils';
+  import type { SelectOption } from 'naive-ui';
 
   const { t } = useI18n();
 
@@ -510,6 +513,19 @@
 
   function valueChange() {
     formRef.value?.validate();
+  }
+
+  // 重新打开筛选或切换搜索关键词时，远程选项可能暂时不包含已选人员。
+  function selectedUserOption(item: FilterFormItem, id: string | number) {
+    const selected = item.selectedUserList?.find((user) => user.id === String(id));
+    return { id, name: selected?.name ?? t('common.optionNotExist') };
+  }
+
+  function updateSelectedUsers(item: FilterFormItem, options: SelectOption | SelectOption[] | null) {
+    item.selectedUserList = (Array.isArray(options) ? options : []).map(({ id, name }) => ({
+      id: String(id),
+      name: String(name ?? t('common.optionNotExist')),
+    }));
   }
 
   // 获取校验规则

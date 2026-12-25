@@ -8,6 +8,7 @@ import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.InternalUser;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
@@ -322,7 +323,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
                     followUpRecord, originCustomerFields, updateFollowUpRecord,
                     withResourceName(request.getModuleFields(), followUpName));
         }, () -> {
-            throw new GenericException("record_not_found");
+            throw GenericException.withReason(OperationFailure.RESOURCE_NOT_FOUND, "record_not_found");
         });
 
         return followUpRecordMapper.selectByPrimaryKey(request.getId());
@@ -446,7 +447,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
     public FollowUpRecordDetailResponse get(String id, String orgId) {
         FollowUpRecord followUpRecord = followUpRecordMapper.selectByPrimaryKey(id);
         if (followUpRecord == null) {
-            throw new GenericException(Translator.get("record_not_found"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("record_not_found");
         }
         FollowUpRecordDetailResponse response = BeanUtils.copyBean(new FollowUpRecordDetailResponse(), followUpRecord);
         buildListData(List.of(response), orgId);
@@ -567,7 +568,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
     public void delete(String id) {
         FollowUpRecord followUpRecord = followUpRecordMapper.selectByPrimaryKey(id);
         if (followUpRecord == null) {
-            throw new GenericException("record_not_found");
+            throw GenericException.withReason(OperationFailure.RESOURCE_NOT_FOUND, "record_not_found");
         }
         deleteByIds(List.of(id));
 

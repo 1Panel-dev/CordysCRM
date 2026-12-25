@@ -99,9 +99,7 @@
             <span class="picker-check flex h-[16px] w-[16px] shrink-0 items-center justify-center rounded-[4px]">
               <CrmIcon v-if="isSelected(item)" type="iconicon_check" :size="14" color="var(--text-n10)" />
             </span>
-            <span class="min-w-0 flex-1 truncate font-medium" :title="item.name">{{
-              referenceLabel(item, items)
-            }}</span>
+            <n-ellipsis class="min-w-0 flex-1 font-medium">{{ referenceLabel(item, items) }}</n-ellipsis>
             <span v-if="createdAt.has(item.id)" class="shrink-0 text-[12px] text-[var(--text-n3)]">
               {{ t('aiChat.pickerCreated', { time: createdAt.get(item.id) }) }}
             </span>
@@ -116,10 +114,9 @@
           :bordered="false"
           round
           closable
-          :title="item.name"
           @close="toggle(item)"
         >
-          <span class="block max-w-[180px] truncate">{{ referenceLabel(item, selected) }}</span>
+          <n-ellipsis>{{ referenceLabel(item, selected) }}</n-ellipsis>
         </n-tag>
       </div>
       <div class="flex flex-wrap items-center gap-[8px] border-t border-solid border-[var(--text-n8)] pt-[10px]">
@@ -151,7 +148,7 @@
 <script setup lang="ts">
   import { useId } from 'vue';
   import { onClickOutside } from '@vueuse/core';
-  import { type InputInst, NButton, NEmpty, NInput, NPagination, NSpin, NTag } from 'naive-ui';
+  import { type InputInst, NButton, NEllipsis, NEmpty, NInput, NPagination, NSpin, NTag } from 'naive-ui';
 
   import { useAiBusiness } from '@lib/shared/ai-chat';
   import {

@@ -8,6 +8,7 @@ import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
@@ -28,6 +29,7 @@ import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
+import cn.cordys.common.response.WriteReceiptEvidence;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseChartService;
 import cn.cordys.common.service.BaseService;
@@ -825,6 +827,7 @@ public class CustomerService implements ApprovalResourceHandler {
         // 添加责任人历史
         customerOwnerHistoryService.batchAdd(request, userId);
         extCustomerMapper.batchTransfer(request, userId);
+        WriteReceiptEvidence.transferred(permittedIds, changedIds, request.getOwner());
 
         // 记录日志
         List<LogDTO> logs = transferableCustomers.stream()
@@ -1356,7 +1359,7 @@ public class CustomerService implements ApprovalResourceHandler {
         // 所以只要有一个客户无权合并就整个拒绝, 由用户重新挑选参与合并的客户
         if (permittedIds.size() < involvedCustomers.size()
                 || involvedCustomers.stream().anyMatch(customer -> Boolean.TRUE.equals(customer.getInSharedPool()))) {
-            throw new GenericException(Translator.get("no.customer.merge.permission"));
+            throw OperationFailure.OPERATION_FORBIDDEN.exception("no.customer.merge.permission");
         }
 
         // 合并前先取出挂在被合并客户名下的合同/订单: 合并 SQL 会把 customer_id 改挂到目标客户,

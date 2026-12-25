@@ -11,10 +11,12 @@ import cn.cordys.crm.approval.service.ApprovalFlowService;
 import cn.cordys.crm.approval.service.ApprovalResourceService;
 import cn.cordys.crm.customer.constants.CustomerResultCode;
 import cn.cordys.crm.customer.domain.Customer;
+import cn.cordys.crm.customer.domain.CustomerPoolPickRule;
 import cn.cordys.crm.customer.mapper.ExtCustomerMapper;
 import cn.cordys.crm.system.dto.field.InputField;
 import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.request.PoolBatchAssignRequest;
+import cn.cordys.crm.system.dto.request.PoolUnfreezeRequest;
 import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
@@ -86,6 +88,34 @@ class PoolCustomerApprovalTest {
     @AfterEach
     void tearDown() {
         translator.close();
+    }
+
+    @Test
+    void frozenAndUnfrozenCustomerReportDistinctReasonsBeforeWrites() {
+        Customer customer = customer("customer-1");
+        when(customerMapper.selectByPrimaryKey(customer.getId())).thenReturn(customer);
+        customer.setFrozen(true);
+        var frozen = assertThrows(GenericException.class,
+                () -> service.assign(customer.getId(), USER_ID, ORG_ID, USER_ID));
+        assertEquals("RESOURCE_FROZEN", frozen.getReasonCode());
+        translator.verify(() -> Translator.getWithArgs("pool.resource.frozen", customer.getName()));
+
+        customer.setFrozen(false);
+        var request = new PoolUnfreezeRequest();
+        request.setId(customer.getId());
+        var unfrozen = assertThrows(GenericException.class, () -> service.unfreeze(request, USER_ID, ORG_ID));
+        assertEquals("RESOURCE_NOT_FROZEN", unfrozen.getReasonCode());
+        verifyNoInteractions(extCustomerMapper, logService);
+    }
+
+    @Test
+    void dailyPickLimitHasItsOwnReason() {
+        var rule = new CustomerPoolPickRule();
+        rule.setLimitOnNumber(true);
+        rule.setPickNumber(1);
+        when(customerMapper.selectListByLambda(any())).thenReturn(List.of(customer("customer-1")));
+        var error = assertThrows(GenericException.class, () -> service.validateDailyPickNum(1, USER_ID, rule));
+        assertEquals("DAILY_LIMIT_EXCEEDED", error.getReasonCode());
     }
 
     @Test
@@ -184,7 +214,9 @@ class PoolCustomerApprovalTest {
         try (MockedStatic<CommonBeanFactory> beanFactory = mockStatic(CommonBeanFactory.class)) {
             beanFactory.when(() -> CommonBeanFactory.getBean(CustomerService.class)).thenReturn(customerService);
             beanFactory.when(() -> CommonBeanFactory.getBean(PoolCustomerService.class)).thenReturn(spy);
-            assertThrows(GenericException.class, () -> spy.deleteWithApprovalCheck("customer-1", USER_ID, ORG_ID));
+            var error = assertThrows(GenericException.class,
+                    () -> spy.deleteWithApprovalCheck("customer-1", USER_ID, ORG_ID));
+            assertEquals(ORG_ID.equals(orgId) ? "POOL_RESOURCE_OCCUPIED" : null, error.getReasonCode());
         }
 
         verifyNoInteractions(approvalFlowService, customerService, approvalResourceService);

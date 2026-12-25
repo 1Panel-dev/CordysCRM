@@ -9,6 +9,7 @@ import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.LinkScenarioKey;
+import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
@@ -28,6 +29,7 @@ import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
+import cn.cordys.common.response.WriteReceiptEvidence;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseChartService;
 import cn.cordys.common.service.BaseService;
@@ -865,6 +867,7 @@ public class LeadService implements ApprovalResourceHandler {
         // 添加责任人历史
         leadOwnerHistoryService.batchAdd(request, userId);
         extLeadMapper.batchTransfer(request);
+        WriteReceiptEvidence.transferred(permittedIds, changedIds, request.getOwner());
 
         // 记录日志
         List<LogDTO> logs = transferableLeads.stream()
@@ -985,7 +988,7 @@ public class LeadService implements ApprovalResourceHandler {
                 Lead::getId,
                 Lead::getApprovalStatus);
         if (CollectionUtils.isNotEmpty(leads) && CollectionUtils.isEmpty(permittedIds)) {
-            throw new GenericException(Translator.get("clue.to.pool.approval.permission.denied"));
+            throw OperationFailure.OPERATION_FORBIDDEN.exception("clue.to.pool.approval.permission.denied");
         }
         // 已在线索池中的线索本来就不需要移入, 与无权移入的一并计入 fail
         leads = leads.stream()
@@ -1217,7 +1220,7 @@ public class LeadService implements ApprovalResourceHandler {
         checkTransformPermission(request.getOppCreated());
         Lead lead = leadMapper.selectByPrimaryKey(request.getClueId());
         if (lead == null) {
-            throw new GenericException(Translator.get("clue_not_exist"));
+            throw OperationFailure.RESOURCE_NOT_FOUND.exception("clue_not_exist");
         }
         List<String> owners = extUserMapper.selectUserNameByIds(List.of(lead.getOwner()));
         if (CollectionUtils.isEmpty(owners)) {

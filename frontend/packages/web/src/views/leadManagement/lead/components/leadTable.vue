@@ -762,11 +762,13 @@
   });
   const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
     useTableRes;
+  const advancedOriginalForm = ref<FilterForm | undefined>();
   useAiListContext(
     'lead',
     () => !props.detailTabResourceId && props.tableFormKey === FormDesignKeyEnum.LEAD,
     checkedRowKeys,
     useTableRes,
+    advancedOriginalForm,
     {
       ready: approvalPermissionReady,
       canRead: (row) => hasApprovalScopedPermission(row, ['CLUE_MANAGEMENT:READ']),
@@ -802,7 +804,6 @@
 
   const crmTableRef = ref<InstanceType<typeof CrmTable>>();
   const isAdvancedSearchMode = ref(false);
-  const advancedOriginalForm = ref<FilterForm | undefined>();
   function handleAdvSearch(filter: FilterResult, isAdvancedMode: boolean, form?: FilterForm) {
     advancedOriginalForm.value = form;
     keyword.value = '';
@@ -859,7 +860,7 @@
   function handleGeneratedChart(res: FilterResult, form: FilterForm) {
     advancedOriginalForm.value = form;
     setAdvanceFilter(res);
-    tableAdvanceFilterRef.value?.setAdvancedFilter(res, true);
+    tableAdvanceFilterRef.value?.initFormModal(form, true);
     searchData();
   }
 
@@ -874,6 +875,7 @@
 
   function viewChartCallBack(params: ViewChartResult) {
     const { viewId, formModel, filterResult } = params;
+    advancedOriginalForm.value = formModel;
     tableAdvanceFilterRef.value?.initFormModal(formModel, true);
     setAdvanceFilter(filterResult);
     activeTab.value = viewId;
