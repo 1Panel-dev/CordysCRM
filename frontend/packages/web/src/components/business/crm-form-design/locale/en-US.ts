@@ -140,6 +140,7 @@ export default {
   'crmFormDesign.serialNumberDateInvalid':
     'Invalid date format. Only complete yyyy, yyyyMM or yyyyMMdd with optional separators are supported',
   'crmFormDesign.serialNumberDatePreviewFailed': 'Date preview is unavailable. Please try again later',
+  'crmFormDesign.serialNumberFormulaPlaceholder': '[Formula Result]',
   'crmFormDesign.fixedChar': 'Fixed Character',
   'crmFormDesign.submitDate': 'Submission Date',
   'crmFormDesign.autoCount': 'Auto Count',

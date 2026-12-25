@@ -137,6 +137,7 @@ export default {
   'crmFormDesign.serialNumberRuleAutoCountTip': '{number} 位数字，按日期规则的年、月或日周期计数',
   'crmFormDesign.serialNumberDateInvalid': '日期格式不合法，仅支持完整的 yyyy、yyyyMM 或 yyyyMMdd，可添加分隔符',
   'crmFormDesign.serialNumberDatePreviewFailed': '日期预览暂不可用，请稍后重试',
+  'crmFormDesign.serialNumberFormulaPlaceholder': '[公式结果]',
   'crmFormDesign.fixedChar': '固定字符',
   'crmFormDesign.submitDate': '提交日期',
   'crmFormDesign.autoCount': '自动计数',

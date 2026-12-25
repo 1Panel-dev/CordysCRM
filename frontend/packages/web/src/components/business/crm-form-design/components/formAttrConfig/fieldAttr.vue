@@ -784,8 +784,8 @@
           <div
             class="flex flex-1 items-center gap-[8px] rounded-[var(--border-radius-small)] bg-[var(--text-n9)] px-[8px] py-[4px]"
           >
-            <div class="text-[var(--text-n4)]">{{ t('common.preview') }}</div>
-            {{ previewValue }}
+            <div class="shrink-0 text-[var(--text-n4)]">{{ t('common.preview') }}</div>
+            <span class="break-all">{{ previewValue }}</span>
           </div>
         </template>
       </div>
@@ -2446,7 +2446,10 @@
 
   const previewValue = computed(() => {
     if (!serialNumberDatePreview.value) return '';
-    const part1 = serialNumberRules1.value || '';
+    const part1 =
+      fieldConfig.value.prefixType === 'formula'
+        ? t('crmFormDesign.serialNumberFormulaPlaceholder')
+        : serialNumberRules1.value;
     const part2 = serialNumberRules2.value || '';
     const part4 = serialNumberRules4.value || '';
     const digits = Number(serialNumberRules5.value) ?? 0;
