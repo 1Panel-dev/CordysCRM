@@ -3,6 +3,8 @@ package cn.cordys.crm.opportunity.service;
 import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.PermissionConstants;
+import cn.cordys.common.domain.BaseModuleFieldValue;
+import cn.cordys.common.dto.BatchUpdateDbParam;
 import cn.cordys.common.dto.stage.StageSortRequest;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.permission.PermissionUtils;
@@ -15,6 +17,8 @@ import cn.cordys.crm.opportunity.dto.request.OpportunityStageRequest;
 import cn.cordys.crm.opportunity.dto.response.OpportunityStageResponse;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityMapper;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityStageConfigMapper;
+import cn.cordys.crm.system.dto.field.DateTimeField;
+import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.StageAdvancedConfigService;
@@ -22,6 +26,8 @@ import cn.cordys.mybatis.BaseMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -30,8 +36,10 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -79,15 +87,18 @@ class OpportunityStagePermissionTest {
         when(mapper.selectByPrimaryKey(request.getId())).thenReturn(opportunity);
         when(dataScope.hasDataPermission("sales-user", "test-org", "sales-user",
                 PermissionConstants.OPPORTUNITY_MANAGEMENT_UPDATE)).thenReturn(true);
-        OpportunityStageResponse success = new OpportunityStageResponse();
-        success.setId("SUCCESS");
-        success.setName("Success");
-        success.setType("END");
-        success.setRate("100");
-        when(stages.getStageConfigList("test-org")).thenReturn(List.of(success));
-        when(stageAdvancedConfigService.checkStage("CREATE", "SUCCESS", FormKey.OPPORTUNITY.getKey()))
-                .thenReturn(true);
+        allowStage("SUCCESS", "END", "100");
         OperationLogContext.putEmptySpan();
+    }
+
+    private void allowStage(String id, String type, String rate) {
+        OpportunityStageResponse stage = new OpportunityStageResponse();
+        stage.setId(id);
+        stage.setName(id);
+        stage.setType(type);
+        stage.setRate(rate);
+        when(stages.getStageConfigList("test-org")).thenReturn(List.of(stage));
+        when(stageAdvancedConfigService.checkStage("CREATE", id, FormKey.OPPORTUNITY.getKey())).thenReturn(true);
     }
 
     @AfterEach
@@ -177,20 +188,83 @@ class OpportunityStagePermissionTest {
         verify(mapper).updateById(saved.capture());
         assertEquals("SUCCESS", saved.getValue().getStage());
         assertEquals("CREATE", saved.getValue().getLastStage());
+        assertNotNull(saved.getValue().getActualEndTime());
     }
 
     @Test
-    void dragInsideTheSameStageOnlySorts() {
-        when(stageAdvancedConfigService.checkStage("CREATE", "CREATE", FormKey.OPPORTUNITY.getKey()))
+    void movingToConfiguredLossRecordsEndTimeForBothEntryPoints() {
+        allowStage("lost-in-org", "END", "0");
+        request.setStage("lost-in-org");
+        request.setFailureReason("budget");
+        service.updateStage(request, "sales-user", "test-org");
+        service.sortWithApproval(sortRequest("lost-in-org"), "sales-user");
+
+        ArgumentCaptor<Opportunity> saved = ArgumentCaptor.forClass(Opportunity.class);
+        verify(mapper).update(saved.capture());
+        assertNotNull(saved.getValue().getActualEndTime());
+        assertEquals("budget", saved.getValue().getFailureReason());
+        verify(mapper).updateById(saved.capture());
+        assertNotNull(saved.getValue().getActualEndTime());
+    }
+
+    @Test
+    void dragToOngoingStageDoesNotRecordEndTimeEvenAtFullRate() {
+        allowStage("negotiating", "AFOOT", "100");
+        service.sortWithApproval(sortRequest("negotiating"), "sales-user");
+
+        ArgumentCaptor<Opportunity> saved = ArgumentCaptor.forClass(Opportunity.class);
+        verify(mapper).updateById(saved.capture());
+        assertNull(saved.getValue().getActualEndTime());
+    }
+
+    @Test
+    void dragAppliesExplicitEndTimeAfterTheStageDefaultInTheOpportunityOrganization() {
+        ReflectionTestUtils.setField(service, "opportunityFieldService", new OpportunityFieldService());
+        DateTimeField field = new DateTimeField();
+        field.setId("closed-at");
+        field.setType("DATE_TIME");
+        field.setBusinessKey("actualEndTime");
+        ModuleFormConfigDTO form = new ModuleFormConfigDTO();
+        form.setFields(List.of(field));
+        when(moduleFormCacheService.getBusinessFormConfig(FormKey.OPPORTUNITY.getKey(), "test-org")).thenReturn(form);
+        StageSortRequest drag = sortRequest("SUCCESS");
+        drag.setFields(List.of(new BaseModuleFieldValue(field.getId(), 1700000000123L)));
+
+        service.sortWithApproval(drag, "sales-user");
+
+        var writes = inOrder(mapper, extMapper);
+        writes.verify(mapper).updateById(any(Opportunity.class));
+        ArgumentCaptor<BatchUpdateDbParam> saved = ArgumentCaptor.forClass(BatchUpdateDbParam.class);
+        writes.verify(extMapper).batchUpdate(saved.capture());
+        assertEquals(List.of(opportunity.getId()), saved.getValue().getIds());
+        assertEquals("actualEndTime", saved.getValue().getFieldName());
+        assertEquals(1700000000123L, saved.getValue().getFieldValue());
+    }
+
+    @Test
+    void dragCannotCloseWhenStageTransitionIsDisallowed() {
+        when(stageAdvancedConfigService.checkStage("CREATE", "SUCCESS", FormKey.OPPORTUNITY.getKey()))
+                .thenReturn(false);
+        service.sortWithApproval(sortRequest("SUCCESS"), "sales-user");
+        verify(mapper, never()).updateById(any(Opportunity.class));
+        verifyNoInteractions(extMapper);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "CREATE", "SUCCESS" })
+    void dragInsideTheSameStageOnlySorts(String stage) {
+        opportunity.setStage(stage);
+        when(stageAdvancedConfigService.checkStage(stage, stage, FormKey.OPPORTUNITY.getKey()))
                 .thenReturn(true);
         try (MockedStatic<CommonBeanFactory> beanFactory = mockStatic(CommonBeanFactory.class)) {
-            service.sort(sortRequest("CREATE"), "sales-user");
+            service.sort(sortRequest(stage), "sales-user");
 
             beanFactory.verifyNoInteractions();
         }
         ArgumentCaptor<Opportunity> saved = ArgumentCaptor.forClass(Opportunity.class);
         verify(mapper).updateById(saved.capture());
-        assertEquals("CREATE", saved.getValue().getStage());
+        assertEquals(stage, saved.getValue().getStage());
+        assertNull(saved.getValue().getActualEndTime());
     }
 
     private StageSortRequest sortRequest(String stage) {

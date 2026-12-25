@@ -10,7 +10,17 @@
     <h2 class="text-center text-[26px] font-semibold leading-[36px] text-[var(--text-n1)]">{{
       t('aiChat.welcome')
     }}</h2>
-    <p class="mb-[26px] mt-[6px] text-center text-[13px] text-[var(--text-n3)]">{{ t('aiChat.shortcutHint') }}</p>
+    <p class="mb-[16px] mt-[6px] text-center text-[13px] text-[var(--text-n3)]">
+      {{
+        t(context?.page === 'dashboard' && !context.references?.length ? 'aiChat.dashboardHint' : 'aiChat.shortcutHint')
+      }}
+    </p>
+    <div v-if="canSwitchGroup" class="mb-[16px] flex justify-center">
+      <n-radio-group v-model:value="promptGroup" size="small">
+        <n-radio-button value="sales">{{ t('aiChat.sales') }}</n-radio-button>
+        <n-radio-button value="management">{{ t('aiChat.management') }}</n-radio-button>
+      </n-radio-group>
+    </div>
     <div class="suggestions grid gap-[12px]">
       <button
         v-for="(key, index) in suggestions"
@@ -34,6 +44,8 @@
 </template>
 
 <script setup lang="ts">
+  import { NRadioButton, NRadioGroup } from 'naive-ui';
+
   import { useAiBusiness } from '@lib/shared/ai-chat';
   import { useI18n } from '@lib/shared/hooks/useI18n';
 
@@ -41,7 +53,7 @@
 
   const { t } = useI18n();
   const emit = defineEmits<{ (e: 'prompt', key: string): void }>();
-  const { suggestions, focusLabel } = useAiBusiness();
+  const { suggestions, focusLabel, context, canSwitchGroup, promptGroup } = useAiBusiness();
   const icons = ['iconicon_flag', 'iconicon_order_form', 'iconicon_user_talk', 'iconicon_time'];
 </script>
 

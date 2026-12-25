@@ -9,6 +9,16 @@
           <CrmIcon name="iconicon_crmbot" width="32px" height="32px" color="var(--primary-8)" />
           <h2 class="text-[21px] font-semibold leading-[30px]">{{ t('aiChat.welcome') }}</h2>
         </header>
+        <van-tabs
+          v-if="canSwitchGroup"
+          v-model:active="promptGroup"
+          type="card"
+          class="mb-[16px]"
+          color="var(--primary-8)"
+        >
+          <van-tab name="sales" :title="t('aiChat.sales')" />
+          <van-tab name="management" :title="t('aiChat.management')" />
+        </van-tabs>
         <div class="flex flex-col gap-[8px]">
           <button
             v-for="(key, index) in suggestions"
@@ -88,7 +98,7 @@
   const messages = computed(() => runtime.state.messages.value);
   const latestMessage = computed(() => messages.value.at(-1));
   const latestMessageId = computed(() => latestMessage.value?.id);
-  const { suggestions } = useAiBusiness(runtime);
+  const { suggestions, canSwitchGroup, promptGroup } = useAiBusiness(runtime);
   const icons = ['icon-ai', 'icon-ai3', 'icon-ai2', 'icon-ai4'];
   const showThreadLoading = computed(() => runtime.state.loading.value && latestMessage.value?.role === 'user');
   const showBackToBottom = computed(() => messages.value.length > 0 && !shouldStickToBottom.value);

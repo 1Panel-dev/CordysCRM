@@ -1,5 +1,6 @@
 package cn.cordys.crm.analytics.service;
 
+import cn.cordys.common.constants.InternalUserView;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.dto.BasePageRequest;
@@ -123,6 +124,9 @@ public class AnalyticsAccessService {
         return Map.entry(key, new Source(entity, mapper.getName() + method, request, List.of(permissions)));
     }
 
+    /**
+     * 按当前用户和组织检查模块权限，并用业务列表的视图标识解析数据范围。响应保留统计接口的视图名。
+     */
     public Access resolve(String formKey, View view, String poolId, String userId, String orgId) {
         if (StringUtils.isAnyBlank(formKey, userId, orgId) || view == null) {
             throw new GenericException(CrmHttpResultCode.UNAUTHORIZED);
@@ -150,7 +154,9 @@ public class AnalyticsAccessService {
         }
 
         BasePageRequest request = source.request().get();
-        request.setViewId(view.name());
+        // VISIBLE 仅用于“我协作的客户”。直接传统计视图名会回退到普通角色范围，丢失实时协作关系过滤。
+        String listViewId = view == View.VISIBLE ? InternalUserView.CUSTOMER_COLLABORATION.name() : view.name();
+        request.setViewId(listViewId);
         Map<String, Object> parameters = new LinkedHashMap<>();
         parameters.put("request", request);
         parameters.put("userId", userId);
@@ -184,7 +190,7 @@ public class AnalyticsAccessService {
         } else if (List.of("record", "plan").contains(formKey)) {
             String permission = formKey.equals("record") ? PermissionConstants.FOLLOW_RECORD_READ
                     : PermissionConstants.FOLLOW_PLAN_READ;
-            DeptDataPermissionDTO dataPermission = scope(userId, orgId, view, permission);
+            DeptDataPermissionDTO dataPermission = scope(userId, orgId, listViewId, permission);
             parameters.put("dataPermission", dataPermission);
             if (request instanceof PlanHomePageRequest plan) {
                 plan.setStatus("ALL");
@@ -192,7 +198,7 @@ public class AnalyticsAccessService {
             empty = dataPermission.getInvisible();
             effectiveScope = "FOLLOW_PAGE";
         } else {
-            DeptDataPermissionDTO permission = scope(userId, orgId, view, permissions.getFirst());
+            DeptDataPermissionDTO permission = scope(userId, orgId, listViewId, permissions.getFirst());
             parameters.put("dataPermission", permission);
             empty = permission.getInvisible();
             effectiveScope = permission.getVisible() ? "COLLABORATION"
@@ -209,8 +215,8 @@ public class AnalyticsAccessService {
                 new Scope(view.name(), effectiveScope, pool ? poolId : null, description));
     }
 
-    private DeptDataPermissionDTO scope(String userId, String orgId, View view, String permission) {
-        DeptDataPermissionDTO result = dataScopeService.getDeptDataPermission(userId, orgId, view.name(), permission);
+    private DeptDataPermissionDTO scope(String userId, String orgId, String listViewId, String permission) {
+        DeptDataPermissionDTO result = dataScopeService.getDeptDataPermission(userId, orgId, listViewId, permission);
         // 部分旧列表未处理空范围；新接口始终关闭空权限，不能把它误解成“无条件”。
         if (result == null) {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);

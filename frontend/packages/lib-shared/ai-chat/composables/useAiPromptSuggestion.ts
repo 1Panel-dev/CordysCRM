@@ -50,6 +50,12 @@ function nextPrompt(question: string, reply: AiChatMessage, page?: string) {
     return '';
   if (noMatches.test(result)) return 'filters';
   if (/话术|文案|邮件|微信|短信|草拟|\b(?:draft|email|message)\b/.test(topic)) return 'rewrite';
+  if (/区域|\bregions?\b/.test(topic) && /跟进时间|\bfollow-up date\b/i.test(topic + result)) return 'coverage';
+  if (/商机|\bdeals?\b/.test(topic) && /未跟进|没跟进|跟进早于|\b(?:no follow-up|last followed up)\b/.test(topic))
+    return 'review';
+  if (/今年|本年|\byear-to-date\b/.test(topic) && /赢单|\bclosed-won\b/.test(topic) && !/目标|\btargets?\b/.test(topic))
+    return 'targets';
+  if (/同期|\bsame period\b/.test(topic) && /实收|回款|\bpayments?\b/.test(topic)) return 'nextSteps';
   if (/最该跟进|优先级|优先跟进|\bprioriti[sz]e\b/.test(topic)) return 'outreach';
   if (/回款|逾期|应收|\b(?:payments?|receivables?|overdue)\b/.test(topic)) return 'overdue';
   if (/审批|\bapprovals?\b/.test(topic)) {

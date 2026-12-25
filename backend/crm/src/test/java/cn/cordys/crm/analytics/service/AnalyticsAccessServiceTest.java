@@ -1,5 +1,7 @@
 package cn.cordys.crm.analytics.service;
 
+import cn.cordys.common.constants.InternalUser;
+import cn.cordys.common.constants.InternalUserView;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.exception.GenericException;
@@ -65,7 +67,7 @@ class AnalyticsAccessServiceTest {
                     scope.setViewId(view);
                     scope.setAll(view.equals("ALL"));
                     scope.setSelf(view.equals("SELF"));
-                    scope.setVisible(view.equals("VISIBLE"));
+                    scope.setVisible(InternalUserView.isVisible(view, invocation.getArgument(3)));
                     if (view.equals("DEPARTMENT")) {
                         scope.getDeptIds().add("dept-a");
                     }
@@ -122,6 +124,27 @@ class AnalyticsAccessServiceTest {
     }
 
     @Test
+    void visibleCustomersUseCollaborationListEvenWithOrganizationPermission() {
+        ReflectionTestUtils.setField(service, "dataScopeService", new DataScopeService());
+        String viewer = InternalUser.ADMIN.getValue();
+        try (var permission = permitted()) {
+            var visible = service.resolve("customer", View.VISIBLE, null, viewer, "org-a");
+            assertEquals("VISIBLE", visible.scope().view());
+            assertEquals("COLLABORATION", visible.scope().effectiveScope());
+            String sql = visible.boundSql().getSql();
+            assertTrue(sql.contains("join customer_collaboration cc on c.id = cc.customer_id"));
+            assertTrue(sql.contains("cc.user_id = ?"));
+            assertTrue(sql.contains("c.owner != ?"));
+            assertTrue(sql.contains("c.in_shared_pool is false"));
+            assertTrue(sql.contains("c.organization_id = ?"));
+
+            var all = service.resolve("customer", View.ALL, null, viewer, "org-a");
+            assertEquals("ORGANIZATION", all.scope().effectiveScope());
+            assertFalse(all.boundSql().getSql().contains("join customer_collaboration"));
+        }
+    }
+
+    @Test
     void leadAnalyticsUsesExistingFormAndStorage() {
         var source = AnalyticsAccessService.SOURCES.get("clue");
         assertNotNull(source);
@@ -133,6 +156,8 @@ class AnalyticsAccessServiceTest {
     void deniesModuleAccessBeforeRenderingAnySql() {
         try (var permission = mockStatic(PermissionUtils.class)) {
             assertThrows(GenericException.class, () -> service.resolve("customer", View.ALL, null, "viewer", "org-a"));
+            assertThrows(GenericException.class,
+                    () -> service.resolve("customer", View.VISIBLE, null, "viewer", "org-a"));
             verifyNoInteractions(scopes);
         }
     }
@@ -188,6 +213,8 @@ class AnalyticsAccessServiceTest {
                     () -> service.resolve("contract", View.VISIBLE, null, "viewer", "org-a"));
             assertThrows(GenericException.class,
                     () -> service.resolve("customer", View.SELF, "pool-a", "viewer", "org-a"));
+            assertThrows(GenericException.class,
+                    () -> service.resolve("customer", View.VISIBLE, "pool-a", "viewer", "org-a"));
             assertThrows(GenericException.class,
                     () -> service.resolve("custom-a", View.DEPARTMENT, null, "viewer", "org-a"));
             assertThrows(GenericException.class, () -> service.resolve("product", View.SELF, null, "viewer", "org-a"));

@@ -1,4 +1,4 @@
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 import { useI18n } from '../../hooks/useI18n';
 import type { AiBusinessContext } from '../../models/ai';
@@ -33,6 +33,7 @@ export default function useAiBusiness(runtime: AiChatRuntime = useAiChatRuntime(
   function describePage(data?: AiBusinessContext) {
     if (!data?.page) return '';
     const label = t(`aiChat.entity.${data.page}`);
+    if (data.page === 'dashboard') return isShortFilter(data) ? `${label} · ${data.filters}` : label;
     if (data.record) return `${label} · ${data.record.name}`;
     if (data.selected?.length) return `${label} · ${t('aiChat.selected', { count: data.selected.length })}`;
     if (isShortFilter(data)) return `${label} · ${data.filters}`;
@@ -52,6 +53,9 @@ export default function useAiBusiness(runtime: AiChatRuntime = useAiChatRuntime(
     return describePage(data);
   });
 
+  const promptGroup = ref('sales');
+  const canSwitchGroup = computed(() => !context.value && !selectedMcps.value.length);
+  const managementPrompts = ['reportSummary', 'stalledDeals', 'regionCoverage', 'reportTrend'];
   const suggestions = computed(() => {
     const data = context.value;
     const entity = data?.references?.[0]?.type ?? data?.page;
@@ -64,14 +68,16 @@ export default function useAiBusiness(runtime: AiChatRuntime = useAiChatRuntime(
       if (entity === 'opportunity') return ['compare', 'risks', 'stage', 'nextSteps'];
       return ['priority', 'compare', 'pending', 'nextSteps'];
     }
+    if (entity === 'dashboard' || (canSwitchGroup.value && promptGroup.value === 'management'))
+      return managementPrompts;
     if (!entity) return ['emptyCustomerLookup', 'emptySalesBrief', 'emptyReceivablesSummary', 'emptyOpportunityStats'];
-    if (entity === 'dashboard') return ['reportSummary', 'reportTrend', 'emptySalesBrief', 'emptyReceivablesSummary'];
     if (entity === 'contract') return ['payments', 'terms', 'due', 'reminder'];
     if (entity === 'followRecord') return ['summarizeProgress', 'pending', 'talk', 'plan'];
     if (entity === 'followPlan') return ['pending', 'priority', 'talk', 'nextSteps'];
     if (entity === 'opportunity')
-      return scoped ? ['risks', 'stage', 'pending', 'plan'] : ['pipeline', 'closingSoon', 'risks', 'pending'];
+      return scoped ? ['risks', 'stage', 'pending', 'plan'] : ['pipeline', 'closingSoon', 'stalledDeals', 'risks'];
     if (scoped && entity === 'customer') return ['customerProgress', 'talk', 'record', 'plan'];
+    if (entity === 'customer') return ['priority', 'regionCoverage', 'pending', 'plan'];
     if (scoped && entity === 'lead') return ['summarizeProgress', 'talk', 'record', 'plan'];
     return [scoped ? 'summarizeProgress' : 'priority', entity === 'contact' ? 'contacts' : 'pending', 'talk', 'plan'];
   });
@@ -106,6 +112,8 @@ export default function useAiBusiness(runtime: AiChatRuntime = useAiChatRuntime(
     pageContext,
     omitPage,
     focusLabel,
+    promptGroup,
+    canSwitchGroup,
     suggestions,
     usePrompt,
     removeReference,

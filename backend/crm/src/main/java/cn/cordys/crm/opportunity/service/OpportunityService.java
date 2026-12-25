@@ -20,7 +20,6 @@ import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.RolePermissionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.common.dto.chart.ChartResult;
-import cn.cordys.common.dto.stage.StageConfigResponse;
 import cn.cordys.common.dto.stage.StageSortRequest;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.pager.PageUtils;
@@ -912,21 +911,8 @@ public class OpportunityService implements ApprovalResourceHandler {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
 
-        final List<OpportunityStageResponse> stageConfigList = extOpportunityStageConfigMapper
-                .getStageConfigList(orgId);
-        if (stageConfigList.stream().noneMatch(cfg -> Objects.equals(cfg.getId(), request.getStage()))) {
-            throw new GenericException(Translator.get("opportunity_stage_not_exist"));
-        }
-
-        final Optional<OpportunityStageResponse> successOpt = stageConfigList.stream()
-                .filter(cfg -> Strings.CI.equals(cfg.getType(), OpportunityStageType.END.name())
-                        && Strings.CI.equals(cfg.getRate(), "100"))
-                .findFirst();
-
-        final Optional<OpportunityStageResponse> failOpt = stageConfigList.stream()
-                .filter(cfg -> Strings.CI.equals(cfg.getType(), OpportunityStageType.END.name())
-                        && Strings.CI.equals(cfg.getRate(), "0"))
-                .findFirst();
+        OpportunityStageResponse target = requireStage(extOpportunityStageConfigMapper.getStageConfigList(orgId),
+                request.getStage());
 
         if (!stageAdvancedConfigService.checkStage(oldOpportunity.getStage(), request.getStage(),
                 FormKey.OPPORTUNITY.getKey())) {
@@ -940,17 +926,7 @@ public class OpportunityService implements ApprovalResourceHandler {
         newOpportunity.setLastStage(oldOpportunity.getStage());
         newOpportunity.setStage(request.getStage());
 
-        final boolean isSuccessStage = successOpt.map(cfg -> Strings.CI.equals(request.getStage(), cfg.getId()))
-                .orElse(false);
-        final boolean isFailStage = failOpt.map(cfg -> Strings.CI.equals(request.getStage(), cfg.getId()))
-                .orElse(false);
-
-        if (isSuccessStage || isFailStage) {
-            newOpportunity.setActualEndTime(System.currentTimeMillis());
-        }
-        if (isFailStage) {
-            newOpportunity.setFailureReason(request.getFailureReason());
-        }
+        applyEndStage(newOpportunity, target, request.getFailureReason());
 
         final Long nextPos = getNextPos(newOpportunity.getOrganizationId(), request.getStage());
         newOpportunity.setPos(nextPos);
@@ -969,8 +945,6 @@ public class OpportunityService implements ApprovalResourceHandler {
                 getFormConfig(orgId));
 
         // 更新商机阶段通知：阶段作为字段参与字段触发条件比较
-        Map<String, Object> stageNameMap = extOpportunityStageConfigMapper.getStageConfigList(orgId).stream()
-                .collect(Collectors.toMap(StageConfigResponse::getId, StageConfigResponse::getName));
         Map<String, Object> oldValues = new HashMap<>(3);
         oldValues.put("stage", oldOpportunity.getStage());
         oldValues.put("name", opportunity.getName());
@@ -989,12 +963,32 @@ public class OpportunityService implements ApprovalResourceHandler {
                 .resourceId(opportunity.getId())
                 .resourceName(opportunity.getName())
                 .paramMap(Map.of("fieldId", Translator.get("log.stage"), "fieldValue",
-                        stageNameMap.getOrDefault(request.getStage(), request.getStage())))
+                        target.getName()))
                 .oldValues(oldValues)
                 .newValues(newValue)
                 .excludeSelf(true)
                 .eventOnly(false)
                 .build());
+    }
+
+    private static OpportunityStageResponse requireStage(List<OpportunityStageResponse> stages, String stageId) {
+        return stages.stream().filter(stage -> Objects.equals(stage.getId(), stageId)).findFirst()
+                .orElseThrow(() -> new GenericException(Translator.get("opportunity_stage_not_exist")));
+    }
+
+    /**
+     * 阶段流转校验通过后，普通变更与看板跨列共用赢单、输单的默认结束时间。显式填写的字段随后单独写入。
+     */
+    private static void applyEndStage(Opportunity opportunity, OpportunityStageResponse target, String failureReason) {
+        if (!Strings.CI.equals(target.getType(), OpportunityStageType.END.name())) {
+            return;
+        }
+        if ("100".equals(target.getRate()) || "0".equals(target.getRate())) {
+            opportunity.setActualEndTime(System.currentTimeMillis());
+        }
+        if ("0".equals(target.getRate())) {
+            opportunity.setFailureReason(failureReason);
+        }
     }
 
     private void updateField(Opportunity opportunity, List<BaseModuleFieldValue> requestFields, String userId) {
@@ -1279,7 +1273,7 @@ public class OpportunityService implements ApprovalResourceHandler {
             throw OperationFailure.RESOURCE_NOT_FOUND.exception("opportunity_not_found");
         }
         if (Strings.CI.equals(opportunity.getStage(), request.getStage())) {
-            doSort(request, opportunity, userId);
+            doSort(request, opportunity, userId, null);
             return;
         }
         // 自调用不走代理, 需从容器取代理对象才能命中审批切面
@@ -1296,17 +1290,18 @@ public class OpportunityService implements ApprovalResourceHandler {
         if (opportunity == null) {
             throw OperationFailure.RESOURCE_NOT_FOUND.exception("opportunity_not_found");
         }
-        final Map<String, String> stageMap = extOpportunityStageConfigMapper
-                .getStageConfigList(opportunity.getOrganizationId()).stream()
-                .collect(Collectors.toMap(OpportunityStageResponse::getId, OpportunityStageResponse::getName));
+        List<OpportunityStageResponse> stages = extOpportunityStageConfigMapper
+                .getStageConfigList(opportunity.getOrganizationId());
+        OpportunityStageResponse target = requireStage(stages, request.getStage());
 
-        doSort(request, opportunity, userId);
+        doSort(request, opportunity, userId, target);
 
         // 阶段变更记录: 审批实例按变更字段匹配节点条件时依赖此处写入的日志上下文
         final Map<String, String> originalVal = new HashMap<>(1);
-        originalVal.put("stage", stageMap.get(opportunity.getStage()));
+        originalVal.put("stage", stages.stream().filter(stage -> Objects.equals(stage.getId(), opportunity.getStage()))
+                .map(OpportunityStageResponse::getName).findFirst().orElse(null));
         final Map<String, String> modifiedVal = new HashMap<>(1);
-        modifiedVal.put("stage", stageMap.get(request.getStage()));
+        modifiedVal.put("stage", target.getName());
 
         OperationLogContext.setContext(
                 LogContextInfo.builder()
@@ -1316,7 +1311,8 @@ public class OpportunityService implements ApprovalResourceHandler {
                         .build());
     }
 
-    private void doSort(StageSortRequest request, Opportunity opportunity, String userId) {
+    private void doSort(StageSortRequest request, Opportunity opportunity, String userId,
+            OpportunityStageResponse target) {
         Long pos = DEFAULT_POS;
         if (StringUtils.isNotBlank(request.getDropNodeId())) {
             //放入节点
@@ -1342,8 +1338,12 @@ public class OpportunityService implements ApprovalResourceHandler {
         dragOpportunity.setLastStage(opportunity.getStage());
         dragOpportunity.setUpdateUser(userId);
         dragOpportunity.setUpdateTime(System.currentTimeMillis());
+        if (target != null && !Strings.CI.equals(opportunity.getStage(), target.getId())) {
+            applyEndStage(dragOpportunity, target, null);
+        }
         opportunityMapper.updateById(dragOpportunity);
-        updateField(dragOpportunity, request.getFields(), userId);
+        // 排序仅写入局部字段，表单配置及字段校验仍需使用原商机所属组织。
+        updateField(opportunity, request.getFields(), userId);
     }
 
     @Override
