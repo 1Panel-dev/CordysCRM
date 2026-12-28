@@ -415,13 +415,6 @@
     });
   }
 
-  function getOperationWidth(approvalEnable: boolean) {
-    if (approvalEnable) {
-      return currentLocale.value === 'en-US' ? 180 : 180;
-    }
-    return 170;
-  }
-
   await initApprovalPermission();
 
   const { useTableRes, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
@@ -434,7 +427,7 @@
     hideOperationColumn: props.hideOperationColumn,
     operationColumn: {
       key: 'operation',
-      width: computed(() => getOperationWidth(enableApproval.value)) as unknown as number,
+      width: currentLocale.value === 'en-US' ? 180 : 170,
       fixed: 'right',
       render: (row: ContractInvoiceItem) => {
         const operation = resolveRowOperation(row);

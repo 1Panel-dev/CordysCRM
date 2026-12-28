@@ -29,6 +29,7 @@
 
   import { TableKeyEnum } from '@lib/shared/enums/tableEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import useLocale from '@lib/shared/locale/useLocale';
   import { characterLimit } from '@lib/shared/method';
   import type { AnnouncementItemDetail } from '@lib/shared/models/system/message';
 
@@ -50,6 +51,7 @@
 
   const { t } = useI18n();
   const Message = useMessage();
+  const { currentLocale } = useLocale(Message.loading);
 
   const keyword = ref('');
   const tableRefreshId = ref(0);
@@ -183,7 +185,7 @@
     },
     {
       key: 'operation',
-      width: 120,
+      width: currentLocale.value === 'en-US' ? 120 : 105,
       fixed: 'right',
       render: (row: AnnouncementItemDetail) =>
         h(CrmOperationButton, {

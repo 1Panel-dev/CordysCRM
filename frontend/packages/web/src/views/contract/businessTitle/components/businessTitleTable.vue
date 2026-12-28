@@ -77,6 +77,7 @@
   import { FieldTypeEnum } from '@lib/shared/enums/formDesignEnum';
   import { SpecialColumnEnum, TableKeyEnum } from '@lib/shared/enums/tableEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import useLocale from '@lib/shared/locale/useLocale';
   import { characterLimit } from '@lib/shared/method';
   import { ExportTableColumnItem } from '@lib/shared/models/common';
   import type { BusinessTitleItem } from '@lib/shared/models/contract';
@@ -115,6 +116,7 @@
   const { t } = useI18n();
   const route = useRoute();
   const Message = useMessage();
+  const { currentLocale } = useLocale(Message.loading);
 
   const keyword = ref('');
   const checkedRowKeys = ref<DataTableRowKey[]>([]);
@@ -448,7 +450,7 @@
     },
     {
       key: 'operation',
-      width: 100,
+      width: currentLocale.value === 'en-US' ? 115 : 100,
       fixed: 'right',
       render: (row: BusinessTitleItem) =>
         h(CrmOperationButton, {

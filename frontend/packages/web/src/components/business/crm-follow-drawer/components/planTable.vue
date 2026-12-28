@@ -221,6 +221,7 @@
   import { CustomerFollowPlanStatusEnum } from '@lib/shared/enums/customerEnum';
   import { FieldTypeEnum, FormDesignKeyEnum, FormLinkScenarioEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import useLocale from '@lib/shared/locale/useLocale';
   import { transformData } from '@lib/shared/method/formCreate';
   import type { ExportTableColumnItem, FilterConditionItem, SortParams } from '@lib/shared/models/common';
   import type { StatusTagKey } from '@lib/shared/models/customer';
@@ -280,6 +281,7 @@
   const { t } = useI18n();
   const route = useRoute();
   const Message = useMessage();
+  const { currentLocale } = useLocale(Message.loading);
   const { setItem, getItem } = useLocalForage();
   const { openModal } = useModal();
 
@@ -576,6 +578,10 @@
     };
   }
 
+  // 可编辑但不可删除时，已完成的计划会直接展示较长的 Transfer record。
+  const showTransferRecord = canEdit.value && !canDelete.value;
+  const operationWidth = showTransferRecord ? { en: 215, zh: 165 } : { en: 160, zh: 150 };
+
   const {
     useTableRes,
     customFieldsFilterConfig,
@@ -592,7 +598,7 @@
     permission: ['FOLLOW_PLAN:EXPORT'],
     operationColumn: {
       key: 'operation',
-      width: 190,
+      width: currentLocale.value === 'en-US' ? operationWidth.en : operationWidth.zh,
       fixed: 'right',
       render: (row: any) => {
         const operation = getOperationActions(row);

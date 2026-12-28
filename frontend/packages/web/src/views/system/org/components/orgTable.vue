@@ -774,7 +774,7 @@
     },
     {
       key: 'operation',
-      width: currentLocale.value === 'en-US' ? 210 : 170,
+      width: currentLocale.value === 'en-US' ? 220 : 170,
       fixed: 'right',
       render: (row: MemberItem) =>
         h(CrmOperationButton, {

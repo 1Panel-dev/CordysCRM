@@ -20,10 +20,12 @@
 
 <script setup lang="ts">
   import { h, onMounted, ref, watch } from 'vue';
+  import { useMessage } from 'naive-ui';
   import dayjs from 'dayjs';
 
   import { TableKeyEnum } from '@lib/shared/enums/tableEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import useLocale from '@lib/shared/locale/useLocale';
   import {
     type AgentTaskExecutionRecordItem,
     AgentTaskExecutionRecordStatusEnum,
@@ -44,6 +46,8 @@
   import useModal from '@/hooks/useModal';
 
   const { t } = useI18n();
+  const Message = useMessage();
+  const { currentLocale } = useLocale(Message.loading);
   const { openModal } = useModal();
   const keyword = ref('');
   const crmTableRef = ref<InstanceType<typeof CrmTable>>();
@@ -187,7 +191,7 @@
     {
       title: t('common.operation'),
       key: 'operation',
-      width: 100,
+      width: currentLocale.value === 'en-US' ? 90 : 55,
       fixed: 'right',
       render: (row) =>
         h(CrmOperationButton, {

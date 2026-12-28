@@ -386,7 +386,7 @@
     excludeFieldIds: ['paymentPlanId'],
     operationColumn: {
       key: 'operation',
-      width: currentLocale.value === 'en-US' ? 150 : 120,
+      width: currentLocale.value === 'en-US' ? 115 : 105,
       fixed: 'right',
       render: (row: PaymentRecordItem) =>
         h(CrmOperationButton, {

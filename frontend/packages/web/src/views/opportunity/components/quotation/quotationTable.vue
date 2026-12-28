@@ -109,6 +109,7 @@
   import { FieldTypeEnum, FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { ProcessStatusEnum } from '@lib/shared/enums/process';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import useLocale from '@lib/shared/locale/useLocale';
   import { characterLimit } from '@lib/shared/method';
   import { BatchOperationResult, QuotationItem } from '@lib/shared/models/opportunity';
   import { FormDetailTabQuery, LeadPoolItem } from '@lib/shared/models/system/module';
@@ -151,6 +152,7 @@
   const { openModal } = useModal();
   const { t } = useI18n();
   const Message = useMessage();
+  const { currentLocale } = useLocale(Message.loading);
 
   const { openNewPage } = useOpenNewPage();
 
@@ -515,7 +517,7 @@
       ? undefined
       : {
           key: 'operation',
-          width: 180,
+          width: currentLocale.value === 'en-US' ? 235 : 170,
           fixed: 'right',
           render: (row: QuotationItem) => {
             const operation = resolveRowOperation(row);

@@ -737,7 +737,7 @@
       ? undefined
       : {
           key: 'operation',
-          width: currentLocale.value === 'en-US' ? 250 : 200,
+          width: currentLocale.value === 'en-US' ? 230 : 170,
           fixed: 'right',
           render: (row: OpportunityItem) => {
             const operation = resolveRowOperation(row);

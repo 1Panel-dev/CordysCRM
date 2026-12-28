@@ -341,7 +341,7 @@
     tableKey: FormDesignKeyEnum.CUSTOMER,
     operationColumn: {
       key: 'operation',
-      width: currentLocale.value === 'en-US' ? 250 : 200,
+      width: currentLocale.value === 'en-US' ? 225 : 170,
       fixed: 'right',
       render: (row: any) => {
         if (row.collaborationType === 'READ_ONLY') {

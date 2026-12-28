@@ -627,7 +627,7 @@
       ? undefined
       : {
           key: 'operation',
-          width: currentLocale.value === 'en-US' ? 250 : 200,
+          width: currentLocale.value === 'en-US' ? 270 : 170,
           fixed: 'right',
           render: (row: any) => {
             if (isConvertedView.value) {

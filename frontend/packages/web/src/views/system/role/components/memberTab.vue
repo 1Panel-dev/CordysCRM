@@ -50,6 +50,7 @@
   import { DeptNodeTypeEnum } from '@lib/shared/enums/systemEnum';
   import { TableKeyEnum } from '@lib/shared/enums/tableEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import useLocale from '@lib/shared/locale/useLocale';
   import { characterLimit } from '@lib/shared/method';
   import { DeptUserTreeNode, RoleMemberItem } from '@lib/shared/models/system/role';
 
@@ -71,6 +72,7 @@
 
   const { t } = useI18n();
   const Message = useMessage();
+  const { currentLocale } = useLocale(Message.loading);
   const { openModal } = useModal();
 
   const tableRefreshId = ref(0);
@@ -164,7 +166,7 @@
     },
     {
       key: 'operation',
-      width: 100,
+      width: currentLocale.value === 'en-US' ? 90 : 55,
       fixed: 'right',
       render: (row) =>
         h(CrmRemoveButton, {
