@@ -107,4 +107,10 @@ export default {
   'workbench.approvalStatus': 'Approval status',
   'workbench.quotationStatus': 'Status',
   'workbench.approval.record': 'Approval Record',
+  'workbench.plan.all': 'All Plans',
+  'workbench.plan.depart': 'Department Plans',
+  'workbench.plan.personal': 'My Plans',
+  'workbench.record.all': 'All Records',
+  'workbench.record.depart': 'Department Records',
+  'workbench.record.personal': 'My Records',
 };

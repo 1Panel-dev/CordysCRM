@@ -1,7 +1,7 @@
 export default {
   'customer.all': 'All  Accounts',
   'customer.mine': 'My  Accounts',
-  'customer.deptCustomer': 'Department  Accounts',
+  'customer.deptCustomer': 'Department Accounts',
   'customer.cooperationCustomer': 'Accounts I Collaborate On',
   'customer.new': 'New Account',
   'customer.deleteTitleTip': 'Are you sure to delete this account?',
