@@ -144,6 +144,7 @@
   import { ModuleConfigEnum } from '@lib/shared/enums/moduleEnum';
   import { ProcessStatusEnum } from '@lib/shared/enums/process';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import useLocale from '@lib/shared/locale/useLocale';
   import { characterLimit } from '@lib/shared/method';
   import { ExportTableColumnItem, type SortParams } from '@lib/shared/models/common';
   import type { TransferParams } from '@lib/shared/models/customer/index';
@@ -203,6 +204,7 @@
   const { t } = useI18n();
   const { openModal } = useModal();
   const Message = useMessage();
+  const { currentLocale } = useLocale(Message.loading);
   const route = useRoute();
   const { openNewPage } = useOpenNewPage();
 
@@ -674,7 +676,7 @@
       ? undefined
       : {
           key: 'operation',
-          width: 200,
+          width: currentLocale.value === 'en-US' ? 220 : 170,
           fixed: 'right',
           render: (row: LeadPoolListItem) => {
             const operation = getRowOperation(row);

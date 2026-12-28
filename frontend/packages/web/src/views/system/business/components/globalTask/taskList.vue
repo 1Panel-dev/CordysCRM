@@ -28,6 +28,7 @@
 
   import { SpecialColumnEnum, TableKeyEnum } from '@lib/shared/enums/tableEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import useLocale from '@lib/shared/locale/useLocale';
   import { characterLimit } from '@lib/shared/method';
   import { type AgentTaskItem } from '@lib/shared/models/system/agentTask';
 
@@ -45,6 +46,7 @@
 
   const { t } = useI18n();
   const Message = useMessage();
+  const { currentLocale } = useLocale(Message.loading);
   const { openModal } = useModal();
 
   const keyword = ref('');
@@ -191,7 +193,7 @@
     },
     {
       key: 'operation',
-      width: 100,
+      width: currentLocale.value === 'en-US' ? 115 : 100,
       fixed: 'right',
       render: (row) =>
         h(CrmOperationButton, {

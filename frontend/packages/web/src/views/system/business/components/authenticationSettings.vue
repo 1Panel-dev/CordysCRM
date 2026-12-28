@@ -84,6 +84,7 @@
 
   import { TableKeyEnum } from '@lib/shared/enums/tableEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import useLocale from '@lib/shared/locale/useLocale';
   import { characterLimit, desensitize } from '@lib/shared/method';
   import type { AuthForm, AuthItem } from '@lib/shared/models/system/business';
 
@@ -109,6 +110,7 @@
   const { t } = useI18n();
   const { openModal } = useModal();
   const Message = useMessage();
+  const { currentLocale } = useLocale(Message.loading);
   const { copy, isSupported } = useClipboard({ legacy: true });
   const licenseStore = useLicenseStore();
 
@@ -361,7 +363,7 @@
     },
     {
       key: 'operation',
-      width: 120,
+      width: currentLocale.value === 'en-US' ? 120 : 105,
       render: (row: AuthItem) =>
         h(CrmOperationButton, {
           groupList: operationGroupList.value,

@@ -90,6 +90,7 @@
 
   import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import useLocale from '@lib/shared/locale/useLocale';
   import { characterLimit } from '@lib/shared/method';
   import { ExportTableColumnItem, type TableDraggedParams } from '@lib/shared/models/common';
   import type { ProductListItem } from '@lib/shared/models/product';
@@ -133,6 +134,7 @@
   const { t } = useI18n();
 
   const Message = useMessage();
+  const { currentLocale } = useLocale(Message.loading);
 
   const checkedRowKeys = ref<DataTableRowKey[]>([]);
   const keyword = ref('');
@@ -289,7 +291,7 @@
     containerClass: '.crm-product-table',
     operationColumn: {
       key: 'operation',
-      width: 100,
+      width: currentLocale.value === 'en-US' ? 115 : 100,
       fixed: 'right',
       render: (row: ProductListItem) =>
         h(CrmOperationButton, {

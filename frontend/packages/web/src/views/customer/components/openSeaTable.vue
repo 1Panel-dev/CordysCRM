@@ -693,10 +693,7 @@
       ? undefined
       : {
           key: 'operation',
-          width:
-            currentLocale.value === 'en-US'
-              ? operationGroupList.value.length * 80
-              : operationGroupList.value.length * 50,
+          width: currentLocale.value === 'en-US' ? 220 : 170,
           fixed: 'right',
           render: (row: any) => {
             const operation = getRowOperation(row);

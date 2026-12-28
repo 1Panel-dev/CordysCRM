@@ -119,6 +119,7 @@
   import { FieldTypeEnum, FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { ProcessStatusEnum } from '@lib/shared/enums/process';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import useLocale from '@lib/shared/locale/useLocale';
   import { characterLimit } from '@lib/shared/method';
   import { ExportTableColumnItem } from '@lib/shared/models/common';
   import type { CustomFormPageItem } from '@lib/shared/models/customForm.js';
@@ -175,6 +176,7 @@
   const { t } = useI18n();
   const route = useRoute();
   const Message = useMessage();
+  const { currentLocale } = useLocale(Message.loading);
   const { openModal } = useModal();
 
   const crmTableRef = ref<InstanceType<typeof CrmTable>>();
@@ -333,7 +335,7 @@
     if (props.readonly) return undefined;
     return {
       key: 'operation',
-      width: 180,
+      width: currentLocale.value === 'en-US' ? 180 : 170,
       fixed: 'right',
       render: (row: CustomFormPageItem) => {
         const actions = resolveRowOperation(row);

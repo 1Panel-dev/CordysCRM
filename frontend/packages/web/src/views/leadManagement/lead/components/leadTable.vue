@@ -688,7 +688,7 @@
       ? undefined
       : {
           key: 'operation',
-          width: currentLocale.value === 'en-US' ? 250 : 200,
+          width: currentLocale.value === 'en-US' ? 225 : 170,
           fixed: 'right',
           render: (row: LeadListItem) => {
             const operation = resolveRowOperation(row);

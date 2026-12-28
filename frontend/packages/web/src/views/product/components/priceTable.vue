@@ -90,6 +90,7 @@
 
   import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import useLocale from '@lib/shared/locale/useLocale';
   import { characterLimit } from '@lib/shared/method';
   import { ExportTableColumnItem, TableDraggedParams } from '@lib/shared/models/common';
   import { FormDetailTabQuery } from '@lib/shared/models/system/module';
@@ -129,6 +130,7 @@
 
   const { t } = useI18n();
   const Message = useMessage();
+  const { currentLocale } = useLocale(Message.loading);
   const { openModal } = useModal();
 
   const priceCardRef = ref<HTMLElement | null>(null);
@@ -233,7 +235,7 @@
     containerClass: 'crm-price-table',
     operationColumn: {
       key: 'operation',
-      width: 150,
+      width: currentLocale.value === 'en-US' ? 165 : 150,
       fixed: 'right',
       render: (row: any) =>
         h(CrmOperationButton, {

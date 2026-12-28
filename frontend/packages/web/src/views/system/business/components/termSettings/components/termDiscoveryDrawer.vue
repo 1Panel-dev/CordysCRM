@@ -19,6 +19,7 @@
 
   import { SpecialColumnEnum, TableKeyEnum } from '@lib/shared/enums/tableEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import useLocale from '@lib/shared/locale/useLocale';
   import type { TermDiscoveryItem } from '@lib/shared/models/system/term';
 
   import CrmDrawer from '@/components/pure/crm-drawer/index.vue';
@@ -40,6 +41,7 @@
 
   const { t } = useI18n();
   const Message = useMessage();
+  const { currentLocale } = useLocale(Message.loading);
   const tableRemoveRefreshId = ref('');
 
   async function handleIgnore(row: TermDiscoveryItem) {
@@ -100,7 +102,7 @@
     {
       title: t('common.operation'),
       key: 'operation',
-      width: 130,
+      width: currentLocale.value === 'en-US' ? 130 : 105,
       fixed: 'right',
       render: (row) =>
         h(CrmOperationButton, {

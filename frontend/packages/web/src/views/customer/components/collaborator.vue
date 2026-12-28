@@ -87,6 +87,7 @@
 
   import { TableKeyEnum } from '@lib/shared/enums/tableEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import useLocale from '@lib/shared/locale/useLocale';
   import { characterLimit } from '@lib/shared/method';
   import type { CollaborationItem, CollaborationType } from '@lib/shared/models/customer';
 
@@ -123,6 +124,7 @@
 
   const { t } = useI18n();
   const Message = useMessage();
+  const { currentLocale } = useLocale(Message.loading);
   const { openModal } = useModal();
 
   const crmTableRef = ref<InstanceType<typeof CrmTable>>();
@@ -331,7 +333,7 @@
     },
     {
       key: 'operation',
-      width: 100,
+      width: currentLocale.value === 'en-US' ? 115 : 100,
       fixed: 'right',
       render: (row) =>
         h(CrmOperationButton, {

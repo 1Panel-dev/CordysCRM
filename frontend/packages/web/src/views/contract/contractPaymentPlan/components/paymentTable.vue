@@ -398,7 +398,7 @@
     hideOperationColumn: props.hideOperationColumn,
     operationColumn: {
       key: 'operation',
-      width: currentLocale.value === 'en-US' ? 180 : 150,
+      width: currentLocale.value === 'en-US' ? 115 : 105,
       fixed: 'right',
       render: (row: PaymentPlanItem) =>
         h(CrmOperationButton, {

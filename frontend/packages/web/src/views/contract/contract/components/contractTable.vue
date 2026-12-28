@@ -177,6 +177,7 @@
   import { CirculationTypeEnum } from '@lib/shared/enums/opportunityEnum.js';
   import { ProcessStatusEnum } from '@lib/shared/enums/process';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import useLocale from '@lib/shared/locale/useLocale';
   import { characterLimit } from '@lib/shared/method';
   import { ExportTableColumnItem } from '@lib/shared/models/common';
   import type { ContractItem } from '@lib/shared/models/contract';
@@ -267,6 +268,7 @@
 
   const { t } = useI18n();
   const Message = useMessage();
+  const { currentLocale } = useLocale(Message.loading);
   const { openModal } = useModal();
   const { getItem, setItem } = useLocalForage();
   const route = useRoute();
@@ -653,7 +655,7 @@
     hideOperationColumn: props.hideOperationColumn,
     operationColumn: {
       key: 'operation',
-      width: 180,
+      width: currentLocale.value === 'en-US' ? 215 : 170,
       fixed: 'right',
       render: (row: ContractItem) => {
         const operation = resolveRowOperation(row);

@@ -47,6 +47,7 @@
 
   import { TableKeyEnum } from '@lib/shared/enums/tableEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
+  import useLocale from '@lib/shared/locale/useLocale';
   import { characterLimit } from '@lib/shared/method';
   import type { OpportunityItem } from '@lib/shared/models/system/module';
 
@@ -65,6 +66,7 @@
 
   const { openModal } = useModal();
   const Message = useMessage();
+  const { currentLocale } = useLocale(Message.loading);
 
   const { t } = useI18n();
 
@@ -274,7 +276,7 @@
     },
     {
       key: 'operation',
-      width: 150,
+      width: currentLocale.value === 'en-US' ? 115 : 105,
       fixed: 'right',
       render: (row: OpportunityItem) =>
         h(CrmOperationButton, {
