@@ -2023,23 +2023,21 @@ public class ModuleFormService {
     }
 
     /**
-     * 将业务字段选项放入optionMap
+     * 为列表和详情生成业务字段选项。历史引用可能只剩 ID，保留它供页面回显，
+     * 缺失的名称用空串表示，避免 MCP 按 ID 取首个匹配名称时遇到 null。
      *
      * @param <T>               实体
      * @param list              列表数据
      * @param getOptionIdFunc   获取选项ID函数
      * @param getOptionNameFunc 获取选项名称函数
+     * @return 按出现顺序去重的选项，不包含没有 ID 的记录
      */
     public <T> List<OptionDTO> getBusinessFieldOption(List<T> list,
             Function<T, String> getOptionIdFunc,
             Function<T, String> getOptionNameFunc) {
         return list.stream()
-                .map(item -> {
-                    OptionDTO optionDTO = new OptionDTO();
-                    optionDTO.setId(getOptionIdFunc.apply(item));
-                    optionDTO.setName(getOptionNameFunc.apply(item));
-                    return optionDTO;
-                })
+                .map(item -> new OptionDTO(getOptionIdFunc.apply(item),
+                        StringUtils.defaultString(getOptionNameFunc.apply(item))))
                 .distinct()
                 .filter(option -> StringUtils.isNotEmpty(option.getIdAsString()))
                 .toList();
