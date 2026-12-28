@@ -70,6 +70,7 @@ public class ChangeLogService {
         if (CollectionUtils.isEmpty(list)) {
             return list;
         }
+        list.forEach(item -> item.setDetail(SysOperationLogService.localizeDetail(item.getType(), item.getDetail())));
         fillOperatorNames(list);
         fillDiffs(list, orgId);
         return list;

@@ -1,22 +1,36 @@
 package cn.cordys.common.service;
 
 import cn.cordys.aspectj.dto.LogDTO;
+import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.context.ExportTaskFunction;
+import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.BasePageRequest;
 import cn.cordys.common.dto.ExportDTO;
 import cn.cordys.common.dto.ExportFieldParam;
 import cn.cordys.common.dto.ExportHeadDTO;
+import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.util.CommonBeanFactory;
+import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
+import cn.cordys.crm.approval.service.ApprovalFlowService;
 import cn.cordys.crm.contract.dto.request.BusinessTitlePageRequest;
 import cn.cordys.crm.contract.dto.response.BusinessTitleListResponse;
 import cn.cordys.crm.contract.mapper.ExtBusinessTitleMapper;
 import cn.cordys.crm.contract.service.BusinessTitleExportService;
+import cn.cordys.crm.lead.dto.request.LeadPageRequest;
+import cn.cordys.crm.lead.dto.response.LeadListResponse;
+import cn.cordys.crm.lead.mapper.ExtLeadMapper;
+import cn.cordys.crm.lead.service.LeadExportService;
+import cn.cordys.crm.lead.service.LeadService;
 import cn.cordys.crm.system.domain.ExportTask;
+import cn.cordys.crm.system.dto.field.base.BaseField;
+import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.excel.domain.MergeResult;
 import cn.cordys.crm.system.service.ExportTaskService;
 import cn.cordys.crm.system.service.LogService;
+import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.ModuleFormService;
+import cn.cordys.crm.system.service.RichTextDocument;
 import cn.cordys.excel.utils.EasyExcelExporter;
 import cn.cordys.registry.ExportThreadRegistry;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -37,6 +51,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.File;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -49,8 +64,11 @@ import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 class BaseExportExecutionTest {
@@ -150,6 +168,124 @@ class BaseExportExecutionTest {
 
         assertEquals(List.of("STOP"), statuses);
         assertEquals(1, calls.get());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "true, custom", "true, system", "false, custom" })
+    void leadsWithRichTextKeepAllExportableColumnsInOrder(boolean selected, String columnType) throws Exception {
+        LeadExportService service = new LeadExportService() {
+            @Override
+            public File prepareExportFile(String fileId, String fileName, String orgId) {
+                return outputFile();
+            }
+
+            @Override
+            public String asyncExport(String fileName, String orgId, String userId, Locale locale, String module,
+                    String exportType, ExportExecutor executor) {
+                runExport(orgId, userId, module, locale, task, fileName, () -> executor.execute(task));
+                return task.getId();
+            }
+        };
+        ExportDTO dto = exportDTO();
+        dto.setFormKey(FormKey.CLUE.getKey());
+        dto.setSelectIds(selected ? List.of("first", "second") : List.of());
+        LeadPageRequest request = new LeadPageRequest();
+        dto.setPageRequest(request);
+        dto.setHeadList(List.of(new ExportHeadDTO("name", "线索名称", "system"),
+                new ExportHeadDTO("rich", "富文本", columnType),
+                new ExportHeadDTO("code", "流水号", "custom"),
+                new ExportHeadDTO("notes", "备注", "custom")));
+        installExportForm(dto, """
+                [
+                  {"type":"RICH_TEXT","id":"rich","name":"富文本","readable":true},
+                  {"type":"SERIAL_NUMBER","id":"code","name":"流水号","readable":true},
+                  {"type":"TEXTAREA","id":"notes","name":"备注","readable":true}
+                ]
+                """);
+
+        LeadListResponse first = new LeadListResponse();
+        first.setId("first");
+        first.setName("线索一");
+        LeadListResponse second = new LeadListResponse();
+        second.setId("second");
+        second.setName("线索二");
+        second.setModuleFields(List.of(new BaseModuleFieldValue("rich", RichTextDocument.read("""
+                {"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"正文"}]}]}
+                """)), new BaseModuleFieldValue("code", "L002"), new BaseModuleFieldValue("notes", "待回访")));
+        List<LeadListResponse> leads = List.of(first, second);
+        ExtLeadMapper mapper = mock(ExtLeadMapper.class);
+        when(mapper.getListByIds(dto.getSelectIds())).thenReturn(leads);
+        when(mapper.list(request, "org", "user", null, false)).thenReturn(leads);
+        LeadService business = mock(LeadService.class);
+        when(business.buildListData(leads, "org")).thenReturn(leads);
+        ReflectionTestUtils.setField(service, "extLeadMapper", mapper);
+        ReflectionTestUtils.setField(service, "leadService", business);
+        ReflectionTestUtils.setField(service, "approvalFlowService", new ApprovalFlowService());
+        installRecorder(service);
+
+        if (selected) {
+            service.exportSelectWithMergeStrategy(dto);
+        } else {
+            service.exportAllWithMergeStrategy(dto);
+        }
+        awaitCompletion();
+
+        assertEquals(List.of("SUCCESS"), statuses);
+        try (Workbook workbook = WorkbookFactory.create(outputFile())) {
+            Sheet sheet = workbook.getSheetAt(0);
+            assertEquals(2, sheet.getLastRowNum());
+            assertEquals(3, sheet.getRow(0).getLastCellNum());
+            assertEquals("线索名称", sheet.getRow(0).getCell(0).getStringCellValue());
+            assertEquals("流水号", sheet.getRow(0).getCell(1).getStringCellValue());
+            assertEquals("备注", sheet.getRow(0).getCell(2).getStringCellValue());
+            assertEquals("线索一", sheet.getRow(1).getCell(0).getStringCellValue());
+            assertEquals("线索二", sheet.getRow(2).getCell(0).getStringCellValue());
+            assertEquals("L002", sheet.getRow(2).getCell(1).getStringCellValue());
+            assertEquals("待回访", sheet.getRow(2).getCell(2).getStringCellValue());
+        }
+    }
+
+    @Test
+    void noExportableColumnsAreRejectedBeforeScheduling() {
+        ExportDTO dto = exportDTO();
+        dto.setFormKey(FormKey.CLUE.getKey());
+        dto.setHeadList(List.of(new ExportHeadDTO("rich", "富文本", "custom")));
+        installExportForm(dto, """
+                [{"type":"RICH_TEXT","id":"rich","name":"富文本","readable":true}]
+                """);
+
+        assertThrows(GenericException.class, () -> new LeadExportService().exportSelectWithMergeStrategy(dto));
+    }
+
+    @Test
+    void onlyExportedSubtablesExpandRows() {
+        ExportDTO dto = exportDTO();
+        dto.setFormKey(FormKey.CONTRACT.getKey());
+        dto.setHeadList(List.of(new ExportHeadDTO("items", "产品", "custom"),
+                new ExportHeadDTO("hidden", "隐藏明细", "custom")));
+        installExportForm(dto, """
+                [
+                  {"type":"SUB_PRODUCT","id":"items","name":"产品","readable":true,
+                   "subFields":[{"type":"INPUT","id":"label","name":"名称","readable":true}]},
+                  {"type":"SUB_PRICE","id":"hidden","name":"隐藏明细","readable":false,
+                   "subFields":[{"type":"INPUT","id":"price","name":"单价","readable":true}]}
+                ]
+                """);
+        TempExportService service = new TempExportService() {
+            @Override
+            public String asyncExport(String fileName, String orgId, String userId, Locale locale, String module,
+                    String exportType, ExportExecutor executor) {
+                return task.getId();
+            }
+        };
+        service.exportSelectWithMergeStrategy(dto);
+        List<BaseModuleFieldValue> values = List.of(
+                new BaseModuleFieldValue("items", List.of(Map.of("label", "甲"), Map.of("label", "乙"))),
+                new BaseModuleFieldValue("hidden", List.of(Map.of("price", "1"), Map.of("price", "2"),
+                        Map.of("price", "3"))));
+
+        assertEquals(List.of(List.of("甲"), List.of("乙")), service.buildDataWithSub(values,
+                dto.getExportFieldParam(), dto.getExportMetas(), new LinkedHashMap<>(), Map.of()));
     }
 
     @Test
@@ -347,6 +483,19 @@ class BaseExportExecutionTest {
             assertEquals("工商抬头一", sheet.getRow(1).getCell(0).getStringCellValue());
             assertEquals("工商抬头二", sheet.getRow(2).getCell(0).getStringCellValue());
         }
+    }
+
+    private void installExportForm(ExportDTO dto, String fields) {
+        ModuleFormConfigDTO config = new ModuleFormConfigDTO();
+        config.setFields(JSON.parseArray(fields, BaseField.class));
+        ModuleFormService forms = spy(new ModuleFormService());
+        doReturn(config.getFields()).when(forms).getAllFields(dto.getFormKey(), dto.getOrgId());
+        ModuleFormCacheService cache = mock(ModuleFormCacheService.class);
+        when(cache.getBusinessFormConfig(dto.getFormKey(), dto.getOrgId())).thenReturn(config);
+        ApplicationContext context = mock(ApplicationContext.class);
+        when(context.getBean(ModuleFormService.class)).thenReturn(forms);
+        when(context.getBean(ModuleFormCacheService.class)).thenReturn(cache);
+        new CommonBeanFactory().setApplicationContext(context);
     }
 
     private void runAndAwait(BaseExportService service, ExportTaskFunction work) throws Exception {

@@ -82,6 +82,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+/**
+ * 执行审批操作，推进审批流程并记录操作日志与通知。
+ */
 @Service
 @Transactional(rollbackFor = Exception.class)
 @Slf4j
@@ -1613,21 +1616,23 @@ public class ApprovalActionService {
     }
 
     /**
-     * 保存审批执行的日志和消息通知
+     * 记录审批动作并发送结果通知。删除审批需在资源删除前取得名称。
      *
-     * @param instance 审批实例
-     * @param userId   当前用户ID
-     * @param orgId    当前组织ID
+     * @param instance     审批实例
+     * @param userId       当前用户 ID
+     * @param orgId        当前组织 ID
+     * @param action       本次审批动作
+     * @param resourceName 资源名称，为空时不记日志也不发送通知
      */
     private void saveLogAndNotice(ApprovalInstance instance, String userId, String orgId, ApprovalAction action,
             String resourceName) {
         if (StringUtils.isBlank(resourceName)) {
             return;
         }
-        // 日志
+        // 只记录审批动作，查询日志时再按查看者的语言翻译。
         LogDTO logDTO = new LogDTO(orgId, instance.getResourceId(), userId, LogType.APPROVAL,
                 getLogModuleOfFormKey(FormKey.ofKey(instance.getType())), resourceName);
-        logDTO.setDetail(Translator.get(StringUtils.lowerCase(action.name())));
+        logDTO.setDetail(action.name());
         logService.add(logDTO);
         sendFinishNotice(instance, resourceName, userId, orgId);
     }
