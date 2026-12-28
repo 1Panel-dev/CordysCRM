@@ -12,6 +12,7 @@ import cn.cordys.common.service.FieldSourceServiceProvider;
 import cn.cordys.common.uid.SerialNumGenerator;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
+import cn.cordys.crm.follow.dto.response.FollowUpPlanListResponse;
 import cn.cordys.crm.system.controller.ModuleFormController;
 import cn.cordys.crm.system.domain.ModuleField;
 import cn.cordys.crm.system.domain.ModuleFieldBlob;
@@ -99,6 +100,26 @@ class ModuleFormServiceTest {
         }
         new Translator().setMessageSource(previousMessageSource);
         LocaleContextHolder.setLocaleContext(previousLocaleContext);
+    }
+
+    @Test
+    void followPlanOptionsKeepUnresolvedOwnerIdsWithoutNullLabels() {
+        ModuleFormService service = new ModuleFormService();
+        FollowUpPlanListResponse active = new FollowUpPlanListResponse();
+        active.setOwner("active");
+        active.setOwnerName("张三");
+        FollowUpPlanListResponse former = new FollowUpPlanListResponse();
+        former.setOwner("former");
+        FollowUpPlanListResponse unassigned = new FollowUpPlanListResponse();
+
+        List<OptionDTO> options = service.getBusinessFieldOption(List.of(active, former, former, unassigned),
+                FollowUpPlanListResponse::getOwner, FollowUpPlanListResponse::getOwnerName);
+
+        assertEquals(List.of(new OptionDTO("active", "张三"), new OptionDTO("former", "")), options);
+        assertEquals(List.of(new OptionDTO("former", "")), service.getBusinessFieldOption(List.of(former),
+                FollowUpPlanListResponse::getOwner, FollowUpPlanListResponse::getOwnerName));
+        assertEquals("former", former.getOwner());
+        assertNull(former.getOwnerName());
     }
 
     @Test
