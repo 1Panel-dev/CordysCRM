@@ -373,7 +373,7 @@ public class BusinessTitleService {
             return ImportResponse.builder().errorMessages(eventListener.getErrList())
                     .successCount(eventListener.getSuccess()).failCount(eventListener.getErrList().size()).build();
         } catch (Exception e) {
-            log.error("import pre-check error: {}", e.getMessage());
+            log.error("business title import pre-check error", e);
             throw new GenericException(e.getMessage());
         }
     }

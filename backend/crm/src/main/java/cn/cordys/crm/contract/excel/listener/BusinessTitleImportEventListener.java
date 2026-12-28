@@ -75,13 +75,12 @@ public class BusinessTitleImportEventListener<T> extends BusinessTitleCheckEvent
                     }
                     setPropertyValue(t, data.get(k), BusinessTitleImportFiled.fromHeader(v).getValue());
                 } catch (Exception e) {
-                    log.error("导入错误, 无法设置字段值. {}", e.getMessage());
                     throw new GenericException(e);
                 }
             });
             dataList.add(t);
         } catch (Exception e) {
-            log.error("导入错误, 原因: {}", e.getMessage());
+            log.error("导入工商抬头失败, 行号={}", rowIndex + 1, e);
             throw new GenericException(
                     Translator.getWithArgs("import.error", rowIndex + 1).concat(" " + e.getMessage()));
         }
@@ -115,7 +114,7 @@ public class BusinessTitleImportEventListener<T> extends BusinessTitleCheckEvent
             consumer.accept(this.dataList);
         } catch (Exception e) {
             // 入库异常,不影响后续批次
-            log.error("批量插入异常: {}", e.getCause().getMessage());
+            log.error("批量插入工商抬头失败", e);
             throw new GenericException(e.getCause());
         } finally {
             // 批次插入成功, 统计&&清理

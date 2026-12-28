@@ -284,7 +284,7 @@ public class FieldReferenceService {
                         SourceDetailResolveContext.put(idValue.toString(), detailMap);
                     }
                 } catch (Exception e) {
-                    log.error("处理数据源详情异常: {}", e.getMessage());
+                    log.error("处理数据源详情异常, type={}", dataSourceType, e);
                 }
             }
         });

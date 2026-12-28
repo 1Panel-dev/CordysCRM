@@ -1415,7 +1415,7 @@ public class CustomFormDataService implements ApprovalResourceHandler {
                     request.getImportType(), request.getCustomFormId());
             return reader.importData(eventListener);
         } catch (Exception e) {
-            log.error("custom form data import error: {}", e.getMessage());
+            log.error("custom form data import error", e);
             throw new GenericException("导入异常，请检查文件数据！" + e);
         } finally {
             CustomFormDataFieldService.clearFormKey();
@@ -1436,7 +1436,7 @@ public class CustomFormDataService implements ApprovalResourceHandler {
             var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
             return reader.check(fields, "custom_form_data", "custom_form_data_field", orgId, request.getImportType());
         } catch (Exception e) {
-            log.error("custom form data import pre-check error: {}", e.getMessage());
+            log.error("custom form data import pre-check error", e);
             throw new GenericException(e.getMessage());
         } finally {
             CustomFormDataFieldService.clearFormKey();

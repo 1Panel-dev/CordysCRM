@@ -173,7 +173,7 @@ public class SysOperationLogService {
 
             logResponse.setDiffs(differences);
         } catch (Exception e) {
-            log.error("解析日志差异异常: {}", e.getMessage(), e);
+            log.error("解析日志差异异常", e);
             throw new GenericException(Translator.get("data_parsing_exception"));
         }
 

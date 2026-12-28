@@ -1515,7 +1515,7 @@ public class ContractService implements ApprovalResourceHandler {
             var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
             return reader.check(fields, "contract", "contract_field", currentOrg, importType);
         } catch (Exception e) {
-            log.error("contract import pre-check error: {}", e.getMessage(), e);
+            log.error("contract import pre-check error", e);
             throw new GenericException(e.getMessage());
         }
     }
@@ -1546,7 +1546,7 @@ public class ContractService implements ApprovalResourceHandler {
 
             return reader.importData(eventListener, CellExtraTypeEnum.MERGE);
         } catch (Exception e) {
-            log.error("contract import error: {}", e.getMessage(), e);
+            log.error("contract import error", e);
             throw new GenericException("导入异常，请检查文件数据！" + e);
         }
     }

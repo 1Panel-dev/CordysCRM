@@ -35,7 +35,7 @@ public class CustomFormDataLogService extends BaseModuleLogService {
             try {
                 customFormData = JSON.parseObject(fixedJson, CustomFormData.class);
             } catch (Exception ex) {
-                log.error("修复后仍然无法解析自定义表单数据日志: {}", ex.getMessage());
+                log.error("修复后仍然无法解析自定义表单数据日志", ex);
                 return differences;
             }
         }

@@ -431,7 +431,7 @@ public class ProductPriceService {
             var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
             return reader.check(fields, "product_price", "product_price_field", currentOrg, importType);
         } catch (Exception e) {
-            log.error("price import pre-check error: {}", e.getMessage(), e);
+            log.error("price import pre-check error", e);
             throw new GenericException(e.getMessage());
         }
     }
@@ -462,7 +462,7 @@ public class ProductPriceService {
 
             return reader.importData(eventListener, CellExtraTypeEnum.MERGE);
         } catch (Exception e) {
-            log.error("价格表导入失败, 原因: {}", e.getMessage(), e);
+            log.error("价格表导入失败", e);
             throw new GenericException("导入异常，请检查文件数据！" + e);
         }
     }

@@ -169,7 +169,7 @@ public class HitApprovalAspect {
                 }
             }
         } catch (Exception e) {
-            log.error("审批流执行时机匹配失败，error:{}", e.getMessage(), e);
+            log.error("处理审批流触发失败", e);
         }
 
         return retValue;
@@ -301,7 +301,7 @@ public class HitApprovalAspect {
                 try {
                     push.run();
                 } catch (Exception e) {
-                    log.error("审批流执行时机匹配失败，error:{}", e.getMessage(), e);
+                    log.error("事务提交后提审失败", e);
                 }
             }
         });
@@ -331,7 +331,7 @@ public class HitApprovalAspect {
                 return JSON.toJSONString(fieldIds);
             }
         } catch (Exception e) {
-            log.error("解析修改字段列表失败，error:{}", e.getMessage(), e);
+            log.error("解析修改字段列表失败", e);
         }
         return null;
     }

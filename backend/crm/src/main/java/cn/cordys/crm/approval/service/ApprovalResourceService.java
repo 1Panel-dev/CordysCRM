@@ -1140,7 +1140,7 @@ public class ApprovalResourceService {
             ApprovalFlow flow = approvalFlowService.getEnabledFlow(formType, organizationId);
             return flow == null || !Boolean.TRUE.equals(flow.getUpdateExecute());
         } catch (Exception e) {
-            log.error("检查是否命中审批流失败, formType:{}, error:{}", formType, e.getMessage(), e);
+            log.error("检查是否命中审批流失败, formType:{}", formType, e);
             return true;
         }
     }
@@ -1319,7 +1319,7 @@ public class ApprovalResourceService {
             return JSON.parseObject(body, new TypeReference<>() {
             });
         } catch (Exception e) {
-            log.error("POST调用WebHook异常：{}", e);
+            log.error("POST调用WebHook异常", e);
             throw new GenericException(e.getMessage());
         }
     }

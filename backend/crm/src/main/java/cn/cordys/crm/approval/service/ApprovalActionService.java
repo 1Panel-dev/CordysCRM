@@ -1854,7 +1854,7 @@ public class ApprovalActionService {
                 SqlSessionUtils.closeSqlSession(sqlSession, sqlSessionFactory);
             }
         } catch (Exception e) {
-            log.error("转移待办任务失败, error:{}", e.getMessage(), e);
+            log.error("转移待办任务失败", e);
         }
     }
 

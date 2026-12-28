@@ -835,7 +835,7 @@ public class PoolLeadService {
             return new CustomFieldExcelReader(file)
                     .check(fields, "clue", "clue_field", currentOrg, importType);
         } catch (Exception e) {
-            log.error("lead import pre-check error: {}", e.getMessage());
+            log.error("lead pool import pre-check error", e);
             throw new GenericException(e.getMessage());
         }
     }
@@ -918,7 +918,7 @@ public class PoolLeadService {
                     FormKey.CLUE.getKey());
             return new CustomFieldExcelReader(file).importData(eventListener);
         } catch (Exception e) {
-            log.error("lead import error: ", e);
+            log.error("lead pool import error", e);
             throw new GenericException("导入异常，请检查文件数据！" + e);
         }
     }

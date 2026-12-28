@@ -528,7 +528,7 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
                         if (strict) {
                             throw e;
                         }
-                        log.error("Convert field value error: {}", e.getMessage());
+                        log.error("Convert field value error, fieldId={}", resourceField.getFieldId(), e);
                     }
 
                     if (objectValue == null) {
@@ -585,7 +585,7 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
                         objectValue = customFieldResolver.convertToValue(fieldConfig,
                                 resourceFieldBlob.getFieldValue().toString());
                     } catch (Exception e) {
-                        log.error("Convert field value error: {}", e.getMessage());
+                        log.error("Convert blob field value error, fieldId={}", resourceFieldBlob.getFieldId(), e);
                     }
                     String resourceId = resourceFieldBlob.getResourceId();
                     resourceMap.putIfAbsent(resourceId, new ArrayList<>());
@@ -923,7 +923,7 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
                                     resource.getFieldValue().toString());
                             rowMap.put(subResource.getFieldId(), objectValue);
                         } catch (Exception e) {
-                            log.error("Convert sub field value error: {}", e.getMessage());
+                            log.error("Convert sub field value error, fieldId={}", resource.getFieldId(), e);
                         }
                         if (objectValue == null
                                 || !SourceDetailResolveContext.getSourceMap().containsKey(objectValue.toString())) {

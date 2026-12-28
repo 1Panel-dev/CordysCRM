@@ -162,7 +162,7 @@ public class FieldSourceServiceProvider {
             return (List<Object>) sources.getOrDefault(type, customSource).batch()
                     .apply(ids.stream().map(Object::toString).toList());
         } catch (Exception e) {
-            log.error("获取数据源详情异常：type={}, ids={}, error={}", type, ids, e.getMessage(), e);
+            log.error("获取数据源详情异常：type={}, ids={}", type, ids, e);
             return Collections.emptyList();
         }
     }
@@ -187,7 +187,7 @@ public class FieldSourceServiceProvider {
         try {
             return reader.apply(id);
         } catch (Exception e) {
-            log.error("获取数据源详情异常：type={}, id={}, error={}", source, id, e.getMessage(), e);
+            log.error("获取数据源详情异常：type={}, id={}", source, id, e);
             return null;
         }
     }
