@@ -126,6 +126,40 @@ class CustomerMergeRelatedResourceTest {
     }
 
     @Test
+    void onlyNonBlankValuesOfUniqueContactFieldsAreExcludedFromMerge() {
+        when(customerContactService.getUniqueMap(ORG_ID)).thenReturn(Map.of(
+                BusinessModuleField.CUSTOMER_CONTACT_NAME.getKey(), true,
+                BusinessModuleField.CUSTOMER_CONTACT_PHONE.getKey(), true));
+        CustomerContact existing = new CustomerContact();
+        existing.setName("主客户联系人");
+        existing.setPhone("13800000001");
+        CustomerContact empty = new CustomerContact();
+        empty.setName(" ");
+        empty.setPhone("");
+        when(customerContactMapper.selectListByLambda(any()))
+                .thenReturn(List.of(existing, empty, new CustomerContact()));
+
+        service.merge(request, USER_ID, ORG_ID);
+
+        verify(extCustomerContactMapper).batchMerge(request, USER_ID, ORG_ID,
+                List.of("主客户联系人"), List.of("13800000001"));
+    }
+
+    @Test
+    void absentContactPhoneFieldDoesNotBlockMerge() {
+        when(customerContactService.getUniqueMap(ORG_ID)).thenReturn(Map.of(
+                BusinessModuleField.CUSTOMER_CONTACT_NAME.getKey(), false));
+        CustomerContact contact = new CustomerContact();
+        contact.setName("主客户联系人");
+        contact.setPhone("13800000001");
+        when(customerContactMapper.selectListByLambda(any())).thenReturn(List.of(contact));
+
+        service.merge(request, USER_ID, ORG_ID);
+
+        verify(extCustomerContactMapper).batchMerge(request, USER_ID, ORG_ID, List.of(), List.of());
+    }
+
+    @Test
     void contractsAndOrdersMoveToTheTargetCustomerBeforeTheMergedCustomerIsDeleted() {
         service.merge(request, USER_ID, ORG_ID);
 

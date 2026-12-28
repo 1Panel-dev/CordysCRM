@@ -40,6 +40,7 @@ import cn.cordys.crm.system.utils.MessageReceiverUtils;
 import cn.cordys.crm.system.utils.MessageTemplateUtils;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
+import cn.cordys.security.SessionUtils;
 import cn.cordys.security.UserDTO;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -49,6 +50,7 @@ import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.reflect.FieldUtils;
 import org.springframework.context.i18n.LocaleContext;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 
 import java.lang.reflect.Field;
@@ -65,6 +67,9 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * 解析消息任务的接收范围与模板，在交给异步发送端前准备好各组的通知内容。
+ */
 @Slf4j
 @Component
 public class CommonNoticeSendService {
@@ -103,14 +108,11 @@ public class CommonNoticeSendService {
     private static final Set<String> SPECIAL_CONDITION_FIELDS =
             Set.of("createTime", "updateTime", "createUser", "updateUser");
 
-    private static void setLanguage(String language) {
-        Locale locale = Locale.SIMPLIFIED_CHINESE;
+    private static Locale noticeLocale(String language) {
         if (Strings.CI.contains(language, "US")) {
-            locale = Locale.US;
-        } else if (Strings.CI.contains(language, "TW")) {
-            locale = Locale.TAIWAN;
+            return Locale.US;
         }
-        LocaleContextHolder.setLocale(locale);
+        return Strings.CI.contains(language, "TW") ? Locale.TAIWAN : Locale.SIMPLIFIED_CHINESE;
     }
 
     private List<Receiver> getReceivers(List<String> relatedUsers) {
@@ -359,6 +361,9 @@ public class CommonNoticeSendService {
         sendTaskNotice(task, context, null);
     }
 
+    /**
+     * 按任务的接收人范围选择模板并去重。审批待办的正文与异步标题需使用同一接收人语言。
+     */
     private void sendTaskNotice(MessageTask task, NoticeSendContext context, Map<String, Object> extraParams) {
         List<ReceiverGroup> receiverGroups = resolveReceiverGroups(task.getScopeId(), context);
         if (CollectionUtils.isEmpty(receiverGroups)) {
@@ -368,7 +373,6 @@ public class CommonNoticeSendService {
         User operator = userBaseMapper.selectByPrimaryKey(context.getOperatorId());
         Map<String, Object> paramMap = new HashMap<>();
         if (operator != null) {
-            setLanguage(operator.getLanguage());
             paramMap.put(NotificationConstants.RelatedUser.OPERATOR, operator.getName());
             paramMap.put("Language", operator.getLanguage());
         } else {
@@ -414,12 +418,63 @@ public class CommonNoticeSendService {
             List<String> groupTemplates = group.scopeType() != null && templateByScope.containsKey(group.scopeType())
                     ? templateByScope.get(group.scopeType())
                     : (CollectionUtils.isNotEmpty(defaultTemplates) ? defaultTemplates : templateNames);
-            String content = buildContent(groupTemplates, paramMap);
-            if (StringUtils.isBlank(content)) {
-                continue;
+            for (var entry : groupByNoticeLanguage(task, receivers, paramMap).entrySet()) {
+                // 异步发送前隔离模板参数，避免下一组覆盖已提交的语言和单据类型。
+                Map<String, Object> params = new HashMap<>(paramMap);
+                String content = renderTaskContent(task, groupTemplates, params, entry.getKey());
+                if (StringUtils.isBlank(content)) {
+                    continue;
+                }
+                sendTaskNoticeToReceivers(task, context, params, content, entry.getValue());
+                notifiedUserIds.addAll(entry.getValue());
             }
-            sendTaskNoticeToReceivers(task, context, paramMap, content, receivers);
-            notifiedUserIds.addAll(receivers);
+        }
+    }
+
+    /**
+     * 审批人可能使用不同语言，按组织批量读取偏好，未设置时沿用简体中文。其他任务仍使用操作人语言。
+     */
+    private Map<Locale, List<String>> groupByNoticeLanguage(MessageTask task, List<String> receivers,
+            Map<String, Object> params) {
+        if (!NotificationConstants.Event.APPROVAL_TODO.equals(task.getEvent())) {
+            return Map.of(noticeLocale(getStringValue(params, "Language")), receivers);
+        }
+        Map<String, Locale> languages = new HashMap<>();
+        for (User user : extUserMapper.getOrgUserByUserIds(task.getOrganizationId(), receivers)) {
+            languages.put(user.getId(), noticeLocale(user.getLanguage()));
+        }
+        // 当前审批人可能在另一台设备上使用不同语言。后续节点的操作人也可能并非发起人。
+        var request = ServletUtils.getRequest();
+        String language = request == null ? null
+                : StringUtils.trimToNull(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
+        if (language != null && !language.startsWith("*")) {
+            String currentUserId = SessionUtils.getUserId();
+            if (currentUserId != null && receivers.contains(currentUserId)) {
+                languages.put(currentUserId, noticeLocale(LocaleContextHolder.getLocale().toLanguageTag()));
+            }
+        }
+        return receivers.stream().collect(Collectors.groupingBy(
+                id -> languages.getOrDefault(id, Locale.SIMPLIFIED_CHINESE)));
+    }
+
+    /**
+     * 为当前接收组渲染正文，传递标题语言。定时任务也会调用此处，渲染后需恢复线程上下文。
+     */
+    private String renderTaskContent(MessageTask task, List<String> templates, Map<String, Object> params,
+            Locale locale) {
+        LocaleContext previous = LocaleContextHolder.getLocaleContext();
+        try {
+            LocaleContextHolder.setLocale(locale);
+            params.put("Language", locale.toLanguageTag());
+            if (NotificationConstants.Event.APPROVAL_TODO.equals(task.getEvent())) {
+                FormKey form = FormKey.ofKey(getStringValue(params, "resourceType"));
+                if (form != null) {
+                    params.put("type", Translator.get(form.getKey(), getStringValue(params, "type")));
+                }
+            }
+            return buildContent(templates, params);
+        } finally {
+            LocaleContextHolder.setLocaleContext(previous);
         }
     }
 

@@ -1317,6 +1317,8 @@ public class CustomerService implements ApprovalResourceHandler {
     }
 
     /**
+     * 校验全部参与客户的权限后，将关联数据迁至主客户，再删除被合并客户。
+     *
      * @param request      合并请求参数
      * @param currentUser  当前用户
      * @param currentOrgId 当前组织ID
@@ -1367,18 +1369,19 @@ public class CustomerService implements ApprovalResourceHandler {
         List<Order> mergeOrders = extOrderMapper.getMergeOrderList(request, currentOrgId);
         // 批量合并产生的修改日志
         List<LogDTO> mergeLogs = getMergeRelateLogs(request, currentUser, currentOrgId, mergeContracts, mergeOrders);
-        // 联系人需要排除重复项合并
+        // 空值不参与联系人查重，尤其不能让 NULL 进入 NOT IN 导致其他联系人也无法迁移。
         Map<String, Boolean> uniqueMap = customerContactService.getUniqueMap(currentOrgId);
-        List<String> names = new ArrayList<>();
-        List<String> phones = new ArrayList<>();
+        List<String> names = List.of();
+        List<String> phones = List.of();
         var contactWrapper = new LambdaQueryWrapper<CustomerContact>();
-        contactWrapper.eq(CustomerContact::getCustomerId, request.getToMergeId());
+        contactWrapper.eq(CustomerContact::getCustomerId, request.getToMergeId())
+                .eq(CustomerContact::getOrganizationId, currentOrgId);
         List<CustomerContact> toMergeContacts = customerContactMapper.selectListByLambda(contactWrapper);
-        if (uniqueMap.get(BusinessModuleField.CUSTOMER_CONTACT_NAME.getKey())) {
-            names = toMergeContacts.stream().map(CustomerContact::getName).toList();
+        if (Boolean.TRUE.equals(uniqueMap.get(BusinessModuleField.CUSTOMER_CONTACT_NAME.getKey()))) {
+            names = toMergeContacts.stream().map(CustomerContact::getName).filter(StringUtils::isNotBlank).toList();
         }
-        if (uniqueMap.get(BusinessModuleField.CUSTOMER_CONTACT_PHONE.getKey())) {
-            phones = toMergeContacts.stream().map(CustomerContact::getPhone).toList();
+        if (Boolean.TRUE.equals(uniqueMap.get(BusinessModuleField.CUSTOMER_CONTACT_PHONE.getKey()))) {
+            phones = toMergeContacts.stream().map(CustomerContact::getPhone).filter(StringUtils::isNotBlank).toList();
         }
         extCustomerContactMapper.batchMerge(request, currentUser, currentOrgId, names, phones);
         extOpportunityMapper.batchMerge(request, currentUser, currentOrgId);

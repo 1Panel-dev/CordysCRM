@@ -74,7 +74,7 @@
 
 
     <select id="getOrgUserByUserIds" resultType="cn.cordys.crm.system.domain.User">
-        SELECT sys_user.id, sys_user.name, sys_user.email, sys_user.phone
+        SELECT sys_user.id, sys_user.name, sys_user.email, sys_user.phone, sys_user.language
         FROM sys_user LEFT JOIN sys_organization_user on sys_organization_user.user_id = sys_user.id
         WHERE sys_organization_user.organization_id = #{organizationId}
         AND sys_user.id IN
