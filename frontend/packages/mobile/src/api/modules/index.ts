@@ -400,7 +400,6 @@ export const {
   checkRepeat,
   uploadTempFile,
   previewPicture,
-  previewRichTextImage,
   uploadRichTextImage,
   downloadPicture,
   getReasonConfig,

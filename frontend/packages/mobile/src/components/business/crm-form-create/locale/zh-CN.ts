@@ -1,5 +1,6 @@
 export default {
   'formCreate.richText.previewImage': '预览图片',
+  'formCreate.richText.imagePreviewFailed': '图片加载失败',
   'formCreate.richText.retryPreview': '图片加载失败，点击重试',
   'formCreate.richText.toolbar': '富文本工具栏',
   'formCreate.richText.image': '图片',

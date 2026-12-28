@@ -3,6 +3,7 @@ package cn.cordys.config;
 import cn.cordys.security.FileAccessTokenUtils;
 import cn.cordys.security.SessionConstants;
 import cn.cordys.security.SessionUser;
+import cn.cordys.security.ShiroFilter;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -92,7 +93,7 @@ class OAuthAwareSessionIdResolverTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "/attachment/preview/file-id", "/pic/preview/file-id" })
+    @ValueSource(strings = { "/attachment/preview/file-id", "/pic/preview/file-id", "/rich-text/image/preview/123" })
     void previewResolvesCookieSessionEvenWithConflictingHeader(String path) {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
         request.setCookies(fileCookie("file-user-session"));
@@ -104,7 +105,8 @@ class OAuthAwareSessionIdResolverTest {
 
     @ParameterizedTest
     @ValueSource(strings = { "/attachment/download/file-id", "/customer/get/id", "/attachment/previewx/file-id",
-            "/attachment/preview/", "/pic/preview/file-id/extra" })
+            "/attachment/preview/", "/pic/preview/file-id/extra", "/rich-text/image/upload",
+            "/rich-text/image/preview/", "/rich-text/image/preview/123/extra" })
     void fileCookieDoesNotAuthenticateOtherPaths(String path) {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
         request.setCookies(fileCookie("file-user-session"));
@@ -114,13 +116,27 @@ class OAuthAwareSessionIdResolverTest {
         assertEquals(List.of("api-session"), resolver.resolveSessionIds(request));
     }
 
-    @Test
-    void invalidPreviewCookieDoesNotFallBackToAnotherUserHeader() {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/pic/preview/file-id");
+    @ParameterizedTest
+    @ValueSource(strings = { "/pic/preview/file-id", "/rich-text/image/preview/123" })
+    void invalidPreviewCookieDoesNotFallBackToAnotherUserHeader(String path) {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
         request.addHeader(SessionConstants.HEADER_TOKEN, "another-user-session");
+        assertTrue(resolver.resolveSessionIds(request).isEmpty());
         request.setCookies(new Cookie("F_A_TOKEN", "invalid-token"));
 
         assertTrue(resolver.resolveSessionIds(request).isEmpty());
+    }
+
+    @Test
+    void richTextPreviewUsesFileFilterAndOnlyRestoresCookieForReadRequests() {
+        assertEquals("authf", ShiroFilter.loadBaseFilterChain().get("/rich-text/image/preview/*"));
+        MockHttpServletRequest request = new MockHttpServletRequest("HEAD", "/rich-text/image/preview/123");
+        request.setCookies(fileCookie("file-user-session"));
+        request.addHeader(SessionConstants.HEADER_TOKEN, "api-session");
+        assertEquals(List.of("file-user-session"), resolver.resolveSessionIds(request));
+
+        request.setMethod("POST");
+        assertEquals(List.of("api-session"), resolver.resolveSessionIds(request));
     }
 
     @Test

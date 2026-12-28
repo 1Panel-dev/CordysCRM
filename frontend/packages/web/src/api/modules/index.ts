@@ -786,7 +786,6 @@ export const {
   deleteCapacity,
   uploadTempFile,
   uploadRichTextImage,
-  previewRichTextImage,
   previewPicture,
   getLeadPoolPage,
   getCapacityPage,
