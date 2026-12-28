@@ -3,6 +3,8 @@ export default function formatAiChatDuration(duration?: number): string {
     return '';
   }
 
+  // 工具耗时按整毫秒上报，极短的操作会被舍入为 0。
+  if (duration === 0) return '<1ms';
   if (duration < 1000) return `${duration}ms`;
 
   const totalSeconds = duration / 1000;
