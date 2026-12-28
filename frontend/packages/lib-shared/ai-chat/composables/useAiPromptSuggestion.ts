@@ -41,14 +41,16 @@ function nextPrompt(question: string, reply: AiChatMessage, page?: string) {
     /^(?:[^。！？\n]*?)(?:新增|新建)[^\d。！？\n]{0,16}0\s*[条家个份笔]|^(?:[^.?!\n]*?)\b(?:no|0) new\b/i.test(result)
   )
     return 'recent';
+  // 只用开头的总体结论判断空结果，避免某个区域的零值盖过整份汇总。
+  const [conclusion = ''] = result.split(/[。！？；\n]|，其中|，但/, 1);
   const noMatches =
-    /未(?:找到|查到|匹配)|没有(?:符合|匹配)|(?:共|匹配|结果为|^)\s*0\s*[条家个份笔]|\bno (?:matching |results|records)/i;
+    /未(?:找到|查到|匹配)|没有(?:满足|符合|匹配)|(?:共|匹配|结果为|新增客户(?:数)?(?:为)?|^)\s*0\s*[条家个份笔]|\bno (?:matching |results|records|new customers|open deals)/i;
   if (
     /审批|\bapprovals?\b/.test(topic) &&
     /(?:共|合计|总数为)\s*0\s*项|暂无待审批|\bno pending approvals\b/i.test(result)
   )
     return '';
-  if (noMatches.test(result)) return 'filters';
+  if (noMatches.test(conclusion)) return 'filters';
   if (/话术|文案|邮件|微信|短信|草拟|\b(?:draft|email|message)\b/.test(topic)) return 'rewrite';
   if (/区域|\bregions?\b/.test(topic) && /跟进时间|\bfollow-up date\b/i.test(topic + result)) return 'coverage';
   if (/商机|\bdeals?\b/.test(topic) && /未跟进|没跟进|跟进早于|\b(?:no follow-up|last followed up)\b/.test(topic))

@@ -21,4 +21,12 @@ public class OpportunityApprovalSnapshotRequest extends OpportunityUpdateRequest
      * 编辑前阶段: 审批驳回/撤回时用于回退阶段。
      */
     private String stage;
+
+    /**
+     * 旧快照没有该对象。新快照即便两个字段均为空也保留对象，回退时才能区分未记录与原值为空。
+     */
+    private EndState endState;
+
+    public record EndState(Long actualEndTime, String failureReason) {
+    }
 }

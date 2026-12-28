@@ -249,10 +249,9 @@ public class FollowUpRecordService extends BaseFollowUpService {
     public FollowUpRecord update(FollowUpRecordUpdateRequest request, String userId, String orgId) {
         FollowUpRecord followUpRecord = followUpRecordMapper.selectByPrimaryKey(request.getId());
         Optional.ofNullable(followUpRecord).ifPresentOrElse(record -> {
-            boolean moved = checkReassignment(record, request, userId, orgId);
-            //更新跟进记录
             FollowUpRecord newRecord = BeanUtils.copyBean(new FollowUpRecord(), record);
             FollowUpRecord updateFollowUpRecord = newRecord(newRecord, request, userId);
+            boolean moved = checkReassignment(record, updateFollowUpRecord, userId, orgId);
             // 获取模块字段
             List<BaseModuleFieldValue> originCustomerFields = followUpRecordFieldService
                     .getModuleFieldValuesByResourceId(request.getId());
@@ -308,8 +307,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
     /**
      * 改挂前核验目标档案的写入范围。选择性更新省略的关联仍会保留，按变更后实际生效的类型校验。
      */
-    private boolean checkReassignment(FollowUpRecord old, FollowUpRecordUpdateRequest request, String userId,
-            String orgId) {
+    private boolean checkReassignment(FollowUpRecord old, FollowUpRecord request, String userId, String orgId) {
         boolean typeChanged = changed(request.getType(), old.getType());
         if (FollowUpPlanType.CLUE.name().equals(request.getType())) {
             if (!typeChanged && !changed(request.getClueId(), old.getClueId())) {
@@ -317,7 +315,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
             }
             String leadId = request.getClueId() == null ? old.getClueId() : request.getClueId();
             checkRelatedPermission(null, null, leadId, userId, orgId);
-        } else if (FollowUpPlanType.CUSTOMER.name().equals(request.getType())) {
+        } else {
             if (!typeChanged && !changed(request.getCustomerId(), old.getCustomerId())
                     && !changed(request.getOpportunityId(), old.getOpportunityId())) {
                 return false;
@@ -326,8 +324,6 @@ public class FollowUpRecordService extends BaseFollowUpService {
             String opportunityId = request.getOpportunityId() == null ? old.getOpportunityId()
                     : request.getOpportunityId();
             checkRelatedPermission(customerId, opportunityId, null, userId, orgId);
-        } else {
-            return false;
         }
         return true;
     }
@@ -365,18 +361,37 @@ public class FollowUpRecordService extends BaseFollowUpService {
     }
 
     private FollowUpRecord newRecord(FollowUpRecord record, FollowUpRecordUpdateRequest request, String userId) {
-        record.setCustomerId(request.getCustomerId());
-        record.setOpportunityId(request.getOpportunityId());
+        boolean lead = FollowUpPlanType.CLUE.name().equals(request.getType());
+        if (!lead && !FollowUpPlanType.CUSTOMER.name().equals(request.getType())) {
+            throw new GenericException(CrmHttpResultCode.VALIDATE_FAILED);
+        }
+        boolean switched = !request.getType().equals(record.getType());
+        record.setCustomerId(relationId(request.getCustomerId(), record.getCustomerId(), !lead, switched));
+        record.setOpportunityId(relationId(request.getOpportunityId(), record.getOpportunityId(), !lead, switched));
+        record.setContactId(relationId(request.getContactId(), record.getContactId(), !lead, switched));
+        record.setClueId(relationId(request.getClueId(), record.getClueId(), lead, switched));
         record.setType(request.getType());
-        record.setClueId(request.getClueId());
         record.setOwner(request.getOwner());
-        record.setContactId(request.getContactId());
         record.setFollowTime(request.getFollowTime());
         record.setFollowMethod(request.getFollowMethod());
         record.setContent(request.getContent());
         record.setUpdateTime(System.currentTimeMillis());
         record.setUpdateUser(userId);
         return record;
+    }
+
+    /**
+     * 与两端表单一致，空字符串解除关联。选择性更新会跳过 null，只有同类型的有效关联可省略保留。
+     * 客户端回传原关联时清除已隐藏的值，不允许通过隐藏字段改挂到其他档案。
+     */
+    private static String relationId(String submitted, String previous, boolean active, boolean switched) {
+        if (active) {
+            return switched ? StringUtils.defaultString(submitted) : submitted;
+        }
+        if (StringUtils.isNotBlank(submitted) && !submitted.equals(previous)) {
+            throw new GenericException(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR);
+        }
+        return StringUtils.isNotBlank(previous) ? "" : null;
     }
 
     /**

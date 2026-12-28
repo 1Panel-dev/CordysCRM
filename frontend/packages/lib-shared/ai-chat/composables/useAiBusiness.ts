@@ -57,6 +57,7 @@ export default function useAiBusiness(runtime: AiChatRuntime = useAiChatRuntime(
   const canSwitchGroup = computed(() => !context.value && !selectedMcps.value.length);
   const managementPrompts = ['reportSummary', 'stalledDeals', 'regionCoverage', 'reportTrend'];
   const suggestions = computed(() => {
+    if (selectedMcps.value.length) return [];
     const data = context.value;
     const entity = data?.references?.[0]?.type ?? data?.page;
     const targets = data?.references?.length ? data.references : data?.selected;

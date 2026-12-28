@@ -10,7 +10,7 @@
     <h2 class="text-center text-[26px] font-semibold leading-[36px] text-[var(--text-n1)]">{{
       t('aiChat.welcome')
     }}</h2>
-    <p class="mb-[16px] mt-[6px] text-center text-[13px] text-[var(--text-n3)]">
+    <p v-if="suggestions.length" class="mb-[16px] mt-[6px] text-center text-[13px] text-[var(--text-n3)]">
       {{
         t(context?.page === 'dashboard' && !context.references?.length ? 'aiChat.dashboardHint' : 'aiChat.shortcutHint')
       }}

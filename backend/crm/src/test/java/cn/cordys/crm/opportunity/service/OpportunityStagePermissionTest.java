@@ -27,6 +27,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
@@ -162,7 +163,7 @@ class OpportunityStagePermissionTest {
     void disallowedTransitionDoesNotWriteOpportunity() {
         when(stageAdvancedConfigService.checkStage("CREATE", "SUCCESS", FormKey.OPPORTUNITY.getKey()))
                 .thenReturn(false);
-        service.updateStage(request, "sales-user", "test-org");
+        assertThrows(GenericException.class, () -> service.updateStage(request, "sales-user", "test-org"));
         verify(mapper, never()).update(any(Opportunity.class));
         verifyNoInteractions(extMapper);
     }
@@ -245,9 +246,53 @@ class OpportunityStagePermissionTest {
     void dragCannotCloseWhenStageTransitionIsDisallowed() {
         when(stageAdvancedConfigService.checkStage("CREATE", "SUCCESS", FormKey.OPPORTUNITY.getKey()))
                 .thenReturn(false);
-        service.sortWithApproval(sortRequest("SUCCESS"), "sales-user");
+        StageSortRequest drag = dragToNode("test-org", "SUCCESS");
+        assertThrows(GenericException.class, () -> service.sortWithApproval(drag, "sales-user"));
         verify(mapper, never()).updateById(any(Opportunity.class));
         verifyNoInteractions(extMapper);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ ",", "other-org, SUCCESS", "test-org, CREATE" })
+    void invalidDropNodeCannotMoveTheTargetColumn(String orgId, String stage) {
+        StageSortRequest drag = dragToNode(orgId, stage);
+        assertThrows(GenericException.class, () -> service.sortWithApproval(drag, "sales-user"));
+        verify(mapper, never()).updateById(any(Opportunity.class));
+        verifyNoInteractions(extMapper);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "-1, 91", "1, 90" })
+    void validDropShiftsOnlyTheTargetStageInTheCurrentOrganization(int direction, long expectedPosition) {
+        StageSortRequest drag = dragToNode("test-org", "SUCCESS");
+        drag.setDropPosition(direction);
+
+        service.sortWithApproval(drag, "sales-user");
+
+        var writes = inOrder(extMapper, mapper);
+        if (direction == -1) {
+            writes.verify(extMapper).moveUpStageOpportunity(90L, "SUCCESS", 1L, "test-org");
+        } else {
+            writes.verify(extMapper).moveDownStageOpportunity(90L, "SUCCESS", 1L, "test-org");
+        }
+        var saved = ArgumentCaptor.forClass(Opportunity.class);
+        writes.verify(mapper).updateById(saved.capture());
+        assertEquals(expectedPosition, saved.getValue().getPos());
+        assertNotNull(saved.getValue().getActualEndTime());
+    }
+
+    private StageSortRequest dragToNode(String orgId, String stage) {
+        StageSortRequest drag = sortRequest("SUCCESS");
+        drag.setDropNodeId("target");
+        drag.setDropPosition(1);
+        if (orgId != null) {
+            Opportunity node = new Opportunity();
+            node.setOrganizationId(orgId);
+            node.setStage(stage);
+            node.setPos(90L);
+            when(mapper.selectByPrimaryKey(drag.getDropNodeId())).thenReturn(node);
+        }
+        return drag;
     }
 
     @ParameterizedTest

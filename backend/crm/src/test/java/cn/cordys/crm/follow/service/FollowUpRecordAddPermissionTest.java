@@ -23,7 +23,10 @@ import cn.cordys.crm.opportunity.domain.Opportunity;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.mybatis.BaseMapper;
+import cn.cordys.mybatis.EntityTableMapper;
 import cn.cordys.security.SessionUtils;
+import org.apache.ibatis.scripting.xmltags.XMLLanguageDriver;
+import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,6 +34,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.BeanUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
@@ -38,8 +42,10 @@ import java.util.Objects;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doThrow;
@@ -65,6 +71,7 @@ class FollowUpRecordAddPermissionTest {
     private final BaseMapper<FollowUpRecord> records = mock(BaseMapper.class);
     private final ExtFollowUpRecordMapper queries = mock(ExtFollowUpRecordMapper.class);
     private FollowUpRecord inserted;
+    private final FollowUpRecord updated = new FollowUpRecord();
     private final BaseMapper<Customer> customers = mock(BaseMapper.class);
     private final BaseMapper<Lead> leads = mock(BaseMapper.class);
     private final BaseMapper<Opportunity> opportunities = mock(BaseMapper.class);
@@ -91,6 +98,11 @@ class FollowUpRecordAddPermissionTest {
         // 默认只有本次插入的记录，补录用例再为关联资源单独指定时间更晚的记录。
         when(records.insert(any())).thenAnswer(call -> {
             inserted = call.getArgument(0);
+            return 1;
+        });
+        // 服务在写完后会为日志补回省略的时间，绑定断言须以调用 Mapper 时的字段为准。
+        when(records.update(any())).thenAnswer(call -> {
+            BeanUtils.copyProperties(call.getArgument(0), updated);
             return 1;
         });
         when(queries.selectRecord(CUSTOMER, null, null, ORG, "CUSTOMER")).thenAnswer(call -> inserted);
@@ -500,14 +512,19 @@ class FollowUpRecordAddPermissionTest {
         verify(customers, never()).update(any());
     }
 
-    @Test
-    void changingFromCustomerToLeadRestoresBothPreviousRelations() {
+    @ParameterizedTest
+    @NullAndEmptySource
+    void changingFromCustomerToLeadRestoresBothPreviousRelations(String inactiveId) {
         var old = linkedRecord("CUSTOMER", CUSTOMER, OPPORTUNITY);
-        var saved = linkedRecord("CLUE", CUSTOMER, OPPORTUNITY);
+        old.setContactId("old-contact");
+        var saved = linkedRecord("CLUE", "", "");
         saved.setClueId(LEAD);
         var request = moveRequest(old);
         request.setType("CLUE");
         request.setClueId(LEAD);
+        request.setCustomerId(inactiveId);
+        request.setOpportunityId(inactiveId);
+        request.setContactId(inactiveId);
         stubLead(USER);
         when(records.selectByPrimaryKey(old.getId())).thenReturn(old, saved);
         when(queries.selectRecord(null, null, LEAD, ORG, "CLUE")).thenReturn(saved);
@@ -516,9 +533,102 @@ class FollowUpRecordAddPermissionTest {
             service.update(request, USER, ORG);
         }
 
+        assertEquals("", updated.getCustomerId());
+        assertEquals("", updated.getOpportunityId());
+        assertEquals("", updated.getContactId());
+        assertEquals(LEAD, updated.getClueId());
+        assertTrue(boundFields().containsAll(List.of("customerId", "opportunityId", "contactId", "clueId")));
         verify(queries).restoreCustomerIfLatest(old);
         verify(queries).restoreOpportunityIfLatest(old);
         verify(leads).update(argThat(lead -> LEAD.equals(lead.getId()) && USER.equals(lead.getFollower())));
+    }
+
+    @Test
+    void movingToCustomerClearsTheOldLeadEvenIfTheClientEchoesIt() {
+        var old = linkedRecord("CLUE", null, null);
+        old.setClueId(LEAD);
+        var saved = linkedRecord("CUSTOMER", CUSTOMER, null);
+        var request = moveRequest(old);
+        request.setType("CUSTOMER");
+        request.setCustomerId(CUSTOMER);
+        request.setClueId(LEAD);
+        stubCustomer(USER, ORG, false);
+        when(records.selectByPrimaryKey(old.getId())).thenReturn(old, saved);
+        when(queries.selectRecord(CUSTOMER, null, null, ORG, "CUSTOMER")).thenReturn(saved);
+
+        try (var translator = mockStatic(Translator.class, call -> call.getArgument(0))) {
+            service.update(request, USER, ORG);
+        }
+
+        assertEquals("", updated.getClueId());
+        assertEquals(CUSTOMER, updated.getCustomerId());
+        assertTrue(boundFields().containsAll(List.of("clueId", "customerId")));
+        verify(queries).restoreLeadIfLatest(old);
+        verify(customers).update(argThat(customer -> CUSTOMER.equals(customer.getId())));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "CUSTOMER,other-lead,,,", "CLUE,,other-customer,,", "CLUE,,,other-opportunity,",
+            "CLUE,,,,other-contact" })
+    void rejectsUnrelatedTargetsBeforeWriting(String type, String leadId, String customerId, String opportunityId,
+            String contactId) {
+        var old = linkedRecord(type, "CUSTOMER".equals(type) ? CUSTOMER : null, null);
+        old.setClueId("CLUE".equals(type) ? LEAD : null);
+        var request = moveRequest(old);
+        request.setClueId(leadId);
+        request.setCustomerId(customerId);
+        request.setOpportunityId(opportunityId);
+        request.setContactId(contactId);
+        when(records.selectByPrimaryKey(old.getId())).thenReturn(old);
+
+        var error = assertThrows(GenericException.class, () -> service.update(request, USER, ORG));
+        assertEquals(CrmHttpResultCode.DATA_PERMISSION_FORBIDDEN_ERROR, error.getErrorCode());
+        verify(records, never()).update(any());
+        verifyNoInteractions(queries, fields, statistics, notices);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "customer", "UNKNOWN" })
+    void invalidTypeCannotBypassReassignmentChecks(String type) {
+        var old = linkedRecord("CUSTOMER", CUSTOMER, null);
+        var request = moveRequest(old);
+        request.setType(type);
+        request.setCustomerId("other-customer");
+        when(records.selectByPrimaryKey(old.getId())).thenReturn(old);
+
+        var error = assertThrows(GenericException.class, () -> service.update(request, USER, ORG));
+        assertEquals(CrmHttpResultCode.VALIDATE_FAILED, error.getErrorCode());
+        verify(records, never()).update(any());
+        verifyNoInteractions(queries, fields, statistics, notices);
+    }
+
+    @Test
+    void editingOnlyContentLeavesOmittedActiveRelationsOutOfTheSql() {
+        var old = linkedRecord("CUSTOMER", CUSTOMER, OPPORTUNITY);
+        old.setContactId("original-contact");
+        var request = moveRequest(old);
+        request.setContent("新的跟进内容");
+        when(records.selectByPrimaryKey(old.getId())).thenReturn(old);
+
+        try (var translator = mockStatic(Translator.class, call -> call.getArgument(0))) {
+            service.update(request, USER, ORG);
+        }
+
+        var bindings = boundFields();
+        assertTrue(bindings.contains("content"));
+        assertFalse(bindings.contains("customerId"));
+        assertFalse(bindings.contains("opportunityId"));
+        assertFalse(bindings.contains("contactId"));
+        assertFalse(bindings.contains("followTime"));
+        verifyNoInteractions(queries, customers, opportunities);
+    }
+
+    private List<String> boundFields() {
+        var provider = new BaseMapper.UpdateSelectiveSqlProvider();
+        ReflectionTestUtils.setField(provider, "table", EntityTableMapper.extractTableInfo(FollowUpRecord.class));
+        var sql = new XMLLanguageDriver().createSqlSource(new Configuration(), provider.updateSQL(),
+                FollowUpRecord.class).getBoundSql(updated);
+        return sql.getParameterMappings().stream().map(parameter -> parameter.getProperty()).toList();
     }
 
     private FollowUpRecord linkedRecord(String type, String customerId, String opportunityId) {
