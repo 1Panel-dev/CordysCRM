@@ -13,4 +13,10 @@
             sa.id = #{id}
         </foreach>
     </select>
+    <select id="existsOwnedAgentConversation" resultType="boolean">
+        select exists (
+            select 1 from agent_conversation
+            where id = #{conversationId} and user_id = #{userId} and organization_id = #{orgId}
+        )
+    </select>
 </mapper>

@@ -22,6 +22,7 @@ import cn.cordys.crm.lead.domain.Lead;
 import cn.cordys.crm.lead.service.PoolLeadService;
 import cn.cordys.crm.product.domain.ProductPrice;
 import cn.cordys.crm.system.domain.Attachment;
+import cn.cordys.crm.system.mapper.ExtAttachmentMapper;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.security.SessionUtils;
 import jakarta.annotation.Resource;
@@ -36,6 +37,8 @@ import java.util.List;
 @Service
 public class AttachmentPermissionService {
 
+    @Resource
+    private ExtAttachmentMapper extAttachmentMapper;
     @Resource
     private BaseMapper<ApprovalComment> approvalCommentMapper;
     @Resource
@@ -72,7 +75,7 @@ public class AttachmentPermissionService {
     }
 
     /**
-     * 预览、下载评论附件时，允许同一业务资源的有效被@用户读取。
+     * 预览和下载时额外允许有效被@用户读取评论附件、会话所有者读取自己上传的 AI 对话附件。
      */
     public void checkReadPermission(Attachment attachment) {
         checkPermission(attachment, true);
@@ -98,6 +101,10 @@ public class AttachmentPermissionService {
                     && passesApprovalIsolationCheck(resourceId, userId, orgId)) {
                 return;
             }
+        } else if (readOnly && userId.equals(attachment.getCreateUser())
+                && extAttachmentMapper.existsOwnedAgentConversation(resourceId, userId, orgId)) {
+            // 对话附件的 resourceId 是会话 ID。仅凭上传人身份不能放行其他业务附件。
+            return;
         } else if (extApprovalTaskMapper.existsAttachmentParticipant(attachment.getId(), resourceId, userId, orgId)
                 && passesApprovalIsolationCheck(resourceId, userId, orgId)) {
             return;
