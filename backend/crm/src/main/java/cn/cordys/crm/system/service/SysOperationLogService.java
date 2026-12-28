@@ -10,6 +10,7 @@ import cn.cordys.common.service.BaseService;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.JsonDifferenceUtils;
 import cn.cordys.common.util.Translator;
+import cn.cordys.crm.approval.constants.ApprovalAction;
 import cn.cordys.crm.system.domain.OperationLog;
 import cn.cordys.crm.system.domain.OperationLogBlob;
 import cn.cordys.crm.system.dto.request.OperationLogRequest;
@@ -21,6 +22,7 @@ import cn.cordys.mybatis.BaseMapper;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.EnumUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.springframework.stereotype.Service;
@@ -29,10 +31,14 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+/**
+ * 查询操作日志并按查看者的语言展示日志描述和字段差异。
+ */
 @Service
 @Transactional(rollbackFor = Exception.class)
 @Slf4j
@@ -76,8 +82,34 @@ public class SysOperationLogService {
             Map<String, String> userMap = userList.stream()
                     .collect(Collectors.toMap(OptionDTO::getIdAsString, OptionDTO::getName));
 
-            list.forEach(item -> item.setOperatorName(userMap.getOrDefault(item.getOperator(), StringUtils.EMPTY)));
+            list.forEach(item -> {
+                item.setOperatorName(userMap.getOrDefault(item.getOperator(), StringUtils.EMPTY));
+                item.setDetail(localizeDetail(item.getType(), item.getDetail()));
+            });
         }
+    }
+
+    /**
+     * 操作日志和资源变更记录共用。旧版曾直接保存中英文动作文案，无法识别的描述保留原文。
+     */
+    static String localizeDetail(String type, String detail) {
+        if (!LogType.APPROVAL.equals(type) || StringUtils.isBlank(detail)) {
+            return detail;
+        }
+        ApprovalAction action = switch (detail) {
+        case "同意", "同意审批", "approve approval" -> ApprovalAction.APPROVE;
+        case "驳回", "驳回审批", "reject approval" -> ApprovalAction.REJECT;
+        case "加签", "加签审批", "sign approval" -> ApprovalAction.SIGN;
+        case "退回", "退回审批", "back approval" -> ApprovalAction.BACK;
+        case "撤回", "撤回审批", "revoke approval" -> ApprovalAction.REVOKE;
+        default -> EnumUtils.getEnumIgnoreCase(ApprovalAction.class, detail);
+        };
+        if (action == null) {
+            return detail;
+        }
+        String key = action == ApprovalAction.APPROVE ? "log.approvalStatus.APPROVED"
+                : action.name().toLowerCase(Locale.ROOT);
+        return Translator.get(key, detail);
     }
 
     /**

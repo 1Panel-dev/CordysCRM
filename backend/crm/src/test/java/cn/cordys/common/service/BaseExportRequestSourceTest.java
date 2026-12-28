@@ -1,6 +1,7 @@
 package cn.cordys.common.service;
 
 import cn.cordys.aspectj.dto.LogDTO;
+import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.system.domain.ExportTask;
 import cn.cordys.crm.system.service.ExportTaskService;
 import cn.cordys.crm.system.service.LogService;
@@ -27,7 +28,7 @@ class BaseExportRequestSourceTest {
     }
 
     @Test
-    void exportRetainsSourceAfterOriginalRequestEnds() throws Exception {
+    void exportRetainsSourceAndOrganizationAfterOriginalRequestEnds() throws Exception {
         BaseExportService service = new BaseExportService() {
         };
         CompletableFuture<LogDTO> captured = new CompletableFuture<>();
@@ -49,12 +50,16 @@ class BaseExportRequestSourceTest {
         ExportTask task = new ExportTask();
         task.setId("export-1");
         CountDownLatch requestEnded = new CountDownLatch(1);
+        CompletableFuture<String> exportOrg = new CompletableFuture<>();
 
-        service.runExport("org-1", "user-1", "CUSTOMER", Locale.CHINA, task, "customers.xlsx",
-                () -> assertTrue(requestEnded.await(5, TimeUnit.SECONDS)));
+        service.runExport("org-1", "user-1", "CUSTOMER", Locale.CHINA, task, "customers.xlsx", () -> {
+            assertTrue(requestEnded.await(5, TimeUnit.SECONDS));
+            exportOrg.complete(OrganizationContext.getOrganizationId());
+        });
         RequestContextHolder.resetRequestAttributes();
         requestEnded.countDown();
 
+        assertEquals("org-1", exportOrg.get(5, TimeUnit.SECONDS));
         LogDTO log = captured.get(5, TimeUnit.SECONDS);
         assertEquals("MCP", log.getRequestSource());
         assertEquals("org-1", log.getOrganizationId());

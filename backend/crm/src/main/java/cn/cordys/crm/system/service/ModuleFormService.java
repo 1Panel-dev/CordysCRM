@@ -122,6 +122,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -2061,25 +2062,44 @@ public class ModuleFormService {
     }
 
     /**
+     * 表头和取值键必须按相同顺序过滤。AI 可能提交整个表单，甚至把自定义字段 ID 标为系统列。
+     * 真正的系统列（如创建时间）可以没有对应表单字段。
+     */
+    private void forEachExportField(List<ExportHeadDTO> exportHeads, String formKey, String orgId,
+            BiConsumer<ExportHeadDTO, BaseField> consumer) {
+        Map<String, BaseField> byName = new HashMap<>();
+        Map<String, BaseField> byKey = new HashMap<>();
+        for (BaseField field : getAllFields(formKey, orgId)) {
+            byName.putIfAbsent(field.getName(), field);
+            byKey.put(field.getId(), field);
+            if (field.hasBusinessKey() && StringUtils.isEmpty(field.getResourceFieldId())) {
+                byKey.put(field.getBusinessKey(), field);
+            }
+        }
+        for (ExportHeadDTO head : exportHeads) {
+            boolean system = EXPORT_SYSTEM_TYPE.equals(head.getColumnType());
+            BaseField field = system ? byKey.get(head.getKey()) : byName.get(head.getTitle());
+            if (field == null ? system : field.canExportMainField()) {
+                consumer.accept(head, field);
+            }
+        }
+    }
+
+    /**
      * 获取自定义表头集合 (包括引用显示字段)
      *
      * @param exportHeads 导出头
      * @param formKey     表单Key
      * @param currentOrg  当前组织
-     * @return 自定义导入表头集合
+     * @return 自定义导出表头集合
      */
     public List<List<String>> getAllExportHeads(List<ExportHeadDTO> exportHeads, String formKey, String currentOrg) {
-        Map<String, BaseField> fieldConfigMap = getFieldConfigMapByName(formKey, currentOrg);
         List<List<String>> heads = new ArrayList<>();
-        exportHeads.forEach(exportHead -> {
+        forEachExportField(exportHeads, formKey, currentOrg, (exportHead, field) -> {
             if (Strings.CS.equals(exportHead.getColumnType(), EXPORT_SYSTEM_TYPE)) {
                 heads.add(new ArrayList<>(Collections.singletonList(exportHead.getTitle())));
                 return;
             }
-            if (!fieldConfigMap.containsKey(exportHead.getTitle())) {
-                return;
-            }
-            BaseField field = fieldConfigMap.get(exportHead.getTitle());
             if (field instanceof SubField subField && CollectionUtils.isNotEmpty(subField.getSubFields())) {
                 Map<String, String> subFieldMap = subField.getSubFields()
                         .stream()
@@ -2124,18 +2144,12 @@ public class ModuleFormService {
      * @return 导出字段ID集合
      */
     public List<String> getExportMergeHeads(String formKey, String currentOrg, List<ExportHeadDTO> exportHeads) {
-        Map<String, BaseField> fieldConfigMap = getFieldConfigMapByName(formKey, currentOrg);
         List<String> heads = new ArrayList<>();
-        exportHeads.forEach(exportHead -> {
+        forEachExportField(exportHeads, formKey, currentOrg, (exportHead, field) -> {
             if (Strings.CS.equals(exportHead.getColumnType(), EXPORT_SYSTEM_TYPE)) {
                 heads.add(exportHead.getKey());
                 return;
             }
-            if (!fieldConfigMap.containsKey(exportHead.getTitle())) {
-                return;
-            }
-
-            BaseField field = fieldConfigMap.get(exportHead.getTitle());
             if (field instanceof SubField subField && CollectionUtils.isNotEmpty(subField.getSubFields())) {
                 Map<String, BaseField> subFieldMap = subField.getSubFields()
                         .stream()
@@ -3466,21 +3480,6 @@ public class ModuleFormService {
             fvs.addAll(subFieldValues);
         }
         return fvs;
-    }
-
-    /**
-     * 获取字段配置映射 (name => BaseField)
-     *
-     * @param formKey 表单Key
-     * @param orgId   组织ID
-     * @return 配置映射
-     */
-    private Map<String, BaseField> getFieldConfigMapByName(String formKey, String orgId) {
-        List<BaseField> allFields = getAllFields(formKey, orgId);
-        if (CollectionUtils.isEmpty(allFields)) {
-            return Map.of();
-        }
-        return allFields.stream().collect(Collectors.toMap(BaseField::getName, Function.identity(), (p, n) -> p));
     }
 
     /**

@@ -19,6 +19,7 @@ import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.ServletUtils;
 import cn.cordys.common.util.SubListUtils;
 import cn.cordys.common.util.Translator;
+import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
 import cn.cordys.crm.system.constants.ExportConstants;
 import cn.cordys.crm.system.constants.FieldType;
@@ -30,7 +31,6 @@ import cn.cordys.crm.system.dto.field.SelectField;
 import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.field.base.HasOption;
 import cn.cordys.crm.system.dto.field.base.OptionProp;
-import cn.cordys.crm.system.dto.field.base.SubField;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.excel.domain.MergeResult;
 import cn.cordys.crm.system.excel.handler.CustomHeadColWidthStyleStrategy;
@@ -63,7 +63,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -81,6 +80,9 @@ import java.util.concurrent.Semaphore;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * 按表单配置组装导出列，在异步任务中分页写入工作簿并记录任务状态。
+ */
 @Slf4j
 public abstract class BaseExportService {
 
@@ -330,9 +332,13 @@ public abstract class BaseExportService {
      * @return 导出任务ID
      */
     private String exportWithMergeStrategy(ExportDTO exportParam, ExportExecutor executor) {
-        exportParam.setExportFieldParam(getExportFieldParam(exportParam));
-        exportParam.setExportMetas(
-                getExportFieldMeta(exportParam.getExportFieldParam().getFieldConfigMap(), exportParam.getMergeHeads()));
+        ExportFieldParam fields = getExportFieldParam(exportParam);
+        List<FieldExportMeta> metas = getExportFieldMeta(fields.getFieldConfigMap(), exportParam.getMergeHeads());
+        // 只按实际导出的子表列展开行，避免被过滤的子表生成额外空行。
+        fields.setSubIds(metas.stream().map(FieldExportMeta::getPrefixId).filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
+        exportParam.setExportFieldParam(fields);
+        exportParam.setExportMetas(metas);
         return asyncExport(exportParam.getFileName(), exportParam.getOrgId(), exportParam.getUserId(),
                 exportParam.getLocale(),
                 exportParam.getLogModule(), exportParam.getExportType(), executor);
@@ -346,8 +352,12 @@ public abstract class BaseExportService {
      * @return 表头信息
      */
     private List<List<String>> getExportMergeHeadList(List<ExportHeadDTO> headList, String currentOrg, String formKey) {
-        return Objects.requireNonNull(CommonBeanFactory.getBean(ModuleFormService.class)).getAllExportHeads(headList,
-                formKey, currentOrg);
+        List<List<String>> heads = Objects.requireNonNull(CommonBeanFactory.getBean(ModuleFormService.class))
+                .getAllExportHeads(headList, formKey, currentOrg);
+        if (heads.isEmpty()) {
+            throw new GenericException(Translator.get("export_head_list_is_empty"));
+        }
+        return heads;
     }
 
     /**
@@ -827,17 +837,11 @@ public abstract class BaseExportService {
     protected ExportFieldParam getExportFieldParam(ExportDTO exportParam) {
         ModuleFormConfigDTO formConfig = Objects.requireNonNull(CommonBeanFactory.getBean(ModuleFormCacheService.class))
                 .getBusinessFormConfig(exportParam.getFormKey(), exportParam.getOrgId());
-        List<String> exportTitles = exportParam.getHeadList().stream().map(ExportHeadDTO::getTitle).toList();
         List<BaseField> flattenFields = Objects.requireNonNull(CommonBeanFactory.getBean(ModuleFormService.class))
                 .flattenFormAllFieldsWithSubId(formConfig);
-        List<String> subTableIds = flattenFields.stream()
-                .filter(f -> f instanceof SubField && exportTitles.contains(f.getName())).map(BaseField::getId)
-                .toList();
         Map<String, BaseField> fieldConfigMap = flattenFields.stream()
                 .collect(Collectors.toMap(BaseField::getId, f -> f, (f1, f2) -> f1));
-        return ExportFieldParam.builder().subIds(new HashSet<>(subTableIds)).fieldConfigMap(fieldConfigMap)
-                .formConfig(formConfig)
-                .build();
+        return ExportFieldParam.builder().fieldConfigMap(fieldConfigMap).formConfig(formConfig).build();
     }
 
     /**
@@ -912,11 +916,15 @@ public abstract class BaseExportService {
         return mergeColumns;
     }
 
+    /**
+     * 使用创建任务时已校验的组织执行导出。请求结束后，字段查询仍需使用该组织的表单配置。
+     */
     public void runExport(String orgId, String userId, String module, Locale locale, ExportTask exportTask,
             String fileName, ExportTaskFunction func) {
         String requestSource = ServletUtils.getRequestSource();
         Thread.startVirtualThread(() -> {
             try {
+                OrganizationContext.setOrganizationId(orgId);
                 LocaleContextHolder.setLocale(locale);
                 ExportThreadRegistry.register(exportTask.getId(), Thread.currentThread());
 
@@ -948,6 +956,7 @@ public abstract class BaseExportService {
                         stopped ? ExportConstants.ExportStatus.STOP.name() : ExportConstants.ExportStatus.ERROR.name(),
                         userId);
             } finally {
+                OrganizationContext.clear();
                 ExportThreadRegistry.remove(exportTask.getId());
                 exportLog(orgId, exportTask.getId(), userId, LogType.EXPORT, module, fileName, requestSource);
             }

@@ -220,12 +220,16 @@ public abstract class BaseField {
 
     @JsonIgnore
     public boolean canExport() {
-        // 序列号、附件、图片、分割线、富文本, 不支持导出.
-        return !Strings.CS.equalsAny(type, FieldType.SERIAL_NUMBER.name())
-                && !Strings.CS.equalsAny(type, FieldType.ATTACHMENT.name())
-                && !Strings.CS.equalsAny(type, FieldType.PICTURE.name())
-                && !Strings.CS.equalsAny(type, FieldType.DIVIDER.name())
-                && !Strings.CS.equalsAny(type, FieldType.RICH_TEXT.name()) && readable;
+        return !isSerialNumber() && canExportMainField();
+    }
+
+    /**
+     * 主表与列表导出保持一致，允许流水号。子表通过 {@link #canExport()} 额外排除流水号。
+     */
+    @JsonIgnore
+    public boolean canExportMainField() {
+        return Boolean.TRUE.equals(readable) && !isAttachment()
+                && !Strings.CS.equalsAny(type, FieldType.DIVIDER.name(), FieldType.RICH_TEXT.name());
     }
 
     @JsonIgnore
