@@ -26,22 +26,25 @@ export default function useAiBusiness(runtime: AiChatRuntime = useAiChatRuntime(
     return { ...page, references: references.value };
   });
 
-  function isShortFilter(data?: AiBusinessContext) {
-    return data?.filters && !data.record && !data.selected?.length && data.filters.length <= 16;
+  function showFilterInLabel(data?: AiBusinessContext) {
+    if (!data?.filters || data.record || data.selected?.length) return false;
+    // 单独的视图名不受翻译长度限制，只有组合筛选等较长描述才折叠。
+    const viewOnly = data.viewId && data.viewId !== 'ALL' && !data.keyword && !data.listFilter;
+    return viewOnly || data.filters.length <= 16;
   }
 
   function describePage(data?: AiBusinessContext) {
     if (!data?.page) return '';
     const label = t(`aiChat.entity.${data.page}`);
-    if (data.page === 'dashboard') return isShortFilter(data) ? `${label} · ${data.filters}` : label;
+    if (data.page === 'dashboard') return showFilterInLabel(data) ? `${label} · ${data.filters}` : label;
     if (data.record) return `${label} · ${data.record.name}`;
     if (data.selected?.length) return `${label} · ${t('aiChat.selected', { count: data.selected.length })}`;
-    if (isShortFilter(data)) return `${label} · ${data.filters}`;
+    if (showFilterInLabel(data)) return `${label} · ${data.filters}`;
     return data.filters ? `${label} · ${t('aiChat.filtered')}` : label;
   }
 
   function pageDetail(data?: AiBusinessContext) {
-    return [isShortFilter(data) ? '' : data?.filters, data?.selected?.map((item) => item.name).join(', ')]
+    return [showFilterInLabel(data) ? '' : data?.filters, data?.selected?.map((item) => item.name).join(', ')]
       .filter(Boolean)
       .join('\n');
   }
