@@ -15,13 +15,16 @@ import cn.cordys.crm.opportunity.domain.Opportunity;
 import cn.cordys.crm.opportunity.dto.request.OpportunityApprovalSnapshotRequest;
 import cn.cordys.crm.opportunity.dto.request.OpportunityBatchTransferRequest;
 import cn.cordys.crm.opportunity.dto.request.OpportunityUpdateRequest;
+import cn.cordys.crm.opportunity.dto.response.OpportunityStageResponse;
 import cn.cordys.crm.opportunity.mapper.ExtOpportunityMapper;
+import cn.cordys.crm.opportunity.mapper.ExtOpportunityStageConfigMapper;
 import cn.cordys.crm.product.service.ProductService;
 import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
+import cn.cordys.crm.system.service.ModuleFormService;
 import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.mybatis.BaseMapper;
 import org.apache.ibatis.session.ExecutorType;
@@ -30,6 +33,8 @@ import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InOrder;
 import org.mockito.MockedStatic;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -252,6 +257,70 @@ class OpportunityTransferApprovalTest {
         verify(extOpportunityMapper, never()).transfer(anyString(), anyString(), anyString(), anyLong());
         assertEquals(0, response.getSuccess());
         assertEquals(2, response.getFail());
+    }
+
+    @Test
+    void legacyEndStageSnapshotKeepsExistingCloseFields() {
+        Opportunity row = opportunityInStage("lost", "won", "END");
+        row.setActualEndTime(1706745600000L);
+        row.setFailureReason("客户取消");
+        String legacy = """
+                {"id":"opportunity-1","owner":"operator","stage":"won"}
+                """;
+
+        revertSnapshot(row, legacy);
+
+        verify(extOpportunityMapper).revertStageByApproval(eq(row.getId()), eq("won"), eq("lost"),
+                eq(1706745600000L), eq("客户取消"), eq(USER_ID), anyLong());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "won, END, 1704067200000, , lost",
+            "lost, END, 1704067200000, 原因一, won",
+            "won, END, , , lost",
+            "won, END, 1704067200000, , won",
+            "open, AFOOT, , , won"
+    })
+    void revertingStageUsesTheOriginalCloseFieldsIncludingNulls(String originalStage, String type,
+            Long originalTime, String originalReason, String submittedStage) {
+        Opportunity row = opportunityInStage(originalStage, originalStage, type);
+        row.setActualEndTime(originalTime);
+        row.setFailureReason(originalReason);
+        String snapshot = service.getPreUpdateSnapshotData(row.getId(), USER_ID, ORG_ID);
+        // 模拟跨月流转后的持久化值，验证回退经过真实快照序列化、编辑、阶段回写的完整路径。
+        row.setStage(submittedStage);
+        row.setLastStage("earlier");
+        row.setActualEndTime(1706745600000L);
+        row.setFailureReason("lost".equals(submittedStage) ? "客户取消" : null);
+
+        revertSnapshot(row, snapshot);
+
+        String lastStage = originalStage.equals(submittedStage) ? "earlier" : submittedStage;
+        verify(extOpportunityMapper).revertStageByApproval(eq(row.getId()), eq(originalStage), eq(lastStage),
+                eq(originalTime), eq(originalReason), eq(USER_ID), anyLong());
+    }
+
+    private Opportunity opportunityInStage(String currentStage, String originalStage, String originalType) {
+        var row = opportunity("opportunity-1", USER_ID);
+        row.setStage(currentStage);
+        row.setOrganizationId(ORG_ID);
+        when(opportunityMapper.selectByPrimaryKey(row.getId())).thenReturn(row);
+        var stages = mock(ExtOpportunityStageConfigMapper.class);
+        var stage = new OpportunityStageResponse();
+        stage.setId(originalStage);
+        stage.setType(originalType);
+        when(stages.getStageConfigList(ORG_ID)).thenReturn(List.of(stage));
+        ReflectionTestUtils.setField(service, "extOpportunityStageConfigMapper", stages);
+        ReflectionTestUtils.setField(service, "moduleFormService", mock(ModuleFormService.class));
+        return row;
+    }
+
+    private void revertSnapshot(Opportunity row, String snapshot) {
+        try (MockedStatic<CommonBeanFactory> beanFactory = mockStatic(CommonBeanFactory.class)) {
+            beanFactory.when(() -> CommonBeanFactory.getBean(OpportunityService.class)).thenReturn(service);
+            service.revertToSnapshot(row.getId(), USER_ID, ORG_ID, snapshot);
+        }
     }
 
     @Test

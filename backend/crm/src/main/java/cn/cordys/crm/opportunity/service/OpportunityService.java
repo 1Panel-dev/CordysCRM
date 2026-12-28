@@ -914,10 +914,7 @@ public class OpportunityService implements ApprovalResourceHandler {
         OpportunityStageResponse target = requireStage(extOpportunityStageConfigMapper.getStageConfigList(orgId),
                 request.getStage());
 
-        if (!stageAdvancedConfigService.checkStage(oldOpportunity.getStage(), request.getStage(),
-                FormKey.OPPORTUNITY.getKey())) {
-            return;
-        }
+        requireStageTransition(oldOpportunity.getStage(), request.getStage());
 
         List<BaseModuleFieldValue> originCustomerFields = opportunityFieldService
                 .getModuleFieldValuesByResourceId(request.getId());
@@ -974,6 +971,15 @@ public class OpportunityService implements ApprovalResourceHandler {
     private static OpportunityStageResponse requireStage(List<OpportunityStageResponse> stages, String stageId) {
         return stages.stream().filter(stage -> Objects.equals(stage.getId(), stageId)).findFirst()
                 .orElseThrow(() -> new GenericException(Translator.get("opportunity_stage_not_exist")));
+    }
+
+    /**
+     * 在阶段变更和排序写入前校验流转。阶段配置缺失时也要抛错，避免审批切面把正常返回当成成功。
+     */
+    private void requireStageTransition(String originalStage, String targetStage) {
+        if (!stageAdvancedConfigService.checkStage(originalStage, targetStage, FormKey.OPPORTUNITY.getKey())) {
+            throw new GenericException(Translator.get("opportunity_stage_not_exist"));
+        }
     }
 
     /**
@@ -1313,22 +1319,23 @@ public class OpportunityService implements ApprovalResourceHandler {
 
     private void doSort(StageSortRequest request, Opportunity opportunity, String userId,
             OpportunityStageResponse target) {
+        requireStageTransition(opportunity.getStage(), request.getStage());
+        String orgId = opportunity.getOrganizationId();
         Long pos = DEFAULT_POS;
         if (StringUtils.isNotBlank(request.getDropNodeId())) {
-            //放入节点
+            // 拖放过程中目标节点可能已移动或删除，只有同一组织且仍在目标列的节点能作为排序基准。
             Opportunity dropNode = opportunityMapper.selectByPrimaryKey(request.getDropNodeId());
+            if (dropNode == null || dropNode.getPos() == null || StringUtils.isBlank(orgId)
+                    || !orgId.equals(dropNode.getOrganizationId()) || !request.getStage().equals(dropNode.getStage())) {
+                throw OperationFailure.RESOURCE_NOT_FOUND.exception("opportunity_not_found");
+            }
             pos = dropNode.getPos();
             if (request.getDropPosition() == -1) {
-                extOpportunityMapper.moveUpStageOpportunity(pos, request.getStage(), DEFAULT_POS);
+                extOpportunityMapper.moveUpStageOpportunity(pos, request.getStage(), DEFAULT_POS, orgId);
                 pos = pos + 1;
             } else {
-                extOpportunityMapper.moveDownStageOpportunity(pos, request.getStage(), DEFAULT_POS);
+                extOpportunityMapper.moveDownStageOpportunity(pos, request.getStage(), DEFAULT_POS, orgId);
             }
-        }
-
-        if (!stageAdvancedConfigService.checkStage(opportunity.getStage(), request.getStage(),
-                FormKey.OPPORTUNITY.getKey())) {
-            return;
         }
 
         Opportunity dragOpportunity = new Opportunity();
@@ -1373,6 +1380,8 @@ public class OpportunityService implements ApprovalResourceHandler {
                 .getModuleFieldValuesByResourceId(resourceId);
         OpportunityApprovalSnapshotRequest snapshotReq = BeanUtils.copyBean(new OpportunityApprovalSnapshotRequest(),
                 opportunity);
+        snapshotReq.setEndState(new OpportunityApprovalSnapshotRequest.EndState(opportunity.getActualEndTime(),
+                opportunity.getFailureReason()));
         ModuleFormConfigDTO opportunityFormConfig = getFormConfig(opportunity.getOrganizationId());
         // 获取模块字段
         moduleFormService.processBusinessFieldValues(snapshotReq, opportunityFields, opportunityFormConfig);
@@ -1428,15 +1437,25 @@ public class OpportunityService implements ApprovalResourceHandler {
             return;
         }
         Opportunity current = opportunityMapper.selectByPrimaryKey(request.getId());
-        if (current == null || Strings.CI.equals(current.getStage(), request.getStage())) {
+        if (current == null) {
+            return;
+        }
+        var original = request.getEndState();
+        boolean sameStage = Strings.CI.equals(current.getStage(), request.getStage());
+        // 同一终态也可能重新填写结束时间或失败原因，普通编辑未改动这些字段时无需回写阶段。
+        if (sameStage && (original == null || (Objects.equals(original.actualEndTime(), current.getActualEndTime())
+                && Objects.equals(original.failureReason(), current.getFailureReason())))) {
             return;
         }
         boolean endStage = extOpportunityStageConfigMapper.getStageConfigList(orgId).stream()
                 .anyMatch(cfg -> Strings.CI.equals(cfg.getId(), request.getStage())
                         && Strings.CI.equals(cfg.getType(), OpportunityStageType.END.name()));
-        extOpportunityMapper.revertStageByApproval(request.getId(), request.getStage(), current.getStage(),
-                endStage ? current.getActualEndTime() : null,
-                endStage ? current.getFailureReason() : null,
+        // 旧快照缺失终态字段时沿用原回退行为。新快照必须按原值恢复，包括显式的空值。
+        Long actualEndTime = original == null ? current.getActualEndTime() : original.actualEndTime();
+        String failureReason = original == null ? current.getFailureReason() : original.failureReason();
+        extOpportunityMapper.revertStageByApproval(request.getId(), request.getStage(),
+                sameStage ? current.getLastStage() : current.getStage(),
+                endStage ? actualEndTime : null, endStage ? failureReason : null,
                 userId, System.currentTimeMillis());
     }
 

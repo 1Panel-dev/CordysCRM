@@ -4,12 +4,12 @@
       v-show="!showChatDrawer"
       type="button"
       :aria-label="t('aiChat.newEntry')"
-      class="ai-chat-floating-entry large-box-shadow n-btn-outline-primary fixed z-[9999] flex h-[48px] w-[48px] cursor-pointer items-center justify-center rounded-full bg-[var(--text-n10)]"
+      class="ai-chat-floating-entry fixed z-[9999] flex h-[48px] w-[48px] cursor-pointer items-center justify-center rounded-full"
       :style="floatingStyle"
       @pointerdown="handlePointerDown"
       @click="handleFloatingClick"
     >
-      <CrmIcon type="iconicon_crmbot" :size="40" color="linear-gradient(180deg, #00A6AB 0%, #3370FF 70.19%)" />
+      <AiChatIcon floating />
     </button>
   </Teleport>
 
@@ -22,7 +22,7 @@
     body-content-class="h-full"
   >
     <template #titleLeft>
-      <CrmIcon type="iconicon_crmbot" :size="24" color="linear-gradient(180deg, #00A6AB 0%, #3370FF 70.19%)" />
+      <AiChatIcon />
     </template>
 
     <AiChat
@@ -52,11 +52,11 @@
 
   import type { AiChatAttachment, AiChatMcp } from '@lib/shared/ai-chat';
   import { useAgentChatWorkbench } from '@lib/shared/ai-chat';
+  import AiChatIcon from '@lib/shared/ai-chat/AiChatIcon.vue';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import type { AiBusinessContext } from '@lib/shared/models/ai';
 
   import CrmDrawer from '@/components/pure/crm-drawer/index.vue';
-  import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import { AiChat } from '@/components/business/ai-chat';
 
   import {

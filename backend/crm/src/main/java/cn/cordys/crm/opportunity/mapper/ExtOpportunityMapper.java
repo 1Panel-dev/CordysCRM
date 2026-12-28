@@ -92,9 +92,11 @@ public interface ExtOpportunityMapper extends StatisticSqlMapper, ListStatisticM
     void transfer(@Param("owner") String owner, @Param("userId") String userId, @Param("id") String id,
             @Param("updateTime") long updateTime);
 
-    void moveDownStageOpportunity(@Param("end") Long end, @Param("stage") String stage, @Param("pos") Long pos);
+    void moveDownStageOpportunity(@Param("end") Long end, @Param("stage") String stage, @Param("pos") Long pos,
+            @Param("orgId") String orgId);
 
-    void moveUpStageOpportunity(@Param("end") Long end, @Param("stage") String stage, @Param("pos") Long pos);
+    void moveUpStageOpportunity(@Param("end") Long end, @Param("stage") String stage, @Param("pos") Long pos,
+            @Param("orgId") String orgId);
 
     int countByStage(@Param("stageId") String stageId);
 
