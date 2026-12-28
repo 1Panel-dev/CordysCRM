@@ -6,7 +6,7 @@
         class="mx-auto flex min-h-full max-w-[480px] flex-col justify-center px-[4px] py-[16px] text-[var(--text-n1)]"
       >
         <header class="mb-[20px] flex items-center gap-[10px]">
-          <AiChatIcon :size="32" />
+          <CrmIcon name="iconicon_crmbot" width="32px" height="32px" color="var(--primary-8)" />
           <h2 class="text-[21px] font-semibold leading-[30px]">{{ t('aiChat.welcome') }}</h2>
         </header>
         <van-tabs
@@ -74,7 +74,6 @@
   import { useResizeObserver } from '@vueuse/core';
 
   import { useAiBusiness, useAiChatRuntime } from '@lib/shared/ai-chat';
-  import AiChatIcon from '@lib/shared/ai-chat/AiChatIcon.vue';
   import AiExecution from '@lib/shared/ai-chat/AiExecution.vue';
   import { useI18n } from '@lib/shared/hooks/useI18n';
 
