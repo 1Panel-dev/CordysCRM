@@ -47,7 +47,7 @@ export interface OperationLogDetail extends OperationLogItem {
 
 export type AiExecutionLogOperator = 'auto' | string;
 export type AiExecutionLogOperationType = 'data_write' | 'data_read' | 'task_execution' | 'model_call';
-export type AiExecutionLogStatus = 'success' | 'failed';
+export type AiExecutionLogStatus = 'success' | 'failed' | 'partial' | 'cancelled';
 
 export interface AiExecutionLogParams extends LoginLogParams {
   status?: AiExecutionLogStatus | null;
@@ -57,15 +57,35 @@ export interface AiExecutionLogParams extends LoginLogParams {
 export interface AiExecutionLogItem {
   id: string;
   operator: AiExecutionLogOperator;
-  operatorName: string;
+  operatorName?: string;
   name: string;
   runId: string;
+  totalTokens?: number;
+  callCount?: number;
+  failureCount?: number;
+  totalLatencyMs?: number;
+  callTime?: number;
+  status: AiExecutionLogStatus;
+}
+
+export interface AiExecutionModelUsage {
+  modelId: string;
+  modelName?: string;
   inputTokens?: number;
   outputTokens?: number;
   totalTokens?: number;
-  callTime?: number;
+  callCount?: number;
+  successCount?: number;
+  failureCount?: number;
+  fallbackCount?: number;
+  totalLatencyMs?: number;
+}
+
+export interface AiExecutionLogDetail extends AiExecutionLogItem {
+  inputTokens?: number;
+  outputTokens?: number;
   callIp?: string;
-  status: AiExecutionLogStatus;
-  prompt: string;
-  trace: string;
+  prompt?: string;
+  trace?: string;
+  modelUsages?: AiExecutionModelUsage[];
 }
