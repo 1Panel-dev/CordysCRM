@@ -1176,7 +1176,7 @@ public class OpportunityService implements ApprovalResourceHandler {
                     request.getImportType());
             return reader.importData(eventListener);
         } catch (Exception e) {
-            log.error("opportunity import error: ", e.getMessage());
+            log.error("opportunity import error", e);
             throw new GenericException("导入异常，请检查文件数据！" + e);
         }
     }

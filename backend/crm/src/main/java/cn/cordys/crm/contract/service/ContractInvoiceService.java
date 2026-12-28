@@ -965,7 +965,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
             var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
             return reader.check(fields, "contract_invoice", "contract_invoice_field", currentOrg, importType);
         } catch (Exception e) {
-            log.error("customer import pre-check error: {}", e.getMessage());
+            log.error("invoice import pre-check error", e);
             throw new GenericException(e.getMessage());
         }
     }
@@ -1066,7 +1066,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
                     request.getImportType(), FormKey.INVOICE.getKey());
             return reader.importData(eventListener);
         } catch (Exception e) {
-            log.error("customer import error: {}", e.getMessage());
+            log.error("invoice import error", e);
             throw new GenericException("导入异常，请检查文件数据！" + e);
         }
     }

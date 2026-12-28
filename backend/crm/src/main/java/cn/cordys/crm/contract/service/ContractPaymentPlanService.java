@@ -561,7 +561,7 @@ public class ContractPaymentPlanService {
             return reader.check(fields, "contract_payment_plan", "contract_payment_plan_field",
                     currentOrg, importType);
         } catch (Exception e) {
-            log.error("customer import pre-check error: {}", e.getMessage());
+            log.error("payment plan import pre-check error", e);
             throw new GenericException(e.getMessage());
         }
     }
@@ -640,7 +640,7 @@ public class ContractPaymentPlanService {
                     request.getImportType(), FormKey.CONTRACT_PAYMENT_PLAN.getKey());
             return reader.importData(eventListener);
         } catch (Exception e) {
-            log.error("customer import error: {}", e.getMessage());
+            log.error("payment plan import error", e);
             throw new GenericException("导入异常，请检查文件数据！" + e);
         }
     }
