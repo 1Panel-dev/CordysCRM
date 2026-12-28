@@ -51,7 +51,12 @@
       @keyup.space.prevent="handleAiFloatingClick"
       @click="handleAiFloatingClick"
     >
-      <AiChatIcon floating />
+      <CrmIcon
+        name="iconicon_crmbot"
+        width="32px"
+        height="32px"
+        color="linear-gradient(180deg, #00A6AB 0%, #3370FF 70.19%)"
+      />
     </van-floating-bubble>
   </div>
 </template>
@@ -60,7 +65,6 @@
   import { useRouter } from 'vue-router';
   import { useWindowSize } from '@vueuse/core';
 
-  import AiChatIcon from '@lib/shared/ai-chat/AiChatIcon.vue';
   import { canReference } from '@lib/shared/ai-chat/composables/useAiReferenceSearch';
   import { ModuleConfigEnum } from '@lib/shared/enums/moduleEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
@@ -260,8 +264,8 @@
     transition: none;
   }
   .ai-floating-bubble {
-    overflow: visible;
-    background: transparent;
+    background: var(--text-n10);
+    box-shadow: 0 6px 35px 6px #6467671a;
   }
 </style>
 
