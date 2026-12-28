@@ -46,9 +46,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -79,6 +81,8 @@ class CustomerControllerTests extends BaseTest {
     private static ModuleFormConfigDTO moduleFormConfig;
     @Resource
     private BaseMapper<Customer> customerMapper;
+    @Resource
+    private JdbcTemplate jdbc;
     @Resource
     private BaseMapper<CustomerField> customerFieldMapper;
     @Resource
@@ -473,6 +477,40 @@ class CustomerControllerTests extends BaseTest {
         });
         Assertions.assertNull(customerMapper.selectByPrimaryKey(permissionSource.getId()));
         Assertions.assertNotNull(customerMapper.selectByPrimaryKey(deniedSource.getId()));
+    }
+
+    @Test
+    @Transactional
+    void mergeMovesContactsWithMissingOrDistinctPhonesAndKeepsTheExistingPhoneUnique() throws Exception {
+        String target = addMergeCustomer("merge-contact-target").getId();
+        String source = addMergeCustomer("merge-contact-source").getId();
+        // 默认手机号唯一。模拟历史记录中的空值，以及启用查重前已有的重复手机号。
+        insertMergeContact("target-null", target, null);
+        insertMergeContact("target-empty", target, "");
+        insertMergeContact("target-phone", target, "13800000001");
+        insertMergeContact("source-null", source, null);
+        insertMergeContact("source-empty", source, "");
+        insertMergeContact("source-distinct", source, "13800000002");
+        insertMergeContact("source-duplicate", source, "13800000001");
+        CustomerMergeRequest request = new CustomerMergeRequest();
+        request.setMergeIds(List.of(source));
+        request.setToMergeId(target);
+        request.setOwnerId(InternalUser.ADMIN.getValue());
+
+        requestPostWithOk(MERGE, request);
+
+        Assertions.assertNull(customerMapper.selectByPrimaryKey(source));
+        Assertions.assertEquals(List.of("source-distinct", "source-empty", "source-null", "target-empty",
+                "target-null", "target-phone"), jdbc.queryForList(
+                "select id from customer_contact where customer_id = ? order by id", String.class, target));
+    }
+
+    private void insertMergeContact(String id, String customerId, String phone) {
+        jdbc.update("""
+                insert into customer_contact (id, customer_id, name, phone, owner, organization_id,
+                                              create_user, update_user, create_time, update_time)
+                values (?, ?, ?, ?, 'admin', ?, 'admin', 'admin', 1, 1)
+                """, id, customerId, id, phone, DEFAULT_ORGANIZATION_ID);
     }
 
     private Customer addMergeCustomer(String name) throws Exception {

@@ -541,10 +541,12 @@
             </foreach>
         </if>
         <if test="phones != null and phones.size() > 0">
-            and phone not in
+            <!-- 未填手机号不构成重复，需显式保留源联系人中的 NULL。 -->
+            and (phone is null or phone not in
             <foreach collection="phones" item="phone" open="(" close=")" separator=",">
                 #{phone}
             </foreach>
+            )
         </if>
         and organization_id = #{orgId}
     </update>
