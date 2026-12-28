@@ -79,6 +79,7 @@
   import PasswordForm from '@/views/mine/components/passwordForm.vue';
 
   import useAppStore from '@/store/modules/app';
+  import useLicenseStore from '@/store/modules/setting/license';
   import useUserStore from '@/store/modules/user';
 
   import { AppRouteEnum } from '@/enums/routeEnum';
@@ -86,7 +87,7 @@
   const router = useRouter();
 
   const appStore = useAppStore();
-
+  const licenseStore = useLicenseStore();
   const userStore = useUserStore();
   const passwordChangeRequired = computed(() => userStore.userInfo.defaultPwd && hasToken());
 
@@ -155,6 +156,7 @@
       userInfo.value.password = '';
       if (userStore.userInfo.defaultPwd) return;
 
+      await licenseStore.getValidateLicense();
       router.replace({
         name: AppRouteEnum.WORKBENCH,
       });
