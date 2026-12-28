@@ -130,8 +130,9 @@ public class OrganizationSettingsController {
     @GetMapping("/third-party/get/{type}")
     @Operation(summary = "根据类型获取开启的三方扫码设置")
     public ThirdConfigBaseDTO<?> getThirdConfigByType(@PathVariable String type) {
-        String organizationId = Optional.ofNullable(OrganizationContext.getOrganizationId())
-                .orElse(DEFAULT_ORGANIZATION_ID);
+        // 登录前与 SSO 回调使用同一默认组织，不能由匿名请求头指定其他组织。
+        String organizationId = SessionUtils.getUser() == null
+                ? DEFAULT_ORGANIZATION_ID : OrganizationContext.getOrganizationId();
         ThirdConfigBaseDTO<?> thirdConfig = integrationConfigService.getThirdConfigForPublic(type, organizationId);
         integrationConfigService.handleData(thirdConfig);
         return thirdConfig;

@@ -1,8 +1,11 @@
 package cn.cordys.crm.system.controller;
 
+import cn.cordys.common.context.OrganizationContextWebFilter;
 import cn.cordys.config.ShiroConfig;
+import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.integration.common.dto.ThirdConfigBaseDTO;
 import cn.cordys.crm.system.service.IntegrationConfigService;
+import jakarta.servlet.Filter;
 import org.apache.shiro.authc.UsernamePasswordToken;
 import org.apache.shiro.authz.UnauthorizedException;
 import org.apache.shiro.config.Ini;
@@ -20,11 +23,22 @@ import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class OrganizationSettingsControllerPermissionTest {
     private DefaultWebSecurityManager manager;
@@ -57,6 +71,38 @@ class OrganizationSettingsControllerPermissionTest {
     void tearDown() {
         ThreadContext.remove();
         manager.destroy();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "WECOM", "DINGTALK", "LARK" })
+    void oauthLoginCanReadOnlySanitizedDefaultOrganizationConfigBeforeLogin(String type) throws Exception {
+        ThirdConfigBaseDTO<Object> config = new ThirdConfigBaseDTO<>();
+        config.setType(type);
+        config.setConfig(Map.of("agentId", "test-agent", "corpId", "test-corp", "appSecret", "test-secret"));
+        doReturn(config).when(service).getThirdConfigForPublic(type, OrganizationContext.DEFAULT_ORGANIZATION_ID);
+        doCallRealMethod().when(service).handleData(any());
+
+        createMvc().perform(get("/organization/settings/third-party/get/{type}", type)
+                        .header(OrganizationContextWebFilter.ORGANIZATION_ID_HEADER, "another-organization"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.config.agentId").value("test-agent"))
+                .andExpect(jsonPath("$.config.corpId").value("test-corp"))
+                .andExpect(jsonPath("$.config.appSecret").isEmpty());
+    }
+
+    @Test
+    void otherIntegrationSettingsStillRequireAuthentication() throws Exception {
+        MockMvc mvc = createMvc();
+        mvc.perform(get("/organization/settings/third-party/get/MAXKB")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/organization/settings/third-party")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/organization/settings/third-party/edit")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(service);
+    }
+
+    private MockMvc createMvc() throws Exception {
+        Filter shiro = (Filter) new ShiroConfig().shiroFilterFactoryBean(manager).getObject();
+        return MockMvcBuilders.standaloneSetup(controller)
+                .addFilters(new OrganizationContextWebFilter(), shiro).build();
     }
 
     @Test
