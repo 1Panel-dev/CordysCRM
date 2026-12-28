@@ -7,6 +7,7 @@ import {
 } from '@lib/shared/api/requrls/system/log';
 import type { CommonList } from '@lib/shared/models/common';
 import type {
+  AiExecutionLogDetail,
   AiExecutionLogItem,
   AiExecutionLogParams,
   LoginLogItem,
@@ -39,6 +40,9 @@ export function aiExecutionLogList(data: AiExecutionLogParams) {
 }
 
 // AI 执行日志-详情
-export function aiExecutionLogDetail(id: string) {
-  return CDR.get<AiExecutionLogItem>({ url: `${GetAiExecutionLogDetailUrl}/${id}` });
+export function aiExecutionLogDetail(id: string, signal?: AbortSignal) {
+  return CDR.get<AiExecutionLogDetail>(
+    { url: `${GetAiExecutionLogDetailUrl}/${id}`, signal },
+    { ignoreCancelToken: true, noErrorTip: true }
+  );
 }
