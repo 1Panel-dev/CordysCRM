@@ -195,7 +195,7 @@ public class CustomFieldImportEventListener<T> extends CustomFieldCheckEventList
             consumer.accept(this.dataList, this.fields, this.blobFields);
         } catch (Exception e) {
             // 入库异常,不影响后续批次
-            log.error("批量插入异常: {}", e.getCause().getMessage());
+            log.error("批量插入异常", e);
             throw new GenericException(e.getCause());
         } finally {
             // 批次插入成功, 统计&&清理
@@ -284,7 +284,6 @@ public class CustomFieldImportEventListener<T> extends CustomFieldCheckEventList
                         setPropertyValue(mergedTmpEntity, businessFieldMap.get(field.getInternalKey()).getBusinessKey(),
                                 val);
                     } catch (Exception e) {
-                        log.error("导入错误, 无法设置字段值. {}", e.getMessage());
                         throw new GenericException(e);
                     }
                 } else {
@@ -348,7 +347,7 @@ public class CustomFieldImportEventListener<T> extends CustomFieldCheckEventList
                 mergedTmpEntity = null;
             }
         } catch (Exception e) {
-            log.error("导入错误, 原因: {}", e.getMessage());
+            log.error("导入数据失败, 行号={}", rowIndex + 1, e);
             throw new GenericException(
                     Translator.getWithArgs("import.error", rowIndex + 1).concat(" " + e.getMessage()));
         }
@@ -459,7 +458,6 @@ public class CustomFieldImportEventListener<T> extends CustomFieldCheckEventList
             var customFieldResolver = ModuleFieldResolverFactory.getFieldResolver(field);
             return customFieldResolver.textToValue(field, text);
         } catch (Exception e) {
-            log.error("解析字段[{}]错误, [{}]不能被转换; 原因: {}", field.getName(), text, e.getMessage(), e);
             throw new GenericException(
                     Translator.getWithArgs("field.parse.error", field.getName(), text, e.getMessage()), e);
         }

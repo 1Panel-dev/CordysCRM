@@ -194,7 +194,7 @@ public class AttachmentService {
             return responseBuilder
                     .body(new InputStreamResource(fileStream));
         } catch (Exception e) {
-            log.error(e.getMessage());
+            log.error("读取附件失败, attachmentId={}", attachmentId, e);
             return null;
         }
     }

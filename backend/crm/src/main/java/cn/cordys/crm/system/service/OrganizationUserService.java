@@ -697,7 +697,7 @@ public class OrganizationUserService {
             response.setFailCount(eventListener.getErrList().size());
             return response;
         } catch (Exception e) {
-            log.error("checkImportExcel error", e);
+            log.error("importByExcel error", e);
             throw new GenericException(Translator.get("check_import_excel_error"));
         }
     }

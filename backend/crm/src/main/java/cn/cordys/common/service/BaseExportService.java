@@ -543,7 +543,7 @@ public abstract class BaseExportService {
      * @param e     异常信息
      */
     private void logFieldParseError(BaseField field, String val, Exception e) {
-        log.error("Parse field value error, field={}, value={}, errorMsg={}", fieldName(field), val, e.getMessage());
+        log.error("Parse field value error, field={}, value={}", fieldName(field), val, e);
     }
 
     private static String fieldName(BaseField field) {

@@ -815,7 +815,7 @@ public class CustomerContactService {
             return new CustomFieldExcelReader(file)
                     .check(fields, "customer_contact", "customer_contact_field", currentOrg, importType);
         } catch (Exception e) {
-            log.error("contact import pre-check error: {}", e.getMessage());
+            log.error("contact import pre-check error", e);
             throw new GenericException(e.getMessage());
         }
     }
@@ -893,7 +893,7 @@ public class CustomerContactService {
                     request.getImportType(), FormKey.CONTACT.getKey());
             return new CustomFieldExcelReader(file).importData(eventListener);
         } catch (Exception e) {
-            log.error("contact import error: {}", e.getMessage());
+            log.error("contact import error", e);
             throw new GenericException("导入异常，请检查文件数据！" + e);
         }
     }

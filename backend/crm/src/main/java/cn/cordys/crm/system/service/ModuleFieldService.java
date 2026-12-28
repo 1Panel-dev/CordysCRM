@@ -239,7 +239,7 @@ public class ModuleFieldService {
                 result.add(dto);
             }
         } catch (Exception e) {
-            log.error("获取数据源引用详细失败, {}", e.getMessage());
+            log.error("获取数据源引用详情失败, type={}", request.getDataSourceType(), e);
             return new ArrayList<>();
         }
 

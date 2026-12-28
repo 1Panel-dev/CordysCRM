@@ -1472,7 +1472,7 @@ public class LeadService implements ApprovalResourceHandler {
             customerLinkFillDTO = moduleFormService.fillFormLinkValue(new Customer(), get(lead.getId()),
                     customerFormConfig, orgId, FormKey.CLUE.getKey(), LinkScenarioKey.CLUE_TO_CUSTOMER.name());
         } catch (Exception e) {
-            log.error("Attempt to fill customer form error: {}", e.getMessage());
+            log.error("Attempt to fill customer form error", e);
             throw new GenericException(Translator.get("transform.customer.error"));
         }
         // 部分内置字段未配置联动, 取线索值即可
@@ -1510,7 +1510,7 @@ public class LeadService implements ApprovalResourceHandler {
             opportunityLinkFillDTO = moduleFormService.fillFormLinkValue(new Opportunity(), get(lead.getId()),
                     opportunityFormConfig, orgId, FormKey.CLUE.getKey(), LinkScenarioKey.CLUE_TO_OPPORTUNITY.name());
         } catch (Exception e) {
-            log.error("Attempt to fill opportunity form error: {}", e.getMessage());
+            log.error("Attempt to fill opportunity form error", e);
             throw new GenericException(Translator.get("transform.opportunity.error"));
         }
         OpportunityAddRequest addRequest = new OpportunityAddRequest();
@@ -1554,7 +1554,7 @@ public class LeadService implements ApprovalResourceHandler {
             fillDTO = moduleFormService.fillFormLinkValue(new CustomerContactAddRequest(), get(lead.getId()),
                     contactFormConfig, orgId, FormKey.CLUE.getKey(), LinkScenarioKey.CLUE_TO_CONTACT.name());
         } catch (Exception e) {
-            log.error("Attempt to fill contact form error: {}", e.getMessage());
+            log.error("Attempt to fill contact form error", e);
         }
         if (fillDTO == null || fillDTO.getEntity() == null) {
             return new CustomerContactAddRequest();
@@ -1628,7 +1628,7 @@ public class LeadService implements ApprovalResourceHandler {
             return new CustomFieldExcelReader(file)
                     .check(fields, "clue", "clue_field", currentOrg, importType);
         } catch (Exception e) {
-            log.error("lead import pre-check error: {}", e.getMessage());
+            log.error("lead import pre-check error", e);
             throw new GenericException(e.getMessage());
         }
     }

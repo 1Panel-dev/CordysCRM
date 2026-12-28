@@ -417,7 +417,7 @@ public class ProductService {
             return new CustomFieldExcelReader(file)
                     .check(fields, "product", "product_field", currentOrg, importType);
         } catch (Exception e) {
-            log.error("product import pre-check error: {}", e.getMessage());
+            log.error("product import pre-check error", e);
             throw new GenericException(e.getMessage());
         }
     }
@@ -495,7 +495,7 @@ public class ProductService {
                     "product_field", "product_field_blob", afterDo, 2000, null, null, request.getImportType());
             return new CustomFieldExcelReader(file).importData(eventListener);
         } catch (Exception e) {
-            log.error("product import error: {}", e.getMessage());
+            log.error("product import error", e);
             throw new GenericException("导入异常，请检查文件数据！" + e);
         }
     }

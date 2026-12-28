@@ -190,7 +190,7 @@ public class TokenService {
                 socket.connect(new InetSocketAddress(address, port), 3000);
             }
         } catch (Exception e) {
-            log.error("de embedded url connect error: {}", e.getMessage());
+            log.error("de embedded url connect error", e);
             return false;
         }
 

@@ -1083,7 +1083,7 @@ public class OpportunityService implements ApprovalResourceHandler {
             var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
             return reader.check(fields, "opportunity", "opportunity_field", currentOrg, importType);
         } catch (Exception e) {
-            log.error("opportunity import pre-check error: {}", e.getMessage());
+            log.error("opportunity import pre-check error", e);
             throw new GenericException(e.getMessage());
         }
     }

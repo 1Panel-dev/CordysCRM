@@ -1145,7 +1145,7 @@ public class CustomerService implements ApprovalResourceHandler {
             return new CustomFieldExcelReader(file)
                     .check(fields, "customer", "customer_field", currentOrg, importType);
         } catch (Exception e) {
-            log.error("customer import pre-check error: {}", e.getMessage());
+            log.error("customer import pre-check error", e);
             throw new GenericException(e.getMessage());
         }
     }
@@ -1230,7 +1230,7 @@ public class CustomerService implements ApprovalResourceHandler {
                     "customer_field", "customer_field_blob", afterDo, 2000, null, null, request.getImportType());
             return new CustomFieldExcelReader(file).importData(eventListener);
         } catch (Exception e) {
-            log.error("customer import error: {}", e.getMessage());
+            log.error("customer import error", e);
             throw new GenericException("导入异常，请检查文件数据！" + e);
         }
     }

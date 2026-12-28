@@ -1390,7 +1390,7 @@ public class OrderService implements ApprovalResourceHandler {
             var reader = CustomFieldExcelReader.withMergedCells(file, moduleFormService.supportSubHead(fields));
             return reader.check(fields, "sales_order", "sales_order_field", currentOrg, importType);
         } catch (Exception e) {
-            log.error("order import pre-check error: {}", e.getMessage());
+            log.error("order import pre-check error", e);
             throw new GenericException(e.getMessage());
         }
     }
