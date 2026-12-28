@@ -151,10 +151,12 @@
 
   function downloadPreviewImage(event: MouseEvent) {
     event.stopPropagation();
-    // 图片组切换后，使用预览层当前的 Blob 地址，复用已鉴权的图片内容。
+    // 使用预览层当前图片的同源地址，保留切换图片后的审批上下文。
     const toolbarButton = event.currentTarget as HTMLButtonElement;
     const src = toolbarButton.closest('.n-image-preview-container')?.querySelector('img')?.src;
-    if (src?.startsWith('blob:')) uploadDownload(src, props.label || t('crmFormCreate.richText.image'));
+    if (src && new URL(src).origin === window.location.origin) {
+      uploadDownload(src, props.label || t('crmFormCreate.richText.image'));
+    }
   }
 
   const renderImageToolbar: ImageGroupRenderToolbar = ({ nodes }) => [

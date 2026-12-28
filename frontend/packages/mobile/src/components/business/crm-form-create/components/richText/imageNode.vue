@@ -28,7 +28,7 @@
       type="button"
       @click="failed && extension.options.retry(editor, node.attrs.uploadId)"
     >
-      <img v-if="localUrl" :src="localUrl" alt="" @error="onPreviewError" />
+      <img v-if="localUrl" :src="localUrl" alt="" @error="failedUrl = localUrl" />
       <span class="upload-status" role="status">
         <van-icon v-if="failed" :name="localUrl ? 'replay' : 'photo-fail'" size="28" aria-hidden="true" />
         <van-loading v-else size="26" color="currentColor" />
@@ -39,26 +39,20 @@
 </template>
 
 <script setup lang="ts">
-  import { useTimeoutFn } from '@vueuse/core';
+  import { useObjectUrl, useTimeoutFn } from '@vueuse/core';
 
   import { useI18n } from '@lib/shared/hooks/useI18n';
 
-  import { imagePreviewCacheKey } from '@/components/pure/crm-rich-text/imagePreviewCache';
   import RichTextImage from '@/components/pure/crm-rich-text/richTextImage.vue';
 
   import { nodeViewProps, NodeViewWrapper } from '@tiptap/vue-3';
 
   const props = defineProps(nodeViewProps);
   const { t } = useI18n();
-  const previews = inject(imagePreviewCacheKey);
-  const localPreview = computed(() => {
-    const file = props.extension.options.getUpload(props.node.attrs.uploadId)?.file;
-    return file ? previews?.local(file) : undefined;
-  });
-  const localUrl = computed(() => localPreview.value?.url);
-  function onPreviewError() {
-    if (localPreview.value) previews?.fail(localPreview.value);
-  }
+  // 仅上传中的本地文件需要临时地址，上传完成或节点销毁时自动释放。
+  const uploadUrl = useObjectUrl(() => props.extension.options.getUpload(props.node.attrs.uploadId)?.file);
+  const failedUrl = ref<string>();
+  const localUrl = computed(() => (uploadUrl.value === failedUrl.value ? undefined : uploadUrl.value));
 
   const failed = computed(() => props.extension.options.uploadStatus(props.node.attrs.uploadId) === 'failed');
   const openMenu = inject<(remove: () => void) => void>('openRichTextImageMenu');

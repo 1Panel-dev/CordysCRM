@@ -19,7 +19,7 @@ import java.util.List;
  * 并且只在 {@code /sso/callback/**} 范围读取该 Cookie，使回调能够恢复原 Session。
  * </p>
  * <p>
- * 文件预览仅从文件访问 Cookie 恢复会话，以便继续校验附件所属业务数据的权限。
+ * 附件和富文本图片预览仅从文件访问 Cookie 恢复会话，以便继续校验所属业务数据的权限。
  * 两类 Cookie 均不参与普通业务接口的身份认证。
  * </p>
  */
@@ -95,7 +95,7 @@ public class OAuthAwareSessionIdResolver implements HttpSessionIdResolver {
 
     private boolean isFilePreviewRequest(HttpServletRequest request) {
         return ("GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod()))
-                && getRequestPath(request).matches("/(attachment|pic)/preview/[^/]+");
+                && getRequestPath(request).matches("/(attachment|pic|rich-text/image)/preview/[^/]+");
     }
 
     /** 获取去除应用 Context Path 后的请求路径。 */

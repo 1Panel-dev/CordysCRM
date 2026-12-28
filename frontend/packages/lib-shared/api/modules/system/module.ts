@@ -58,7 +58,6 @@ import {
   NoPickLeadPoolUrl,
   PreviewAttachmentUrl,
   PreviewPictureUrl,
-  PreviewRichTextImageUrl,
   QuickUpdateCustomerPoolUrl,
   QuickUpdateLeadPoolUrl,
   ResetSearchConfigUrl,
@@ -357,18 +356,6 @@ export default function useProductApi(CDR: CordysAxios) {
     );
   }
 
-  function previewRichTextImage(id: string, signal: AbortSignal, approvalTaskId?: string) {
-    return CDR.get<Blob>(
-      {
-        url: `${PreviewRichTextImageUrl}/${id}`,
-        responseType: 'blob',
-        headers: approvalTaskId ? { 'Approval-Task-Id': approvalTaskId } : undefined,
-        signal,
-      },
-      { isTransformResponse: false, ignoreCancelToken: true, noErrorTip: true }
-    );
-  }
-
   function uploadTempFile(file: File | null) {
     return CDR.uploadFile<Result<string[]>>({ url: UploadTempFileUrl }, { fileList: [file] }, 'files', true);
   }
@@ -538,7 +525,6 @@ export default function useProductApi(CDR: CordysAxios) {
     checkRepeat,
     uploadTempFile,
     uploadRichTextImage,
-    previewRichTextImage,
     previewPicture,
     downloadPicture,
     getReasonList,

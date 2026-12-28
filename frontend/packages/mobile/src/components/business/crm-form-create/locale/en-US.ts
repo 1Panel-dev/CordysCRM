@@ -1,5 +1,6 @@
 export default {
   'formCreate.richText.previewImage': 'Preview image',
+  'formCreate.richText.imagePreviewFailed': 'Image failed to load.',
   'formCreate.richText.retryPreview': 'Image failed to load. Tap to retry.',
   'formCreate.richText.toolbar': 'Rich text toolbar',
   'formCreate.richText.image': 'Image',

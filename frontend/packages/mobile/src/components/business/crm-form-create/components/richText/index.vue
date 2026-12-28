@@ -57,7 +57,6 @@
   import { readRichText } from '@lib/shared/method/richText';
   import { richTextFieldLimits, type RichTextImageUploadParams } from '@lib/shared/models/richText';
 
-  import { createImagePreviewCache, imagePreviewCacheKey } from '@/components/pure/crm-rich-text/imagePreviewCache';
   import CrmRichText from '@/components/pure/crm-rich-text/index.vue';
   import ImageNode from './imageNode.vue';
   import RichTextToolbar from './toolbar.vue';
@@ -81,9 +80,6 @@
   const panel = ref<'text' | 'paragraph'>();
   const scrollArea = ref<HTMLElement>();
   const fileInput = ref<HTMLInputElement>();
-  const previews = createImagePreviewCache();
-  provide(imagePreviewCacheKey, previews);
-  onScopeDispose(previews.dispose);
 
   const {
     extensions,
@@ -97,14 +93,11 @@
     handleImagePaste,
   } = useRichTextContent({
     imageView: VueNodeViewRenderer(ImageNode),
-    approvalTaskId: () => props.approvalTaskId,
+    approvalTaskId: () => props.approvalTaskId ?? props.uploadParams?.approvalTaskId,
     newLineAfterImages: true,
     upload: async (file) => {
       if (!props.uploadParams) throw new Error('Missing rich text upload parameters');
-      const taskId = props.approvalTaskId;
-      const src = (await uploadRichTextImage(file, props.uploadParams)).data?.previewUrl?.trim();
-      if (src) previews.remember(file, src, taskId);
-      return src;
+      return (await uploadRichTextImage(file, props.uploadParams)).data?.previewUrl;
     },
     invalidImage: showToast,
   });
