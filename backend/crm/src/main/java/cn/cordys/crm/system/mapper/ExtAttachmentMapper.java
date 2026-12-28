@@ -1,5 +1,7 @@
 package cn.cordys.crm.system.mapper;
 
+import org.apache.ibatis.annotations.Param;
+
 import java.util.List;
 
 public interface ExtAttachmentMapper {
@@ -13,4 +15,7 @@ public interface ExtAttachmentMapper {
     List<String> getAttachmentIdsByNames(List<String> names);
 
     List<String> selectNameByIds(List<String> ids);
+
+    boolean existsOwnedAgentConversation(@Param("conversationId") String conversationId,
+            @Param("userId") String userId, @Param("orgId") String orgId);
 }

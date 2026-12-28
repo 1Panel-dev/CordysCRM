@@ -23,6 +23,7 @@ import cn.cordys.crm.lead.domain.Lead;
 import cn.cordys.crm.lead.service.PoolLeadService;
 import cn.cordys.crm.product.domain.ProductPrice;
 import cn.cordys.crm.system.domain.Attachment;
+import cn.cordys.crm.system.mapper.ExtAttachmentMapper;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.security.SessionUtils;
 import org.junit.jupiter.api.AfterEach;
@@ -54,6 +55,7 @@ import static org.mockito.Mockito.withSettings;
 @SuppressWarnings("unchecked")
 class AttachmentPermissionServiceTest {
     private final AttachmentPermissionService service = new AttachmentPermissionService();
+    private final ExtAttachmentMapper attachments = mock(ExtAttachmentMapper.class);
     private final BaseMapper<ApprovalComment> comments = mock(BaseMapper.class);
     private final ExtApprovalTaskMapper tasks = mock(ExtApprovalTaskMapper.class);
     private final ExtApprovalCommentMapper mentions = mock(ExtApprovalCommentMapper.class);
@@ -75,6 +77,7 @@ class AttachmentPermissionServiceTest {
 
     @BeforeEach
     void setUp() {
+        ReflectionTestUtils.setField(service, "extAttachmentMapper", attachments);
         ReflectionTestUtils.setField(service, "approvalCommentMapper", comments);
         ReflectionTestUtils.setField(service, "extApprovalTaskMapper", tasks);
         ReflectionTestUtils.setField(service, "extApprovalCommentMapper", mentions);
@@ -281,6 +284,33 @@ class AttachmentPermissionServiceTest {
         assertEquals(CrmHttpResultCode.FORBIDDEN,
                 assertThrows(GenericException.class, () -> service.checkReadPermission(attachment)).getErrorCode());
         assertDoesNotThrow(() -> service.checkReadPermission(attachment));
+    }
+
+    @Test
+    void agentConversationOwnerCanReadOwnHistoryImageButCannotModifyIt() {
+        attachment.setCreateUser("user");
+        when(attachments.existsOwnedAgentConversation("resource", "user", "org")).thenReturn(true);
+
+        assertDoesNotThrow(() -> service.checkReadPermission(attachment));
+        assertForbidden();
+    }
+
+    @Test
+    void uploadingAnImageDoesNotGrantAccessWithoutTheOwnedConversation() {
+        attachment.setCreateUser("user");
+        assertEquals(CrmHttpResultCode.FORBIDDEN,
+                assertThrows(GenericException.class, () -> service.checkReadPermission(attachment)).getErrorCode());
+    }
+
+    @Test
+    void agentConversationDoesNotGrantAccessToForeignAttachments() {
+        when(attachments.existsOwnedAgentConversation("resource", "user", "org")).thenReturn(true);
+        attachment.setCreateUser("other-user");
+        assertThrows(GenericException.class, () -> service.checkReadPermission(attachment));
+
+        attachment.setCreateUser("user");
+        attachment.setOrganizationId("other-org");
+        assertThrows(GenericException.class, () -> service.checkReadPermission(attachment));
     }
 
     @Test
