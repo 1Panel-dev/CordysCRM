@@ -175,7 +175,8 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
 
     abortEntryReconnect(entry);
 
-    if (!entry.conversationId) {
+    // 已有会话也要等本轮 runId，避免切走时丢失本轮的恢复依据。
+    if (!entry.sessionId && entry.streamSession.status === 'streaming') {
       entry.streamSession.pendingDisconnectAfterRun = true;
       entry.streamSession.reconnectVersion += 1;
       return;
@@ -194,6 +195,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
       disconnectEntryStream(activeEntry.value);
     }
 
+    entry.streamSession.pendingDisconnectAfterRun = false;
     activeEntry.value = entry;
   }
 
@@ -370,11 +372,21 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
   }
 
   async function loadHistoryConversationIntoEntry(entry: ConversationRuntimeEntry): Promise<void> {
-    abortEntryReconnect(entry);
-    const { requestId } = entry.streamSession;
+    const { requestId, reconnectVersion } = entry.streamSession;
+    const { sessionId } = entry;
     const detail = await options.apis.getAgentConversationDetail(entry.conversationId);
-    // 等待历史返回期间可能已经发送下一轮，旧结果不能中断新请求。
-    if (entry.streamSession.requestId !== requestId || !runtimeEntries.has(entry.key)) return;
+    // 请求详情期间可能已开始新一轮或重新订阅，迟到的结果不能重置新流。
+    if (
+      entry.streamSession.requestId !== requestId ||
+      entry.streamSession.reconnectVersion !== reconnectVersion ||
+      runtimeEntries.get(entry.key) !== entry
+    ) {
+      return;
+    }
+    // 会话可能已创建，但本轮消息还在异步保存。保留本地回答和断点，直到详情包含本轮回答。
+    if (sessionId && !detail.messages?.some((message) => message.role === 'ASSISTANT' && message.runId === sessionId)) {
+      return;
+    }
     const messages = (detail.messages ?? []).map(toAiChatMessage);
 
     entry.runtime.reset(messages, { keepDraft: true });
@@ -399,14 +411,15 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
           statusMap[requestIds[index]] === true
       );
       if (!finished.length) return;
-      finished.forEach(({ streamSession }) => {
-        streamSession.status = 'done';
-        streamSession.lastSequence = 0;
+      const current = activeEntry.value;
+      finished.forEach((entry) => {
+        if (entry === current) return;
+        entry.streamSession.status = 'done';
+        entry.streamSession.lastSequence = 0;
       });
       touchRuntimeEntries();
       scheduleHistoryRefresh();
       // 当前会话重连仍失败时，轮询确认入库后直接恢复结果，不要求用户来回切换。
-      const current = activeEntry.value;
       if (current && finished.includes(current)) await loadHistoryConversationIntoEntry(current);
     } catch (error) {
       options.onError?.(error instanceof Error ? error : new Error(String(error)));
@@ -477,7 +490,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
                   cacheRuntimeEntry(entry);
                   upsertRuntimeHistoryItem(entry);
 
-                  if (entry.streamSession.pendingDisconnectAfterRun && activeEntry.value !== entry) {
+                  if (entry.streamSession.pendingDisconnectAfterRun) {
                     entry.streamSession.pendingDisconnectAfterRun = false;
                     disconnectEntryStream(entry);
                   }
@@ -523,10 +536,20 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
           };
         },
         async onReconnectFinished() {
-          entry.streamSession.status = 'done';
-          touchRuntimeEntries();
-          await loadHistoryConversationIntoEntry(entry);
-          scheduleHistoryRefresh();
+          const { reconnectVersion } = entry.streamSession;
+          try {
+            await loadHistoryConversationIntoEntry(entry);
+            scheduleHistoryRefresh();
+          } finally {
+            // 历史暂不可见或请求失败时，仍由状态轮询恢复本轮。
+            if (
+              entry.streamSession.reconnectVersion === reconnectVersion &&
+              entry.streamSession.status === 'reconnecting'
+            ) {
+              entry.streamSession.status = 'disconnected';
+              touchRuntimeEntries();
+            }
+          }
         },
       }),
       async onStop() {
@@ -734,6 +757,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
       return;
     }
 
+    entry.streamSession.pendingDisconnectAfterRun = false;
     if (entry.streamSession.status === 'disconnected') {
       reconnectRuntimeEntry(entry);
     } else if (entry.streamSession.status === 'done' && entry.conversationId && entry.streamSession.requestId) {
