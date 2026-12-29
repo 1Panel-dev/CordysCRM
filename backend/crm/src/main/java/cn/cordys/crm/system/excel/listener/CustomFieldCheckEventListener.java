@@ -98,6 +98,10 @@ public class CustomFieldCheckEventListener extends AnalysisEventListener<Map<Int
      */
     protected final Map<Integer, List<CellExtra>> mergeCellMap;
     /**
+     * 主表合并单元格只校验一次，后续行复用该字段的错误，避免重复校验唯一性。
+     */
+    protected final Map<CellExtra, String> mergedFieldErrors = new HashMap<>();
+    /**
      * 是否至少有一行数据 &amp;&amp; 表头行数
      */
     protected boolean atLeastOne = false;
@@ -291,12 +295,15 @@ public class CustomFieldCheckEventListener extends AnalysisEventListener<Map<Int
      * @param rowIndex 行索引
      * @param rowData  行数据
      */
-    private void validateRowData(Integer rowIndex, Map<Integer, String> rowData, String sourceId) {
+    private void validateRowData(int rowIndex, Map<Integer, String> rowData, String sourceId) {
         StringBuilder errText = new StringBuilder();
         headMap.forEach((k, v) -> {
-            if (!isValidateCell(rowIndex, k)) {
+            CellExtra merged = findMergedCell(rowIndex, k);
+            if (merged != null && rowIndex != merged.getFirstRowIndex()) {
+                errText.append(mergedFieldErrors.getOrDefault(merged, ""));
                 return;
             }
+            int start = errText.length();
             if (Strings.CI.equals(RESOURCE_ID_COLUMN_KEY, v) && Strings.CI.equals(importType, ImportType.UPDATE.name())) {
                 String columnName = checkHeadMap.get(k);
                 if (StringUtils.isBlank(sourceId)) {
@@ -337,6 +344,10 @@ public class CustomFieldCheckEventListener extends AnalysisEventListener<Map<Int
                             .append(";");
                 }
             }
+            if (merged != null && errText.length() > start && !refSubMap.containsKey(v)
+                    && merged.getFirstColumnIndex().equals(merged.getLastColumnIndex())) {
+                mergedFieldErrors.put(merged, errText.substring(start));
+            }
         });
         if (StringUtils.isNotEmpty(errText)) {
             ExcelErrData excelErrData = new ExcelErrData(rowIndex,
@@ -359,28 +370,22 @@ public class CustomFieldCheckEventListener extends AnalysisEventListener<Map<Int
     }
 
     /**
-     * 判断单元格是否需要校验
+     * 查找当前单元格所属的合并区域
      *
      * @param rowIndex 行序号
      * @param colIndex 列序号
-     * @return 是否需要校验
+     * @return 未合并时返回 null
      */
-    private boolean isValidateCell(int rowIndex, int colIndex) {
+    private CellExtra findMergedCell(int rowIndex, int colIndex) {
         if (mergeCellMap == null) {
-            return true;
+            return null;
         }
-        List<CellExtra> cellExtras = mergeCellMap.get(rowIndex);
-        if (cellExtras != null) {
-            for (CellExtra extra : cellExtras) {
-                // 属于合并列的区域内
-                if (colIndex >= extra.getFirstColumnIndex() && colIndex <= extra.getLastColumnIndex()) {
-                    // 合并第一行也需校验
-                    return rowIndex == extra.getFirstRowIndex();
-                }
+        for (CellExtra extra : mergeCellMap.getOrDefault(rowIndex, List.of())) {
+            if (colIndex >= extra.getFirstColumnIndex() && colIndex <= extra.getLastColumnIndex()) {
+                return extra;
             }
         }
-        // 不属于合并单元格，直接校验
-        return true;
+        return null;
     }
 
     /**

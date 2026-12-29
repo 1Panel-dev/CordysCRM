@@ -7,8 +7,12 @@ import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.base.TestUidGenerators;
 import cn.cordys.crm.contract.domain.Contract;
+import cn.cordys.crm.form.domain.CustomFormData;
 import cn.cordys.crm.system.constants.ImportType;
+import cn.cordys.crm.system.dto.field.InputField;
+import cn.cordys.crm.system.dto.field.base.RuleProp;
 import cn.cordys.crm.system.excel.listener.CustomFieldImportEventListener;
+import cn.cordys.excel.domain.ExcelErrData;
 import cn.idev.excel.enums.CellExtraTypeEnum;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -25,6 +29,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
@@ -63,6 +68,49 @@ class CustomFieldExcelReaderTest {
             assertEquals(1, saved.size());
             assertEquals("org", saved.getFirst().getOrganizationId());
             assertEquals(List.of(), result.getErrorMessages());
+        }
+    }
+
+    @Test
+    void reportsMissingMergedNameOnEveryRowAndSkipsInvalidRecord() throws IOException {
+        var name = new InputField();
+        name.setId("name");
+        name.setName("名称");
+        name.setType("INPUT");
+        name.setReadable(true);
+        name.setRules(List.of(new RuleProp("required")));
+        var expected = new ArrayList<ExcelErrData>();
+        try (var workbook = new XSSFWorkbook(); var data = new ByteArrayOutputStream();
+                var beans = mockStatic(CommonBeanFactory.class); var messages = mockStatic(Translator.class)) {
+            var sheet = workbook.createSheet("数据");
+            for (int i = 0; i < 2; i++) {
+                var head = sheet.createRow(i);
+                head.createCell(0).setCellValue("名称");
+                head.createCell(1).setCellValue("明细");
+            }
+            messages.when(() -> Translator.get("cannot_be_null")).thenReturn("不能为空");
+            for (int i = 2; i <= 8; i++) {
+                sheet.createRow(i).createCell(1).setCellValue("明细" + i);
+                int row = i + 1;
+                messages.when(() -> Translator.getWithArgs("row.error.tip", row)).thenReturn("第" + row + "行错误：");
+                expected.add(new ExcelErrData(i, "第" + row + "行错误： 名称不能为空;"));
+            }
+            sheet.addMergedRegion(new CellRangeAddress(2, 8, 0, 0));
+            workbook.write(data);
+            var reader = CustomFieldExcelReader.withMergedCells(new MockMultipartFile("file", data.toByteArray()), true);
+            var check = reader.check(List.of(name), "custom_form_data", "custom_form_data_field", "org",
+                    ImportType.ADD.name());
+            assertEquals(0, check.getSuccessCount());
+            assertEquals(7, check.getFailCount());
+            assertEquals(expected, check.getErrorMessages());
+
+            var listener = new CustomFieldImportEventListener<>(List.of(name), CustomFormData.class, "org", "user",
+                    "custom_form_data_field", "custom_form_data_field_blob",
+                    (rows, fields, blobs) -> fail("主表校验失败时不应写入数据"), 10,
+                    reader.getMergeCellMap(), reader.getMergeRowDataMap(), ImportType.ADD.name());
+            var result = reader.importData(listener);
+            assertEquals(0, result.getSuccessCount());
+            assertEquals(expected, result.getErrorMessages());
         }
     }
 
