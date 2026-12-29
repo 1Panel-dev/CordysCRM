@@ -16,12 +16,14 @@ import cn.cordys.crm.opportunity.mapper.ExtOpportunityQuotationMapper;
 import cn.cordys.crm.order.mapper.ExtOrderMapper;
 import cn.cordys.crm.product.mapper.ExtProductMapper;
 import cn.cordys.crm.product.mapper.ExtProductPriceMapper;
+import cn.cordys.crm.system.mapper.ExtStatisticMapper;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.mapping.MappedStatement;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.InputStream;
@@ -31,6 +33,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -97,6 +100,7 @@ class StatisticSqlRenderTests {
     static void loadMapperXml() throws Exception {
         configuration = new Configuration();
         parse(COMMON_MAPPER_XML);
+        parse(ExtStatisticMapper.class.getName().replace('.', '/') + ".xml");
         for (Class<?> mapper : MAPPERS) {
             parse(mapper.getName().replace('.', '/') + ".xml");
         }
@@ -113,6 +117,39 @@ class StatisticSqlRenderTests {
 
     static Stream<Class<?>> mapperClasses() {
         return MAPPERS.stream();
+    }
+
+    @Test
+    void batchRelationQueryUsesBusinessColumnOrScopedFieldTable() {
+        var statement = configuration.getMappedStatement(ExtStatisticMapper.class.getName() + ".selectRelatedHostIds");
+        String business = normalize(statement.getBoundSql(Map.of("dataTable", "sales_order",
+                "column", "contract_id", "orgId", "org", "ids", List.of("order1"))).getSql());
+        assertTrue(business.contains("select distinct t.`contract_id` from `sales_order` t"));
+        assertTrue(business.contains("where t.organization_id = ? and t.id in"));
+        assertFalse(business.contains("custom_form_id"));
+
+        var custom = Map.of("dataTable", "custom_form_data", "formKey", "custom",
+                "fieldId", "relation", "orgId", "org", "ids", List.of("one", "two"));
+        String relation = normalize(statement.getBoundSql(custom).getSql());
+        assertTrue(relation.contains("join `custom_form_data_field` f on f.resource_id = t.id and f.field_id = ?"));
+        assertTrue(relation.contains("where t.organization_id = ? and t.custom_form_id = ? and t.id in"));
+        String host = normalize(configuration.getMappedStatement(ExtStatisticMapper.class.getName()
+                + ".selectExistingDataIds").getBoundSql(custom).getSql());
+        assertTrue(host.contains("where organization_id = ? and custom_form_id = ? and id in"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"contract,contract", "sales_order,order", "contract_invoice,invoice"})
+    void snapshotStatementsLockAndUpdateOnlyTheResourceValue(String table, String prefix) {
+        String namespace = ExtStatisticMapper.class.getName() + ".";
+        Map<String, String> params = Map.of("dataTable", table, "prefix", prefix, "resourceId", "doc", "value", "{}");
+        String select = configuration.getMappedStatement(namespace + "selectSnapshotValueForUpdate")
+                .getBoundSql(params).getSql();
+        String update = configuration.getMappedStatement(namespace + "updateSnapshotValue").getBoundSql(params).getSql();
+        assertEquals("select `" + prefix + "_value` from `" + table + "_snapshot` where `" + prefix
+                + "_id` = ? for update", normalize(select));
+        assertEquals("update `" + table + "_snapshot` set `" + prefix + "_value` = ? where `" + prefix + "_id` = ?",
+                normalize(update));
     }
 
     /**

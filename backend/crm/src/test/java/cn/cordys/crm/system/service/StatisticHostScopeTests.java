@@ -7,6 +7,8 @@ import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.system.constants.FieldType;
 import cn.cordys.crm.system.constants.StatisticDataScope;
 import cn.cordys.crm.system.constants.StatisticType;
+import cn.cordys.crm.system.domain.ModuleField;
+import cn.cordys.crm.system.domain.ModuleForm;
 import cn.cordys.crm.system.dto.StatisticFieldSourceDTO;
 import cn.cordys.crm.system.dto.field.DatasourceField;
 import cn.cordys.crm.system.dto.field.StatisticField;
@@ -18,6 +20,8 @@ import cn.cordys.mybatis.BaseMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataRetrievalFailureException;
+import org.springframework.dao.TransientDataAccessResourceException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
@@ -28,7 +32,6 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -121,14 +124,15 @@ class StatisticHostScopeTests {
         assertTrue(scope.hosts().isEmpty());
         // 没人统计这张表单时不能有任何额外查询: 这条路径挂在每一次删除上
         verify(moduleFormCacheService, never()).getConfig(any(), any());
-        verify(extStatisticMapper, never()).selectFieldValue(any(), any(), any(), any(), anyBoolean());
+        verify(extStatisticMapper, never()).selectRelatedHostIds(any(), any(), any(), any(), any(), any());
     }
 
     @Test
     void captureResolvesHostIdFromTargetRelationField() {
         givenStatisticFieldTargetsFollowRecords("field1");
-        when(extStatisticMapper.selectFieldValue(anyString(), anyString(), eq(RELATED_FIELD_ID),
-                eq("record1"), anyBoolean())).thenReturn(HOST_DATA_ID);
+        when(extStatisticMapper.selectRelatedHostIds(anyString(), anyString(), eq(ORG_ID),
+                eq(List.of("record1")), eq(RELATED_FIELD_ID), isNull()))
+                .thenReturn(List.of(HOST_DATA_ID));
 
         StatisticHostScope scope = service.captureRelatedHosts(TARGET_FORM_KEY, List.of("record1"), ORG_ID);
 
@@ -145,9 +149,9 @@ class StatisticHostScopeTests {
     @Test
     void captureDeduplicatesSameHostAcrossTargetIds() {
         givenStatisticFieldTargetsFollowRecords("field1");
-        // 两条跟进记录关联到同一个客户: 批量删除时这是常态
-        when(extStatisticMapper.selectFieldValue(anyString(), anyString(), eq(RELATED_FIELD_ID),
-                anyString(), anyBoolean())).thenReturn(HOST_DATA_ID);
+        when(extStatisticMapper.selectRelatedHostIds("follow_up_record", TARGET_FORM_KEY, ORG_ID,
+                List.of("record1", "record2"), RELATED_FIELD_ID, null))
+                .thenReturn(List.of(HOST_DATA_ID, HOST_DATA_ID));
 
         StatisticHostScope scope = service.captureRelatedHosts(TARGET_FORM_KEY,
                 List.of("record1", "record2"), ORG_ID);
@@ -159,8 +163,9 @@ class StatisticHostScopeTests {
     @Test
     void captureSkipsTargetWithoutRelationValue() {
         givenStatisticFieldTargetsFollowRecords("field1");
-        when(extStatisticMapper.selectFieldValue(anyString(), anyString(), eq(RELATED_FIELD_ID),
-                anyString(), anyBoolean())).thenReturn(null);
+        when(extStatisticMapper.selectRelatedHostIds(anyString(), anyString(), eq(ORG_ID),
+                anyList(), eq(RELATED_FIELD_ID), isNull()))
+                .thenReturn(List.of());
 
         StatisticHostScope scope = service.captureRelatedHosts(TARGET_FORM_KEY, List.of("record1"), ORG_ID);
 
@@ -171,7 +176,8 @@ class StatisticHostScopeTests {
     void refreshSkipsHostThatNoLongerExists() {
         givenStatisticFieldTargetsFollowRecords("field1");
         // 宿主和它关联的数据在同一次级联删除里一起没了
-        when(extStatisticMapper.selectExistingDataIds(anyString(), anyList())).thenReturn(List.of());
+        when(extStatisticMapper.selectExistingDataIds(anyString(), anyString(), eq(ORG_ID), anyList()))
+                .thenReturn(List.of());
 
         service.refreshAfterRelatedDelete(scopeOf(hostRecord("field1")));
 
@@ -183,7 +189,7 @@ class StatisticHostScopeTests {
     @Test
     void refreshRecalculatesOnlyExistingHosts() {
         givenStatisticFieldTargetsFollowRecords("field1");
-        when(extStatisticMapper.selectExistingDataIds(anyString(), anyList()))
+        when(extStatisticMapper.selectExistingDataIds(anyString(), anyString(), eq(ORG_ID), anyList()))
                 .thenReturn(List.of(HOST_DATA_ID));
         when(targetSqlMapper.selectStatisticAggregate(any())).thenReturn(BigDecimal.valueOf(2));
 
@@ -197,12 +203,126 @@ class StatisticHostScopeTests {
     }
 
     @Test
+    void malformedStatisticDoesNotBlockOtherFormsAfterAmountChange() {
+        StatisticFieldSourceDTO broken = statisticFieldSource("broken");
+        broken.setProp("{");
+        StatisticField sum = statisticField("sum");
+        sum.setStatisticType(StatisticType.SUM.name());
+        sum.setStatisticFieldId("amount");
+        when(extStatisticMapper.selectStatisticFields(anyString(), anyString(), any()))
+                .thenReturn(List.of(broken, statisticFieldSource(sum)));
+        when(extStatisticMapper.selectRelatedHostIds(anyString(), anyString(), eq(ORG_ID),
+                eq(List.of(TARGET_DATA_ID)), eq(RELATED_FIELD_ID), isNull()))
+                .thenReturn(List.of(HOST_DATA_ID));
+        when(extStatisticMapper.selectExistingDataIds("customer", HOST_FORM_KEY, ORG_ID, List.of(HOST_DATA_ID)))
+                .thenReturn(List.of(HOST_DATA_ID));
+        when(targetSqlMapper.selectStatisticAggregate(any())).thenReturn(BigDecimal.TEN);
+
+        StatisticHostScope scope = service.captureRelatedHostsForFieldChange(TARGET_FORM_KEY, "amount",
+                List.of(TARGET_DATA_ID), ORG_ID);
+        service.refreshAfterRelatedChange(scope, List.of(TARGET_DATA_ID));
+
+        verify(self).writeStatisticValue(any(), eq(HOST_DATA_ID), eq(BigDecimal.TEN));
+    }
+
+    @Test
+    void transientAggregateFailureDoesNotLeaveOldValue() {
+        when(extStatisticMapper.selectExistingDataIds("customer", HOST_FORM_KEY, ORG_ID, List.of(HOST_DATA_ID)))
+                .thenReturn(List.of(HOST_DATA_ID));
+        when(targetSqlMapper.selectStatisticAggregate(any()))
+                .thenThrow(new TransientDataAccessResourceException("temporary read failure"))
+                .thenReturn(BigDecimal.TEN);
+        service.refreshAfterRelatedChange(scopeOf(hostRecord("field1")), List.of(TARGET_DATA_ID));
+
+        verify(self).writeStatisticValue(any(), eq(HOST_DATA_ID), eq(BigDecimal.TEN));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void missingCachedRelationFallsBackOnlyInsideTargetFormAndOrganization() {
+        givenStatisticFieldTargetsFollowRecords("field1");
+        when(moduleFormCacheService.getConfig(TARGET_FORM_KEY, ORG_ID)).thenThrow(new IllegalStateException());
+        BaseMapper<ModuleField> fields = mock(BaseMapper.class);
+        BaseMapper<ModuleForm> forms = mock(BaseMapper.class);
+        ReflectionTestUtils.setField(service, "moduleFieldMapper", fields);
+        ReflectionTestUtils.setField(service, "moduleFormMapper", forms);
+        when(fields.selectByPrimaryKey(RELATED_FIELD_ID)).thenReturn(ModuleField.builder()
+                .formId("form").type(FieldType.DATA_SOURCE.name()).build());
+        ModuleForm form = ModuleForm.builder().formKey(TARGET_FORM_KEY).organizationId(ORG_ID).build();
+        when(forms.selectByPrimaryKey("form")).thenReturn(form);
+        when(extStatisticMapper.selectRelatedHostIds(anyString(), anyString(), eq(ORG_ID),
+                eq(List.of(TARGET_DATA_ID)), eq(RELATED_FIELD_ID), isNull()))
+                .thenReturn(List.of(HOST_DATA_ID));
+        assertEquals(List.of(hostRecord("field1")), service.captureRelatedHosts(TARGET_FORM_KEY,
+                List.of(TARGET_DATA_ID), ORG_ID).hosts());
+
+        form.setOrganizationId("other");
+        assertTrue(service.captureRelatedHosts(TARGET_FORM_KEY, List.of(TARGET_DATA_ID), ORG_ID).hosts().isEmpty());
+        form.setOrganizationId(ORG_ID);
+        form.setFormKey("other");
+        assertTrue(service.captureRelatedHosts(TARGET_FORM_KEY, List.of(TARGET_DATA_ID), ORG_ID).hosts().isEmpty());
+    }
+
+    @Test
+    void repeatedReadFailureStopsAfterOneRetryAndDoesNotClearExistingValue() {
+        when(extStatisticMapper.selectExistingDataIds(anyString(), anyString(), eq(ORG_ID), anyList()))
+                .thenReturn(List.of(HOST_DATA_ID));
+        when(targetSqlMapper.selectStatisticAggregate(any()))
+                .thenThrow(new TransientDataAccessResourceException("unavailable"));
+        service.refreshAfterRelatedDelete(scopeOf(hostRecord("field1")));
+        verify(targetSqlMapper, times(2)).selectStatisticAggregate(any());
+        verifyNoInteractions(self);
+    }
+
+    @Test
+    void recalculatedStatisticFeedsNextFormAndCyclesStopBeforeRewriting() {
+        // 合同记录数写回客户后，合同按客户上的统计字段求和。反向条件用于覆盖循环引用。
+        StatisticField first = statisticField("recordCount");
+        first.setCombineSearch(Map.of("leftFieldId", "contractTotal"));
+        StatisticField total = statisticField("contractTotal");
+        total.setStatisticType(StatisticType.SUM.name());
+        total.setStatisticFieldId("recordCount");
+        total.setTargetFormId(HOST_FORM_KEY);
+        StatisticFieldSourceDTO contract = statisticFieldSource(total);
+        contract.setHostFormKey(FormKey.CONTRACT.getKey());
+        first.setTargetFormId(FormKey.CONTRACT.getKey());
+        var reverse = statisticFieldSource(first);
+        when(extStatisticMapper.selectStatisticFields(anyString(), anyString(), any()))
+                .thenReturn(List.of(contract, reverse));
+        when(moduleFormCacheService.getConfig(HOST_FORM_KEY, ORG_ID)).thenReturn(targetFormConfig());
+        when(moduleFormCacheService.getConfig(FormKey.CONTRACT.getKey(), ORG_ID)).thenReturn(targetFormConfig());
+        when(extStatisticMapper.selectRelatedHostIds(anyString(), anyString(), eq(ORG_ID),
+                eq(List.of(HOST_DATA_ID)), eq(RELATED_FIELD_ID), isNull()))
+                .thenReturn(List.of("contract1"));
+        when(extStatisticMapper.selectRelatedHostIds(anyString(), anyString(), eq(ORG_ID),
+                eq(List.of("contract1")), eq(RELATED_FIELD_ID), isNull()))
+                .thenReturn(List.of(HOST_DATA_ID));
+        when(extStatisticMapper.selectExistingDataIds("customer", HOST_FORM_KEY, ORG_ID, List.of(HOST_DATA_ID)))
+                .thenReturn(List.of(HOST_DATA_ID));
+        when(extStatisticMapper.selectExistingDataIds("contract", FormKey.CONTRACT.getKey(), ORG_ID,
+                List.of("contract1")))
+                .thenReturn(List.of("contract1"));
+        StatisticSqlMapperRegistry registry = (StatisticSqlMapperRegistry) ReflectionTestUtils.getField(
+                service, "statisticSqlMapperRegistry");
+        when(registry.get(HOST_FORM_KEY)).thenReturn(targetSqlMapper);
+        when(registry.get(FormKey.CONTRACT.getKey())).thenReturn(targetSqlMapper);
+        when(targetSqlMapper.selectStatisticAggregate(any())).thenReturn(BigDecimal.ONE, BigDecimal.TEN);
+
+        service.refreshAfterRelatedDelete(new StatisticHostScope(FormKey.CONTRACT.getKey(), ORG_ID,
+                List.of(new HostRecord(HOST_FORM_KEY, "customer", first, HOST_DATA_ID))));
+
+        verify(self).writeStatisticValue(any(), eq(HOST_DATA_ID), eq(BigDecimal.ONE));
+        verify(self).writeStatisticValue(any(), eq("contract1"), eq(BigDecimal.TEN));
+        verify(targetSqlMapper, times(2)).selectStatisticAggregate(any());
+    }
+
+    @Test
     void refreshKeepsGoingWhenOneFieldFails() {
         // 两个统计字段都挂在客户上, 但统计的是同一批跟进记录
         HostRecord first = hostRecord("field1");
         HostRecord second = new HostRecord(HOST_FORM_KEY, "customer", statisticField("field2"), HOST_DATA_ID);
         // 分组按 host 的遍历顺序走, 所以第一次调用一定是 field1 那次
-        when(extStatisticMapper.selectExistingDataIds(anyString(), anyList()))
+        when(extStatisticMapper.selectExistingDataIds(anyString(), anyString(), eq(ORG_ID), anyList()))
                 .thenReturn(List.of(HOST_DATA_ID));
         when(targetSqlMapper.selectStatisticAggregate(any()))
                 .thenThrow(new IllegalStateException("模拟聚合失败"))
@@ -219,11 +339,16 @@ class StatisticHostScopeTests {
     @Test
     void captureKeepsGoingWhenOneTargetReadFails() {
         givenStatisticFieldTargetsFollowRecords("field1");
+        when(extStatisticMapper.selectRelatedHostIds(anyString(), anyString(), anyString(),
+                eq(List.of("record1", "record2")), anyString(), any()))
+                .thenThrow(new DataRetrievalFailureException("模拟批量读取失败"));
         // 批量操作里某一条读不出来是常事(字段值被并发改掉、值行刚被删), 不能因此丢掉整批
-        when(extStatisticMapper.selectFieldValue(anyString(), anyString(), eq(RELATED_FIELD_ID),
-                eq("record1"), anyBoolean())).thenThrow(new IllegalStateException("模拟读关联值失败"));
-        when(extStatisticMapper.selectFieldValue(anyString(), anyString(), eq(RELATED_FIELD_ID),
-                eq("record2"), anyBoolean())).thenReturn(HOST_DATA_ID);
+        when(extStatisticMapper.selectRelatedHostIds(anyString(), anyString(), eq(ORG_ID),
+                eq(List.of("record1")), eq(RELATED_FIELD_ID), isNull()))
+                .thenThrow(new DataRetrievalFailureException("模拟读关联值失败"));
+        when(extStatisticMapper.selectRelatedHostIds(anyString(), anyString(), eq(ORG_ID),
+                eq(List.of("record2")), eq(RELATED_FIELD_ID), isNull()))
+                .thenReturn(List.of(HOST_DATA_ID));
 
         StatisticHostScope scope = service.captureRelatedHosts(TARGET_FORM_KEY,
                 List.of("record1", "record2"), ORG_ID);
@@ -244,14 +369,15 @@ class StatisticHostScopeTests {
         // 这条路径挂在每一次批量编辑上, 大多改的都不是关联字段, 必须在这里就断掉 ——
         // 否则一次 500 行的批量编辑会按行数做两轮关联值点查
         verify(moduleFormCacheService, never()).getConfig(any(), any());
-        verify(extStatisticMapper, never()).selectFieldValue(any(), any(), any(), any(), anyBoolean());
+        verify(extStatisticMapper, never()).selectRelatedHostIds(any(), any(), any(), any(), any(), any());
     }
 
     @Test
     void captureForFieldChangeKeepsHostWhenFieldMatches() {
         givenStatisticFieldTargetsFollowRecords("field1");
-        when(extStatisticMapper.selectFieldValue(anyString(), anyString(), eq(RELATED_FIELD_ID),
-                eq(TARGET_DATA_ID), anyBoolean())).thenReturn(HOST_DATA_ID);
+        when(extStatisticMapper.selectRelatedHostIds(anyString(), anyString(), eq(ORG_ID),
+                eq(List.of(TARGET_DATA_ID)), eq(RELATED_FIELD_ID), isNull()))
+                .thenReturn(List.of(HOST_DATA_ID));
 
         // 改的正是这个统计字段的关联字段, 过滤不能把该捕的也滤掉
         StatisticHostScope scope = service.captureRelatedHostsForFieldChange(TARGET_FORM_KEY,
@@ -268,8 +394,9 @@ class StatisticHostScopeTests {
         field.setStatisticType(StatisticType.SUM.name());
         field.setStatisticFieldId("amountField");
         givenStatisticFieldTargetsFollowRecords(field);
-        when(extStatisticMapper.selectFieldValue(anyString(), anyString(), eq(RELATED_FIELD_ID),
-                eq(TARGET_DATA_ID), anyBoolean())).thenReturn(HOST_DATA_ID);
+        when(extStatisticMapper.selectRelatedHostIds(anyString(), anyString(), eq(ORG_ID),
+                eq(List.of(TARGET_DATA_ID)), eq(RELATED_FIELD_ID), isNull()))
+                .thenReturn(List.of(HOST_DATA_ID));
 
         // 批量改金额: 关联关系一个都没动, 但客户那边统计的和变了, 宿主照样得重算。
         // 只按关联字段过滤的话, 这里会返回空范围, 客户上的统计值永远停在旧数
@@ -293,8 +420,9 @@ class StatisticHostScopeTests {
                         "operator", "GT",
                         "rightFieldCustomValue", "100"))));
         givenStatisticFieldTargetsFollowRecords(field);
-        when(extStatisticMapper.selectFieldValue(anyString(), anyString(), eq(RELATED_FIELD_ID),
-                eq(TARGET_DATA_ID), anyBoolean())).thenReturn(HOST_DATA_ID);
+        when(extStatisticMapper.selectRelatedHostIds(anyString(), anyString(), eq(ORG_ID),
+                eq(List.of(TARGET_DATA_ID)), eq(RELATED_FIELD_ID), isNull()))
+                .thenReturn(List.of(HOST_DATA_ID));
 
         // 批量改金额: 有些记录会因为这次改动进出统计范围, 条件字段同样要算作「影响统计值」
         StatisticHostScope scope = service.captureRelatedHostsForFieldChange(TARGET_FORM_KEY,
@@ -320,16 +448,17 @@ class StatisticHostScopeTests {
                 "remarkField", List.of(TARGET_DATA_ID), ORG_ID);
 
         assertTrue(scope.hosts().isEmpty());
-        verify(extStatisticMapper, never()).selectFieldValue(any(), any(), any(), any(), anyBoolean());
+        verify(extStatisticMapper, never()).selectRelatedHostIds(any(), any(), any(), any(), any(), any());
     }
 
     @Test
     void changeRefreshesBothOldAndNewHostWhenRelationMoved() {
         givenStatisticFieldTargetsFollowRecords("field1");
         // 第一次读是写入前(关联客户1), 之后是写入后(已经改成客户2了)
-        when(extStatisticMapper.selectFieldValue(anyString(), anyString(), eq(RELATED_FIELD_ID),
-                eq(TARGET_DATA_ID), anyBoolean())).thenReturn(HOST_DATA_ID, MOVED_HOST_DATA_ID);
-        when(extStatisticMapper.selectExistingDataIds(anyString(), anyList()))
+        when(extStatisticMapper.selectRelatedHostIds(anyString(), anyString(), eq(ORG_ID),
+                eq(List.of(TARGET_DATA_ID)), eq(RELATED_FIELD_ID), isNull()))
+                .thenReturn(List.of(HOST_DATA_ID)).thenReturn(List.of(MOVED_HOST_DATA_ID));
+        when(extStatisticMapper.selectExistingDataIds(anyString(), anyString(), eq(ORG_ID), anyList()))
                 .thenReturn(List.of(HOST_DATA_ID, MOVED_HOST_DATA_ID));
         when(targetSqlMapper.selectStatisticAggregate(any())).thenReturn(BigDecimal.ONE);
 
@@ -348,9 +477,10 @@ class StatisticHostScopeTests {
         givenStatisticFieldTargetsFollowRecords("field1");
         // 单条编辑改的是别的字段(捕获时不做字段过滤), 关联客户前前后后都是同一个 ——
         // 两次捕获拿到的是同一批宿主
-        when(extStatisticMapper.selectFieldValue(anyString(), anyString(), eq(RELATED_FIELD_ID),
-                eq(TARGET_DATA_ID), anyBoolean())).thenReturn(HOST_DATA_ID);
-        when(extStatisticMapper.selectExistingDataIds(anyString(), anyList()))
+        when(extStatisticMapper.selectRelatedHostIds(anyString(), anyString(), eq(ORG_ID),
+                eq(List.of(TARGET_DATA_ID)), eq(RELATED_FIELD_ID), isNull()))
+                .thenReturn(List.of(HOST_DATA_ID));
+        when(extStatisticMapper.selectExistingDataIds(anyString(), anyString(), eq(ORG_ID), anyList()))
                 .thenReturn(List.of(HOST_DATA_ID));
         when(targetSqlMapper.selectStatisticAggregate(any())).thenReturn(BigDecimal.ONE);
 
@@ -367,9 +497,10 @@ class StatisticHostScopeTests {
     void changeRefreshesOldHostWhenRelationCleared() {
         givenStatisticFieldTargetsFollowRecords("field1");
         // 写入前还关联着客户1, 写入后关联被清空了
-        when(extStatisticMapper.selectFieldValue(anyString(), anyString(), eq(RELATED_FIELD_ID),
-                eq(TARGET_DATA_ID), anyBoolean())).thenReturn(HOST_DATA_ID).thenReturn(null);
-        when(extStatisticMapper.selectExistingDataIds(anyString(), anyList()))
+        when(extStatisticMapper.selectRelatedHostIds(anyString(), anyString(), eq(ORG_ID),
+                eq(List.of(TARGET_DATA_ID)), eq(RELATED_FIELD_ID), isNull()))
+                .thenReturn(List.of(HOST_DATA_ID)).thenReturn(List.of());
+        when(extStatisticMapper.selectExistingDataIds(anyString(), anyString(), eq(ORG_ID), anyList()))
                 .thenReturn(List.of(HOST_DATA_ID));
         when(targetSqlMapper.selectStatisticAggregate(any())).thenReturn(null);
 
@@ -385,10 +516,11 @@ class StatisticHostScopeTests {
     @Test
     void changeSkipsOldHostThatNoLongerExists() {
         givenStatisticFieldTargetsFollowRecords("field1");
-        when(extStatisticMapper.selectFieldValue(anyString(), anyString(), eq(RELATED_FIELD_ID),
-                eq(TARGET_DATA_ID), anyBoolean())).thenReturn(HOST_DATA_ID, MOVED_HOST_DATA_ID);
+        when(extStatisticMapper.selectRelatedHostIds(anyString(), anyString(), eq(ORG_ID),
+                eq(List.of(TARGET_DATA_ID)), eq(RELATED_FIELD_ID), isNull()))
+                .thenReturn(List.of(HOST_DATA_ID)).thenReturn(List.of(MOVED_HOST_DATA_ID));
         // 旧宿主在同一批操作里已经被删了
-        when(extStatisticMapper.selectExistingDataIds(anyString(), anyList()))
+        when(extStatisticMapper.selectExistingDataIds(anyString(), anyString(), eq(ORG_ID), anyList()))
                 .thenReturn(List.of(MOVED_HOST_DATA_ID));
         when(targetSqlMapper.selectStatisticAggregate(any())).thenReturn(BigDecimal.ONE);
 
@@ -404,9 +536,10 @@ class StatisticHostScopeTests {
     @Test
     void changeRefreshesOldHostWhenPostWriteCaptureFails() {
         givenStatisticFieldTargetsFollowRecords("field1");
-        when(extStatisticMapper.selectFieldValue(anyString(), anyString(), eq(RELATED_FIELD_ID),
-                eq(TARGET_DATA_ID), anyBoolean())).thenReturn(HOST_DATA_ID);
-        when(extStatisticMapper.selectExistingDataIds(anyString(), anyList()))
+        when(extStatisticMapper.selectRelatedHostIds(anyString(), anyString(), eq(ORG_ID),
+                eq(List.of(TARGET_DATA_ID)), eq(RELATED_FIELD_ID), isNull()))
+                .thenReturn(List.of(HOST_DATA_ID));
+        when(extStatisticMapper.selectExistingDataIds(anyString(), anyString(), eq(ORG_ID), anyList()))
                 .thenReturn(List.of(HOST_DATA_ID));
         when(targetSqlMapper.selectStatisticAggregate(any())).thenReturn(BigDecimal.ONE);
         // 写入后那次捕获整段失败(表单配置读不出来): 捕获是 fail-safe 的, 给回空范围

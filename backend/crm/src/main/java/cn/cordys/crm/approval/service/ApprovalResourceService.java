@@ -65,6 +65,8 @@ import cn.cordys.crm.system.service.AttachmentService;
 import cn.cordys.crm.system.service.RichTextImageService;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
+import cn.cordys.crm.system.service.StatisticFieldService;
+import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import cn.cordys.security.SessionUtils;
@@ -139,6 +141,8 @@ public class ApprovalResourceService {
     private LogService logService;
     @Resource
     private ModuleFormCacheService moduleFormCacheService;
+    @Resource
+    private StatisticFieldService statisticFieldService;
     @Resource
     private DataScopeService dataScopeService;
     @Resource
@@ -580,7 +584,14 @@ public class ApprovalResourceService {
         try {
             ResourceApprovalPostUpdateParam postUpdateParam = ResourceApprovalPostUpdateParam.builder().fields(fields)
                     .resourceId(resourceId).operator(currentUserId).build();
+            // 标准表单的后置动作直接写字段，需在覆盖关联关系之前捕获旧宿主。
+            // 自定义表单由处理器根据实际表单 ID 自行捕获和刷新。
+            StatisticHostScope scope = formKey == null ? null : statisticFieldService.captureRelatedHosts(
+                    formKey.getKey(), List.of(resourceId), OrganizationContext.getOrganizationId());
             handler.updateApprovalPostField(postUpdateParam);
+            if (scope != null) {
+                statisticFieldService.refreshAfterRelatedChange(scope, List.of(resourceId));
+            }
         } catch (Exception e) {
             log.error("更新业务数据失败", e);
         }

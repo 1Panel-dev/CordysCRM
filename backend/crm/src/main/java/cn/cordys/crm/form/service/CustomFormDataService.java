@@ -720,8 +720,9 @@ public class CustomFormDataService implements ApprovalResourceHandler {
             request.setOwner(originData.getOwner());
         }
 
-        StatisticHostScope statisticScope = request.getModuleFields() == null ? null
-                : captureRelatedHosts(originData.getCustomFormId(), List.of(request.getId()), orgId);
+        // 仅修改名称或负责人也可能改变统计范围的命中结果。
+        StatisticHostScope statisticScope = captureRelatedHosts(originData.getCustomFormId(),
+                List.of(request.getId()), orgId);
         CustomFormData updateData = new CustomFormData();
         updateData.setId(request.getId());
         updateData.setName(request.getName());

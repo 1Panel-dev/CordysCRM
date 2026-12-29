@@ -22,6 +22,7 @@ import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.StageAdvancedConfigService;
+import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.mybatis.BaseMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,6 +62,7 @@ class OpportunityStagePermissionTest {
     private MockedStatic<PermissionUtils> permissions;
     private MockedStatic<Translator> translator;
     private final OpportunityFieldService opportunityFieldService = mock(OpportunityFieldService.class);
+    private final StatisticFieldService statistics = mock(StatisticFieldService.class);
     private final BaseService baseService = mock(BaseService.class);
     private final ModuleFormCacheService moduleFormCacheService = mock(ModuleFormCacheService.class);
 
@@ -72,6 +74,7 @@ class OpportunityStagePermissionTest {
         ReflectionTestUtils.setField(service, "extOpportunityMapper", extMapper);
         ReflectionTestUtils.setField(service, "stageAdvancedConfigService", stageAdvancedConfigService);
         ReflectionTestUtils.setField(service, "opportunityFieldService", opportunityFieldService);
+        ReflectionTestUtils.setField(service, "statisticFieldService", statistics);
         ReflectionTestUtils.setField(service, "baseService", baseService);
         ReflectionTestUtils.setField(service, "moduleFormCacheService", moduleFormCacheService);
         ReflectionTestUtils.setField(service, "commonNoticeSendService", mock(CommonNoticeSendService.class));
@@ -151,7 +154,11 @@ class OpportunityStagePermissionTest {
 
     @Test
     void ownerCanWinOpportunity() {
+        var ids = List.of(opportunity.getId());
+        var scope = new StatisticFieldService.StatisticHostScope(FormKey.OPPORTUNITY.getKey(), "test-org", List.of());
+        when(statistics.captureRelatedHosts(FormKey.OPPORTUNITY.getKey(), ids, "test-org")).thenReturn(scope);
         service.updateStage(request, "sales-user", "test-org");
+        verify(statistics).refreshAfterRelatedChange(scope, ids);
         ArgumentCaptor<Opportunity> saved = ArgumentCaptor.forClass(Opportunity.class);
         verify(mapper).update(saved.capture());
         assertEquals("SUCCESS", saved.getValue().getStage());
