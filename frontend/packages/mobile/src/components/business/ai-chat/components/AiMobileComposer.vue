@@ -113,11 +113,12 @@
         <button
           v-if="!isEditing"
           type="button"
-          class="h-[36px] w-[32px] shrink-0 text-[20px] font-medium text-[var(--text-n2)]"
+          class="flex h-[36px] w-[32px] shrink-0 items-center justify-center"
           :aria-label="t('aiChat.reference')"
           @click="showPicker = true"
-          >@</button
         >
+          <CrmIcon name="iconicon_at_outlined" width="16.5px" height="16.5px" color="var(--text-n2)" />
+        </button>
         <van-field
           ref="composerFieldRef"
           v-model="composerValue"
@@ -321,7 +322,7 @@
     showFailToast(messages[error]);
   }
 
-  function toUploadedAttachment(file: File, id: string, previewUrl?: string): AiChatAttachment {
+  function toUploadedAttachment(file: File, id: string): AiChatAttachment {
     const kind = getAgentChatFileKind(file);
 
     return {
@@ -331,12 +332,19 @@
       size: file.size,
       kind,
       status: 'done',
-      url: kind === 'image' ? previewUrl || `${PreviewPictureUrl}/${id}` : undefined,
+      url: kind === 'image' ? `${PreviewPictureUrl}/${id}` : undefined,
       metadata: {
         fileId: id,
-        previewUrl: kind === 'image' ? previewUrl : undefined,
       },
     };
+  }
+
+  function revokePreviewUrl(attachment: AiChatAttachment | undefined): void {
+    const previewUrl = attachment?.metadata?.previewUrl;
+
+    if (typeof previewUrl === 'string') {
+      URL.revokeObjectURL(previewUrl);
+    }
   }
 
   async function addFiles(files: FileList | File[] | null | undefined) {
@@ -358,9 +366,7 @@
 
     try {
       const res = await uploadAgentChatFile(validFiles);
-      const uploadedAttachments = validFiles.map((file, index) =>
-        toUploadedAttachment(file, res.data[index], localAttachments[index].metadata?.previewUrl as string | undefined)
-      );
+      const uploadedAttachments = validFiles.map((file, index) => toUploadedAttachment(file, res.data[index]));
 
       if (uploadedAttachments.some((attachment) => !attachment.id)) {
         throw new Error('Upload response id is empty');
@@ -368,6 +374,7 @@
 
       localAttachments.forEach((localAttachment, index) => {
         updateAttachment(localAttachment.id, uploadedAttachments[index]);
+        revokePreviewUrl(localAttachment);
       });
     } catch {
       localAttachments.forEach((localAttachment) => {
@@ -376,14 +383,6 @@
           status: 'error',
         });
       });
-    }
-  }
-
-  function revokePreviewUrl(attachment: AiChatAttachment | undefined): void {
-    const previewUrl = attachment?.metadata?.previewUrl;
-
-    if (typeof previewUrl === 'string') {
-      URL.revokeObjectURL(previewUrl);
     }
   }
 
