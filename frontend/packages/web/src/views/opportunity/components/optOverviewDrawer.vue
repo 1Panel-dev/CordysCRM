@@ -52,6 +52,7 @@
         is-limit-back
         :readonly="!canUpdateStage"
         :failure-reason="lastFailureReason"
+        :last-stage="detailInfo?.lastStage"
         :back-stage-permission="['OPPORTUNITY_MANAGEMENT:UPDATE', 'OPPORTUNITY_MANAGEMENT:RESIGN']"
         :source-id="sourceId"
         :operation-permission="['OPPORTUNITY_MANAGEMENT:UPDATE']"

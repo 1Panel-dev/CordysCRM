@@ -33,6 +33,7 @@
         :formKey="FormDesignKeyEnum.CONTRACT"
         is-limit-back
         is-no-resign-flow
+        :last-stage="detailInfo?.lastStage"
         :readonly="!canUpdateStage"
         :back-stage-permission="['CONTRACT:UPDATE']"
         :source-id="sourceId"

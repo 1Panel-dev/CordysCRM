@@ -12,7 +12,7 @@
             <div :class="`crm-workflow-item`" @click="changeStage(item.value as string)">
               <div class="crm-workflow-item-status" :class="statusClass(index, item)">
                 <CrmIcon
-                  v-if="index < currentStatusIndex || item.value === failureStage"
+                  v-if="isDone(index, item) || item.value === failureStage"
                   :type="item.value === failureStage ? 'iconicon_close' : 'iconicon_check'"
                   :size="16"
                 />
@@ -24,12 +24,21 @@
                     ? `${item.label}（${props.failureReason}）`
                     : item.label
                 }}
+                <span v-if="isSkipped(index)" class="crm-workflow-item-not-reached">
+                  {{ t('crmWorkflowCard.notReached') }}
+                </span>
               </div>
               <div
                 v-if="index !== workflowData.length - 1"
                 class="crm-workflow-item-line"
                 :class="{
-                  'in-progress': index < currentStatusIndex,
+                  'in-progress':
+                    index < currentStatusIndex &&
+                    !isSkipped(index) &&
+                    !isSkipped(index + 1) &&
+                    !isRolledBack(index) &&
+                    !isRolledBack(index + 1),
+                  'dashed': isSkipped(index) || isSkipped(index + 1) || isRolledBack(index) || isRolledBack(index + 1),
                 }"
               >
               </div>
@@ -71,6 +80,7 @@
     backStagePermission?: string[];
     failureReason?: string;
     isNoResignFlow?: boolean; // 是否是不区分成功失败、无反签逻辑的流程
+    lastStage?: string; // 上一次变更前的阶段，用于识别正向跳转中被跳过的阶段
   }>();
 
   const emit = defineEmits<{
@@ -85,6 +95,13 @@
 
   const workflowData = computed(() => props.workflowList || []);
   const currentStatusIndex = computed(() => workflowData.value.findIndex((e) => e.value === currentStatus.value));
+  const lastStageIndex = computed(() => workflowData.value.findIndex((e) => e.value === props.lastStage));
+  // 仅正向流转时才会出现被跳过的阶段
+  const isForwardJump = computed(() => lastStageIndex.value >= 0 && lastStageIndex.value < currentStatusIndex.value);
+  // 逆向流转（回退）时，回退前到达过的阶段按「曾到达/已回退」展示
+  const isRollbackJump = computed(
+    () => currentStatusIndex.value >= 0 && lastStageIndex.value > currentStatusIndex.value
+  );
   const readonly = computed(() => props.readonly || !hasAnyPermission(props.operationPermission));
   const successStage = computed(
     () => props.stageConfig?.stageConfigList.find((e) => e.type === 'END' && e.rate === '100')?.id || ''
@@ -92,6 +109,16 @@
   const failureStage = computed(
     () => props.stageConfig?.stageConfigList.find((e) => e.type === 'END' && e.rate === '0')?.id || ''
   );
+  function isDone(index: number, item: SelectOption) {
+    if (item.value === failureStage.value) return false;
+    return isForwardJump.value ? index <= lastStageIndex.value : index < currentStatusIndex.value;
+  }
+  function isSkipped(index: number) {
+    return isForwardJump.value && index > lastStageIndex.value && index < currentStatusIndex.value;
+  }
+  function isRolledBack(index: number) {
+    return isRollbackJump.value && index === lastStageIndex.value;
+  }
   // 订单没有rate 只判断type
   const endStages = computed(() => props.stageConfig?.stageConfigList.filter((e) => e.type === 'END').map((i) => i.id));
   const currentStageConfig = computed(() =>
@@ -146,10 +173,14 @@
   };
 
   function statusClass(index: number, item: SelectOption) {
+    const isCurrent = index === currentStatusIndex.value && item.value !== failureStage.value;
     return {
-      'done': index < currentStatusIndex.value && item.value !== failureStage.value,
-      'current': index === currentStatusIndex.value && item.value !== failureStage.value,
+      'done': isDone(index, item),
+      'current': isCurrent && !isRollbackJump.value,
+      'rollback-current': isCurrent && isRollbackJump.value,
       'error': currentStatus.value === failureStage.value && item.value === failureStage.value,
+      'skipped': isSkipped(index),
+      'rolled-back': isRolledBack(index),
       'cursor-pointer': !isDisabledStage(item.value as string),
     };
   }
@@ -192,6 +223,21 @@
           border-color: var(--error-red);
           color: var(--error-red);
         }
+        &.skipped {
+          border-style: dashed;
+          border-color: var(--text-n5);
+          color: var(--text-n5);
+        }
+        &.rollback-current {
+          border-color: var(--warning-yellow);
+          color: var(--text-n10);
+          background: var(--warning-yellow);
+        }
+        &.rolled-back {
+          border-style: dashed;
+          border-color: var(--warning-yellow);
+          color: var(--warning-0);
+        }
       }
       .crm-workflow-item-name {
         font-size: 16px;
@@ -210,6 +256,24 @@
           color: var(--error-red);
           @apply font-medium;
         }
+        &.skipped {
+          color: var(--text-n5);
+          @apply font-normal;
+        }
+        &.rollback-current {
+          color: var(--warning-0);
+          @apply font-medium;
+        }
+        &.rolled-back {
+          color: var(--warning-0);
+          @apply font-normal;
+        }
+        .crm-workflow-item-not-reached {
+          margin-left: 4px;
+          font-size: 14px;
+          font-weight: 400;
+          color: var(--text-n5);
+        }
       }
       .crm-workflow-item-line {
         width: auto;
@@ -220,6 +284,15 @@
         @apply flex-1;
         &.in-progress {
           background: var(--primary-8);
+        }
+        &.dashed {
+          background: repeating-linear-gradient(
+            to right,
+            var(--text-n6) 0,
+            var(--text-n6) 4px,
+            transparent 4px,
+            transparent 8px
+          );
         }
       }
       &:first-child {

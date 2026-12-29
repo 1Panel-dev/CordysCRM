@@ -32,6 +32,9 @@ public class Order extends BaseModel {
     @Schema(description = "状态")
     private String stage;
 
+    @Schema(description = "上次修改前的订单阶段")
+    private String lastStage;
+
     @Schema(description = "审核状态")
     private String approvalStatus;
 

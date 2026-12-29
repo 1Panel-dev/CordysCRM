@@ -460,6 +460,7 @@ public class OrderService implements ApprovalResourceHandler {
             order.setCreateUser(oldOrder.getCreateUser());
             order.setCreateTime(oldOrder.getCreateTime());
             order.setStage(oldOrder.getStage());
+            order.setLastStage(oldOrder.getLastStage());
             order.setApprovalStatus(oldOrder.getApprovalStatus());
             //判断总金额
             setAmount(request.getAmount(), order);
@@ -774,6 +775,9 @@ public class OrderService implements ApprovalResourceHandler {
                 }
             }
         }
+        if (!Strings.CI.equals(originOrder.getStage(), order.getStage())) {
+            order.setLastStage(originOrder.getStage());
+        }
         orderMapper.updateById(order);
         if (CollectionUtils.isNotEmpty(orderFields)) {
             orderFieldService.getResourceFieldMapper().batchInsert(orderFields);
@@ -968,6 +972,7 @@ public class OrderService implements ApprovalResourceHandler {
                 .getModuleFieldValuesByResourceId(request.getId());
 
         Order newOrder = BeanUtils.copyBean(new Order(), oldOrder);
+        newOrder.setLastStage(oldOrder.getStage());
         newOrder.setStage(request.getStage());
         newOrder.setUpdateUser(userId);
         newOrder.setUpdateTime(System.currentTimeMillis());
@@ -1296,6 +1301,7 @@ public class OrderService implements ApprovalResourceHandler {
         }
 
         order.setPos(pos);
+        order.setLastStage(order.getStage());
         order.setStage(request.getStage());
         orderMapper.updateById(order);
         updateFieldAndSnapshot(order, request.getFields(), userId);
@@ -1365,7 +1371,8 @@ public class OrderService implements ApprovalResourceHandler {
         if (current == null || Strings.CI.equals(current.getStage(), request.getStage())) {
             return;
         }
-        extOrderMapper.revertStageByApproval(request.getId(), request.getStage(), userId, System.currentTimeMillis());
+        extOrderMapper.revertStageByApproval(request.getId(), request.getStage(), current.getStage(), userId,
+                System.currentTimeMillis());
         // 编辑回退时刷新的业务快照里还带着变更后的阶段, 按回退后的数据再刷一次
         updateFieldAndSnapshot(current, List.of(), userId);
     }

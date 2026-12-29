@@ -48,4 +48,8 @@ DEALLOCATE PREPARE stmt;
 ALTER TABLE approval_node_approver
     ADD COLUMN auto_approval_comment VARCHAR(300) DEFAULT NULL COMMENT '自动通过或自动拒绝时的审批意见';
 
+
+ALTER TABLE contract ADD COLUMN last_stage VARCHAR(32) DEFAULT NULL COMMENT '上次修改前的阶段';
+ALTER TABLE sales_order ADD COLUMN last_stage VARCHAR(32) DEFAULT NULL COMMENT '上次修改前的阶段';
+
 SET SESSION innodb_lock_wait_timeout = DEFAULT;

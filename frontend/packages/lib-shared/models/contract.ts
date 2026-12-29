@@ -15,6 +15,7 @@ export interface ContractItem {
   submitterId?: string;
   approvalStatus: ProcessStatusEnum;
   stage: string;
+  lastStage?: string;
   stageName: string;
   owner: string;
   ownerName: string;

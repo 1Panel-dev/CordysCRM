@@ -23,6 +23,7 @@
         ct.approval_status,
         ct.approved,
         ct.stage,
+        ct.last_stage,
         ct.`owner`,
         ct.start_time,
         ct.end_time,
@@ -148,6 +149,7 @@
         ct.number,
         ct.approval_status,
         ct.stage,
+        ct.last_stage,
         ct.`owner`,
         ct.void_reason,
         ct.create_user,
@@ -493,6 +495,7 @@
     <update id="revertStageByApproval">
         update contract
         set stage       = #{stage},
+            last_stage  = #{lastStage},
             void_reason = #{voidReason},
             update_user = #{userId},
             update_time = #{updateTime}
@@ -518,6 +521,7 @@
                 number = #{request.fieldValue},
             </if>
             <if test="request.fieldName == 'stage'">
+                last_stage = stage,
                 stage = #{request.fieldValue},
             </if>
             <if test="request.fieldName == 'startTime'">

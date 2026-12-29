@@ -473,6 +473,7 @@ public class ContractService implements ApprovalResourceHandler {
             contract.setCreateUser(oldContract.getCreateUser());
             contract.setCreateTime(oldContract.getCreateTime());
             contract.setStage(oldContract.getStage());
+            contract.setLastStage(oldContract.getLastStage());
             contract.setApprovalStatus(oldContract.getApprovalStatus());
 
             //判断总金额
@@ -832,6 +833,7 @@ public class ContractService implements ApprovalResourceHandler {
                 .getModuleFieldValuesByResourceId(request.getId());
 
         Contract newContract = BeanUtils.copyBean(new Contract(), oldContract);
+        newContract.setLastStage(oldContract.getStage());
         newContract.setStage(request.getStage());
         if (StringUtils.isNotBlank(request.getVoidReason())) {
             newContract.setVoidReason(request.getVoidReason());
@@ -1009,7 +1011,7 @@ public class ContractService implements ApprovalResourceHandler {
             return;
         }
         boolean voidStage = Strings.CI.equals(request.getStage(), ContractStage.VOID.name());
-        extContractMapper.revertStageByApproval(request.getId(), request.getStage(),
+        extContractMapper.revertStageByApproval(request.getId(), request.getStage(), current.getStage(),
                 voidStage ? current.getVoidReason() : null, userId, System.currentTimeMillis());
         // 编辑回退时刷新的业务快照里还带着变更后的阶段, 按回退后的数据再刷一次
         updateFieldAndSnapshot(current, List.of(), userId);
@@ -1103,6 +1105,9 @@ public class ContractService implements ApprovalResourceHandler {
                     contractFields.add(field);
                 }
             }
+        }
+        if (!Strings.CI.equals(originContract.getStage(), contract.getStage())) {
+            contract.setLastStage(originContract.getStage());
         }
         contractMapper.updateById(contract);
         if (CollectionUtils.isNotEmpty(contractFields)) {
@@ -1470,6 +1475,7 @@ public class ContractService implements ApprovalResourceHandler {
         }
 
         contract.setPos(pos);
+        contract.setLastStage(contract.getStage());
         contract.setStage(request.getStage());
         contractMapper.updateById(contract);
         updateFieldAndSnapshot(contract, request.getFields(), userId);
