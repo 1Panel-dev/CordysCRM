@@ -25,7 +25,6 @@
                     : item.label
                 }}
                 <span v-if="isSkipped(index)" class="crm-workflow-item-not-reached">
-                  {{ t('crmWorkflowCard.notReached') }}
                 </span>
               </div>
               <div
@@ -60,6 +59,12 @@
       </slot>
     </div>
   </n-scrollbar>
+  <div v-if="workflowData.length" class="crm-workflow-legend">
+    <span class="current">{{ t('crmWorkflowCard.current') }}</span>
+    <span class="rollback-current">{{ t('crmWorkflowCard.rollback') }}</span>
+    <span class="skipped">{{ t('crmWorkflowCard.notReachedOrSkipped') }}</span>
+    <span class="rolled-back">{{ t('crmWorkflowCard.rolledBack') }}</span>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -193,8 +198,8 @@
 
 <style scoped lang="less">
   .crm-workflow-step {
-    padding: 24px;
-    border-radius: var(--border-radius-medium);
+    padding: 12px 24px 6px;
+    border-radius: var(--border-radius-medium) var(--border-radius-medium) 0 0;
     background: var(--text-n9);
     gap: 24px;
     @apply flex;
@@ -300,6 +305,40 @@
           width: 50px;
         }
       }
+    }
+  }
+
+  .crm-workflow-legend {
+    @apply flex flex-wrap items-center justify-start;
+    gap: 4px 16px;
+    padding: 0 24px 12px;
+    border-radius: 0 0 var(--border-radius-medium) var(--border-radius-medium);
+    background: var(--text-n9);
+    color: var(--text-n4);
+    font-size: 12px;
+    line-height: 18px;
+
+    span {
+      @apply flex items-center;
+      gap: 4px;
+      &::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+      }
+    }
+    .current::before {
+      background: var(--primary-8);
+    }
+    .rollback-current::before {
+      background: var(--warning-yellow);
+    }
+    .skipped::before {
+      background: var(--text-n6);
+    }
+    .rolled-back::before {
+      border: 1px dashed var(--warning-yellow);
     }
   }
 </style>
