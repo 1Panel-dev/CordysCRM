@@ -24,6 +24,7 @@ import cn.cordys.crm.system.constants.FieldType;
 import cn.cordys.crm.system.domain.ModuleField;
 import cn.cordys.crm.system.dto.field.DatasourceField;
 import cn.cordys.crm.system.dto.field.SerialNumberField;
+import cn.cordys.crm.system.dto.field.StatisticField;
 import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.field.base.SubField;
 import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
@@ -32,6 +33,7 @@ import cn.cordys.crm.system.service.AttachmentService;
 import cn.cordys.crm.system.service.ModuleFormService;
 import cn.cordys.crm.system.service.RichTextDocument;
 import cn.cordys.crm.system.service.RichTextImageService;
+import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.EntityTableMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
@@ -1181,6 +1183,37 @@ public abstract class BaseResourceFieldService<T extends BaseResourceField, V ex
             return resourceField.getFieldValue();
         }
         return null;
+    }
+
+    /**
+     * 单据新建或重建快照时，批量补齐已落库的统计值。空结果不存值行，也要移除请求中的旧值。
+     * 只处理单据自身的统计字段，数据源引用值由快照的引用解析流程填充。
+     */
+    public List<BaseModuleFieldValue> resolveSnapshotStatistics(String resourceId, List<BaseField> fields,
+            List<BaseModuleFieldValue> values) {
+        if (!StatisticFieldService.supportsStatisticSnapshot(getFormKey())) {
+            return values;
+        }
+        List<String> statisticIds = fields.stream()
+                .filter(StatisticField.class::isInstance)
+                .filter(field -> StringUtils.isBlank(field.getResourceFieldId())
+                        && StringUtils.isBlank(field.getSubTableFieldId()))
+                .map(BaseField::getId)
+                .filter(StringUtils::isNotBlank)
+                .toList();
+        if (statisticIds.isEmpty()) {
+            return values;
+        }
+
+        List<BaseModuleFieldValue> result = values == null ? new ArrayList<>() : new ArrayList<>(values);
+        result.removeIf(value -> statisticIds.contains(value.getFieldId()));
+        LambdaQueryWrapper<T> query = new LambdaQueryWrapper<>();
+        query.eq(BaseResourceField::getResourceId, resourceId);
+        query.in(BaseResourceField::getFieldId, statisticIds);
+        for (T field : getResourceFieldMapper().selectListByLambda(query)) {
+            result.add(new BaseModuleFieldValue(field.getFieldId(), field.getFieldValue()));
+        }
+        return result;
     }
 
     /**

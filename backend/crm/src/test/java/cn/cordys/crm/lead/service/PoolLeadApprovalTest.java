@@ -127,7 +127,12 @@ class PoolLeadApprovalTest {
         request.setFieldId(FIELD_ID);
         request.setFieldValue("value");
 
+        var scope = new StatisticFieldService.StatisticHostScope(FormKey.CLUE.getKey(), ORG_ID, List.of());
+        when(statisticFieldService.captureRelatedHostsForFieldChange(FormKey.CLUE.getKey(), FIELD_ID,
+                List.of("clue-1"), ORG_ID)).thenReturn(scope);
         BatchAffectReasonResponse response = runEdit(request);
+
+        verify(statisticFieldService).refreshAfterRelatedChange(scope, List.of("clue-1"));
 
         // 只有有权限的那条被提审, 也只有它被写库
         verify(approvalResourceService).batchEditTriggerApproval(

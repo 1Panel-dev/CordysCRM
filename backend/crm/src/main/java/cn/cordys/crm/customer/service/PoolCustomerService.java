@@ -80,6 +80,8 @@ import cn.cordys.crm.system.notice.common.NoticeSendContext;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.ModuleFormService;
+import cn.cordys.crm.system.service.StatisticFieldService;
+import cn.cordys.crm.system.service.StatisticFieldService.StatisticHostScope;
 import cn.cordys.crm.system.service.UserExtendService;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
@@ -155,6 +157,8 @@ public class PoolCustomerService {
     private ExtCustomerOwnerMapper extCustomerOwnerMapper;
     @Resource
     private ModuleFormService moduleFormService;
+    @Resource
+    private StatisticFieldService statisticFieldService;
     @Resource
     private BaseMapper<CustomerField> customerFieldMapper;
     @Resource
@@ -866,8 +870,11 @@ public class PoolCustomerService {
         CommonBeanFactory.getBean(ApprovalResourceService.class)
                 .batchEditTriggerApproval(permittedIds, request.getFieldId(), FormKey.CUSTOMER, organizationId, userId,
                         field.getName(), request.getFieldValue());
+        StatisticHostScope scope = statisticFieldService.captureRelatedHostsForFieldChange(
+                FormKey.CUSTOMER.getKey(), request.getFieldId(), permittedIds, organizationId);
         customerFieldService.batchUpdate(filteredRequest, field, permittedCustomers, Customer.class,
                 LogModule.CUSTOMER_POOL, extCustomerMapper::batchUpdate, userId, organizationId, true);
+        statisticFieldService.refreshAfterRelatedChange(scope, permittedIds);
 
         return BatchAffectReasonResponse.builder().success(permittedIds.size()).fail(fail).skip(0)
                 .errorMessages(Translator.get("batch.update.reason")).build();

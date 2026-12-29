@@ -27,6 +27,7 @@ import cn.cordys.crm.system.constants.StatisticUpdateScope;
 import cn.cordys.crm.system.domain.ModuleField;
 import cn.cordys.crm.system.domain.ModuleForm;
 import cn.cordys.crm.system.dto.StatisticFieldSourceDTO;
+import cn.cordys.crm.system.dto.field.DatasourceField;
 import cn.cordys.crm.system.dto.field.StatisticField;
 import cn.cordys.crm.system.dto.field.base.BaseField;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
@@ -38,9 +39,13 @@ import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.dao.DataRetrievalFailureException;
+import org.springframework.dao.TransientDataAccessResourceException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.math.BigDecimal;
 import java.util.ArrayDeque;
@@ -59,6 +64,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Future;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -125,6 +131,14 @@ public class StatisticFieldService {
     private static final String BLOB_TABLE_SUFFIX = "_field_blob";
 
     /**
+     * 业务快照表使用宿主表名加 _snapshot，值列和关联列共用以下前缀。
+     */
+    private static final Map<String, String> SNAPSHOT_PREFIXES = Map.of(
+            "contract", "contract",
+            "sales_order", "order",
+            "contract_invoice", "invoice");
+
+    /**
      * 主表列名的合法形式, 用于把 {@link BusinessModuleField} 的列名拼进 SQL 之前再卡一道。
      * <p>
      * 不允许大写: 枚举里写的是驼峰, 必须经 {@link CaseFormatUtils#camelToUnderscore} 转成下划线,
@@ -185,6 +199,13 @@ public class StatisticFieldService {
     /** 自定义表单数据统一落在 custom_form_data，具体表单由请求中的 formKey 再限定。 */
     static String dataTable(String formKey) {
         return FORM_KEY_TABLE.getOrDefault(formKey, "custom_form_data");
+    }
+
+    /**
+     * 生成快照和后续刷新使用相同的单据范围。
+     */
+    public static boolean supportsStatisticSnapshot(String formKey) {
+        return SNAPSHOT_PREFIXES.containsKey(dataTable(formKey));
     }
 
     /**
@@ -388,7 +409,7 @@ public class StatisticFieldService {
             lastId = dataIds.getLast();
 
             inFlight.addLast(CompletableFuture.supplyAsync(
-                    () -> refreshPage(context, dataIds, orgId), statisticRefreshExecutor));
+                    () -> refreshPage(context, hostFormKey, dataIds, orgId), statisticRefreshExecutor));
 
             // 维持并行窗口: 最早的先收获, 保证同时在跑的数据行数是有界的
             if (inFlight.size() >= MAX_PARALLEL_PAGE) {
@@ -419,26 +440,28 @@ public class StatisticFieldService {
      * 写回走 {@link #writeStatisticValue}, 每条一个事务, 失败的那条不会把整页拖回滚。
      * </p>
      */
-    private RefreshResult refreshPage(StatisticRefreshContext context, List<String> dataIds, String orgId) {
+    private RefreshResult refreshPage(StatisticRefreshContext context, String formKey, List<String> dataIds,
+            String orgId) {
         // 线程池线程没有请求上下文, 每条任务自己设置并恢复组织, 避免线程复用时串组织
         String originOrgId = OrganizationContext.getOrganizationId();
         OrganizationContext.setOrganizationId(orgId);
-        int success = 0;
+        List<String> refreshed = new ArrayList<>();
         int failed = 0;
         try {
             for (String dataId : dataIds) {
                 try {
                     refreshOneRecord(context, dataId, orgId);
-                    success++;
+                    refreshed.add(dataId);
                 } catch (Exception e) {
                     failed++;
                     log.error("统计字段单条刷新失败: fieldId={}, dataId={}", context.field.getId(), dataId, e);
                 }
             }
+            refreshDependents(formKey, context.field.getId(), refreshed, orgId, Set.of());
+            return new RefreshResult(refreshed.size(), failed);
         } finally {
             OrganizationContext.setOrganizationId(originOrgId);
         }
-        return new RefreshResult(success, failed);
     }
 
     /**
@@ -471,13 +494,26 @@ public class StatisticFieldService {
 
         // 2) 聚合语句由目标表单自己的 Mapper 提供: 统计范围条件里的名字是目标表单上的字段,
         //    同一个名字(如 products)在线索上是 JSON 数组列、在价格上是子表, 一套通用渲染必然猜错。
-        BigDecimal value = statisticSqlMapperRegistry.get(context.targetFormKey).selectStatisticAggregate(request);
+        BigDecimal value = readWithRetry(() -> statisticSqlMapperRegistry.get(context.targetFormKey)
+                .selectStatisticAggregate(request), context.field.getId());
         // 3) 走代理调用, 让 writeStatisticValue 上的 @Transactional 生效(直接 this 调用不走代理)
         return self.writeStatisticValue(context, dataId, value);
     }
 
     /**
-     * 把聚合结果落到宿主的字段值表。
+     * 只重试一次临时资源故障导致的只读查询。写入、死锁和配置错误仍交由原事务和调用方处理。
+     */
+    private <T> T readWithRetry(Supplier<T> query, String key) {
+        try {
+            return query.get();
+        } catch (TransientDataAccessResourceException e) {
+            log.warn("统计字段查询临时失败，重试一次: orgId={}, key={}", OrganizationContext.getOrganizationId(), key, e);
+            return query.get();
+        }
+    }
+
+    /**
+     * 在同一事务内写入宿主字段值表和已有的单据快照，清空统计值时也同步清理快照。
      * <p>
      * 先删后插而不是 update: 字段值表没有 (resource_id, field_id) 唯一索引,
      * 直接 update 在历史脏数据下会更新不全, 先清再插天然幂等。
@@ -498,18 +534,57 @@ public class StatisticFieldService {
         // - COUNT 没有命中数据时返回的是 0, 这里 0 就是空结果。
         boolean emptyResult = value == null || (isCount(context) && value.signum() == 0);
         if (emptyResult) {
-            if (!StatisticEmptyResultMode.ZERO.name().equalsIgnoreCase(context.emptyResultMode)) {
-                // 存空 == 不写值行, 详情页显示为「-」
-                extStatisticMapper.deleteFieldValue(hostFieldTable, context.field.getId(), dataId);
-                return null;
-            }
-            value = BigDecimal.ZERO;
+            value = StatisticEmptyResultMode.ZERO.name().equalsIgnoreCase(context.emptyResultMode)
+                    ? BigDecimal.ZERO : null;
         }
-        extStatisticMapper.deleteFieldValue(hostFieldTable, context.field.getId(), dataId);
-        // 数值统一按普通字符串入库, 展示格式化交给 StatisticResolver
-        extStatisticMapper.insertFieldValue(hostFieldTable, IDGenerator.nextStr(), dataId,
-                context.field.getId(), value.stripTrailingZeros().toPlainString());
+        String fieldId = context.field.getId();
+        String fieldValue = value == null ? null : value.stripTrailingZeros().toPlainString();
+        extStatisticMapper.deleteFieldValue(hostFieldTable, fieldId, dataId);
+        if (fieldValue != null) {
+            extStatisticMapper.insertFieldValue(hostFieldTable, IDGenerator.nextStr(), dataId, fieldId, fieldValue);
+        }
+        if (!context.newRecord) {
+            syncSnapshotValue(context.hostDataTable, dataId, fieldId, fieldValue);
+        }
         return value;
+    }
+
+    /**
+     * 在字段写入事务中锁定当前业务快照，只改对应的统计字段，保留历史版本中的其他属性。
+     */
+    private void syncSnapshotValue(String dataTable, String dataId, String fieldId, String fieldValue) {
+        String prefix = SNAPSHOT_PREFIXES.get(dataTable);
+        if (prefix == null) {
+            return;
+        }
+        String value = extStatisticMapper.selectSnapshotValueForUpdate(dataTable, prefix, dataId);
+        if (StringUtils.isBlank(value)) {
+            return;
+        }
+        ObjectNode snapshot = JSON.parseObject(value, ObjectNode.class);
+        ArrayNode fields = snapshot.withArray("moduleFields");
+        boolean found = false;
+        boolean changed = false;
+        for (int i = fields.size() - 1; i >= 0; i--) {
+            if (!(fields.get(i) instanceof ObjectNode field) || !fieldId.equals(field.path("fieldId").asString())) {
+                continue;
+            }
+            if (fieldValue == null || found) {
+                fields.remove(i);
+                changed = true;
+            } else if (!fieldValue.equals(field.path("fieldValue").asString())) {
+                field.put("fieldValue", fieldValue);
+                changed = true;
+            }
+            found = true;
+        }
+        if (!found && fieldValue != null) {
+            fields.addObject().put("fieldId", fieldId).put("fieldValue", fieldValue);
+            changed = true;
+        }
+        if (changed) {
+            extStatisticMapper.updateSnapshotValue(dataTable, prefix, dataId, JSON.toJSONString(snapshot));
+        }
     }
 
     /**
@@ -534,46 +609,7 @@ public class StatisticFieldService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void refreshByRelatedDataChange(String targetFormKey, String targetDataId, String orgId) {
-        // 1) 反查: 统计目标就是 targetFormKey 的统计字段, 连同它们的宿主表单一起取出来。
-        //    字段表就是配置的镜像(保存配置时整表重建), 所以拿到的一定是当前的字段定义,
-        //    不需要再拿什么缓存去校正, 也不会出现「按旧口径算」或「往已删字段写值」。
-        List<StatisticFieldRef> refs = findStatisticFieldsByTargetForm(targetFormKey, orgId);
-
-        // 2) 一个字段都没引用这个表单时直接返回 —— 这是最常见的路径(绝大多数表单不是统计目标),
-        //    必须足够便宜, 否则会拖慢每一次数据新增。
-        if (refs.isEmpty()) {
-            return;
-        }
-
-        String targetDataTable = dataTable(targetFormKey);
-        String originOrgId = OrganizationContext.getOrganizationId();
-        OrganizationContext.setOrganizationId(orgId);
-        try {
-            // 3) 目标表单的字段配置只取一次(走缓存): 用来判断关联字段是不是大字段, 决定从哪张表读值。
-            Map<String, BaseField> targetFields = toFieldMap(moduleFormCacheService.getConfig(targetFormKey, orgId));
-
-            for (StatisticFieldRef ref : refs) {
-                try {
-                    // 4) 读关联字段的值, 它就是被这条数据关联上的宿主记录ID;
-                    //    关联字段为空说明这条数据没有关联任何记录, 不需要刷新任何宿主记录。
-                    String hostDataId = readRelatedValue(targetDataTable, targetDataId,
-                            targetFields.get(ref.field().getRelatedFieldId()));
-                    if (StringUtils.isBlank(hostDataId)) {
-                        continue;
-                    }
-
-                    // 5) 只重算被关联的那一条宿主记录, 不要退化成整张宿主表单重算 ——
-                    //    五个入口共用 refreshOneRecord, 口径与批量刷新完全一致。
-                    refreshHostRecord(ref.field(), ref.hostDataTable(), hostDataId, orgId);
-                } catch (Exception e) {
-                    // 6) 统计字段是派生数据, 单个字段算不出来不能影响关联数据本身的保存
-                    log.error("关联数据变更后刷新统计字段失败: targetFormKey={}, hostFormKey={}, fieldId={}, dataId={}",
-                            targetFormKey, ref.hostFormKey(), ref.field().getId(), targetDataId, e);
-                }
-            }
-        } finally {
-            OrganizationContext.setOrganizationId(originOrgId);
-        }
+        refreshHosts(captureRelatedHosts(targetFormKey, List.of(targetDataId), orgId));
     }
 
     /**
@@ -638,8 +674,7 @@ public class StatisticFieldService {
      * 「改一个跟统计无关的字段」退化成一次反查, 与「这张表单根本没有统计字段」一样便宜。
      * </p>
      * <p>
-     * <b>已知边界</b>: 捕获是逐条读关联值(N 条 × M 个统计字段次查询)。真去改关联字段时躲不掉 ——
-     * 旧宿主只能一条条读出来。批量编辑是低频人工操作, 不为此新增批量取值语句。
+     * 批量编辑按关联字段批量查出宿主，避免逐行往返数据库。
      * </p>
      *
      * @param targetFormKey  被改数据所属表单Key
@@ -684,38 +719,44 @@ public class StatisticFieldService {
 
             String targetDataTable = dataTable(targetFormKey);
 
-            // 4) 目标表单的字段配置只取一次(走缓存): 用来判断关联字段是不是大字段, 决定从哪张表读值。
-            Map<String, BaseField> targetFields = toFieldMap(moduleFormCacheService.getConfig(targetFormKey, orgId));
+            Map<String, BaseField> targetFields;
+            try {
+                targetFields = toFieldMap(moduleFormCacheService.getConfig(targetFormKey, orgId));
+            } catch (Exception e) {
+                log.warn("读取统计目标表单配置失败，改查关联字段: orgId={}, targetFormKey={}", orgId, targetFormKey, e);
+                targetFields = Collections.emptyMap();
+            }
 
-            // 5) 按 (统计字段, 宿主记录) 去重。批量操作时多条数据指向同一个宿主是常态,
-            //    不去重的话刷新阶段会把同一条宿主记录重算好几遍, 而结果是完全一样的。
-            //    HostRecord 是 record, 值相等即同一个宿主, 直接靠集合去重。
+            // 多个统计字段可能共用同一个关联字段，每次捕获只读一次，写入后重新捕获。
+            Map<String, List<String>> relatedIds = new HashMap<>();
             Set<HostRecord> hosts = new LinkedHashSet<>();
             for (StatisticFieldRef ref : refs) {
-                for (String targetDataId : targetDataIds) {
-                    try {
-                        // 6) 与新增入口同一份取值逻辑: 关联字段读不出来就是没关联任何宿主, 跳过。
-                        String hostDataId = readRelatedValue(targetDataTable, targetDataId,
-                                targetFields.get(ref.field().getRelatedFieldId()));
-                        if (StringUtils.isBlank(hostDataId)) {
-                            continue;
+                String relatedId = ref.field().getRelatedFieldId();
+                try {
+                    List<String> ids = relatedIds.get(relatedId);
+                    if (ids == null) {
+                        BaseField relation = targetFields.get(relatedId);
+                        if (relation == null) {
+                            relation = loadRelatedField(targetFormKey, orgId, relatedId);
                         }
-                        hosts.add(new HostRecord(ref.hostFormKey(), ref.hostDataTable(),
-                                ref.field(), hostDataId));
-                    } catch (Exception e) {
-                        // 7) 捕不到某一条不影响其余的: 顶多这条数据关联的宿主值偏大,
-                        //    比「整次写入因为派生数据失败而失败」轻得多
-                        log.error("写入前捕获统计字段宿主失败: targetFormKey={}, hostFormKey={}, fieldId={}, dataId={}",
-                                targetFormKey, ref.hostFormKey(), ref.field().getId(), targetDataId, e);
+                        ids = readRelatedIds(targetFormKey, targetDataTable, orgId, targetDataIds, relatedId, relation);
+                        relatedIds.put(relatedId, ids);
                     }
+                    for (String id : ids) {
+                        if (StringUtils.isNotBlank(id)) {
+                            hosts.add(new HostRecord(ref.hostFormKey(), ref.hostDataTable(), ref.field(), id));
+                        }
+                    }
+                } catch (Exception e) {
+                    log.error("捕获统计关联失败: orgId={}, targetFormKey={}, relatedFieldId={}, fieldId={}",
+                            orgId, targetFormKey, relatedId, ref.field().getId(), e);
                 }
             }
             return new StatisticHostScope(targetFormKey, orgId, changedFieldId, List.copyOf(hosts));
         } catch (Exception e) {
-            // 8) 上面那个 try/catch 只兜得住「某一条读不出来」; 反查、读表单配置、解析字段这类成片失败会落到这里。
-            //    捕获是纯派生数据的准备工作, 失败时宁可这一批统计值不更新, 也不能把调用方的写入整条带下去 ——
-            //    统计值偏了还能靠详情页的刷新按钮或重存一次表单配置补回来, 写入失败没有补的机会。
-            log.error("写入前捕获统计字段宿主失败, 本次不重算统计值: targetFormKey={}", targetFormKey, e);
+            // 单次反查失败不阻断业务写入，变更前后的另一次捕获仍可参与重算。
+            log.error("捕获统计字段宿主失败: orgId={}, targetFormKey={}, changedFieldId={}",
+                    orgId, targetFormKey, changedFieldId, e);
             return new StatisticHostScope(targetFormKey, orgId, changedFieldId, Collections.emptyList());
         } finally {
             OrganizationContext.setOrganizationId(originOrgId);
@@ -881,6 +922,27 @@ public class StatisticFieldService {
      * @param scope 重算范围; 传 null 或空范围时什么都不做
      */
     private void refreshHosts(StatisticHostScope scope) {
+        refreshHosts(scope, Set.of());
+    }
+
+    /**
+     * 统计字段也能作为另一表单的聚合值或筛选条件。先完成当前字段的整批写入，再按关联重算下一层。
+     * 只沿当前依赖路径防环，避免不同分支汇入同一字段时漏掉后写入的值。
+     */
+    private void refreshDependents(String formKey, String fieldId, List<String> ids, String orgId,
+            Set<String> path) {
+        if (ids.isEmpty()) {
+            return;
+        }
+        StatisticHostScope dependents = captureRelatedHostsForFieldChange(formKey, fieldId, ids, orgId);
+        if (!dependents.hosts().isEmpty()) {
+            Set<String> nextPath = new HashSet<>(path);
+            nextPath.add(fieldId);
+            refreshHosts(dependents, nextPath);
+        }
+    }
+
+    private void refreshHosts(StatisticHostScope scope, Set<String> path) {
         // 1) 没捕到东西就是没影响任何统计字段
         if (scope == null || CollectionUtils.isEmpty(scope.hosts())) {
             return;
@@ -899,23 +961,29 @@ public class StatisticFieldService {
 
             for (List<HostRecord> group : byField.values()) {
                 HostRecord first = group.getFirst();
-
-                // 3) 判宿主还在不在: 一次 in 查询, 一个统计字段一次。全被同一次删除带走了就整组跳过,
-                //    连上下文都不用建。
-                Set<String> aliveHostIds = existingHostIds(first.hostDataTable(), group);
-                if (aliveHostIds.isEmpty()) {
+                String fieldId = first.hostField().getId();
+                if (path.contains(fieldId)) {
+                    log.warn("统计字段循环引用，停止当前分支: orgId={}, fieldId={}, path={}", scope.orgId(), fieldId, path);
                     continue;
                 }
 
+                // 3) 判宿主还在不在: 一次 in 查询, 一个统计字段一次。全被同一次删除带走了就整组跳过,
+                //    连上下文都不用建。
+                Set<String> aliveHostIds;
                 StatisticRefreshContext context;
                 try {
+                    aliveHostIds = readWithRetry(() -> existingHostIds(scope.orgId(), group), fieldId);
+                    if (aliveHostIds.isEmpty()) {
+                        continue;
+                    }
                     context = buildContext(first.hostField(), first.hostDataTable());
                 } catch (Exception e) {
-                    log.error("关联数据变更/删除后构建统计字段刷新上下文失败: targetFormKey={}, hostFormKey={}, fieldId={}",
+                    log.error("检查宿主或构建统计字段刷新上下文失败: targetFormKey={}, hostFormKey={}, fieldId={}",
                             scope.targetFormKey(), first.hostFormKey(), first.hostField().getId(), e);
                     continue;
                 }
 
+                List<String> refreshed = new ArrayList<>();
                 for (HostRecord host : group) {
                     if (!aliveHostIds.contains(host.hostDataId())) {
                         continue;
@@ -923,6 +991,7 @@ public class StatisticFieldService {
                     try {
                         // 4) 与其它入口共用同一份计算与写回口径
                         refreshOneRecord(context, host.hostDataId(), scope.orgId());
+                        refreshed.add(host.hostDataId());
                     } catch (Exception e) {
                         // 5) 这条 catch 兜得住的是「算不出来」—— 建上下文、聚合查询失败都只影响这一条,
                         //    其余的照常刷。写回失败是另一回事: writeStatisticValue 上有 @Transactional,
@@ -933,6 +1002,7 @@ public class StatisticFieldService {
                                 host.hostDataId(), e);
                     }
                 }
+                refreshDependents(first.hostFormKey(), fieldId, refreshed, scope.orgId(), path);
             }
         } finally {
             OrganizationContext.setOrganizationId(originOrgId);
@@ -940,27 +1010,17 @@ public class StatisticFieldService {
     }
 
     /**
-     * 重算一条已经定位到宿主记录ID的统计字段, 失败由调用方各自记日志。
-     * <p>
-     * 新增入口是单条的, 所以在这里建上下文; 变更/删除入口是成批的, 按字段建一次就够了,
-     * 直接调 {@link #refreshOneRecord}(见 {@link #refreshHosts})。
-     * </p>
-     */
-    private void refreshHostRecord(StatisticField hostField, String hostDataTable, String hostDataId, String orgId) {
-        // 构建不出来会抛, 由调用方的 catch 兜住
-        refreshOneRecord(buildContext(hostField, hostDataTable), hostDataId, orgId);
-    }
-
-    /**
      * 一批宿主记录ID里还存在的那些, 用于刷新前剔掉已被级联删除的宿主。
      */
-    private Set<String> existingHostIds(String hostDataTable, List<HostRecord> hosts) {
+    private Set<String> existingHostIds(String orgId, List<HostRecord> hosts) {
+        HostRecord first = hosts.getFirst();
         List<String> ids = hosts.stream().map(HostRecord::hostDataId).distinct().toList();
         if (ids.isEmpty()) {
             // 拼出来会是一条 `in ()`, 是语法错误; 调用方不会传空, 但这里不指望它
             return Collections.emptySet();
         }
-        List<String> existing = extStatisticMapper.selectExistingDataIds(hostDataTable, ids);
+        List<String> existing = extStatisticMapper.selectExistingDataIds(first.hostDataTable(), first.hostFormKey(),
+                orgId, ids);
         return CollectionUtils.isEmpty(existing) ? Collections.emptySet() : new HashSet<>(existing);
     }
 
@@ -1009,6 +1069,8 @@ public class StatisticFieldService {
                 try {
                     // 构建不出来会抛, 由下面的 catch 兜住
                     StatisticRefreshContext context = buildContext(field, hostDataTable);
+                    // 新建时尚无快照，后续生成快照时会读取已落库的统计值，避免锁定不存在的快照行。
+                    context.newRecord = true;
                     // 4) 复用 refreshOneRecord, 不在这里另写一份聚合逻辑, 五个入口必须共用同一份计算口径。
                     //    6) 新建记录时统计目标通常为空(还没有目标数据指向本记录), 这一步的价值在于按
                     //    emptyResultMode 把空值落成 0 或空, 把字段值行先建出来, 避免详情页一直显示「未计算」。
@@ -1093,7 +1155,9 @@ public class StatisticFieldService {
         // 7) 只重算这一条。复用 refreshOneRecord 而不是另写一份聚合, 五个入口必须共用同一份计算口径。
         //    构建不出来会抛, 不吞: 用户点了刷新就必须得到反馈, 不能静默什么都不做。
         StatisticRefreshContext context = buildContext(field, hostDataTable);
-        return refreshOneRecord(context, resourceId, orgId);
+        BigDecimal value = refreshOneRecord(context, resourceId, orgId);
+        refreshDependents(formKey, fieldId, List.of(resourceId), orgId, Set.of());
+        return value;
     }
 
     // ------------------------------------------------------------------
@@ -1151,57 +1215,91 @@ public class StatisticFieldService {
      * </p>
      */
     private List<StatisticFieldRef> findStatisticFieldsByTargetForm(String targetFormKey, String orgId) {
-        List<StatisticFieldSourceDTO> sources = extStatisticMapper.selectStatisticFields(
-                orgId, FieldType.STATISTIC.name(), Collections.emptySet());
+        List<StatisticFieldSourceDTO> sources = readWithRetry(() -> extStatisticMapper.selectStatisticFields(
+                orgId, FieldType.STATISTIC.name(), Collections.emptySet()), targetFormKey);
         if (CollectionUtils.isEmpty(sources)) {
             return Collections.emptyList();
         }
         List<StatisticFieldRef> refs = new ArrayList<>();
         for (StatisticFieldSourceDTO source : sources) {
-            String hostDataTable = dataTable(source.getHostFormKey());
-            BaseField baseField = JSON.parseObject(source.getProp(), BaseField.class);
-            if (!(baseField instanceof StatisticField field)) {
-                // 字段类型是统计字段但属性解析不出统计字段: 属性被改坏了, 记下来否则会静默不刷新
-                log.warn("统计字段属性无法解析, 跳过: fieldId={}, hostFormKey={}",
-                        source.getFieldId(), source.getHostFormKey());
+            // 查询涵盖整个组织，一个表单的旧配置不能中断其他表单的反查。
+            BaseField baseField;
+            try {
+                baseField = JSON.parseObject(source.getProp(), BaseField.class);
+            } catch (RuntimeException e) {
+                log.warn("统计字段属性解析失败，跳过该字段: orgId={}, hostFormKey={}, fieldId={}, error={}",
+                        orgId, source.getHostFormKey(), source.getFieldId(), e.getClass().getSimpleName());
+                continue;
+            }
+            if (!(baseField instanceof StatisticField field) || StringUtils.isAnyBlank(source.getHostFormKey(),
+                    source.getFieldId(), field.getRelatedFieldId(), field.getTargetFormId())) {
+                log.warn("统计字段配置不完整，跳过该字段: orgId={}, hostFormKey={}, fieldId={}",
+                        orgId, source.getHostFormKey(), source.getFieldId());
                 continue;
             }
             // 「统计谁」只写在字段属性里, 只能逐条比对; 命中率极低, 不影响这条查询本身的开销
             if (Strings.CS.equals(targetFormKey, field.getTargetFormId())) {
-                refs.add(new StatisticFieldRef(source.getHostFormKey(), hostDataTable, field));
+                field.setId(source.getFieldId());
+                refs.add(new StatisticFieldRef(source.getHostFormKey(), dataTable(source.getHostFormKey()), field));
             }
         }
         return refs;
     }
 
     /**
-     * 读目标表单某条数据上关联字段的值, 即被它关联上的宿主记录ID。
-     * <p>
-     * 关联字段可能是业务字段(例如订单上的「合同」), 也可能是用户自建的数据源字段,
-     * 前者读数据表自己的列, 后者读字段值表。
-     * </p>
-     *
-     * @return 关联的宿主记录ID, 没有关联或读不到时返回 null
+     * 缓存缺失时只回查关联字段，限定为当前组织目标表单的单选数据源，避免误用其他表单的同名字段。
      */
-    private String readRelatedValue(String targetDataTable, String targetDataId, BaseField relatedField) {
-        if (relatedField == null) {
-            // 保存配置时校验过关联字段存在, 这里是兜底: 目标表单后来把字段删了
-            log.warn("统计字段的关联字段已不存在, 跳过刷新: dataId={}", targetDataId);
+    private BaseField loadRelatedField(String targetFormKey, String orgId, String relatedId) {
+        ModuleField field = moduleFieldMapper.selectByPrimaryKey(relatedId);
+        if (field == null || !FieldType.DATA_SOURCE.name().equals(field.getType())) {
             return null;
         }
-        String businessKey = resolveBusinessKey(relatedField);
-        if (businessKey != null) {
-            return extStatisticMapper.selectBusinessFieldValue(targetDataTable, businessKey, targetDataId);
-        }
-        if (relatedField.hasBusinessKey()) {
-            // internalKey 认不出来但属性里标了 businessKey: 这是内置的合成字段(部门、阶段这类),
-            // 没有登记进 BusinessModuleField, 也就没有可靠的主表列名, 不猜。
-            log.error("统计字段的关联字段是业务字段但取不到主表列名, 跳过刷新: fieldId={}", relatedField.getId());
+        ModuleForm form = moduleFormMapper.selectByPrimaryKey(field.getFormId());
+        if (form == null || !orgId.equals(form.getOrganizationId()) || !targetFormKey.equals(form.getFormKey())) {
             return null;
         }
-        return extStatisticMapper.selectFieldValue(
-                targetDataTable + FIELD_TABLE_SUFFIX, targetDataTable + BLOB_TABLE_SUFFIX,
-                relatedField.getId(), targetDataId, relatedField.isBlob());
+        DatasourceField relation = new DatasourceField();
+        relation.setId(relatedId);
+        relation.setType(field.getType());
+        relation.setInternalKey(field.getInternalKey());
+        return relation;
+    }
+
+    /**
+     * 按统计配置允许的单选数据源解析关联。批量与单条使用相同的组织和表单约束。
+     */
+    private List<String> readRelatedIds(String formKey, String table, String orgId, Collection<String> ids,
+            String fieldId, BaseField relation) {
+        if (relation == null || !FieldType.DATA_SOURCE.name().equals(relation.getType())) {
+            log.warn("统计关联字段不存在或类型已改变: orgId={}, targetFormKey={}, relatedFieldId={}", orgId, formKey, fieldId);
+            return List.of();
+        }
+        String column = resolveBusinessKey(relation);
+        if (column == null && relation.hasBusinessKey()) {
+            log.warn("无法解析统计关联列: targetFormKey={}, relatedFieldId={}", formKey, fieldId);
+            return List.of();
+        }
+        try {
+            return readWithRetry(() -> extStatisticMapper.selectRelatedHostIds(table, formKey, orgId, ids,
+                    fieldId, column), fieldId);
+        } catch (DataRetrievalFailureException e) {
+            // 只对结果读取失败拆分，避免连接不可用或 SQL 异常时把一个批次放大为数千次重试。
+            if (ids.size() == 1) {
+                throw e;
+            }
+            log.warn("批量查询统计关联失败，逐条读取: orgId={}, targetFormKey={}, relatedFieldId={}", orgId, formKey, fieldId, e);
+            List<String> result = new ArrayList<>();
+            for (String id : ids) {
+                try {
+                    result.addAll(extStatisticMapper.selectRelatedHostIds(table, formKey, orgId, List.of(id),
+                            fieldId, column));
+                } catch (DataRetrievalFailureException failure) {
+                    log.error("读取统计关联失败: orgId={}, targetFormKey={}, relatedFieldId={}, dataId={}",
+                            orgId, formKey, fieldId, id, failure);
+                }
+            }
+            return result;
+        }
     }
 
     /**
@@ -1428,7 +1526,7 @@ public class StatisticFieldService {
         if (hostField == null) {
             return null;
         }
-        // 主表列名判 null 会让取值回落到字段值表, 与 readRelatedValue 里「认不出来就当自定义字段」的口径一致
+        // 主表列名判 null 会让取值回落到字段值表, 与统计聚合的取值口径一致
         return new HostValueSource(businessKeyOf(hostField.getInternalKey(), refFieldId), refFieldId,
                 BaseField.isBlob(hostField.getType()));
     }
@@ -1509,7 +1607,7 @@ public class StatisticFieldService {
     /**
      * 读宿主记录上某个字段的值, 作为统计范围条件的右值。
      * <p>
-     * 与 {@link #readRelatedValue} 是同一个路子: 业务字段读主表列, 自定义字段读字段值表。
+     * 与 {@link #readRelatedIds} 是同一个路子: 业务字段读主表列, 自定义字段读字段值表。
      * </p>
      *
      * @return 字段值; 字段没有值或行不存在时返回 null
@@ -1773,6 +1871,7 @@ public class StatisticFieldService {
 
         private StatisticField field;
         private String hostDataTable;
+        private boolean newRecord;
         /**
          * 目标表单Key。
          * <p>

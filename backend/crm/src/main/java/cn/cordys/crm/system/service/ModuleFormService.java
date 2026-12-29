@@ -3296,16 +3296,22 @@ public class ModuleFormService {
     }
 
     /**
-     * 业务Key => 字段ID (子字段)
+     * 字段落库后生成业务快照，解析子表和引用字段，并补齐服务端生成的字段值。
      *
-     * @param fieldValues 自定义字段值
-     * @param formConfig  字段配置
+     * @param fieldValues              自定义字段值
+     * @param formConfig               字段配置
+     * @param baseResourceFieldService 单据的字段服务
+     * @param resourceId               已保存的单据 ID
      * @return 处理后的自定义字段值
      */
     public <T extends BaseResourceField, V extends BaseResourceField> List<BaseModuleFieldValue> resolveSnapshotFields(
             List<BaseModuleFieldValue> fieldValues,
             ModuleFormConfigDTO formConfig, BaseResourceFieldService<T, V> baseResourceFieldService,
             String resourceId) {
+        if (formConfig != null && CollectionUtils.isNotEmpty(formConfig.getFields())) {
+            fieldValues = baseResourceFieldService.resolveSnapshotStatistics(resourceId, formConfig.getFields(),
+                    fieldValues);
+        }
         if (CollectionUtils.isEmpty(fieldValues)) {
             return new ArrayList<>();
         }

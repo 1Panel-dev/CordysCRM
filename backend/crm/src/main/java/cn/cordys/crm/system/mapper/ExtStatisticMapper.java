@@ -87,11 +87,20 @@ public interface ExtStatisticMapper {
      * </p>
      *
      * @param dataTable 宿主表单数据表名
+     * @param formKey   宿主表单标识，用于限定自定义表单
+     * @param orgId     当前组织
      * @param ids       待判断的数据ID集合
      * @return 其中仍然存在的ID, 一个都没有时返回空集合
      */
-    List<String> selectExistingDataIds(@Param("dataTable") String dataTable,
-            @Param("ids") Collection<String> ids);
+    List<String> selectExistingDataIds(@Param("dataTable") String dataTable, @Param("formKey") String formKey,
+            @Param("orgId") String orgId, @Param("ids") Collection<String> ids);
+
+    /**
+     * 在当前组织的目标表单内批量查找关联记录。表名和业务列仅由统计服务的内置映射提供。
+     */
+    List<String> selectRelatedHostIds(@Param("dataTable") String dataTable, @Param("formKey") String formKey,
+            @Param("orgId") String orgId, @Param("ids") Collection<String> ids,
+            @Param("fieldId") String fieldId, @Param("column") String column);
 
     /**
      * 查询宿主表单某条数据某个字段的值, 用于解析字段对字段比较条件里的「右值」。
@@ -134,6 +143,18 @@ public interface ExtStatisticMapper {
             @Param("resourceId") String resourceId,
             @Param("fieldId") String fieldId,
             @Param("fieldValue") String fieldValue);
+
+    /**
+     * 锁定单据的当前业务快照，表名和列前缀仅取自统计服务的内置映射。
+     */
+    String selectSnapshotValueForUpdate(@Param("dataTable") String dataTable, @Param("prefix") String prefix,
+            @Param("resourceId") String resourceId);
+
+    /**
+     * 持有快照行锁期间只回写值，保留创建时的表单配置。
+     */
+    void updateSnapshotValue(@Param("dataTable") String dataTable, @Param("prefix") String prefix,
+            @Param("resourceId") String resourceId, @Param("value") String value);
 
     /**
      * 清除整个表单上某个已删除统计字段的历史值。

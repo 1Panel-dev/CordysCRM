@@ -880,6 +880,10 @@ public class ContractService implements ApprovalResourceHandler {
     }
 
     private void updateFieldAndSnapshot(Contract contract, List<BaseModuleFieldValue> requestFields, String userId) {
+        // 阶段变更可能同时改写多个字段，先保留旧关联，全部写完后统一重算。
+        List<String> ids = List.of(contract.getId());
+        StatisticHostScope scope = statisticFieldService.captureRelatedHosts(
+                FormKey.CONTRACT.getKey(), ids, contract.getOrganizationId());
         if (CollectionUtils.isNotEmpty(requestFields)) {
             ModuleFormConfigDTO businessFormConfig = moduleFormCacheService
                     .getBusinessFormConfig(FormKey.CONTRACT.getKey(), contract.getOrganizationId());
@@ -921,6 +925,7 @@ public class ContractService implements ApprovalResourceHandler {
             contractFieldService.processAttachmentFields(contract.getOrganizationId(), contract.getId(), userId,
                     fields, fieldValueMap);
         }
+        statisticFieldService.refreshAfterRelatedChange(scope, ids);
         ContractSnapshot snapshotCriteria = new ContractSnapshot();
         snapshotCriteria.setContractId(contract.getId());
         ContractSnapshot snapshot = snapshotBaseMapper.selectOne(snapshotCriteria);
