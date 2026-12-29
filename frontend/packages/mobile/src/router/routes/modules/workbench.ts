@@ -40,17 +40,6 @@ const workbench: AppRouteRecordRaw = {
       },
     },
     {
-      path: 'agent',
-      name: WorkbenchRouteEnum.WORKBENCH_AGENT,
-      component: () => import('@/views/workbench/agent/index.vue'),
-      meta: {
-        locale: '',
-        permissions: [],
-        depth: 2,
-        isCache: true,
-      },
-    },
-    {
       path: 'ai-chat',
       name: WorkbenchRouteEnum.WORKBENCH_AI_CHAT,
       component: () => import('@/views/workbench/ai-chat/index.vue'),

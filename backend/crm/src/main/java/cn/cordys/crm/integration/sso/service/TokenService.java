@@ -5,8 +5,6 @@ import cn.cordys.common.security.validator.SSRFValidator;
 import cn.cordys.common.util.CodingUtils;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
-import cn.cordys.crm.integration.agent.constant.MaxKBApiPaths;
-import cn.cordys.crm.integration.agent.response.MaxKBResponseEntity;
 import cn.cordys.crm.integration.common.client.QrCodeClient;
 import cn.cordys.crm.integration.common.utils.HttpClientUtils;
 import cn.cordys.crm.integration.dingtalk.constant.DingTalkApiPaths;
@@ -283,19 +281,6 @@ public class TokenService {
         }
 
         return larkToken != null ? larkToken.getAccessToken() : null;
-    }
-
-    /**
-     * 测试连接maxkb
-     */
-    public Boolean getMaxKBToken(String mkAddress, String apiKey) {
-        String urlTransfer = HttpClientUtils.urlTransfer(mkAddress.concat(MaxKBApiPaths.APPLICATION), "default");
-        String body = HttpClientUtils.sendGetRequest(urlTransfer,
-                Map.of(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey,
-                        HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE,
-                        HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE), 1);
-        MaxKBResponseEntity entity = JSON.parseObject(body, MaxKBResponseEntity.class);
-        return entity != null && entity.getCode() == 200;
     }
 
     public Boolean getTender() {

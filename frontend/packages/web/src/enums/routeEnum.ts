@@ -72,11 +72,6 @@ export enum WorkbenchRouteEnum {
   WORKBENCH_BOARD = 'workbenchBoard',
 }
 
-export enum AgentRouteEnum {
-  AGENT = 'agent',
-  AGENT_INDEX = 'agentIndex',
-}
-
 export enum DashboardRouteEnum {
   DASHBOARD = 'dashboard',
   DASHBOARD_INDEX = 'dashboardIndex',
@@ -111,7 +106,6 @@ export const AppRouteEnum = {
   ...PersonalRouteEnum,
   ...WorkbenchRouteEnum,
   ...DashboardRouteEnum,
-  ...AgentRouteEnum,
   ...ContractRouteEnum,
   ...OrderRouteEnum,
   ...TenderRouteEnum,

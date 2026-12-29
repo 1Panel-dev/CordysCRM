@@ -26,7 +26,6 @@ export default {
   'workbench.duplicateCheck.openSeaName': 'OpenSea name',
   'workbench.duplicateCheck.leadPoolName': 'Lead pool name',
   'workbench.duplicateCheck.lastFollowUpDate': 'Last follow-up time',
-  'workbench.agent.select': 'Select',
   'workbench.smart.noModelTip': 'No available AI model',
   'workbench.dataOverview': 'Data Overview',
   'workbench.smart.dataOverviewGenerating': 'Generating data overview...',

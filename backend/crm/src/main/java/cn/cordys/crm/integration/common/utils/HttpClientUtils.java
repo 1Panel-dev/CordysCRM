@@ -75,13 +75,6 @@ public class HttpClientUtils {
         return executeWithRetry(() -> doGet(url, headers), DEFAULT_MAX_RETRIES, url);
     }
 
-    /**
-     * 发送 GET 请求，指定重试次数
-     */
-    public static String sendGetRequest(String url, Map<String, String> headers, int maxRetries) {
-        return executeWithRetry(() -> doGet(url, headers), maxRetries, url);
-    }
-
     private static String doGet(String url, Map<String, String> headers) {
         SSRFValidator ssrfValidator = CommonBeanFactory.getBean(SSRFValidator.class);
         ssrfValidator.validate(url);

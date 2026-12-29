@@ -1,7 +1,6 @@
 import { ModuleConfigEnum } from '@lib/shared/enums/moduleEnum';
 
 import {
-  AgentRouteEnum,
   ContractRouteEnum,
   CustomerRouteEnum,
   CustomFormRouteEnum,
@@ -51,7 +50,6 @@ export const featureRouteMap: Record<string, any> = {
   [LeadRouteEnum.LEAD_MANAGEMENT]: ModuleConfigEnum.LEAD_MANAGEMENT,
   [FollowRouteEnum.FOLLOW_MANAGEMENT]: ModuleConfigEnum.FOLLOW_MANAGEMENT,
   [DashboardRouteEnum.DASHBOARD]: ModuleConfigEnum.DASHBOARD,
-  [AgentRouteEnum.AGENT]: ModuleConfigEnum.AGENT,
   [TenderRouteEnum.TENDER]: ModuleConfigEnum.TENDER,
   [CustomFormRouteEnum.CUSTOM_FORM]: ModuleConfigEnum.CUSTOM_FORM,
 };

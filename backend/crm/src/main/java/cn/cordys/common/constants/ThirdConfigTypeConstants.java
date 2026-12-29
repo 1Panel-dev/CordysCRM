@@ -26,10 +26,6 @@ public enum ThirdConfigTypeConstants {
      */
     DE,
     /**
-     * maxKB
-     */
-    MAXKB,
-    /**
      * tender
      */
     TENDER,

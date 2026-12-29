@@ -7,7 +7,6 @@ import {
   ThirdPartyDEConfig,
   ThirdPartyDingTalkLoginConfig,
   ThirdPartyLarkLoginConfig,
-  ThirdPartyMKConfig,
   ThirdPartyQccConfig,
   ThirdPartySQLBotConfig,
   ThirdPartyTenderConfig,
@@ -472,12 +471,6 @@ export const defaultThirdPartDEConfig: ThirdPartyDEConfig = {
   redirectUrl: '',
 };
 
-export const defaultThirdPartMaxKBConfig: ThirdPartyMKConfig = {
-  appSecret: '',
-  mkAddress: '',
-  mkEnable: false,
-};
-
 export const defaultThirdPartTenderConfig: ThirdPartyTenderConfig = {
   tenderAddress: '',
   tenderEnable: false,
@@ -495,7 +488,6 @@ export const defaultThirdPartyConfigMap = {
   [CompanyTypeEnum.DINGTALK]: defaultThirdPartDingTalkLoginConfig,
   [CompanyTypeEnum.LARK]: defaultThirdPartLarkLoginConfig,
   [CompanyTypeEnum.DATA_EASE]: defaultThirdPartDEConfig,
-  [CompanyTypeEnum.MAXKB]: defaultThirdPartMaxKBConfig,
   [CompanyTypeEnum.TENDER]: defaultThirdPartTenderConfig,
   [CompanyTypeEnum.QCC]: defaultThirdPartQichachaConfig,
   [CompanyTypeEnum.INTERNAL]: {},

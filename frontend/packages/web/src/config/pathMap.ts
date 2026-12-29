@@ -61,11 +61,6 @@ export const pathMap: PathMapItem[] = [
     route: AppRouteEnum.DASHBOARD_INDEX,
   },
   {
-    key: 'AGENT',
-    locale: 'menu.agent',
-    route: AppRouteEnum.AGENT_INDEX,
-  },
-  {
     key: 'CUSTOM_FORM',
     locale: 'module.customForm',
     route: AppRouteEnum.CUSTOM_FORM,

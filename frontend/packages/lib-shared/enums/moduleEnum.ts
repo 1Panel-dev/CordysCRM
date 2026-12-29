@@ -26,9 +26,6 @@ export enum ModuleConfigEnum {
   /** 仪表板 */
   DASHBOARD = 'dashboard',
 
-  /** 智能体 */
-  AGENT = 'agent',
-
   /** 合同 */
   CONTRACT = 'contract',
 
@@ -37,8 +34,8 @@ export enum ModuleConfigEnum {
 
   /** 招标 */
   TENDER = 'tender',
-  
-   /** 自定义表单 */
+
+  /** 自定义表单 */
   CUSTOM_FORM = 'customForm',
 }
 
