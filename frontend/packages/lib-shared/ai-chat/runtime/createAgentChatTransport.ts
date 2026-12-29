@@ -30,10 +30,15 @@ export interface AgentChatTransportOptions {
     startedAt?: number;
     signal?: AbortSignal;
     isActive?: () => boolean;
-    recoverFromHistory?: () => Promise<boolean>;
+    handleReconnectFailure?: () => Promise<boolean>;
   };
-  onEvent?: (event: AgentChatStreamEvent) => void;
+  onEvent?: (event: AgentChatStreamEvent) => void | false;
   onReconnectFinished?: () => void | Promise<void>;
+}
+
+// 创建被拒绝、派发前停止都可能没有 runId，但已是明确结果。
+export function isUnconfirmedStreamError(event: AgentChatStreamEvent): boolean {
+  return event.type === 'error' && !event.sessionId && !event.rejected && !event.stopped;
 }
 
 // 流式文本可能把 <think> 标签切成几段，这里先保留可疑尾巴，等下一段再判断。
@@ -147,6 +152,7 @@ function createReadableAgentUiStream(
     startedAt?: number;
     signal?: AbortSignal;
     isActive?: () => boolean;
+    initial?: boolean;
   } = {}
 ): ReadableStream<UIMessageChunk> {
   const parser = createThinkingMarkdownParser();
@@ -240,9 +246,10 @@ function createReadableAgentUiStream(
             return;
           }
 
-          options.onEvent?.(event);
+          const showEvent = options.onEvent?.(event) !== false;
           const richAnswer = event.type === 'done' && event.data?.state === 'SUCCESS' && event.data.richAnswer === true;
-          if (finalChunk !== undefined) {
+          // accepted 仅更新工作台的登记信息，重复回执也不能提前提交终态正文。
+          if (event.type !== 'accepted' && finalChunk !== undefined) {
             if (richAnswer) enqueuePiece({ kind: 'text', content: finalChunk });
             else parser.append(finalChunk).forEach(enqueuePiece);
             finalChunk = undefined;
@@ -263,7 +270,7 @@ function createReadableAgentUiStream(
           } else if (event.type === 'chunk') {
             if (event.sequence === undefined) finalChunk = event.content;
             else parser.append(event.content ?? '').forEach(enqueuePiece);
-          } else if (event.type === 'confirm') {
+          } else if (event.type === 'confirm' && showEvent) {
             closeActivePart();
             enqueueStart();
             controller.enqueue({
@@ -274,7 +281,7 @@ function createReadableAgentUiStream(
               data: event.confirm ?? {},
             });
             partIndex += 1;
-          } else if (event.type === 'error') {
+          } else if (event.type === 'error' && showEvent) {
             closeActivePart();
             enqueueStart();
             controller.enqueue({
@@ -284,8 +291,10 @@ function createReadableAgentUiStream(
                 message: event.errorMessage || '',
               },
             });
+            const failure = !streamContext.initial && isUnconfirmedStreamError(event) ? 'interrupted' : 'failed';
             finish({
-              finishReason: event.stopped ? 'stopped' : 'failed',
+              finishReason: event.stopped ? 'stopped' : failure,
+              retryUnsafe: failure === 'interrupted',
               duration: getDuration(runStartedAt, Date.now()),
             });
             return;
@@ -312,14 +321,22 @@ function createReadableAgentUiStream(
 
         // 终态正文没有独立游标，断线后会随 done 一起重放，避免重复展示。
         if (!started && finalChunk) parser.append(finalChunk).forEach(enqueuePiece);
-        // 首个事件之前断开时没有可续接的运行。已启动的流交给工作台按游标恢复。
+        // run 前断开（含只收到 accepted）保留最后的用户消息，等待按 requestId 只读续接。
+        if (!started && streamContext.initial) {
+          controller.close();
+          return;
+        }
         finish(started || streamContext.messageId ? undefined : { finishReason: 'failed' });
       }
 
       try {
         await consume();
       } catch (error) {
-        if (!started && !streamContext.messageId && isStreamActive()) {
+        const disconnected = error instanceof TypeError || error instanceof SyntaxError;
+        if (!started && streamContext.initial && isStreamActive() && disconnected) {
+          // fetch 网络错误或截断的首帧可以只读续接，明确的 HTTP 拒绝仍按失败处理。
+          controller.close();
+        } else if (!started && !streamContext.messageId && isStreamActive()) {
           finish({ finishReason: 'failed' });
         } else {
           controller.error(error);
@@ -329,19 +346,40 @@ function createReadableAgentUiStream(
   });
 }
 
+// 旧服务端拒绝按 requestId 恢复，或未找到原运行。结果未知时禁止一键重发。
+function interruptedStream(): ReadableStream<UIMessageChunk> {
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue({ type: 'finish', messageMetadata: { finishReason: 'interrupted', retryUnsafe: true } });
+      controller.close();
+    },
+  });
+}
+
 async function readFirstEvent(events: AsyncIterable<AgentChatStreamEvent>): Promise<{
+  run?: AgentChatStreamEvent;
   first?: AgentChatStreamEvent;
   rest: AsyncIterable<AgentChatStreamEvent>;
   close: () => Promise<void>;
 }> {
   const iterator = events[Symbol.asyncIterator]();
-  const result = await iterator.next().catch(async (error) => {
+  let run: AgentChatStreamEvent | undefined;
+  let first: AgentChatStreamEvent | undefined;
+  try {
+    first = (await iterator.next()).value;
+    // 首帧丢失时，服务端先用无序号的 run 补齐会话，再按原协议报告是否已归档。
+    if (first?.type === 'run' && first.sequence === undefined) {
+      run = first;
+      first = (await iterator.next()).value;
+    }
+  } catch (error) {
     await iterator.return?.();
     throw error;
-  });
+  }
 
   return {
-    first: result.done ? undefined : result.value,
+    run,
+    first,
     rest: { [Symbol.asyncIterator]: () => iterator },
     async close() {
       await iterator.return?.();
@@ -360,7 +398,7 @@ export default function createAgentChatTransport(options: AgentChatTransportOpti
           metadata: metadata as AiChatMeta | undefined,
         }),
         options,
-        { signal: abortSignal }
+        { signal: abortSignal, initial: true }
       );
     },
     async reconnectToStream() {
@@ -372,10 +410,10 @@ export default function createAgentChatTransport(options: AgentChatTransportOpti
       const isActive = () => !reconnectContext.signal?.aborted && reconnectContext.isActive?.() !== false;
       if (!isActive()) return null;
 
-      async function recoverFromHistory(): Promise<boolean> {
-        if (!isActive() || !reconnectContext.recoverFromHistory) return false;
+      async function handleReconnectFailure(): Promise<boolean> {
+        if (!isActive() || !reconnectContext.handleReconnectFailure) return false;
         try {
-          return await reconnectContext.recoverFromHistory();
+          return await reconnectContext.handleReconnectFailure();
         } catch {
           // 详情不可用时保留原始重连错误。
           return false;
@@ -386,20 +424,21 @@ export default function createAgentChatTransport(options: AgentChatTransportOpti
       try {
         stream = await readFirstEvent(options.reconnect(reconnectContext));
       } catch (error) {
-        if (await recoverFromHistory()) return null;
+        if ((await handleReconnectFailure()) || !isActive()) return null;
+        if (!reconnectContext.messageId) return interruptedStream();
         throw error;
       }
 
       // 空流或首条就是终态时不会再读取 rest。先释放 SSE，再按需核对已落库的回答。
-      const { first, rest, close } = stream;
+      const { run, first, rest, close } = stream;
       const terminal = !first || first.type === 'error' || first.type === 'done' || first.reconnect?.finished;
       if (terminal || !isActive()) await close();
       if (!isActive()) return null;
 
-      // 有运行号的失败和明确停止都是运行终态，不能被历史回填覆盖。
-      if (!first || (first.type === 'error' && !first.sessionId && !first.stopped)) {
-        const recovered = await recoverFromHistory();
-        if (!first || recovered || !isActive()) return null;
+      // 明确的运行终态、拒绝和停止不能被历史回填覆盖。
+      if (!first || isUnconfirmedStreamError(first)) {
+        if ((await handleReconnectFailure()) || !isActive()) return null;
+        if (!first) return interruptedStream();
       }
 
       if (first.type === 'reconnect') {
@@ -409,7 +448,7 @@ export default function createAgentChatTransport(options: AgentChatTransportOpti
           return null;
         }
 
-        return createReadableAgentUiStream(rest, options, reconnectContext);
+        if (!run) return createReadableAgentUiStream(rest, options, reconnectContext);
       }
 
       const firstEvent = first;
@@ -417,7 +456,8 @@ export default function createAgentChatTransport(options: AgentChatTransportOpti
       async function* readFromFirst(): AsyncIterable<AgentChatStreamEvent> {
         let readingRest = false;
         try {
-          yield firstEvent;
+          if (run) yield run;
+          if (firstEvent.type !== 'reconnect') yield firstEvent;
           readingRest = true;
           yield* rest;
         } finally {

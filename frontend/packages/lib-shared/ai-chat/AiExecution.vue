@@ -160,7 +160,9 @@
       return message || t(error.value ? 'common.operationFailed' : 'aiChat.startFailed');
     }
     if (finish.value === 'stopped') return error.value?.message || t('aiChat.stopped');
-    if (finish.value === 'interrupted') return t('aiChat.stopUnconfirmed');
+    if (finish.value === 'interrupted') {
+      return t(props.message?.metadata?.retryUnsafe ? 'aiChat.connectionLost' : 'aiChat.stopUnconfirmed');
+    }
     if (!finish.value) return t('aiChat.streamInterrupted');
     return answers.value.length ? '' : t('aiChat.noAnswer');
   });

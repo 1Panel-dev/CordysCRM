@@ -21,7 +21,9 @@ public class ApiKeyFilter extends AnonymousFilter {
 
     private static final String FRESH_LOGIN = ApiKeyFilter.class.getName() + ".freshLogin";
 
-    /** 仅复用本请求经 Realm 加载且未被替换的用户，不能依赖跨请求保留的免密登录标记。 */
+    /**
+     * 仅识别本次 API 验签登录后由 Realm 加载的同一用户对象。已有会话的免密标记不能证明本次已加载权限。
+     */
     public static boolean isFreshLogin(HttpServletRequest request, SessionUser user) {
         return user != null && user.isVerifiedWithoutPassword() && request.getAttribute(FRESH_LOGIN) == user;
     }

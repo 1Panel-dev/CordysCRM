@@ -60,7 +60,8 @@ export interface AgentChatStreamParams {
 }
 
 export interface AgentChatReconnectParams {
-  conversationId: string;
+  /** 首个 run 帧未到达时省略，按原 requestId 从序号 0 只读恢复。 */
+  conversationId?: string;
   requestId: string;
   lastSequence: number;
 }
@@ -92,6 +93,12 @@ export interface AgentChatCancelParams {
   sessionId?: string;
   /** 请求级幂等键（本轮唯一）。runId 未产生时用于按 requestId 取消。 */
   requestId: string;
+}
+
+/** 仅表示本轮请求已登记，运行号和事件游标由后续 run 帧提供。 */
+export interface AgentChatAcceptedData {
+  requestId: string;
+  conversationId: string;
 }
 
 export interface AgentChatRunData {
@@ -170,17 +177,20 @@ export interface AgentChatReconnectData {
 }
 
 export interface AgentChatStreamEvent {
-  type: 'reconnect' | 'run' | 'progress' | 'chunk' | 'confirm' | 'error' | 'done';
+  type: 'accepted' | 'reconnect' | 'run' | 'progress' | 'chunk' | 'confirm' | 'error' | 'done';
   sequence?: number;
   content?: string;
   conversationId?: string;
   sessionId?: string;
+  accepted?: AgentChatAcceptedData;
   reconnect?: AgentChatReconnectData;
   run?: AgentChatRunData;
   progress?: AgentChatProgressData;
   confirm?: AgentChatConfirmData;
   data?: AgentChatDoneData;
   errorMessage?: string;
+  interrupted?: boolean;
+  rejected?: boolean;
   stopped?: boolean;
   raw?: unknown;
 }

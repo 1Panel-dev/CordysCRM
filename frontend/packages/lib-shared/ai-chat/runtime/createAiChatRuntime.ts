@@ -272,6 +272,11 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
       loading,
       (busy) => {
         if (busy) return;
+        // 主动停止后流可能先于回执关闭，甚至尚未收到 run。已收到明确终态时保留服务端结果。
+        if (active) {
+          currentConfirm.value = undefined;
+          markStopUnconfirmed();
+        }
         active = false;
         stopping.value = false;
         window.clearTimeout(timeout);

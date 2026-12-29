@@ -377,6 +377,64 @@ class AuthenticationSecurityTest {
     }
 
     @Test
+    void getAuthLoadsPermissionsOncePerRequestAndChecksTheKeyAgainAfterRevocation() throws Exception {
+        LegacyLicenseService service = installLegacyLicenseService();
+        when(service.getUser("synthetic-key", "synthetic-signature")).thenReturn("employee", "employee", null);
+        UserDTO account = new UserDTO();
+        account.setId("employee");
+        account.setLastOrganizationId("org");
+        account.setOrganizationIds(Set.of("org"));
+        when(users.authenticateUser("employee")).thenReturn(account);
+
+        for (String permission : new String[] { "old", "new" }) {
+            account.setPermissionIds(Set.of(permission));
+            mvc.perform(get("/get-auth").header("User-Agent", "iPhone")
+                    .header("Authorization", "synthetic-key:synthetic-signature"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("employee"))
+                    .andExpect(jsonPath("$.organizationIds[0]").value("org"))
+                    .andExpect(jsonPath("$.permissionIds[0]").value(permission));
+        }
+        mvc.perform(get("/get-auth").header("Authorization", "synthetic-key:synthetic-signature"))
+                .andExpect(status().isUnauthorized());
+
+        verify(users, times(2)).authenticateUser("employee");
+        verify(users, times(2)).checkMobileAuthConfig("org");
+        verify(service, times(3)).getUser("synthetic-key", "synthetic-signature");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void getAuthChecksMembershipAndReloadsForADifferentOrganization(boolean allowed) throws Exception {
+        LegacyLicenseService service = installLegacyLicenseService();
+        when(service.getUser("synthetic-key", "synthetic-signature")).thenReturn("employee");
+        UserDTO original = new UserDTO();
+        original.setId("employee");
+        original.setLastOrganizationId("original");
+        original.setOrganizationIds(allowed ? Set.of("original", "selected") : Set.of("original"));
+        UserDTO selected = new UserDTO();
+        selected.setId("employee");
+        selected.setLastOrganizationId("selected");
+        selected.setPermissionIds(Set.of("selected-permission"));
+        when(users.authenticateUser("employee")).thenReturn(original, selected);
+
+        OrganizationContext.setOrganizationId("selected");
+        try {
+            var result = mvc.perform(get("/get-auth").header("User-Agent", "iPhone")
+                    .header("Authorization", "synthetic-key:synthetic-signature"));
+            if (allowed) {
+                result.andExpect(status().isOk()).andExpect(jsonPath("$.lastOrganizationId").value("selected"))
+                        .andExpect(jsonPath("$.permissionIds[0]").value("selected-permission"));
+                verify(users).checkMobileAuthConfig("selected");
+            } else {
+                result.andExpect(status().isForbidden());
+            }
+            verify(users, times(allowed ? 2 : 1)).authenticateUser("employee");
+        } finally {
+            OrganizationContext.clear();
+        }
+    }
+
+    @Test
     void apiLoginRefreshesIfTheCurrentOrganizationDiffers() throws Exception {
         LegacyLicenseService service = installLegacyLicenseService();
         when(service.getUser("synthetic-key", "synthetic-signature")).thenReturn("admin");

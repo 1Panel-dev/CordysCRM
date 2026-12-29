@@ -58,20 +58,20 @@ public class LoginController {
         return sessionUser;
     }
 
+    /**
+     * 先校验当前组织和移动端配置，再刷新会话和令牌。同一请求刚加载的权限仅对原组织有效。
+     */
     private SessionUser refreshSessionUser(HttpServletRequest request) {
         SessionUser user = SessionUtils.getUser();
         if (user != null) {
             String organizationId = OrganizationContext.getOrganizationId();
-            // 在进入事务代理前判断设备，移动端仍在同一事务中核对配置及其明细。
             if (UserLoginService.isMobileRequest()) {
                 userLoginService.checkMobileAuthConfig(organizationId);
             }
-            if (ApiKeyFilter.isFreshLogin(request, user)
-                    && organizationId != null && organizationId.equals(user.getLastOrganizationId())) {
-                return user;
-            }
 
-            UserDTO userDTO = userLoginService.authenticateUser(user.getId());
+            boolean reuseUser = ApiKeyFilter.isFreshLogin(request, user)
+                    && organizationId != null && organizationId.equals(user.getLastOrganizationId());
+            UserDTO userDTO = reuseUser ? user : userLoginService.authenticateUser(user.getId());
             if (Boolean.TRUE.equals(user.getDefaultPwd()) && !Boolean.TRUE.equals(userDTO.getDefaultPwd())) {
                 // 密码已修改，待改密会话必须重新认证。
                 SecurityUtils.getSubject().logout();
