@@ -289,6 +289,61 @@ class ModuleFormServiceTest {
         assertTrue(preview.equals(before) || preview.equals(after));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"quotationTotalAmount", "contractTotalAmount", "orderAmount"})
+    void builtInFormulaAmountsHaveNoValidationRules(String internalKey) throws Exception {
+        try (var template = getClass().getResourceAsStream("/form/field.json")) {
+            var amount = JSON.MAPPER.readTree(template).findParents("internalKey").stream()
+                    .filter(field -> internalKey.equals(field.path("internalKey").asText()))
+                    .findFirst().orElseThrow();
+            assertEquals("FORMULA", amount.path("type").asText());
+            assertTrue(amount.path("rules").isEmpty());
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void readingLegacyFieldsClearsOnlyFormulaValidationRules() {
+        BaseMapper<ModuleField> fieldMapper = mock(BaseMapper.class);
+        BaseMapper<ModuleFieldBlob> blobMapper = mock(BaseMapper.class);
+        ModuleFormService service = new ModuleFormService();
+        ReflectionTestUtils.setField(service, "moduleFieldMapper", fieldMapper);
+        ReflectionTestUtils.setField(service, "moduleFieldBlobMapper", blobMapper);
+
+        ModuleField total = new ModuleField();
+        total.setId("total");
+        total.setType("FORMULA");
+        total.setInternalKey("contractTotalAmount");
+        total.setPos(0L);
+        ModuleField products = new ModuleField();
+        products.setId("products");
+        products.setType("SUB_PRODUCT");
+        products.setPos(1L);
+        ModuleFieldBlob totalBlob = new ModuleFieldBlob();
+        totalBlob.setId(total.getId());
+        totalBlob.setProp("""
+                {"id":"total","type":"FORMULA","rules":[{"key":"required"},{"key":"unique"}]}
+                """);
+        ModuleFieldBlob productsBlob = new ModuleFieldBlob();
+        productsBlob.setId(products.getId());
+        productsBlob.setProp("""
+                {"id":"products","type":"SUB_PRODUCT","subFields":[
+                  {"id":"copy","type":"FORMULA","rules":[{"key":"required"},{"key":"unique"}]},
+                  {"id":"name","type":"INPUT","defaultValueType":"formula","formula":"1",
+                   "rules":[{"key":"required"},{"key":"unique"}]}
+                ]}
+                """);
+        when(fieldMapper.selectListByLambda(any())).thenReturn(new ArrayList<>(List.of(total, products)));
+        when(blobMapper.selectListByLambda(any())).thenReturn(List.of(totalBlob, productsBlob));
+
+        List<BaseField> fields = service.getAllFields("form");
+        assertTrue(fields.getFirst().getRules().isEmpty());
+        List<BaseField> subFields = ((SubField) fields.getLast()).getSubFields();
+        assertTrue(subFields.getFirst().getRules().isEmpty());
+        assertTrue(subFields.getLast().needRequireCheck());
+        assertTrue(subFields.getLast().needRepeatCheck());
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void customSerialDateSurvivesFieldPersistenceAndReadback() {
