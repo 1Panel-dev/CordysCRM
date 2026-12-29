@@ -98,23 +98,9 @@
   }
 
   function previewImage(attachment: AiChatAttachment): void {
-    if (attachment.status !== 'done') {
-      return;
-    }
-
-    const localPreviewUrl = attachment.metadata?.previewUrl;
-    if (typeof localPreviewUrl === 'string') {
-      showImagePreview([localPreviewUrl]);
-      return;
-    }
-
-    const attachmentId = getAttachmentId(attachment);
-
-    if (!attachmentId) {
-      return;
-    }
-
-    showImagePreview([`${PreviewPictureUrl}/${attachmentId}?userId=${userStore.userInfo.id}`]);
+    if (attachment.status !== 'done') return;
+    const url = getAttachmentUrl(attachment);
+    if (url) showImagePreview([url]);
   }
 </script>
 

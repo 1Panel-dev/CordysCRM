@@ -483,7 +483,7 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
   }
 
   function initFieldValue(field: FormCreateField, value: string | number | (string | number)[] | null | undefined) {
-    if (field.type === FieldTypeEnum.CHECKBOX) {
+    if ([FieldTypeEnum.CHECKBOX, FieldTypeEnum.PICTURE].includes(field.type)) {
       return Array.isArray(value) ? value : [];
     }
     if (
