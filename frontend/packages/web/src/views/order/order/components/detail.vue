@@ -41,6 +41,7 @@
         :stageConfig="stageConfig"
         is-limit-back
         is-no-resign-flow
+        :last-stage="detailInfo?.lastStage"
         :readonly="!canUpdateStage"
         :back-stage-permission="['ORDER:UPDATE']"
         :source-id="sourceId"

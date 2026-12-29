@@ -30,6 +30,7 @@ export interface OrderItem {
   owner: string;
   number: string;
   stage: string;
+  lastStage?: string;
   approvalStatus: ProcessStatusEnum;
   stageName: string;
   organizationId: string;

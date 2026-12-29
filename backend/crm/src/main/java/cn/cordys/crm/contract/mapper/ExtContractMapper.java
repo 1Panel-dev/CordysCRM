@@ -42,11 +42,13 @@ public interface ExtContractMapper extends StatisticSqlMapper, ListStatisticMapp
      *
      * @param id         合同ID
      * @param stage      回退到的阶段
+     * @param lastStage  回退前的阶段
      * @param voidReason 作废原因, 回退到非作废阶段时为 null
      * @param userId     用户ID
      * @param updateTime 更新时间
      */
     void revertStageByApproval(@Param("id") String id, @Param("stage") String stage,
+            @Param("lastStage") String lastStage,
             @Param("voidReason") String voidReason,
             @Param("userId") String userId, @Param("updateTime") long updateTime);
 

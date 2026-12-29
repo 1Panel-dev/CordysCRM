@@ -11,6 +11,7 @@
         :back-stage-permission="props.backStagePermission"
         :failure-reason="getFailureReason"
         :is-no-resign-flow="props.isNoResignFlow"
+        :last-stage="props.lastStage"
         @change="handleUpdateStatus"
       >
         <template v-if="!props.readonly" #action>
@@ -113,6 +114,7 @@
     afootRollBack?: boolean; // 是否允许从跟进中回退
     endRollBack?: boolean; // 是否允许从成功或失败回退
     isNoResignFlow?: boolean; // 是否是不区分成功失败、无反签逻辑的流程
+    lastStage?: string; // 上一次变更前的阶段
     beforeChangeStage?: (
       stage: string
     ) => Pick<UpdateStageParams, 'comment'> | false | Promise<Pick<UpdateStageParams, 'comment'> | false>; // 实际提交阶段变更前的拦截，返回 false 阻止更新

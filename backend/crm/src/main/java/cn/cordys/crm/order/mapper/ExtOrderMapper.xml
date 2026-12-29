@@ -15,6 +15,7 @@
         cc.name as customerName,
         so.amount,
         so.stage,
+        so.last_stage,
         so.approval_status,
         so.approved,
         so.`owner`,
@@ -144,6 +145,7 @@
         so.amount,
         so.approval_status,
         so.stage,
+        so.last_stage,
         so.`owner`,
         so.create_user,
         so.create_time,
@@ -185,6 +187,7 @@
                 number = #{request.fieldValue},
             </if>
             <if test="request.fieldName == 'stage'">
+                last_stage = stage,
                 stage = #{request.fieldValue},
             </if>
             update_time = #{request.updateTime},
@@ -573,6 +576,7 @@
     <update id="revertStageByApproval">
         update sales_order
         set stage       = #{stage},
+            last_stage  = #{lastStage},
             update_user = #{userId},
             update_time = #{updateTime}
         where id = #{id}

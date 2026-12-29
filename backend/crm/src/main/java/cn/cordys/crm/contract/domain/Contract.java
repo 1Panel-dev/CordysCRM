@@ -32,6 +32,9 @@ public class Contract extends BaseModel {
     @Schema(description = "合同阶段")
     private String stage;
 
+    @Schema(description = "上次修改前的合同阶段")
+    private String lastStage;
+
     @Schema(description = "合同开始时间")
     private Long startTime;
 
