@@ -278,6 +278,15 @@
     });
   }
 
+  // 旧版内置金额及其副本可能带有必填、唯一规则，计算字段无法在设计器中取消这些校验。
+  function clearCopiedFormulaRules(field: FormCreateField) {
+    if (field.type === FieldTypeEnum.FORMULA) {
+      field.rules = [];
+    }
+    field.subFields?.forEach(clearCopiedFormulaRules);
+    field.refFields?.forEach(clearCopiedFormulaRules);
+  }
+
   function copyItem(item: FormCreateField) {
     const res: FormCreateField = {
       ...cloneDeep(item),
@@ -287,6 +296,7 @@
       disabledProps: [],
       isNew: true,
     };
+    clearCopiedFormulaRules(res);
     const dataSourceHasShowFieldItems: FormCreateField[] = [];
     const subFieldIdMap: Record<string, string> = {};
     const isCopySubTable = [FieldTypeEnum.SUB_PRICE, FieldTypeEnum.SUB_PRODUCT].includes(item.type);

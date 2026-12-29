@@ -226,7 +226,7 @@ public enum BusinessModuleField {
             Set.of("rules.required", "mobile", "dataSourceType", "readable"), FormKey.QUOTATION.getKey()),
     QUOTATION_UNTIL_TIME("quotationUntilTime", "untilTime", Set.of("rules.required", "mobile", "readable"),
             FormKey.QUOTATION.getKey()),
-    QUOTATION_TOTAL_AMOUNT("quotationTotalAmount", "amount", Set.of("rules.required", "mobile", "readable"),
+    QUOTATION_TOTAL_AMOUNT("quotationTotalAmount", "amount", Set.of("mobile", "readable"),
             FormKey.QUOTATION.getKey()),
 
     /*------ start: CONTRACT_PAYMENT_PLAN ------*/
@@ -257,7 +257,7 @@ public enum BusinessModuleField {
     CONTRACT_NO("contractNo", "number", Set.of("rules.required"), FormKey.CONTRACT.getKey()),
     CONTRACT_START_TIME("contractStartTime", "startTime", Set.of("mobile", "readable"), FormKey.CONTRACT.getKey()),
     CONTRACT_END_TIME("contractEndTime", "endTime", Set.of("mobile", "readable"), FormKey.CONTRACT.getKey()),
-    CONTRACT_TOTAL_AMOUNT("contractTotalAmount", "amount", Set.of("rules.required", "mobile", "readable"),
+    CONTRACT_TOTAL_AMOUNT("contractTotalAmount", "amount", Set.of("mobile", "readable"),
             FormKey.CONTRACT.getKey()),
 
     /*------ end: CONTRACT ------*/
@@ -296,7 +296,7 @@ public enum BusinessModuleField {
     ORDER_CONTRACT("orderContract", "contractId", Set.of("dataSourceType"), FormKey.ORDER.getKey()),
     ORDER_OWNER("orderOwner", "owner", Set.of(), FormKey.ORDER.getKey()),
     ORDER_NO("orderNo", "number", Set.of("rules.required"), FormKey.ORDER.getKey()),
-    ORDER_TOTAL_AMOUNT("orderAmount", "amount", Set.of("rules.required", "mobile", "readable"), FormKey.ORDER.getKey()),
+    ORDER_TOTAL_AMOUNT("orderAmount", "amount", Set.of("mobile", "readable"), FormKey.ORDER.getKey()),
     /*------ end: ORDER ------*/
 
     /*------ start: ORDER ------*/
