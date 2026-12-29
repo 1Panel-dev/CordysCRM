@@ -24,12 +24,13 @@ export interface AgentChatTransportOptions {
     signal?: AbortSignal;
     metadata?: AiChatMeta;
   }) => AsyncIterable<AgentChatStreamEvent>;
-  reconnect?: (context: { signal?: AbortSignal }) => AsyncIterable<AgentChatStreamEvent>;
+  reconnect?: (context: { signal?: AbortSignal; isActive?: () => boolean }) => AsyncIterable<AgentChatStreamEvent>;
   getReconnectContext?: () => {
     messageId?: string;
     startedAt?: number;
     signal?: AbortSignal;
     isActive?: () => boolean;
+    recoverFromHistory?: () => Promise<boolean>;
   };
   onEvent?: (event: AgentChatStreamEvent) => void;
   onReconnectFinished?: () => void | Promise<void>;
@@ -334,7 +335,10 @@ async function readFirstEvent(events: AsyncIterable<AgentChatStreamEvent>): Prom
   close: () => Promise<void>;
 }> {
   const iterator = events[Symbol.asyncIterator]();
-  const result = await iterator.next();
+  const result = await iterator.next().catch(async (error) => {
+    await iterator.return?.();
+    throw error;
+  });
 
   return {
     first: result.done ? undefined : result.value,
@@ -365,23 +369,42 @@ export default function createAgentChatTransport(options: AgentChatTransportOpti
       }
 
       const reconnectContext = options.getReconnectContext?.() ?? {};
-      const { first, rest, close } = await readFirstEvent(options.reconnect({ signal: reconnectContext.signal }));
+      const isActive = () => !reconnectContext.signal?.aborted && reconnectContext.isActive?.() !== false;
+      if (!isActive()) return null;
 
-      if (!first) {
-        await close();
-        return null;
+      async function recoverFromHistory(): Promise<boolean> {
+        if (!isActive() || !reconnectContext.recoverFromHistory) return false;
+        try {
+          return await reconnectContext.recoverFromHistory();
+        } catch {
+          // 详情不可用时保留原始重连错误。
+          return false;
+        }
       }
 
-      if (reconnectContext.isActive?.() === false) {
-        await close();
-        return null;
+      let stream: Awaited<ReturnType<typeof readFirstEvent>>;
+      try {
+        stream = await readFirstEvent(options.reconnect(reconnectContext));
+      } catch (error) {
+        if (await recoverFromHistory()) return null;
+        throw error;
+      }
+
+      // 空流或首条就是终态时不会再读取 rest。先释放 SSE，再按需核对已落库的回答。
+      const { first, rest, close } = stream;
+      const terminal = !first || first.type === 'error' || first.type === 'done' || first.reconnect?.finished;
+      if (terminal || !isActive()) await close();
+      if (!isActive()) return null;
+
+      if (!first || (first.type === 'error' && !first.stopped)) {
+        const recovered = await recoverFromHistory();
+        if (!first || recovered || !isActive()) return null;
       }
 
       if (first.type === 'reconnect') {
         options.onEvent?.(first);
         if (first.reconnect?.finished) {
           await options.onReconnectFinished?.();
-          await close();
           return null;
         }
 
@@ -391,8 +414,15 @@ export default function createAgentChatTransport(options: AgentChatTransportOpti
       const firstEvent = first;
 
       async function* readFromFirst(): AsyncIterable<AgentChatStreamEvent> {
-        yield firstEvent;
-        yield* rest;
+        let readingRest = false;
+        try {
+          yield firstEvent;
+          readingRest = true;
+          yield* rest;
+        } finally {
+          // 首条事件分发时若切换会话，尚未委托给 rest 的迭代器也需要关闭。
+          if (!readingRest && !terminal) await close();
+        }
       }
 
       return createReadableAgentUiStream(readFromFirst(), options, reconnectContext);

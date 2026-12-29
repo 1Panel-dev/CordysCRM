@@ -42,17 +42,23 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
   let expiredConfirm: AgentChatConfirmExpiredError | undefined;
   const editingMessageId = ref('');
   const editingContent = ref('');
+  let chatVersion = 0;
 
   function createChatInstance(messages: AiChatMessage[] = []): Chat<AiChatMessage> {
+    // 重连可能已经替换了 Chat 实例，旧订阅的回调不能改变新流状态。
+    chatVersion += 1;
+    const version = chatVersion;
     return new Chat<AiChatMessage>({
       id: options.id,
       messages,
       generateId: createId,
       transport: transport.value,
       onError(error) {
+        if (version !== chatVersion) return;
         options.onError?.(error);
       },
       onData(dataPart) {
+        if (version !== chatVersion) return;
         if (dataPart.type === 'data-confirm') {
           const dialog = dataPart.data as AgentChatConfirmData;
           if (currentConfirm.value?.dialogId !== dialog.dialogId && expiredConfirm?.dialogId !== dialog.dialogId) {
@@ -63,6 +69,7 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
         }
       },
       async onFinish(event) {
+        if (version !== chatVersion) return;
         // 连接中断后保留待回答的弹窗和已填内容，直到交互回复或收到明确终态。
         if (event.message.metadata?.finishReason || event.isAbort) {
           currentConfirm.value = undefined;

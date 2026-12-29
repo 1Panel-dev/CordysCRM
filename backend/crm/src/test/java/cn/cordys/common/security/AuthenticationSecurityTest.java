@@ -7,6 +7,7 @@ import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.Translator;
 import cn.cordys.common.util.rsa.RsaUtils;
 import cn.cordys.config.ShiroConfig;
+import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.system.controller.LoginController;
 import cn.cordys.crm.system.controller.PersonalCenterController;
 import cn.cordys.crm.system.domain.User;
@@ -63,6 +64,7 @@ import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -353,6 +355,71 @@ class AuthenticationSecurityTest {
     }
 
     @Test
+    void getAuthUsesTheCurrentApiLoginOnlyOnceAndRejectsARevokedKeyOnTheNextRequest() throws Exception {
+        LegacyLicenseService service = installLegacyLicenseService();
+        when(service.getUser("synthetic-key", "synthetic-signature")).thenReturn("admin").thenReturn(null);
+        UserDTO account = new UserDTO();
+        account.setId("admin");
+        account.setLastOrganizationId("org");
+        account.setOrganizationIds(Set.of("org"));
+        when(users.authenticateUser("admin")).thenReturn(account);
+
+        mvc.perform(get("/get-auth").header("Authorization", "synthetic-key:synthetic-signature"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("admin"))
+                .andExpect(jsonPath("$.organizationIds[0]").value("org"));
+        mvc.perform(get("/get-auth").header("Authorization", "synthetic-key:synthetic-signature"))
+                .andExpect(status().isUnauthorized());
+
+        verify(users).authenticateUser("admin");
+        verify(users, never()).checkMobileAuthConfig(any());
+        verify(service, times(2)).getUser("synthetic-key", "synthetic-signature");
+        beans.verify(CommonBeanFactory::packageExists, never());
+    }
+
+    @Test
+    void apiLoginRefreshesIfTheCurrentOrganizationDiffers() throws Exception {
+        LegacyLicenseService service = installLegacyLicenseService();
+        when(service.getUser("synthetic-key", "synthetic-signature")).thenReturn("admin");
+        UserDTO account = new UserDTO();
+        account.setId("admin");
+        account.setOrganizationIds(Set.of("original", "selected"));
+        account.setLastOrganizationId("original");
+        UserDTO selected = new UserDTO();
+        selected.setId("admin");
+        selected.setLastOrganizationId("selected");
+        when(users.authenticateUser("admin")).thenReturn(account, selected);
+        OrganizationContext.setOrganizationId("selected");
+        try {
+            mvc.perform(get("/get-auth").header("User-Agent", "Mobile").header("Authorization", "synthetic-key:synthetic-signature"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.lastOrganizationId").value("selected"));
+        } finally {
+            OrganizationContext.clear();
+        }
+        verify(users, times(2)).authenticateUser("admin");
+        verify(users).checkMobileAuthConfig("selected");
+    }
+
+    @Test
+    void existingVerifiedSessionStillRefreshesIdentityEvenWithAnApiHeader() throws Exception {
+        MockHttpSession session = createSession(new VerifiedUserToken("admin"));
+        SessionUser existing = (SessionUser) session.getAttribute(SessionConstants.ATTR_USER);
+        existing.setOrganizationIds(Set.of("org"));
+        existing.setLastOrganizationId("org");
+        UserDTO refreshed = new UserDTO();
+        refreshed.setId("admin");
+        refreshed.setName("Updated identity");
+        when(users.authenticateUser("admin")).thenReturn(refreshed);
+        clearInvocations(users);
+
+        mvc.perform(get("/get-auth").session(session).header("User-Agent", "iPhone")
+                .header("Authorization", "synthetic-key:synthetic-signature"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Updated identity"));
+
+        verify(users).authenticateUser("admin");
+        verify(users).checkMobileAuthConfig("org");
+    }
+
+    @Test
     void apiKeyHeaderAloneCannotAuthenticate() throws Exception {
         MockHttpSession session = new MockHttpSession();
         mvc.perform(get("/language").session(session).header("Authorization", "synthetic-key:invalid-signature"))
@@ -381,7 +448,6 @@ class AuthenticationSecurityTest {
 
     private LegacyLicenseService installLegacyLicenseService() {
         LegacyLicenseService service = mock(LegacyLicenseService.class);
-        beans.when(CommonBeanFactory::packageExists).thenReturn(true);
         beans.when(() -> CommonBeanFactory.getBean("extLicenseService")).thenReturn(service);
         return service;
     }

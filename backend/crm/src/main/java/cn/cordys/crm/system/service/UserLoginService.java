@@ -218,11 +218,6 @@ public class UserLoginService {
      * @throws AuthenticationException 如果未配置移动端认证或配置无效
      */
     public void checkMobileAuthConfig(String organizationId) {
-        // 如果不是移动端请求，直接返回
-        if (!isMobileRequest()) {
-            return;
-        }
-
         // 检查组织认证配置
         OrganizationConfig orgConfig = getOrganizationAuthConfig(organizationId);
         if (orgConfig == null) {
@@ -382,7 +377,7 @@ public class UserLoginService {
     /**
      * 判断是否为移动端请求
      */
-    private boolean isMobileRequest() {
+    public static boolean isMobileRequest() {
         String userAgent = ServletUtils.getUserAgent();
         return StringUtils.isNotBlank(userAgent) && isMobileUserAgent(userAgent);
     }
@@ -397,7 +392,7 @@ public class UserLoginService {
     /**
      * 判断是否为移动端User-Agent
      */
-    private boolean isMobileUserAgent(String userAgent) {
+    private static boolean isMobileUserAgent(String userAgent) {
         return userAgent.contains("miniprogram") ||
                 userAgent.contains("MicroMessenger") ||
                 userAgent.contains("Android") ||

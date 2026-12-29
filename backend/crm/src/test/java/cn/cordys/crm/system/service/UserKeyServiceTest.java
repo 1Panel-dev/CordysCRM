@@ -9,17 +9,32 @@ import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.security.SessionUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.MockedStatic;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -48,6 +63,46 @@ class UserKeyServiceTest {
     @AfterEach
     void tearDown() {
         session.close();
+    }
+
+    @Test
+    void keyLookupsUseAnExistingTransactionWithoutStartingOneOrCachingRows() throws Exception {
+        DataSource dataSource = mock(DataSource.class);
+        Connection connection = mock(Connection.class);
+        when(dataSource.getConnection()).thenReturn(connection);
+        when(connection.getAutoCommit()).thenReturn(true);
+        var manager = new DataSourceTransactionManager(dataSource);
+        var transactions = new TransactionInterceptor();
+        transactions.setTransactionManager(manager);
+        transactions.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
+        var factory = new ProxyFactory(service);
+        factory.addAdvice(transactions);
+        UserKeyService proxy = (UserKeyService) factory.getProxy();
+        key.setEnable(true);
+        when(mapper.select(any(UserKey.class))).thenAnswer(call -> {
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+            return List.of(key);
+        }).thenAnswer(call -> {
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+            UserKey query = call.getArgument(0);
+            assertEquals("synthetic-key", query.getAccessKey());
+            assertTrue(query.getEnable());
+            return List.of(key);
+        }).thenAnswer(call -> {
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            return List.of();
+        });
+
+        assertEquals(List.of(key), proxy.getUserKeysInfo("owner"));
+        assertEquals(key, proxy.getUserKey("synthetic-key"));
+        verify(dataSource, never()).getConnection();
+
+        new TransactionTemplate(manager).executeWithoutResult(ignored -> {
+            assertNull(proxy.getUserKey("synthetic-key"));
+            assertTrue(proxy.getUserKeysInfo("owner").isEmpty());
+        });
+        verify(dataSource).getConnection();
+        verify(connection).commit();
     }
 
     @ParameterizedTest
