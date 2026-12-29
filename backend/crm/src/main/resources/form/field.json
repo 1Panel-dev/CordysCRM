@@ -1549,14 +1549,6 @@
       "readable": true,
       "editable": false,
       "fieldWidth": 1,
-      "rules": [
-        {
-          "key": "required"
-        },
-        {
-          "key": "unique"
-        }
-      ],
       "mobile": true,
       "showThousandsSeparator": true,
       "ext_ver": "1.5.1"
@@ -1833,14 +1825,6 @@
       "readable": true,
       "editable": false,
       "fieldWidth": 1,
-      "rules": [
-        {
-          "key": "required"
-        },
-        {
-          "key": "unique"
-        }
-      ],
       "mobile": true,
       "showThousandsSeparator": true,
       "ext_ver": "1.5.1"
@@ -2489,11 +2473,6 @@
       "readable": true,
       "editable": false,
       "fieldWidth": 1,
-      "rules": [
-        {
-          "key": "required"
-        }
-      ],
       "mobile": true,
       "showThousandsSeparator": true
     },
