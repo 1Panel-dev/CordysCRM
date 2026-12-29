@@ -11,6 +11,7 @@
           <div class="bg-[var(--text-n9)] p-[16px]">
             <CrmWorkflowCard
               v-model:stage="currentStatus"
+              :last-stage="detail.lastStage"
               :stage-config-list="stageConfig?.stageConfigList || []"
               :form-stage-key="FormDesignKeyEnum.BUSINESS"
               :show-confirm-status="true"

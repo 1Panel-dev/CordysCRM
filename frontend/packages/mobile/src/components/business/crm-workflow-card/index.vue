@@ -15,56 +15,70 @@
         </van-button>
       </div>
     </div>
-    <div class="crm-workflow-step overflow-x-auto">
-      <div
-        v-for="(item, index) of workflowList"
-        :key="item.value"
-        :class="`crm-workflow-item ${index === workflowList.length - 1 ? '' : 'flex-1'} ${
-          workflowList.length === 1 ? 'pl-[16px]' : ''
-        }`"
-      >
-        <div class="relative -left-[16px] flex flex-nowrap items-center justify-center">
+    <div class="crm-workflow-scroll">
+      <div class="w-fit min-w-full">
+        <div class="crm-workflow-step">
           <div
-            class="crm-workflow-item-line"
-            :class="{
-              'in-progress': index <= currentStageIndex,
-              'invisible': index === 0,
-              'visible': index !== 0,
-            }"
+            v-for="(item, index) of workflowList"
+            :key="item.value"
+            :class="`crm-workflow-item ${index === workflowList.length - 1 ? '' : 'flex-1'} ${
+              workflowList.length === 1 ? 'pl-[16px]' : ''
+            }`"
           >
-          </div>
-          <div
-            class="crm-workflow-item-status mx-[8px]"
-            :class="statusClass(index, item)"
-            @click="handleUpdateStage(item.value)"
-          >
-            <CrmIcon
-              v-if="index < currentStageIndex || item.value === failureStage"
-              :name="item.value === failureStage ? 'iconicon_close' : 'iconicon_check'"
-              width="16px"
-              height="16px"
-              :color="
-                item.value === failureStage && currentStage === failureStage ? 'var(--error-red)' : 'var(--primary-8)'
-              "
-            />
-            <div v-else class="flex items-center justify-center">
-              {{ index + 1 }}
+            <div class="relative -left-[16px] flex flex-nowrap items-center justify-center">
+              <div
+                class="crm-workflow-item-line"
+                :class="{
+                  ...lineClass(index - 1),
+                  invisible: index === 0,
+                  visible: index !== 0,
+                }"
+              >
+              </div>
+              <div
+                class="crm-workflow-item-status mx-[8px]"
+                :class="statusClass(index, item)"
+                @click="handleUpdateStage(item.value)"
+              >
+                <CrmIcon
+                  v-if="isDone(index) || item.value === failureStage"
+                  :name="item.value === failureStage ? 'iconicon_close' : 'iconicon_check'"
+                  width="16px"
+                  height="16px"
+                  :color="
+                    item.value === failureStage && currentStage === failureStage
+                      ? 'var(--error-red)'
+                      : 'var(--primary-8)'
+                  "
+                />
+                <div v-else class="flex items-center justify-center">
+                  {{ index + 1 }}
+                </div>
+              </div>
+              <div
+                class="crm-workflow-item-line"
+                :class="{
+                  ...lineClass(index),
+                  invisible: index === workflowList.length - 1,
+                  visible: index !== workflowList.length - 1,
+                }"
+              >
+              </div>
+            </div>
+            <div class="crm-workflow-item-name one-line-text relative -left-[16px]" :class="statusClass(index, item)">
+              {{
+                item.value === failureStage && props.failureReason
+                  ? `${item.label}（${props.failureReason}）`
+                  : item.label
+              }}
             </div>
           </div>
-          <div
-            class="crm-workflow-item-line"
-            :class="{
-              'in-progress': index < currentStageIndex,
-              'invisible': index === workflowList.length - 1,
-              'visible': index !== workflowList.length - 1,
-            }"
-          >
-          </div>
         </div>
-        <div class="crm-workflow-item-name one-line-text relative -left-[16px]" :class="statusClass(index, item)">
-          {{
-            item.value === failureStage && props.failureReason ? `${item.label}（${props.failureReason}）` : item.label
-          }}
+        <div v-if="isOpportunity && workflowList.length" class="crm-workflow-legend">
+          <span class="current">{{ t('crmWorkflowCard.current') }}</span>
+          <span class="rollback-current">{{ t('crmWorkflowCard.rollback') }}</span>
+          <span class="skipped">{{ t('crmWorkflowCard.notReachedOrSkipped') }}</span>
+          <span class="rolled-back">{{ t('crmWorkflowCard.rolledBack') }}</span>
         </div>
       </div>
     </div>
@@ -104,6 +118,7 @@
     sourceId: string; // 资源id
     showConfirmStatus?: boolean; // 是否二次确认更新成功 | 成败
     formStageKey: WorkStageTypeKey;
+    lastStage?: string;
     operationPermission?: string[];
     showErrorBtn?: boolean;
     readonly?: boolean;
@@ -141,11 +156,38 @@
     () => props.stageConfigList.find((e) => e.type === 'END' && e.rate === '100')?.id || ''
   );
 
+  const isOpportunity = computed(() => props.formStageKey === FormDesignKeyEnum.BUSINESS);
+  const lastStageIndex = computed(() =>
+    isOpportunity.value && props.lastStage ? workflowList.value.findIndex((e) => e.value === props.lastStage) : -1
+  );
+  const isRollback = computed(() => currentStageIndex.value >= 0 && lastStageIndex.value > currentStageIndex.value);
+
+  function isSkipped(index: number) {
+    return lastStageIndex.value >= 0 && index > lastStageIndex.value && index < currentStageIndex.value;
+  }
+
+  function isDone(index: number) {
+    return index < currentStageIndex.value && !isSkipped(index);
+  }
+
+  function isRolledBack(index: number) {
+    return isRollback.value && index === lastStageIndex.value;
+  }
+
+  function lineClass(index: number) {
+    const dashed = isSkipped(index) || isSkipped(index + 1) || isRolledBack(index) || isRolledBack(index + 1);
+    return { 'in-progress': !dashed && index < currentStageIndex.value, dashed };
+  }
+
   function statusClass(index: number, item: Options) {
+    const current = index === currentStageIndex.value && item.value !== failureStage.value;
     return {
-      done: index < currentStageIndex.value && item.value !== failureStage.value,
-      current: index === currentStageIndex.value && item.value !== failureStage.value,
-      error: currentStage.value === failureStage.value && item.value === failureStage.value,
+      'done': isDone(index) && item.value !== failureStage.value,
+      'current': current && !isRollback.value,
+      'rollback-current': current && isRollback.value,
+      'skipped': isSkipped(index),
+      'rolled-back': isRolledBack(index),
+      'error': currentStage.value === failureStage.value && item.value === failureStage.value,
     };
   }
 
@@ -265,9 +307,51 @@
     padding: 16px;
     border-radius: @border-radius-large;
     background: var(--text-n10);
-    .crm-workflow-step {
-      padding: 16px 0;
+    .crm-workflow-scroll {
+      container-type: inline-size;
+      overflow-x: auto;
+      margin-top: 12px;
       border-radius: var(--border-radius-medium);
+      background: var(--text-n9);
+    }
+    .crm-workflow-legend {
+      position: sticky;
+      left: 0;
+      box-sizing: border-box;
+      width: 100cqi;
+      padding: 0 12px 12px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 12px;
+      font-size: 12px;
+      color: var(--text-n4);
+      span {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        &::before {
+          content: '';
+          flex: none;
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+        }
+      }
+      .current::before {
+        background: var(--primary-8);
+      }
+      .rollback-current::before {
+        background: var(--warning-yellow);
+      }
+      .skipped::before {
+        background: var(--text-n6);
+      }
+      .rolled-back::before {
+        border: 1px dashed var(--warning-yellow);
+      }
+    }
+    .crm-workflow-step {
+      padding: 12px 0;
 
       @apply flex flex-nowrap justify-start;
       .crm-workflow-item {
@@ -291,6 +375,19 @@
             color: var(--primary-8);
             background: var(--primary-7);
           }
+          &.rollback-current {
+            border-color: var(--warning-yellow);
+            color: var(--text-n10);
+            background: var(--warning-yellow);
+          }
+          &.skipped {
+            border: 1px dashed var(--text-n5);
+            color: var(--text-n5);
+          }
+          &.rolled-back {
+            border: 1px dashed var(--warning-yellow);
+            color: var(--warning-0);
+          }
           &.error {
             border-color: var(--error-red);
             color: var(--error-red);
@@ -299,6 +396,13 @@
         .crm-workflow-item-name {
           min-width: 78px;
           color: var(--text-n4);
+          &.rollback-current,
+          &.rolled-back {
+            color: var(--warning-0);
+          }
+          &.skipped {
+            color: var(--text-n5);
+          }
           @apply flex w-auto items-center justify-center font-medium;
           &.current {
             color: var(--primary-8);
@@ -323,6 +427,10 @@
           @apply flex-1;
           &.in-progress {
             background: var(--primary-8);
+          }
+          &.dashed {
+            background: none;
+            border-top: 1px dashed var(--text-n6);
           }
         }
       }

@@ -1,69 +1,71 @@
 <template>
-  <n-scrollbar x-scrollable>
-    <div class="crm-workflow-step">
-      <div class="flex flex-1 gap-[16px]">
-        <n-tooltip
-          v-for="(item, index) of workflowData"
-          :key="item.value"
-          trigger="hover"
-          :disabled="props.readonly || !isDisabledStage(item.value?.toString() || '') || currentStatus === item.value"
+  <div class="crm-workflow-scroll">
+    <n-scrollbar x-scrollable>
+      <div class="crm-workflow-step">
+        <div class="flex flex-1 gap-[16px]">
+          <n-tooltip
+            v-for="(item, index) of workflowData"
+            :key="item.value"
+            trigger="hover"
+            :disabled="props.readonly || !isDisabledStage(item.value?.toString() || '') || currentStatus === item.value"
+          >
+            <template #trigger>
+              <div :class="`crm-workflow-item`" @click="changeStage(item.value as string)">
+                <div class="crm-workflow-item-status" :class="statusClass(index, item)">
+                  <CrmIcon
+                    v-if="isDone(index, item) || item.value === failureStage"
+                    :type="item.value === failureStage ? 'iconicon_close' : 'iconicon_check'"
+                    :size="16"
+                  />
+                  <div v-else class="flex items-center justify-center">{{ index + 1 }} </div>
+                </div>
+                <div class="crm-workflow-item-name" :class="statusClass(index, item)">
+                  {{
+                    item.value === failureStage && props.failureReason
+                      ? `${item.label}（${props.failureReason}）`
+                      : item.label
+                  }}
+                  <span v-if="isSkipped(index)" class="crm-workflow-item-not-reached"></span>
+                </div>
+                <div
+                  v-if="index !== workflowData.length - 1"
+                  class="crm-workflow-item-line"
+                  :class="{
+                    'in-progress':
+                      index < currentStatusIndex &&
+                      !isSkipped(index) &&
+                      !isSkipped(index + 1) &&
+                      !isRolledBack(index) &&
+                      !isRolledBack(index + 1),
+                    'dashed':
+                      isSkipped(index) || isSkipped(index + 1) || isRolledBack(index) || isRolledBack(index + 1),
+                  }"
+                >
+                </div>
+              </div>
+            </template>
+            {{
+              t('crmStatusConfigDrawer.flowDisabledTip', {
+                f: props.workflowList[currentStatusIndex].label,
+                t: item.label,
+              })
+            }}
+          </n-tooltip>
+        </div>
+        <slot
+          v-if="currentStatusIndex !== workflowData.length - 1"
+          name="action"
+          :current-status-index="currentStatusIndex"
         >
-          <template #trigger>
-            <div :class="`crm-workflow-item`" @click="changeStage(item.value as string)">
-              <div class="crm-workflow-item-status" :class="statusClass(index, item)">
-                <CrmIcon
-                  v-if="isDone(index, item) || item.value === failureStage"
-                  :type="item.value === failureStage ? 'iconicon_close' : 'iconicon_check'"
-                  :size="16"
-                />
-                <div v-else class="flex items-center justify-center">{{ index + 1 }} </div>
-              </div>
-              <div class="crm-workflow-item-name" :class="statusClass(index, item)">
-                {{
-                  item.value === failureStage && props.failureReason
-                    ? `${item.label}（${props.failureReason}）`
-                    : item.label
-                }}
-                <span v-if="isSkipped(index)" class="crm-workflow-item-not-reached">
-                </span>
-              </div>
-              <div
-                v-if="index !== workflowData.length - 1"
-                class="crm-workflow-item-line"
-                :class="{
-                  'in-progress':
-                    index < currentStatusIndex &&
-                    !isSkipped(index) &&
-                    !isSkipped(index + 1) &&
-                    !isRolledBack(index) &&
-                    !isRolledBack(index + 1),
-                  'dashed': isSkipped(index) || isSkipped(index + 1) || isRolledBack(index) || isRolledBack(index + 1),
-                }"
-              >
-              </div>
-            </div>
-          </template>
-          {{
-            t('crmStatusConfigDrawer.flowDisabledTip', {
-              f: props.workflowList[currentStatusIndex].label,
-              t: item.label,
-            })
-          }}
-        </n-tooltip>
+        </slot>
       </div>
-      <slot
-        v-if="currentStatusIndex !== workflowData.length - 1"
-        name="action"
-        :current-status-index="currentStatusIndex"
-      >
-      </slot>
-    </div>
-  </n-scrollbar>
-  <div v-if="workflowData.length" class="crm-workflow-legend">
-    <span class="current">{{ t('crmWorkflowCard.current') }}</span>
-    <span class="rollback-current">{{ t('crmWorkflowCard.rollback') }}</span>
-    <span class="skipped">{{ t('crmWorkflowCard.notReachedOrSkipped') }}</span>
-    <span class="rolled-back">{{ t('crmWorkflowCard.rolledBack') }}</span>
+      <div v-if="workflowData.length" class="crm-workflow-legend">
+        <span class="current">{{ t('crmWorkflowCard.current') }}</span>
+        <span class="rollback-current">{{ t('crmWorkflowCard.rollback') }}</span>
+        <span class="skipped">{{ t('crmWorkflowCard.notReachedOrSkipped') }}</span>
+        <span class="rolled-back">{{ t('crmWorkflowCard.rolledBack') }}</span>
+      </div>
+    </n-scrollbar>
   </div>
 </template>
 
@@ -197,10 +199,15 @@
 </script>
 
 <style scoped lang="less">
+  .crm-workflow-scroll {
+    container-type: inline-size;
+    overflow: hidden;
+    border-radius: var(--border-radius-medium);
+    background: var(--text-n9);
+  }
+
   .crm-workflow-step {
     padding: 12px 24px 6px;
-    border-radius: var(--border-radius-medium) var(--border-radius-medium) 0 0;
-    background: var(--text-n9);
     gap: 24px;
     @apply flex;
     .crm-workflow-item {
@@ -310,10 +317,11 @@
 
   .crm-workflow-legend {
     @apply flex flex-wrap items-center justify-start;
+    position: sticky;
+    left: 0;
+    width: 100cqi;
     gap: 4px 16px;
     padding: 0 24px 12px;
-    border-radius: 0 0 var(--border-radius-medium) var(--border-radius-medium);
-    background: var(--text-n9);
     color: var(--text-n4);
     font-size: 12px;
     line-height: 18px;
