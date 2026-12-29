@@ -149,7 +149,11 @@ public class CustomFieldImportEventListener<T> extends CustomFieldCheckEventList
         super.invoke(data, analysisContext);
         Integer rowIndex = analysisContext.readRowHolder().getRowIndex();
         if (this.errRows.contains(rowIndex)) {
-            // 有错误跳过该行
+            // 合并的主表字段有误时，整段都不能创建或写入主表实体。
+            if (mergeCellMap != null && mergeCellMap.getOrDefault(rowIndex, List.of()).stream()
+                    .anyMatch(mergedFieldErrors::containsKey)) {
+                return;
+            }
 
             // 首行
             if (isMergeFirstRow(rowIndex)) {
