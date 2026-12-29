@@ -21,6 +21,7 @@ import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
 import cn.cordys.crm.system.notice.CommonNoticeSendService;
 import cn.cordys.crm.system.service.LogService;
+import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.mybatis.BaseMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -72,6 +73,7 @@ class PoolCustomerApprovalTest {
     private final ApprovalResourceService approvalResourceService = mock(ApprovalResourceService.class);
     private final CustomerService customerService = mock(CustomerService.class);
     private final LogService logService = mock(LogService.class);
+    private final StatisticFieldService statistics = mock(StatisticFieldService.class);
     private MockedStatic<Translator> translator;
 
     @BeforeEach
@@ -83,6 +85,7 @@ class PoolCustomerApprovalTest {
         ReflectionTestUtils.setField(service, "customerFieldService", customerFieldService);
         ReflectionTestUtils.setField(service, "approvalFlowService", approvalFlowService);
         ReflectionTestUtils.setField(service, "logService", logService);
+        ReflectionTestUtils.setField(service, "statisticFieldService", statistics);
     }
 
     @AfterEach
@@ -236,7 +239,12 @@ class PoolCustomerApprovalTest {
         request.setFieldId(FIELD_ID);
         request.setFieldValue("value");
 
+        var scope = new StatisticFieldService.StatisticHostScope(FormKey.CUSTOMER.getKey(), ORG_ID, List.of());
+        when(statistics.captureRelatedHostsForFieldChange(FormKey.CUSTOMER.getKey(), FIELD_ID,
+                List.of("customer-1"), ORG_ID)).thenReturn(scope);
         BatchAffectReasonResponse response = runEdit(request);
+
+        verify(statistics).refreshAfterRelatedChange(scope, List.of("customer-1"));
 
         // 只有有权限的那条被提审, 也只有它被写库
         verify(approvalResourceService).batchEditTriggerApproval(

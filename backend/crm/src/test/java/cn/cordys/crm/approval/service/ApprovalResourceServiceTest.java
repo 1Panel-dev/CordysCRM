@@ -1,5 +1,6 @@
 package cn.cordys.crm.approval.service;
 
+import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.exception.GenericException;
@@ -12,6 +13,7 @@ import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
+import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.approval.constants.ApprovalStatus;
 import cn.cordys.crm.approval.constants.ApprovalTaskType;
 import cn.cordys.crm.approval.constants.ExecuteTimingEnum;
@@ -24,6 +26,7 @@ import cn.cordys.crm.approval.dto.ApprovalPushParam;
 import cn.cordys.crm.approval.dto.ApprovalResourceBaseParam;
 import cn.cordys.crm.approval.dto.ApprovalResourceState;
 import cn.cordys.crm.approval.dto.WebHookConfig;
+import cn.cordys.crm.approval.handler.ApprovalResourceHandler;
 import cn.cordys.crm.approval.mapper.ExtApprovalInstanceMapper;
 import cn.cordys.crm.approval.mapper.ExtApprovalTaskMapper;
 import cn.cordys.crm.customer.domain.Customer;
@@ -34,6 +37,7 @@ import cn.cordys.crm.form.service.CustomFormDataService;
 import cn.cordys.crm.system.dto.field.InputNumberField;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
+import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
@@ -99,6 +103,27 @@ class ApprovalResourceServiceTest {
     private CustomFormDataService customFormDataService;
     private BaseMapper<CustomFormData> customFormDataMapper;
     private ApprovalResourceQueryService resourceQueryService;
+
+    @Test
+    void approvalPostUpdateRefreshesRelatedStatisticsAfterWritingFields() {
+        var statistics = mock(StatisticFieldService.class);
+        var handler = mock(ApprovalResourceHandler.class);
+        ReflectionTestUtils.setField(service, "statisticFieldService", statistics);
+        var scope = new StatisticFieldService.StatisticHostScope(FormKey.ORDER.getKey(), "org", List.of());
+        when(statistics.captureRelatedHosts(FormKey.ORDER.getKey(), List.of("order"), "org")).thenReturn(scope);
+        try (var handlers = mockStatic(ApprovalResourceService.class);
+                var org = mockStatic(OrganizationContext.class)) {
+            handlers.when(() -> ApprovalResourceService.resolveApprovalHandler(FormKey.ORDER)).thenReturn(handler);
+            org.when(OrganizationContext::getOrganizationId).thenReturn("org");
+            service.updateApprovalPostField(FormKey.ORDER, "order", """
+                    {"fieldUpdateConfigs":[{"fieldId":"amount","enable":true,"fieldValue":9}]}
+                    """, "user");
+        }
+        InOrder order = inOrder(statistics, handler);
+        order.verify(statistics).captureRelatedHosts(FormKey.ORDER.getKey(), List.of("order"), "org");
+        order.verify(handler).updateApprovalPostField(any());
+        order.verify(statistics).refreshAfterRelatedChange(scope, List.of("order"));
+    }
 
     @BeforeAll
     static void initMessageSource() {

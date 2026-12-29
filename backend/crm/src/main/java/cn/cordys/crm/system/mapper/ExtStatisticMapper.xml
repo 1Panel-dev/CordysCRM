@@ -67,7 +67,32 @@
     <select id="selectExistingDataIds" resultType="java.lang.String">
         select id
         from `${dataTable}`
-        where id in
+        where organization_id = #{orgId}
+        <if test="dataTable == 'custom_form_data'">
+            and custom_form_id = #{formKey}
+        </if>
+        and id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <!-- 单选关联可能是主表列或自定义字段。自定义表单共用数据表，必须同时限定组织和表单。 -->
+    <select id="selectRelatedHostIds" resultType="java.lang.String">
+        <choose>
+            <when test="column != null">
+                select distinct t.`${column}` from `${dataTable}` t
+            </when>
+            <otherwise>
+                select distinct f.field_value from `${dataTable}` t
+                inner join `${dataTable}_field` f on f.resource_id = t.id and f.field_id = #{fieldId}
+            </otherwise>
+        </choose>
+        where t.organization_id = #{orgId}
+        <if test="dataTable == 'custom_form_data'">
+            and t.custom_form_id = #{formKey}
+        </if>
+        and t.id in
         <foreach collection="ids" item="id" open="(" separator="," close=")">
             #{id}
         </foreach>
@@ -81,6 +106,18 @@
         insert into `${fieldTable}` (id, resource_id, field_id, field_value)
         values (#{id}, #{resourceId}, #{fieldId}, #{fieldValue})
     </insert>
+
+    <!-- 同一单据的多个统计字段共用一份 JSON，先锁定再修改，避免并发刷新相互覆盖。 -->
+    <select id="selectSnapshotValueForUpdate" resultType="java.lang.String">
+        select `${prefix}_value` from `${dataTable}_snapshot`
+        where `${prefix}_id` = #{resourceId}
+        for update
+    </select>
+
+    <update id="updateSnapshotValue">
+        update `${dataTable}_snapshot` set `${prefix}_value` = #{value}
+        where `${prefix}_id` = #{resourceId}
+    </update>
 
     <delete id="deleteFieldValuesByFieldId">
         delete from `${fieldTable}` where field_id = #{fieldId}

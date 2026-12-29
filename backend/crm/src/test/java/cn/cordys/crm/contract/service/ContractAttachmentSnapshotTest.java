@@ -16,6 +16,7 @@ import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
 import cn.cordys.crm.system.service.ModuleFormService;
 import cn.cordys.crm.system.service.RichTextImageService;
+import cn.cordys.crm.system.service.StatisticFieldService;
 import cn.cordys.mybatis.BaseMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -176,6 +177,11 @@ class ContractAttachmentSnapshotTest {
     @Test
     @SuppressWarnings("unchecked")
     void stageAttachmentUpdateAlsoPersistsCleanupOfOtherStoredAttachmentFields() {
+        StatisticFieldService statistics = mock(StatisticFieldService.class);
+        ReflectionTestUtils.setField(service, "statisticFieldService", statistics);
+        var scope = new StatisticFieldService.StatisticHostScope(FormKey.CONTRACT.getKey(), "org-1", List.of());
+        when(statistics.captureRelatedHosts(FormKey.CONTRACT.getKey(), List.of("contract-1"), "org-1"))
+                .thenReturn(scope);
         Contract contract = new Contract();
         contract.setId("contract-1");
         contract.setOrganizationId("org-1");
@@ -207,6 +213,11 @@ class ContractAttachmentSnapshotTest {
                 List.of(new BaseModuleFieldValue("files-a", List.of("file-new"))));
 
         ReflectionTestUtils.invokeMethod(service, "updateFieldAndSnapshot", contract, requested, "user-1");
+
+        InOrder order = inOrder(statistics, fields);
+        order.verify(statistics).captureRelatedHosts(FormKey.CONTRACT.getKey(), List.of("contract-1"), "org-1");
+        order.verify(fields).processAttachmentFields(eq("org-1"), eq("contract-1"), eq("user-1"), anyList(), any());
+        order.verify(statistics).refreshAfterRelatedChange(scope, List.of("contract-1"));
 
         ArgumentCaptor<ResourceBatchEditRequest> updates = ArgumentCaptor.forClass(ResourceBatchEditRequest.class);
         verify(fields, times(2)).batchUpdate(updates.capture(), any(), anyList(), eq(Contract.class), anyString(), any(),

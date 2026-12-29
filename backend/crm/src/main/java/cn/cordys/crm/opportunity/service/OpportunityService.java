@@ -998,6 +998,10 @@ public class OpportunityService implements ApprovalResourceHandler {
     }
 
     private void updateField(Opportunity opportunity, List<BaseModuleFieldValue> requestFields, String userId) {
+        // 阶段变更可能同时改写多个字段，先保留旧关联，全部写完后统一重算。
+        List<String> ids = List.of(opportunity.getId());
+        StatisticHostScope scope = statisticFieldService.captureRelatedHosts(
+                FormKey.OPPORTUNITY.getKey(), ids, opportunity.getOrganizationId());
         if (CollectionUtils.isNotEmpty(requestFields)) {
             ModuleFormConfigDTO businessFormConfig = moduleFormCacheService
                     .getBusinessFormConfig(FormKey.OPPORTUNITY.getKey(), opportunity.getOrganizationId());
@@ -1020,6 +1024,7 @@ public class OpportunityService implements ApprovalResourceHandler {
             opportunityFieldService.processAttachmentFields(opportunity.getOrganizationId(), opportunity.getId(),
                     userId, fields, fieldValueMap);
         }
+        statisticFieldService.refreshAfterRelatedChange(scope, ids);
     }
 
     public ResourceTabEnableDTO getTabEnableConfig(String userId, String orgId) {

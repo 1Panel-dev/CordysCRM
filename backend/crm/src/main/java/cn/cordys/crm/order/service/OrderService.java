@@ -1018,6 +1018,10 @@ public class OrderService implements ApprovalResourceHandler {
     }
 
     private void updateFieldAndSnapshot(Order order, List<BaseModuleFieldValue> requestFields, String userId) {
+        // 阶段变更可能同时改写多个字段，先保留旧关联，全部写完后统一重算。
+        List<String> ids = List.of(order.getId());
+        StatisticHostScope scope = statisticFieldService.captureRelatedHosts(
+                FormKey.ORDER.getKey(), ids, order.getOrganizationId());
         if (CollectionUtils.isNotEmpty(requestFields)) {
             ModuleFormConfigDTO businessFormConfig = moduleFormCacheService
                     .getBusinessFormConfig(FormKey.ORDER.getKey(), order.getOrganizationId());
@@ -1040,6 +1044,7 @@ public class OrderService implements ApprovalResourceHandler {
                         fieldValueMap);
             });
         }
+        statisticFieldService.refreshAfterRelatedChange(scope, ids);
         OrderSnapshot snapshotCriteria = new OrderSnapshot();
         snapshotCriteria.setOrderId(order.getId());
         OrderSnapshot snapshot = snapshotBaseMapper.selectOne(snapshotCriteria);

@@ -800,8 +800,11 @@ public class PoolLeadService {
         CommonBeanFactory.getBean(ApprovalResourceService.class)
                 .batchEditTriggerApproval(permittedIds, request.getFieldId(), FormKey.CLUE, organizationId, userId,
                         field.getName(), request.getFieldValue());
+        StatisticHostScope scope = statisticFieldService.captureRelatedHostsForFieldChange(
+                FormKey.CLUE.getKey(), request.getFieldId(), permittedIds, organizationId);
         leadFieldService.batchUpdate(filteredRequest, field, permittedLeads, Lead.class, LogModule.LEAD_POOL_INDEX,
                 extLeadMapper::batchUpdate, userId, organizationId, true);
+        statisticFieldService.refreshAfterRelatedChange(scope, permittedIds);
 
         return BatchAffectReasonResponse.builder().success(permittedIds.size()).fail(fail).skip(0)
                 .errorMessages(Translator.get("batch.update.reason")).build();
