@@ -24,13 +24,6 @@
           :placeholder="t('common.pleaseInput')"
         />
       </n-form-item> -->
-      <!-- MaxKB -->
-      <template v-if="[CompanyTypeEnum.MAXKB].includes(form?.type)">
-        <n-form-item path="mkAddress" :label="t('system.business.agent.agentMaxKBUrl')">
-          <n-input v-model:value="form.config.mkAddress" :placeholder="t('common.pleaseInput')" />
-        </n-form-item>
-      </template>
-
       <!-- 企业 ID -->
       <template v-if="platformType.includes(form?.type)">
         <n-form-item path="corpId" :label="t('system.business.corpId')">
@@ -406,7 +399,6 @@
 
   const getAppSecretText = computed(() => {
     if (props.integration?.type === CompanyTypeEnum.DATA_EASE) return 'APP Secret';
-    if (props.integration?.type === CompanyTypeEnum.MAXKB) return 'API Key';
     return t('system.business.appSecret');
   });
 
@@ -478,13 +470,6 @@
         trigger: ['input', 'blur'],
         required: true,
         message: t('common.notNull', { value: t('system.business.DE.org') }),
-      },
-    ],
-    mkAddress: [
-      {
-        trigger: ['input', 'blur'],
-        required: true,
-        message: t('common.notNull', { value: t('system.business.agent.agentMaxKBUrl') }),
       },
     ],
     qccAddress: [
@@ -817,7 +802,7 @@
 
   const getLabelWidth = computed(() => {
     if ([CompanyTypeEnum.DATA_EASE, CompanyTypeEnum.QCC].includes(form.value.type)) return 120;
-    if ([...platformType, CompanyTypeEnum.MAXKB].includes(form.value.type)) return 100;
+    if (platformType.includes(form.value.type)) return 100;
 
     return 80;
   });

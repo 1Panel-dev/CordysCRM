@@ -15,7 +15,7 @@
               v-model="moduleNavList"
               ghost-class="ghost"
               handle=".nav-item"
-              :disabled="!hasAnyPermission(['MODULE_SETTING:UPDATE'])"
+              :disabled="sorting || !hasAnyPermission(['MODULE_SETTING:UPDATE'])"
               @end="onDragEnd"
             >
               <div v-for="item in moduleNavList" :key="item.key" class="nav-item">
@@ -32,7 +32,7 @@
               v-model="navTopConfigList"
               ghost-class="ghost"
               handle=".nav-item"
-              :disabled="!hasAnyPermission(['MODULE_SETTING:UPDATE'])"
+              :disabled="sorting || !hasAnyPermission(['MODULE_SETTING:UPDATE'])"
               @end="onDragNavEnd"
             >
               <div v-for="item in navTopConfigList" :key="item.key" class="nav-item justify-between">
@@ -72,11 +72,11 @@
 <script setup lang="ts">
   import { NButton, NDivider, NScrollbar, NSwitch, useMessage } from 'naive-ui';
   import { LanguageOutline } from '@vicons/ionicons5';
-  import { VueDraggable } from 'vue-draggable-plus';
+  import { type DraggableEvent, VueDraggable } from 'vue-draggable-plus';
 
   import { ModuleConfigEnum } from '@lib/shared/enums/moduleEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
-  import type { ModuleNavItem } from '@lib/shared/models/system/module';
+  import type { ModuleNavCommon, ModuleNavItem, ModuleSortParams } from '@lib/shared/models/system/module';
 
   import CrmCard from '@/components/pure/crm-card/index.vue';
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
@@ -156,11 +156,6 @@
       icon: 'iconicon_dashboard1',
     },
     {
-      label: t('module.agent'),
-      key: ModuleConfigEnum.AGENT,
-      icon: 'iconicon_bot',
-    },
-    {
       label: t('module.tender'),
       key: ModuleConfigEnum.TENDER,
       icon: 'iconicon_target',
@@ -175,36 +170,49 @@
   const moduleNavList = ref<ModuleNavItem[]>([]);
   async function initModuleNavList() {
     await appStore.initModuleConfig();
-    moduleNavList.value = appStore.moduleConfigList.map((item) => {
+    moduleNavList.value = appStore.moduleConfigList.flatMap((item) => {
       const navItem = navList.value.find((e) => e.key === item.moduleKey);
+      if (!navItem) return [];
       return {
         ...item,
         key: item.moduleKey,
-        label: navItem?.label ?? '',
-        icon: navItem?.icon ?? '',
+        label: navItem.label,
+        icon: navItem.icon,
       };
     });
   }
 
-  // 模块排序
-  const onDragEnd = async (event: any) => {
-    const { newIndex, oldIndex } = event;
-    const dragModuleId = moduleNavList.value[newIndex]?.id;
-    if (dragModuleId) {
-      try {
-        await moduleNavListSort({
-          dragModuleId,
-          end: newIndex + 1,
-          start: oldIndex + 1,
-        });
-        Message.success(t('common.operationSuccess'));
-        initModuleNavList();
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.log(error);
-      }
+  const sorting = ref(false);
+  // 拖拽结束时页面列表已经重排。按接口原顺序取可见项，保留被隐藏项隔开的实际位置。
+  async function sortNavigation(
+    { oldIndex, newIndex }: DraggableEvent,
+    originalList: ModuleNavCommon[],
+    save: (params: ModuleSortParams) => Promise<unknown>,
+    reload: () => Promise<void>
+  ) {
+    if (oldIndex === undefined || newIndex === undefined || oldIndex === newIndex) return;
+    const dragged = originalList[oldIndex];
+    const end = originalList[newIndex]?.pos;
+    sorting.value = true;
+    try {
+      if (!dragged?.id || dragged.pos === undefined || end === undefined) return;
+      await save({ dragModuleId: dragged.id, start: dragged.pos, end });
+      Message.success(t('common.operationSuccess'));
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.log(error);
+    } finally {
+      await reload();
+      sorting.value = false;
     }
-  };
+  }
+
+  function onDragEnd(event: DraggableEvent) {
+    const visibleKeys = new Set(moduleNavList.value.map((item) => item.key));
+    const originalList = appStore.moduleConfigList.filter((item) => visibleKeys.has(item.moduleKey));
+    return sortNavigation(event, originalList, moduleNavListSort, initModuleNavList);
+  }
+
   // 改变icon
   function changeIcon(val: boolean) {
     appStore.setMenuIconStatus(val);
@@ -221,24 +229,10 @@
     }
   }
 
-  async function onDragNavEnd(event: any) {
-    const { newIndex, oldIndex } = event;
-    const dragModuleKey = navTopConfigList.value[newIndex]?.key;
-    const dragModuleId = appStore.navTopConfigList.find((e) => e.navigationKey === dragModuleKey)?.id;
-    if (dragModuleId) {
-      try {
-        await setTopNavListSort({
-          dragModuleId,
-          end: newIndex + 1,
-          start: oldIndex + 1,
-        });
-        Message.success(t('common.operationSuccess'));
-        initNavTopList();
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.log(error);
-      }
-    }
+  function onDragNavEnd(event: DraggableEvent) {
+    const visibleKeys = new Set(navTopConfigList.value.map((item) => item.key));
+    const originalList = appStore.navTopConfigList.filter((item) => visibleKeys.has(item.navigationKey));
+    return sortNavigation(event, originalList, setTopNavListSort, initNavTopList);
   }
 
   const enableAdvanced = ref(false);

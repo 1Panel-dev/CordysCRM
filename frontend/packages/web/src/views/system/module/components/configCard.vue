@@ -496,13 +496,6 @@
       enable: true,
     },
     {
-      label: t('module.agent'),
-      key: ModuleConfigEnum.AGENT,
-      icon: 'iconicon_bot',
-      groupList: [],
-      enable: true,
-    },
-    {
       label: t('module.tender'),
       key: ModuleConfigEnum.TENDER,
       icon: 'iconicon_target',

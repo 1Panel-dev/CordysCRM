@@ -79,11 +79,6 @@
               </n-badge>
             </n-button>
           </template>
-          <template #agentSlot>
-            <n-button class="p-[8px]" quaternary @click="showAgent">
-              <CrmSvg name="icon_bot" :size="16" />
-            </n-button>
-          </template>
           <template #versionInfoSlot>
             <n-popover position="left" content-class="w-[320px]" class="!p-[16px]">
               <div class="flex flex-col gap-[8px]">
@@ -196,7 +191,6 @@
       <CrmDuplicateCheckDrawer v-if="initDuplicateCheckDrawer" v-model:visible="showDuplicateCheckDrawer" />
     </Suspense>
   </n-layout-header>
-  <agentDrawer v-if="initAgentDrawer" v-model:visible="showAgentDrawer" />
   <CrmFollowDrawer v-if="initFollowDrawer" v-model:visible="showFollowDrawer" />
   <CrmTaskDrawer v-if="initTaskDrawer" v-model:show="showTaskDrawer" :type="ApprovalListTypeEnum.PENDING" />
 </template>
@@ -224,10 +218,9 @@
   import licenseDrawer from '@/views/system/license/licenseDrawer.vue';
   import MessageDrawer from '@/views/system/message/components/messageDrawer.vue';
 
-  import { addApiKey, changeLocaleBackEnd } from '@/api/modules';
+  import { changeLocaleBackEnd } from '@/api/modules';
   import { defaultPlatformLogo } from '@/config/business';
   import useLegacyCopy from '@/hooks/useLegacyCopy';
-  import useModal from '@/hooks/useModal';
   import useAppStore from '@/store/modules/app';
   import useLicenseStore from '@/store/modules/setting/license';
   import useUserStore from '@/store/modules/user';
@@ -235,7 +228,6 @@
 
   import { WorkbenchRouteEnum } from '@/enums/routeEnum';
 
-  const agentDrawer = defineAsyncComponent(() => import('@/components/business/crm-agent-drawer/index.vue'));
   const CrmFollowDrawer = defineAsyncComponent(() => import('@/components/business/crm-follow-drawer/index.vue'));
   const CrmDuplicateCheckDrawer = defineAsyncComponent(
     () => import('@/components/business/crm-duplicate-check-drawer/index.vue')
@@ -246,8 +238,6 @@
   const { loading } = useMessage();
   const { t } = useI18n();
   const { changeLocale, currentLocale } = useLocale(loading);
-  const { openModal } = useModal();
-  const Message = useMessage();
 
   const appStore = useAppStore();
   const userStore = useUserStore();
@@ -298,32 +288,6 @@
         };
     }
   });
-
-  const hasValidApiKey = computed(() => userStore.apiKeyList.some((key) => !key.isExpire && key.enable));
-  const showAgentDrawer = ref(false);
-  const initAgentDrawer = ref(false);
-  function showAgent() {
-    if (hasValidApiKey.value) {
-      initAgentDrawer.value = true;
-      showAgentDrawer.value = true;
-    } else {
-      openModal({
-        title: t('common.noEnableApiKey'),
-        type: 'warning',
-        content: t('common.noEnableApiKeyTip'),
-        showCancelButton: true,
-        positiveText: t('common.add'),
-        negativeText: t('common.cancel'),
-        positiveButtonProps: { type: 'primary', size: 'medium' },
-        onPositiveClick: async () => {
-          await addApiKey();
-          Message.success(t('common.newSuccess'));
-          await userStore.initApiKeyList();
-          showAgentDrawer.value = true;
-        },
-      });
-    }
-  }
 
   const showSearch = computed(() => lastScopedOptions.value.length);
   const initDuplicateCheckDrawer = ref(false);
@@ -378,7 +342,6 @@
       appStore.initMessage();
     }
     appStore.connectSystemMessageSSE(userStore.showSystemNotify);
-    userStore.initApiKeyList();
   });
 
   const innerLogo = computed(() =>

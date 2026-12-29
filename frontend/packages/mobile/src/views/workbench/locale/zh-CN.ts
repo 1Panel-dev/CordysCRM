@@ -26,7 +26,6 @@ export default {
   'workbench.duplicateCheck.openSeaName': '公海名称',
   'workbench.duplicateCheck.leadPoolName': '线索池名称',
   'workbench.duplicateCheck.lastFollowUpDate': '最新跟进时间',
-  'workbench.agent.select': '选择',
   'workbench.smart.noModelTip': '暂无可用 AI 模型',
   'workbench.dataOverview': '数据概览',
   'workbench.smart.dataOverviewGenerating': '正在生成数据概览...',

@@ -10,7 +10,6 @@
         class="flex-1 !p-0"
         @click="goDuplicateCheck"
       />
-      <CrmIcon v-if="hasValidApiKey" name="icon-bot" width="21px" height="21px" @click="goAgent" />
       <van-badge :dot="showBadge">
         <CrmIcon name="iconicon_notification" class="mt-[4px]" width="21px" height="21px" @click="goMineMessage" />
       </van-badge>
@@ -154,7 +153,6 @@
   import { getTodoStatistic } from '@/api/modules';
   import useAppStore from '@/store/modules/app';
   // import useLicenseStore from '@/store/modules/setting/license';
-  import useUserStore from '@/store/modules/user';
   import { hasAnyPermission } from '@/utils/permission';
 
   // import showNoLicenseDialog from '@/utils/license';
@@ -168,7 +166,6 @@
 
   const appStore = useAppStore();
   // const licenseStore = useLicenseStore();
-  const userStore = useUserStore();
   const { t } = useI18n();
   const router = useRouter();
 
@@ -281,13 +278,8 @@
     router.push({ name: MineRouteEnum.MINE_MESSAGE });
   }
 
-  const hasValidApiKey = computed(() => userStore.apiKeyList.some((key) => !key.isExpire && key.enable));
   // const showAiEntryComposer = computed(() => activeWorkbenchTab.value === WorkbenchHomeTabEnum.SMART);
   // const smartComposerRuntime = createAiChatRuntime();
-
-  function goAgent() {
-    router.push({ name: WorkbenchRouteEnum.WORKBENCH_AGENT });
-  }
 
   // function goAiChat(payload?: AiComposerSubmitPayload) {
   //   const prompt = payload?.content?.trim() ?? '';
@@ -353,7 +345,6 @@
     appStore.initMessage();
     appStore.connectSystemMessageSSE();
     appStore.initStageConfig();
-    userStore.initApiKeyList();
     initTodoStatistic();
   });
 

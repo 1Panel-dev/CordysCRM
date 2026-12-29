@@ -226,97 +226,6 @@
       </div>
     </div>
   </CrmCard>
-  <CrmCard class="my-[16px]" hide-footer auto-height>
-    <div class="content-title mb-[16px]">{{ t('system.business.agent.agentTitle') }}</div>
-    <div v-if="agentIntegrationList.length" class="grid gap-[16px] xl:grid-cols-2 2xl:grid-cols-3">
-      <div
-        v-for="item of agentIntegrationList"
-        :key="item.type"
-        class="flex h-[140px] flex-col justify-between rounded-[6px] border border-solid border-[var(--text-n8)] bg-[var(--text-n10)] p-[24px]"
-      >
-        <div class="flex">
-          <div class="mr-[8px] flex h-[40px] w-[40px] items-center justify-center rounded-[2px] bg-[var(--text-n9)]">
-            <CrmSvgIcon
-              v-if="[CompanyTypeEnum.MAXKB].includes(item.type as CompanyTypeEnum)"
-              :name="item.logo"
-              width="24px"
-              height="24px"
-            />
-            <CrmIcon v-else :type="item.logo" :size="24"></CrmIcon>
-          </div>
-          <div class="flex-1">
-            <div class="flex justify-between gap-[8px]">
-              <div>
-                <span class="mr-[8px] font-medium">{{ item.title }}</span>
-                <CrmTag v-if="!item.hasConfig" theme="light" size="small" custom-class="px-[4px]">
-                  {{ t('system.business.notConfigured') }}
-                </CrmTag>
-                <CrmTag
-                  v-else-if="item.hasConfig && item.verify === false"
-                  theme="light"
-                  type="error"
-                  size="small"
-                  custom-class="px-[4px]"
-                >
-                  {{ t('common.fail') }}
-                </CrmTag>
-                <CrmTag
-                  v-else-if="item.hasConfig && item.verify === null"
-                  theme="light"
-                  type="warning"
-                  size="small"
-                  custom-class="px-[4px]"
-                >
-                  {{ t('common.unVerify') }}
-                </CrmTag>
-                <CrmTag v-else theme="light" type="success" size="small" custom-class="px-[4px]">
-                  {{ t('common.success') }}
-                </CrmTag>
-              </div>
-              <div>
-                <n-button
-                  v-permission="['SYSTEM_SETTING:UPDATE']"
-                  size="small"
-                  type="default"
-                  class="outline--secondary mr-[8px] px-[8px]"
-                  @click="handleEdit(item)"
-                >
-                  {{ t('common.config') }}
-                </n-button>
-                <n-button
-                  :disabled="!item.hasConfig"
-                  size="small"
-                  type="default"
-                  class="outline--secondary px-[8px]"
-                  @click="testLink(item)"
-                >
-                  {{ t('common.testLink') }}
-                </n-button>
-              </div>
-            </div>
-            <p class="text-[12px] text-[var(--text-n4)]">{{ item.description }}</p>
-          </div>
-        </div>
-        <div class="flex justify-between gap-[8px]">
-          <div class="flex items-center gap-[8px]">
-            <n-tooltip :disabled="item.verify">
-              <template #trigger>
-                <n-switch
-                  size="small"
-                  :rubber-band="false"
-                  :value="item.config.mkEnable"
-                  :disabled="!item.hasConfig || !item.verify || !hasAnyPermission(['SYSTEM_SETTING:UPDATE'])"
-                  @update:value="handleChangeEnable(item, 'mkEnable')"
-                />
-              </template>
-              {{ t('system.business.notConfiguredTip') }}
-            </n-tooltip>
-            <div class="text-[12px]">{{ t('module.agent') }}</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </CrmCard>
   <CrmCard hide-footer auto-height>
     <div class="content-title mb-[16px]">{{ t('system.business.tender') }}</div>
     <div v-if="tenderIntegrationList.length" class="grid gap-[16px] xl:grid-cols-2 2xl:grid-cols-3">
@@ -498,7 +407,7 @@
     testConfigSynchronization,
     updateConfigSynchronization,
   } from '@/api/modules';
-  import { defaultThirdPartyConfigMap, platformType } from '@/config/business';
+  import { defaultThirdPartyConfigMap } from '@/config/business';
   import useModal from '@/hooks/useModal';
   import { useAppStore } from '@/store';
   import useLicenseStore from '@/store/modules/setting/license.js';
@@ -544,12 +453,6 @@
       logo: 'dataease',
     },
     {
-      type: CompanyTypeEnum.MAXKB,
-      title: 'MaxKB',
-      description: t('system.business.agent.agentMaxKBDescription'),
-      logo: 'maxKB',
-    },
-    {
       type: CompanyTypeEnum.TENDER,
       title: t('system.business.tenderTitle'),
       description: t('system.business.tenderDescription'),
@@ -564,14 +467,13 @@
   ];
 
   const originIntegrationList = ref<IntegrationItem[]>([]);
-  const integrationList = ref<IntegrationItem[]>([]);
 
   const platFormIntegrationList = computed<IntegrationItem[]>(() =>
     originIntegrationList.value.filter((e) => e.type === activePlatformTab.value)
   );
 
-  const agentIntegrationList = computed<IntegrationItem[]>(() =>
-    originIntegrationList.value.filter((e) => e.type === CompanyTypeEnum.MAXKB)
+  const integrationList = computed<IntegrationItem[]>(() =>
+    originIntegrationList.value.filter((e) => e.type === CompanyTypeEnum.DATA_EASE)
   );
 
   const tenderIntegrationList = computed<IntegrationItem[]>(() =>
@@ -588,37 +490,20 @@
       loading.value = true;
       const res = await getConfigSynchronization();
       const configMap = new Map(res.map((item) => [item.type, item]));
-      originIntegrationList.value = allIntegrations
-        .filter((item) =>
-          [
-            ...platformType,
-            CompanyTypeEnum.DATA_EASE,
-            CompanyTypeEnum.MAXKB,
-            CompanyTypeEnum.TENDER,
-            CompanyTypeEnum.QCC,
-          ].includes(item.type)
-        )
-        .map((item) => {
-          const result = configMap.get(item.type);
-          const config = result?.config;
-          return {
-            ...item,
-            ...result,
-            verify: result?.verify ?? false,
-            hasConfig: !!config,
-            config: {
-              ...defaultThirdPartyConfigMap[item.type as CompanyTypeEnum],
-              ...config,
-            },
-          };
-        });
-
-      integrationList.value = originIntegrationList.value.filter(
-        (e) =>
-          ![...platformType, CompanyTypeEnum.MAXKB, CompanyTypeEnum.TENDER, CompanyTypeEnum.QCC].includes(
-            e.type as CompanyTypeEnum
-          )
-      );
+      originIntegrationList.value = allIntegrations.map((item) => {
+        const result = configMap.get(item.type);
+        const config = result?.config;
+        return {
+          ...item,
+          ...result,
+          verify: result?.verify ?? false,
+          hasConfig: !!config,
+          config: {
+            ...defaultThirdPartyConfigMap[item.type],
+            ...config,
+          },
+        };
+      });
     } catch (error) {
       // eslint-disable-next-line no-console
       console.log(error);
@@ -683,14 +568,7 @@
 
   async function handleChangeEnable(
     item: IntegrationItem,
-    key:
-      | 'deBoardEnable'
-      | 'sqlBotBoardEnable'
-      | 'sqlBotChatEnable'
-      | 'startEnable'
-      | 'mkEnable'
-      | 'tenderEnable'
-      | 'qccEnable'
+    key: 'deBoardEnable' | 'sqlBotBoardEnable' | 'sqlBotChatEnable' | 'startEnable' | 'tenderEnable' | 'qccEnable'
   ) {
     try {
       loading.value = true;

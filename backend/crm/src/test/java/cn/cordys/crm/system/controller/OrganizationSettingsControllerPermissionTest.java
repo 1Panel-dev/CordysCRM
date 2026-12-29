@@ -93,7 +93,7 @@ class OrganizationSettingsControllerPermissionTest {
     @Test
     void otherIntegrationSettingsStillRequireAuthentication() throws Exception {
         MockMvc mvc = createMvc();
-        mvc.perform(get("/organization/settings/third-party/get/MAXKB")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/organization/settings/third-party/get/DE")).andExpect(status().isUnauthorized());
         mvc.perform(get("/organization/settings/third-party")).andExpect(status().isUnauthorized());
         mvc.perform(post("/organization/settings/third-party/edit")).andExpect(status().isUnauthorized());
         verifyNoInteractions(service);

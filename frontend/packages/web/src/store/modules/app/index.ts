@@ -81,10 +81,6 @@ const defaultModuleConfig = [
     enable: true,
   },
   {
-    moduleKey: ModuleConfigEnum.AGENT,
-    enable: true,
-  },
-  {
     moduleKey: ModuleConfigEnum.HOME,
     enable: true,
   },
@@ -209,8 +205,9 @@ const useAppStore = defineStore('app', {
     },
     getNavTopConfigList: (state: AppState) => {
       const navMap = new Map(defaultNavList.map((n) => [n.key, n]));
-      return state.navTopConfigList.map((e) => {
-        return { ...navMap.get(e.navigationKey)! };
+      return state.navTopConfigList.flatMap((e) => {
+        const item = navMap.get(e.navigationKey);
+        return item ? { ...item } : [];
       });
     },
     getTodoStatistic(state: AppState) {

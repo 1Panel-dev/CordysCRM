@@ -1,5 +1,4 @@
 import createAxios from '@lib/shared/api/http';
-import useAgentApi from '@lib/shared/api/modules/agent';
 import useAiApi from '@lib/shared/api/modules/ai';
 import useContractApi from '@lib/shared/api/modules/contract';
 import useCustomerApi from '@lib/shared/api/modules/customer';
@@ -47,7 +46,6 @@ const roleApi = useRoleApi(CDR);
 const homeApi = useHomeApi(CDR);
 const loginApi = useLoginApi(CDR);
 const aiApi = useAiApi(CDR);
-const agentApi = useAgentApi(CDR);
 const moduleApi = useModuleApi(CDR);
 const followApi = useFollowApi(CDR);
 const productApi = useProductApi(CDR);
@@ -963,31 +961,6 @@ export const {
   getHomeSuccessOptStatistic,
   getHomeOpportunityUnderwayStatistic,
 } = homeApi;
-
-export const {
-  addAgent,
-  agentPos,
-  updateAgent,
-  agentRename,
-  agentDelete,
-  getAgentPage,
-  agentCollect,
-  agentModuleAdd,
-  unCollectAgent,
-  getAgentDetail,
-  agentModuleMove,
-  getAgentOptions,
-  agentModuleRename,
-  agentModuleDelete,
-  getMkAgentVersion,
-  getAgentModuleTree,
-  getAgentCollectPage,
-  getApplicationScript,
-  agentWorkspaceOptions,
-  getAgentModuleTreeCount,
-  agentApplicationOptions,
-  getMkApplication,
-} = agentApi;
 
 export const {
   getApprovalProcessList,

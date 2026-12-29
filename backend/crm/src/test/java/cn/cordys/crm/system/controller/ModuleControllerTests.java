@@ -4,6 +4,7 @@ import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.base.BaseTest;
 import cn.cordys.crm.system.domain.Module;
+import cn.cordys.crm.system.domain.Navigation;
 import cn.cordys.crm.system.dto.ModuleDTO;
 import cn.cordys.crm.system.dto.request.ModuleRequest;
 import cn.cordys.crm.system.dto.request.ModuleSortRequest;
@@ -41,14 +42,24 @@ public class ModuleControllerTests extends BaseTest {
                 .filter(module -> DEFAULT_ORGANIZATION_ID.equals(module.getOrganizationId()))
                 .toList();
         assertEquals(List.of("home", "follow", "clue", "customer", "business", "contract", "order", "product",
-                "customForm", "dashboard", "agent", "tender", "setting"),
+                "customForm", "dashboard", "tender", "setting"),
                 modules.stream().map(Module::getModuleKey).toList());
-        assertEquals(List.of(10L, 20L, 30L, 40L, 50L, 60L, 70L, 80L, 90L, 100L, 110L, 120L, 130L),
+        assertEquals(List.of(10L, 20L, 30L, 40L, 50L, 60L, 70L, 80L, 90L, 100L, 120L, 130L),
                 modules.stream().map(Module::getPos).toList());
     }
 
     @Test
     @Order(2)
+    void testInitNavigationList() throws Exception {
+        MvcResult response = requestGetWithOkAndReturn("/navigation/list");
+        List<Navigation> items = getResultDataArray(response, Navigation.class);
+        assertEquals(List.of("search", "task", "event", "notify", "about", "language", "help"),
+                items.stream().map(Navigation::getNavigationKey).toList());
+        assertEquals(List.of(1L, 2L, 3L, 4L, 5L, 6L, 7L), items.stream().map(Navigation::getPos).toList());
+    }
+
+    @Test
+    @Order(3)
     void testGetModuleListAndSwitch() throws Exception {
         ModuleRequest request = new ModuleRequest();
         request.setOrganizationId(DEFAULT_ORGANIZATION_ID);

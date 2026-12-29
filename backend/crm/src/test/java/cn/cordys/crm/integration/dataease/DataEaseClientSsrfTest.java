@@ -4,7 +4,7 @@ import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.security.validator.SSRFValidator;
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.crm.integration.common.request.DeThirdConfigRequest;
-import cn.cordys.crm.integration.sso.service.TokenService;
+import cn.cordys.crm.integration.common.utils.HttpClientUtils;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -100,15 +100,13 @@ class DataEaseClientSsrfTest {
     }
 
     @Test
-    void maxKbKeepsBearerAuthenticationAndDoesNotFollowRedirects() {
+    void integrationGetRequestsDoNotForwardCredentialsAcrossRedirects() {
         // 仅放行本机假服务，实际地址策略另由 SSRFValidatorTest 覆盖。
         doNothing().when(validator).validate(anyString());
-        TokenService service = new TokenService();
-        assertTrue(service.getMaxKBToken(baseUrl, "synthetic-key"));
-        assertEquals("Bearer synthetic-key", authorization.get());
         status.set(302);
-        assertThrows(RuntimeException.class, () -> service.getMaxKBToken(baseUrl, "synthetic-key"));
-        assertEquals(2, requests.get());
+        HttpClientUtils.sendGetRequest(baseUrl, Map.of("Authorization", "Bearer synthetic-key"));
+        assertEquals("Bearer synthetic-key", authorization.get());
+        assertEquals(1, requests.get());
         assertEquals(0, redirectTargets.get());
     }
 
@@ -131,8 +129,7 @@ class DataEaseClientSsrfTest {
             if (status.get() != 200) {
                 exchange.getResponseHeaders().set("Location", baseUrl + "/target");
             }
-            String response = path.get().startsWith("/de2api/") ? "{\"code\":0}" : "{\"code\":200}";
-            byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
+            byte[] bytes = "{\"code\":0}".getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status.get(), bytes.length);
             exchange.getResponseBody().write(bytes);
         }

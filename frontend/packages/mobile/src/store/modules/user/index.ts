@@ -1,18 +1,17 @@
 import { defineStore } from 'pinia';
 import { showToast } from 'vant';
+import { pick } from 'lodash-es';
 
 import { useI18n } from '@lib/shared/hooks/useI18n';
 import { getGenerateId } from '@lib/shared/method';
 import { clearToken, setToken } from '@lib/shared/method/auth';
 import { removeRouteListener } from '@lib/shared/method/route-listener';
-import { ApiKeyItem } from '@lib/shared/models/system/business';
 import type { LoginParams } from '@lib/shared/models/system/login';
 import type { UserInfo } from '@lib/shared/models/user';
 
-import { getApiKeyList, isLogin, login, signout } from '@/api/modules';
+import { isLogin, login, signout } from '@/api/modules';
 import useUser from '@/hooks/useUser';
 import router from '@/router';
-import { hasAnyPermission } from '@/utils/permission';
 
 import { AppRouteEnum } from '@/enums/routeEnum';
 
@@ -22,11 +21,17 @@ export interface UserState {
   loginType: string[];
   userInfo: UserInfo;
   clientIdRandomId: string;
-  apiKeyList: ApiKeyItem[];
 }
 
 const useUserStore = defineStore('user', {
-  persist: true,
+  persist: {
+    // 恢复时只读取登录状态，并立即覆盖旧缓存，避免继续保留历史密钥。
+    serializer: {
+      serialize: JSON.stringify,
+      deserialize: (value) => pick(JSON.parse(value), ['loginType', 'userInfo', 'clientIdRandomId']),
+    },
+    afterRestore: ({ store }) => store.$persist(),
+  },
   state: (): UserState => ({
     loginType: [],
     userInfo: {
@@ -55,7 +60,6 @@ const useUserStore = defineStore('user', {
       defaultPwd: false,
     },
     clientIdRandomId: '',
-    apiKeyList: [],
   }),
 
   getters: {
@@ -140,21 +144,6 @@ const useUserStore = defineStore('user', {
         await signout();
       } finally {
         this.logoutCallBack();
-      }
-    },
-    async initApiKeyList() {
-      if (!hasAnyPermission(['PERSONAL_API_KEY:READ'])) return;
-      try {
-        const res = await getApiKeyList();
-        this.apiKeyList = res.map((item) => ({
-          ...item,
-          isExpire: item.forever ? false : item.expireTime < Date.now(),
-          desensitization: true,
-          showDescInput: false,
-        }));
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.log(error);
       }
     },
   },

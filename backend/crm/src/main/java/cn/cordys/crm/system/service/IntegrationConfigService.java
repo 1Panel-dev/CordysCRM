@@ -17,7 +17,6 @@ import cn.cordys.crm.integration.common.dto.ThirdConfigBaseDTO;
 import cn.cordys.crm.integration.common.request.DeThirdConfigRequest;
 import cn.cordys.crm.integration.common.request.DingTalkThirdConfigRequest;
 import cn.cordys.crm.integration.common.request.LarkThirdConfigRequest;
-import cn.cordys.crm.integration.common.request.MaxKBThirdConfigRequest;
 import cn.cordys.crm.integration.common.request.QccThirdConfigRequest;
 import cn.cordys.crm.integration.common.request.TenderThirdConfigRequest;
 import cn.cordys.crm.integration.common.request.WecomThirdConfigRequest;
@@ -99,11 +98,11 @@ public class IntegrationConfigService {
      */
     @OperationLog(module = LogModule.SYSTEM_BUSINESS_THIRD, type = LogType.UPDATE, operator = "{#userId}")
     public void editThirdConfig(ThirdConfigBaseDTO<Object> configDTO, String organizationId, String userId) {
+        List<String> types = requireDetailTypes(configDTO.getType());
         // 获取或创建组织配置
         OrganizationConfig organizationConfig = getOrCreateOrganizationConfig(organizationId, userId);
 
-        // 获取当前平台对应类型和启用状态
-        List<String> types = getDetailTypes(configDTO.getType());
+        // 获取当前平台启用状态
         Map<String, Boolean> typeEnableMap = getTypeEnableMap(configDTO);
 
         // 获取当前类型下的配置详情
@@ -237,6 +236,7 @@ public class IntegrationConfigService {
      */
     @OperationLog(module = LogModule.SYSTEM_BUSINESS_THIRD, type = LogType.UPDATE, operator = "{#userId}")
     public void switchThirdPartySetting(String type, String organizationId) {
+        requireDetailTypes(type);
         OrganizationConfig organizationConfig = extOrganizationConfigMapper.getOrganizationConfig(organizationId,
                 OrganizationConfigConstants.ConfigType.THIRD.name());
         if (organizationConfig == null) {
@@ -270,14 +270,19 @@ public class IntegrationConfigService {
     }
 
     /**
-     * 获取最近同步资源
+     * 获取最近同步资源。历史配置指向已下线的平台时按未配置处理，保留原有数据。
      *
      * @param organizationId 组织ID
-     * @return 组织配置
+     * @return 组织配置，未配置或平台已下线时返回 null
      */
     public OrganizationConfig getLatestSyncResource(String organizationId) {
-        return extOrganizationConfigMapper.getOrganizationConfig(organizationId,
+        OrganizationConfig config = extOrganizationConfigMapper.getOrganizationConfig(organizationId,
                 OrganizationConfigConstants.ConfigType.THIRD.name());
+        if (config != null && StringUtils.isNotBlank(config.getSyncResource())
+                && getDetailTypes(config.getSyncResource()).isEmpty()) {
+            return null;
+        }
+        return config;
     }
 
     public List<ThirdConfigBaseDTO<Map<String, Boolean>>> getOrgSyncConfig(String organizationId) {
@@ -364,13 +369,6 @@ public class IntegrationConfigService {
                         DeThirdConfigRequest.class,
                         cfg -> cfg.setDeBoardEnable(detail.getEnable()),
                         ThirdConfigTypeConstants.DE.name());
-                configDTOs.add(dto);
-            } else if (Strings.CI.equals(type, ThirdDetailType.MAXKB.name())) {
-                ThirdConfigBaseDTO<?> dto = buildDto(
-                        content,
-                        MaxKBThirdConfigRequest.class,
-                        cfg -> cfg.setMkEnable(detail.getEnable()),
-                        ThirdConfigTypeConstants.MAXKB.name());
                 configDTOs.add(dto);
             } else if (Strings.CI.equals(type, ThirdDetailType.TENDER.name())) {
                 ThirdConfigBaseDTO<?> dto = buildDto(
@@ -480,13 +478,9 @@ public class IntegrationConfigService {
      */
     private ThirdConfigBaseDTO<?> getThirdConfigurationDTOByType(
             List<OrganizationConfigDetail> organizationConfigDetails, String type) {
-        if (Strings.CI.equals(ThirdConfigTypeConstants.DE.name(), type)) {
-            type = ThirdDetailType.DE_BOARD.name();
-        }
-
-        String finalType = type;
+        List<String> detailTypes = getDetailTypes(type);
         List<OrganizationConfigDetail> detailList = organizationConfigDetails.stream()
-                .filter(t -> t.getType().contains(finalType))
+                .filter(detail -> detailTypes.contains(detail.getType()))
                 .toList();
 
         List<ThirdConfigBaseDTO<?>> configDTOs = new ArrayList<>();
@@ -597,17 +591,6 @@ public class IntegrationConfigService {
             jsonContent = JSON.toJSONString(configDTO);
             verify = configDTO.getVerify();
             addLog(new HashMap<>(), configDTO, null, JSON.parseToMap(JSON.toJSONString(deConfig)));
-        }
-        case MAXKB -> {
-            MaxKBThirdConfigRequest mkConfig = JSON.MAPPER.convertValue(configDTO.getConfig(),
-                    MaxKBThirdConfigRequest.class);
-            if (mkConfig.getMkEnable()) {
-                verifyToken(token, configDTO);
-            }
-            configDTO.setConfig(mkConfig);
-            jsonContent = JSON.toJSONString(configDTO);
-            verify = configDTO.getVerify();
-            addLog(new HashMap<>(), configDTO, null, JSON.parseToMap(JSON.toJSONString(mkConfig)));
         }
         case TENDER -> {
             TenderThirdConfigRequest tenderConfig = JSON.MAPPER.convertValue(configDTO.getConfig(),
@@ -801,23 +784,6 @@ public class IntegrationConfigService {
             openEnable = enable;
 
             DeThirdConfigRequest oldConfig = parseOldConfig(detail, DeThirdConfigRequest.class);
-
-            addConfigLog(oldConfig, configDTO, id, config);
-        }
-
-        case MAXKB -> {
-            MaxKBThirdConfigRequest config = JSON.MAPPER.convertValue(configDTO.getConfig(),
-                    MaxKBThirdConfigRequest.class);
-
-            if (config.getMkEnable()) {
-                verifyToken(token, configDTO);
-            }
-
-            configDTO.setConfig(config);
-            jsonContent = JSON.toJSONString(configDTO);
-            openEnable = enable;
-
-            MaxKBThirdConfigRequest oldConfig = parseOldConfig(detail, MaxKBThirdConfigRequest.class);
 
             addConfigLog(oldConfig, configDTO, id, config);
         }
@@ -1027,6 +993,17 @@ public class IntegrationConfigService {
     }
 
     /**
+     * 写入前校验平台仍受支持，避免空的详情查询或重新启用已下线的平台。
+     */
+    private List<String> requireDetailTypes(String type) {
+        List<String> detailTypes = getDetailTypes(type);
+        if (detailTypes.isEmpty()) {
+            throw new GenericException("unsupported.third.type");
+        }
+        return detailTypes;
+    }
+
+    /**
      * 根据配置类型获取详情类型列表
      *
      * @param type 类型
@@ -1042,7 +1019,6 @@ public class IntegrationConfigService {
         case DINGTALK -> List.of(ThirdDetailType.DINGTALK_SYNC.name());
         case LARK -> List.of(ThirdDetailType.LARK_SYNC.name());
         case DE -> List.of(ThirdDetailType.DE_BOARD.name());
-        case MAXKB -> List.of(ThirdDetailType.MAXKB.name());
         case TENDER -> List.of(ThirdDetailType.TENDER.name());
         case QCC -> List.of(ThirdDetailType.QCC.name());
         default -> Collections.emptyList();
@@ -1080,11 +1056,6 @@ public class IntegrationConfigService {
         case DE -> {
             DeThirdConfigRequest config = JSON.MAPPER.convertValue(configDTO.getConfig(), DeThirdConfigRequest.class);
             map.put(ThirdDetailType.DE_BOARD.name(), config.getDeBoardEnable());
-        }
-        case MAXKB -> {
-            MaxKBThirdConfigRequest config = JSON.MAPPER.convertValue(configDTO.getConfig(),
-                    MaxKBThirdConfigRequest.class);
-            map.put(ThirdDetailType.MAXKB.name(), config.getMkEnable());
         }
         case TENDER -> {
             TenderThirdConfigRequest config = JSON.MAPPER.convertValue(configDTO.getConfig(),
@@ -1132,11 +1103,6 @@ public class IntegrationConfigService {
             DeThirdConfigRequest deConfig = JSON.MAPPER.convertValue(configDTO.getConfig(), DeThirdConfigRequest.class);
             boolean verify = validDeConfig(deConfig);
             return verify ? "true" : null;
-        }
-        case MAXKB -> {
-            MaxKBThirdConfigRequest mkConfig = JSON.MAPPER.convertValue(configDTO.getConfig(),
-                    MaxKBThirdConfigRequest.class);
-            return tokenService.getMaxKBToken(mkConfig.getMkAddress(), mkConfig.getAppSecret()) ? "true" : null;
         }
         case TENDER -> {
             return tokenService.getTender() ? "true" : null;
@@ -1378,12 +1344,6 @@ public class IntegrationConfigService {
             deConfig.setAppSecret(StringUtils.EMPTY);
             deConfig.setDeSecretKey(StringUtils.EMPTY);
             ((ThirdConfigBaseDTO<Object>) thirdConfig).setConfig(deConfig);
-        }
-        case MAXKB -> {
-            MaxKBThirdConfigRequest maxKBConfig = JSON.MAPPER.convertValue(thirdConfig.getConfig(),
-                    MaxKBThirdConfigRequest.class);
-            maxKBConfig.setAppSecret(StringUtils.EMPTY);
-            ((ThirdConfigBaseDTO<Object>) thirdConfig).setConfig(maxKBConfig);
         }
         case QCC -> {
             QccThirdConfigRequest qccConfig = JSON.MAPPER.convertValue(thirdConfig.getConfig(),
