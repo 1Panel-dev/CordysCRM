@@ -144,9 +144,10 @@ public class CommonBeanFactory implements ApplicationContextAware {
      * @return 验签通过的密钥所有者 ID，扩展不可用或验证失败时返回 null
      */
     public static String verifyApiKey(String accessKey, String signature) {
-        if (StringUtils.isAnyBlank(accessKey, signature) || !packageExists()) {
+        if (StringUtils.isAnyBlank(accessKey, signature)) {
             return null;
         }
+        // Bean 是否已注册由当前容器决定，逐请求扫描整个扩展包无法代替验签。
         Object service = getBean("extLicenseService");
         if (service == null) {
             return null;

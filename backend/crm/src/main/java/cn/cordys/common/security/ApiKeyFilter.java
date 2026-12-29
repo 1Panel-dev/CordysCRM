@@ -2,6 +2,8 @@ package cn.cordys.common.security;
 
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.security.SessionConstants;
+import cn.cordys.security.SessionUser;
+import cn.cordys.security.SessionUtils;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,6 +19,13 @@ import org.apache.shiro.web.util.WebUtils;
  */
 public class ApiKeyFilter extends AnonymousFilter {
 
+    private static final String FRESH_LOGIN = ApiKeyFilter.class.getName() + ".freshLogin";
+
+    /** 仅复用本请求经 Realm 加载且未被替换的用户，不能依赖跨请求保留的免密登录标记。 */
+    public static boolean isFreshLogin(HttpServletRequest request, SessionUser user) {
+        return user != null && user.isVerifiedWithoutPassword() && request.getAttribute(FRESH_LOGIN) == user;
+    }
+
     /**
      * 在处理请求之前调用。该方法检查请求是否使用 API 密钥。
      * 如果没有 API 密钥且用户未认证，则允许请求通过。
@@ -29,6 +38,7 @@ public class ApiKeyFilter extends AnonymousFilter {
      */
     @Override
     protected boolean onPreHandle(ServletRequest request, ServletResponse response, Object mappedValue) {
+        request.removeAttribute(FRESH_LOGIN);
         String[] credentials = ApiKeyHandler.parseCredentials(WebUtils.toHttp(request));
         if (credentials == null || SecurityUtils.getSubject().isAuthenticated()) {
             return true;
@@ -38,6 +48,10 @@ public class ApiKeyFilter extends AnonymousFilter {
         String userId = CommonBeanFactory.verifyApiKey(credentials[0], credentials[1]);
         if (StringUtils.isNotBlank(userId)) {
             SecurityUtils.getSubject().login(new VerifiedUserToken(userId));
+            SessionUser user = SessionUtils.getUser();
+            if (user != null && userId.equals(user.getId()) && SecurityUtils.getSubject().isAuthenticated()) {
+                request.setAttribute(FRESH_LOGIN, user);
+            }
         }
 
         // 如果仍未认证，设置响应头为无效状态
@@ -57,6 +71,7 @@ public class ApiKeyFilter extends AnonymousFilter {
      */
     @Override
     protected void postHandle(ServletRequest request, ServletResponse response) {
+        request.removeAttribute(FRESH_LOGIN);
         HttpServletRequest httpRequest = WebUtils.toHttp(request);
 
         // 如果是 API 密钥请求且用户已认证，则注销用户

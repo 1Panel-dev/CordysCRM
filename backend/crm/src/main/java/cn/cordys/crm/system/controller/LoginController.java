@@ -2,6 +2,7 @@ package cn.cordys.crm.system.controller;
 
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.request.LoginRequest;
+import cn.cordys.common.security.ApiKeyFilter;
 import cn.cordys.common.util.Translator;
 import cn.cordys.common.util.rsa.RsaKey;
 import cn.cordys.common.util.rsa.RsaUtils;
@@ -49,7 +50,7 @@ public class LoginController {
     @Operation(summary = "是否登录")
     public SessionUser isLogin(HttpServletRequest httpServletRequest,
             HttpServletResponse httpServletResponse) {
-        SessionUser sessionUser = refreshSessionUser();
+        SessionUser sessionUser = refreshSessionUser(httpServletRequest);
         if (sessionUser != null) {
             FileAccessTokenUtils.setAccessCookie(httpServletResponse, sessionUser.getSessionId(),
                     httpServletRequest.isSecure());
@@ -57,11 +58,18 @@ public class LoginController {
         return sessionUser;
     }
 
-    private SessionUser refreshSessionUser() {
+    private SessionUser refreshSessionUser(HttpServletRequest request) {
         SessionUser user = SessionUtils.getUser();
         if (user != null) {
-            // 检查当前组织的手机认证配置
-            userLoginService.checkMobileAuthConfig(OrganizationContext.getOrganizationId());
+            String organizationId = OrganizationContext.getOrganizationId();
+            // 在进入事务代理前判断设备，移动端仍在同一事务中核对配置及其明细。
+            if (UserLoginService.isMobileRequest()) {
+                userLoginService.checkMobileAuthConfig(organizationId);
+            }
+            if (ApiKeyFilter.isFreshLogin(request, user)
+                    && organizationId != null && organizationId.equals(user.getLastOrganizationId())) {
+                return user;
+            }
 
             UserDTO userDTO = userLoginService.authenticateUser(user.getId());
             if (Boolean.TRUE.equals(user.getDefaultPwd()) && !Boolean.TRUE.equals(userDTO.getDefaultPwd())) {
@@ -84,8 +92,8 @@ public class LoginController {
      */
     @GetMapping(value = "/get-auth")
     @Operation(summary = "用户信息")
-    public SessionUser getAutUser() {
-        return refreshSessionUser();
+    public SessionUser getAutUser(HttpServletRequest request) {
+        return refreshSessionUser(request);
     }
 
     /**

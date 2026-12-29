@@ -21,6 +21,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
@@ -35,6 +36,8 @@ public class LicenseService {
     @Resource
     private ExtLicenseMapper extLicenseMapper;
 
+    // 缓存命中无需数据库事务，未命中也只读一条记录。更新许可证仍沿用类上的事务。
+    @Transactional(propagation = Propagation.SUPPORTS)
     @Cacheable(value = "license_cache", key = "'CORDYS-LICENSE'", unless = "#result == null")
     public LicenseDTO validate() {
         var code = Optional.ofNullable(extLicenseMapper.get())

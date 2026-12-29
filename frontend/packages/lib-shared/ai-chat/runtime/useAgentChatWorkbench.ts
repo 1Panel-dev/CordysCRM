@@ -371,28 +371,39 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
     }
   }
 
-  async function loadHistoryConversationIntoEntry(entry: ConversationRuntimeEntry): Promise<void> {
+  async function loadHistoryConversationIntoEntry(
+    entry: ConversationRuntimeEntry,
+    isCurrent?: () => boolean
+  ): Promise<'restored' | 'pending' | 'stale'> {
     const { requestId, reconnectVersion } = entry.streamSession;
-    const { sessionId } = entry;
-    const detail = await options.apis.getAgentConversationDetail(entry.conversationId);
+    const { conversationId, sessionId } = entry;
+    const detail = await options.apis.getAgentConversationDetail(conversationId);
     // 请求详情期间可能已开始新一轮或重新订阅，迟到的结果不能重置新流。
     if (
       entry.streamSession.requestId !== requestId ||
       entry.streamSession.reconnectVersion !== reconnectVersion ||
-      runtimeEntries.get(entry.key) !== entry
+      entry.sessionId !== sessionId ||
+      entry.conversationId !== conversationId ||
+      runtimeEntries.get(entry.key) !== entry ||
+      runtimeEntries.get(conversationId) !== entry ||
+      isCurrent?.() === false ||
+      detail.conversation?.id !== conversationId ||
+      !Array.isArray(detail.messages) ||
+      detail.messages.some((message) => message.conversationId !== conversationId)
     ) {
-      return;
+      return 'stale';
     }
     // 会话可能已创建，但本轮消息还在异步保存。保留本地回答和断点，直到详情包含本轮回答。
-    if (sessionId && !detail.messages?.some((message) => message.role === 'ASSISTANT' && message.runId === sessionId)) {
-      return;
+    if (sessionId && !detail.messages.some((message) => message.role === 'ASSISTANT' && message.runId === sessionId)) {
+      return 'pending';
     }
-    const messages = (detail.messages ?? []).map(toAiChatMessage);
+    const messages = detail.messages.map(toAiChatMessage);
 
     entry.runtime.reset(messages, { keepDraft: true });
     entry.streamSession.status = 'done';
     entry.streamSession.lastSequence = 0;
     touchRuntimeEntries();
+    return 'restored';
   }
 
   async function pollDisconnectedRunningEntries(): Promise<void> {
@@ -511,6 +522,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
             {
               signal: context.signal,
               onSession(sessionId, conversationId) {
+                if (context.signal?.aborted || context.isActive?.() === false) return;
                 entry.sessionId = sessionId;
 
                 if (conversationId) {
@@ -523,16 +535,42 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
           );
         },
         getReconnectContext() {
-          const reconnectVersion = entry.streamSession.activeReconnectVersion;
+          const { conversationId, sessionId } = entry;
+          const { requestId, activeReconnectVersion: reconnectVersion, reconnectAbortController } = entry.streamSession;
+          const signal = reconnectAbortController?.signal;
+          const isActive = () =>
+            !signal?.aborted &&
+            Boolean(reconnectVersion && entry.streamSession.activeReconnectVersion === reconnectVersion) &&
+            entry.streamSession.reconnectVersion === reconnectVersion &&
+            entry.streamSession.requestId === requestId &&
+            entry.conversationId === conversationId &&
+            (!sessionId || entry.sessionId === sessionId) &&
+            runtimeEntries.get(conversationId) === entry &&
+            activeEntry.value === entry;
           const last = entry.runtime.state.messages.value.at(-1);
           const current = last?.role === 'assistant' && !last.metadata?.finishReason ? last : undefined;
 
           return {
             messageId: current?.id,
             startedAt: current?.metadata?.startedAt,
-            signal: entry.streamSession.reconnectAbortController?.signal,
-            isActive: () =>
-              Boolean(reconnectVersion && entry.streamSession.activeReconnectVersion === reconnectVersion),
+            signal,
+            isActive,
+            async recoverFromHistory() {
+              // 旧记录没有 requestId 映射，仅用重连前已知的本轮 runId 核对详情。
+              const isCurrent = () => isActive() && entry.streamSession.status === 'reconnecting';
+              if (!conversationId || !sessionId || !requestId || !isCurrent()) return false;
+              let result = await loadHistoryConversationIntoEntry(entry, isCurrent);
+              // 只在详情属于当前会话且本轮尚未入库时，给异步保存一次短暂的提交窗口。
+              if (result === 'pending' && isCurrent()) {
+                await new Promise<void>((resolve) => {
+                  window.setTimeout(resolve, 400);
+                });
+                if (!isCurrent()) return false;
+                result = await loadHistoryConversationIntoEntry(entry, isCurrent);
+              }
+              if (result === 'restored') scheduleHistoryRefresh();
+              return result === 'restored';
+            },
           };
         },
         async onReconnectFinished() {

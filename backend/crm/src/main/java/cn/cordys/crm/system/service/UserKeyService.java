@@ -21,6 +21,7 @@ import jakarta.annotation.Resource;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
@@ -42,6 +43,7 @@ public class UserKeyService {
     /**
      * 获取指定用户的 API 密钥信息
      */
+    @Transactional(propagation = Propagation.SUPPORTS)
     public List<UserKey> getUserKeysInfo(String userId) {
         UserKey example = new UserKey();
         example.setCreateUser(userId);
@@ -94,6 +96,7 @@ public class UserKeyService {
     /**
      * 根据 accessKey 获取 API 密钥信息
      */
+    @Transactional(propagation = Propagation.SUPPORTS)
     public UserKey getUserKey(String accessKey) {
         UserKey example = new UserKey();
         example.setAccessKey(accessKey);
