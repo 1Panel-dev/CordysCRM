@@ -197,6 +197,33 @@ class AttachmentServiceTest {
     }
 
     @Test
+    void chatUploadIsImmediatelyPreviewableOnlyByTheUploadingUserAndOrganization() throws Exception {
+        ids.when(IDGenerator::nextStr).thenReturn("chat-image");
+        MockMultipartFile image = new MockMultipartFile("files", "folder/photo.png", "image/png", "image".getBytes());
+        Map<String, String> owners = new LinkedHashMap<>();
+        doAnswer(call -> owners.put(call.getArgument(0), call.getArgument(1)))
+                .when(temporaryOwners).set(anyString(), anyString(), eq(Duration.ofDays(1)));
+        when(temporaryOwners.get(anyString())).thenAnswer(call -> owners.get(call.getArgument(0)));
+        Path saved = temporaryDirectory.resolve("photo.png");
+        String folder = DefaultRepositoryDir.getTempFileDir("chat-image");
+        doAnswer(call -> Files.write(saved, image.getBytes())).when(files).upload(image,
+                new FileRequest(folder, StorageType.LOCAL.name(), "photo.png"));
+        when(files.getFolderFiles(new FileRequest(folder, StorageType.LOCAL.name(), null)))
+                .thenReturn(List.of(saved.toFile()));
+
+        String id = service.uploadTemp(image, "photo.png");
+        try (var stream = service.getResource(id).getBody().getInputStream()) {
+            assertEquals("image", new String(stream.readAllBytes()));
+        }
+        session.when(SessionUtils::getUserId).thenReturn("another-user");
+        assertThrows(GenericException.class, () -> service.getResource(id));
+        session.when(SessionUtils::getUserId).thenReturn(USER_ID);
+        organization.when(OrganizationContext::getOrganizationId).thenReturn("another-org");
+        assertThrows(GenericException.class, () -> service.getResource(id));
+        verify(files).getFolderFiles(any());
+    }
+
+    @Test
     void uploadRecordsTemporaryOwnerAndOrganization() throws Exception {
         ReflectionTestUtils.setField(service, "fileCommonService", new FileCommonService());
         String fileName = "原始长文件名".repeat(100) + ".gif";

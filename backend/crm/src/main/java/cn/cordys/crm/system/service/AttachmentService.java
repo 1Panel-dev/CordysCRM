@@ -86,23 +86,27 @@ public class AttachmentService {
      * @param files 上传附件集合
      */
     public List<String> uploadTemp(List<MultipartFile> files) {
+        List<String> ids = new ArrayList<>(files.size());
+        for (MultipartFile file : files) {
+            ids.add(uploadTemp(file, file.getOriginalFilename()));
+        }
+        return ids;
+    }
+
+    /**
+     * 按调用方处理后的文件名保存临时附件，归属始终取自当前登录会话。
+     */
+    public String uploadTemp(MultipartFile file, String fileName) {
         String userId = SessionUtils.getUserId();
         String orgId = OrganizationContext.getOrganizationId();
         if (StringUtils.isAnyBlank(userId, orgId)) {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
-        List<String> tempPicIds = new ArrayList<>();
-        FileRequest tempRequest = new FileRequest(null, StorageType.LOCAL.name(), null);
-        files.forEach(file -> {
-            String tempPicId = IDGenerator.nextStr();
-            tempRequest.setFolder(DefaultRepositoryDir.getTempFileDir(tempPicId));
-            tempRequest.setFileName(file.getOriginalFilename());
-            fileCommonService.upload(file, tempRequest);
-            stringRedisTemplate.opsForValue().set(TEMP_OWNER_PREFIX + tempPicId, orgId + ":" + userId,
-                    Duration.ofDays(1));
-            tempPicIds.add(tempPicId);
-        });
-        return tempPicIds;
+        String id = IDGenerator.nextStr();
+        fileCommonService.upload(file,
+                new FileRequest(DefaultRepositoryDir.getTempFileDir(id), StorageType.LOCAL.name(), fileName));
+        stringRedisTemplate.opsForValue().set(TEMP_OWNER_PREFIX + id, orgId + ":" + userId, Duration.ofDays(1));
+        return id;
     }
 
     /**
@@ -211,7 +215,10 @@ public class AttachmentService {
         }
     }
 
-    private void checkTemporaryPermission(String attachmentId, String orgId, String userId) {
+    /**
+     * 在读取或转存临时文件前校验归属。异步任务须传入发起请求时已认证的组织和用户。
+     */
+    public void checkTemporaryPermission(String attachmentId, String orgId, String userId) {
         checkAttachmentId(attachmentId);
         if (StringUtils.isAnyBlank(orgId, userId)
                 || !(orgId + ":" + userId).equals(stringRedisTemplate.opsForValue().get(TEMP_OWNER_PREFIX + attachmentId))) {
