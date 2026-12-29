@@ -58,6 +58,7 @@ interface SseBlock {
 }
 
 interface AgentErrorEventData {
+  runId?: string;
   error?: string;
   message?: string;
   code?: string;
@@ -138,6 +139,7 @@ function getStreamError(data: string) {
     const errorData = JSON.parse(data) as AgentErrorEventData;
     const message = errorData?.error || errorData?.message;
     return {
+      sessionId: typeof errorData?.runId === 'string' ? errorData.runId.trim() : undefined,
       errorMessage: typeof message === 'string' && message.trim() ? message : fallback,
       stopped: errorData?.code === 'STOPPED' || errorData?.status === 'stopped',
     };
@@ -153,7 +155,7 @@ function getSseSequence(block: SseBlock): number | undefined {
 
   const sequence = Number(block.id);
 
-  return Number.isFinite(sequence) ? sequence : undefined;
+  return Number.isSafeInteger(sequence) && sequence > 0 ? sequence : undefined;
 }
 
 function toStreamEvent(block: SseBlock, options: AgentChatStreamOptions): AgentChatStreamEvent | undefined {
@@ -214,10 +216,12 @@ function toStreamEvent(block: SseBlock, options: AgentChatStreamOptions): AgentC
   }
 
   if (block.event === 'error') {
+    const error = getStreamError(block.data);
     return {
       type: 'error',
-      sequence,
-      ...getStreamError(block.data),
+      // 查找原运行失败和主动停止时 SSE id 是会话号，不能作为后续重连的事件游标。
+      sequence: error.sessionId && !error.stopped ? sequence : undefined,
+      ...error,
       raw: block,
     };
   }

@@ -92,6 +92,19 @@ function createChatRequestId(): string {
   return `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function waitForHistoryCommit(delay: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    let timer: number;
+    function finish() {
+      window.clearTimeout(timer);
+      signal?.removeEventListener('abort', finish);
+      resolve();
+    }
+    timer = window.setTimeout(finish, delay);
+    signal?.addEventListener('abort', finish, { once: true });
+  });
+}
+
 function getAttachmentId(attachment: AiChatAttachment): string {
   const fileId = attachment.metadata?.fileId;
 
@@ -560,13 +573,19 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
               const isCurrent = () => isActive() && entry.streamSession.status === 'reconnecting';
               if (!conversationId || !sessionId || !requestId || !isCurrent()) return false;
               let result = await loadHistoryConversationIntoEntry(entry, isCurrent);
-              // 只在详情属于当前会话且本轮尚未入库时，给异步保存一次短暂的提交窗口。
-              if (result === 'pending' && isCurrent()) {
-                await new Promise<void>((resolve) => {
-                  window.setTimeout(resolve, 400);
-                });
+              // 仅对已核对会话、尚缺本轮消息的情况限次等待。切换会话时立即中断。
+              const delays = [400, 1600, 4000];
+              for (let i = 0; result === 'pending' && i < delays.length && isCurrent(); i++) {
+                // eslint-disable-next-line no-await-in-loop
+                await waitForHistoryCommit(delays[i], signal);
                 if (!isCurrent()) return false;
+                // eslint-disable-next-line no-await-in-loop
                 result = await loadHistoryConversationIntoEntry(entry, isCurrent);
+              }
+              // 耗尽提交窗口后保留重连错误，避免空流或首包异常被 SDK 再次转入持续轮询。
+              if (result === 'pending' && isCurrent()) {
+                entry.streamSession.status = 'error';
+                touchRuntimeEntries();
               }
               if (result === 'restored') scheduleHistoryRefresh();
               return result === 'restored';

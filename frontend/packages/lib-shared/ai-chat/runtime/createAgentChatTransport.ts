@@ -396,7 +396,8 @@ export default function createAgentChatTransport(options: AgentChatTransportOpti
       if (terminal || !isActive()) await close();
       if (!isActive()) return null;
 
-      if (!first || (first.type === 'error' && !first.stopped)) {
+      // 有运行号的失败和明确停止都是运行终态，不能被历史回填覆盖。
+      if (!first || (first.type === 'error' && !first.sessionId && !first.stopped)) {
         const recovered = await recoverFromHistory();
         if (!first || recovered || !isActive()) return null;
       }
