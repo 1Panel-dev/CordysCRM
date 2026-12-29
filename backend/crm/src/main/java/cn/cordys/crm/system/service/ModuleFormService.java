@@ -1444,6 +1444,10 @@ public class ModuleFormService {
     }
 
     private void setBusinessFieldParam(BaseField field) {
+        // 历史内置金额及其副本可能带有必填、唯一校验。计算字段不支持校验规则，回读和保存时统一清空。
+        if (FieldType.FORMULA.name().equals(field.getType())) {
+            field.setRules(new ArrayList<>());
+        }
         field.setSys(false);
         BusinessModuleField businessEnum = BusinessModuleField.ofKey(field.getInternalKey());
         if (businessEnum != null) {
