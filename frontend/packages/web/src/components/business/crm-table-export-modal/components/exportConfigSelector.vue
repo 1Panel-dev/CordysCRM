@@ -49,27 +49,29 @@
     @after-enter="nameInput?.select()"
     @confirm="saveName"
   >
-    <n-form-item
-      required
-      :label="t('exportConfig.name')"
-      :validation-status="error ? 'error' : undefined"
-      :feedback="error"
-    >
-      <n-input
-        ref="nameInput"
-        v-model:value="name"
-        :placeholder="t('exportConfig.placeholder')"
-        :maxlength="30"
-        show-count
-        @update:value="error = ''"
-        @keydown.enter="!$event.isComposing && saveName()"
-      />
-    </n-form-item>
+    <n-form label-placement="left" label-width="auto" require-mark-placement="left">
+      <n-form-item
+        required
+        :label="t('exportConfig.name')"
+        :validation-status="error ? 'error' : undefined"
+        :feedback="error"
+      >
+        <n-input
+          ref="nameInput"
+          v-model:value="name"
+          :placeholder="t('exportConfig.placeholder')"
+          :maxlength="30"
+          show-count
+          @update:value="error = ''"
+          @keydown.enter="!$event.isComposing && saveName()"
+        />
+      </n-form-item>
+    </n-form>
   </CrmModal>
 </template>
 
 <script setup lang="ts">
-  import { InputInst, NButton, NEllipsis, NFormItem, NInput, NSelect, SelectOption, useMessage } from 'naive-ui';
+  import { InputInst, NButton, NEllipsis, NForm, NFormItem, NInput, NSelect, SelectOption, useMessage } from 'naive-ui';
 
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { characterLimit } from '@lib/shared/method';
