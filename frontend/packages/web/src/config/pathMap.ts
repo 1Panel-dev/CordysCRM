@@ -268,20 +268,24 @@ export const pathMap: PathMapItem[] = [
             },
           },
           {
-            key: 'SYSTEM_BUSINESS_AGENT_MODEL',
+            key: 'SYSTEM_BUSINESS_AGENT',
             route: AppRouteEnum.SYSTEM_BUSINESS,
-            locale: 'system.business.tab.modelSettings',
-            routeQuery: {
-              tab: 'modelSettings',
-            },
-          },
-          {
-            key: 'SYSTEM_BUSINESS_AGENT_TERM',
-            route: AppRouteEnum.SYSTEM_BUSINESS,
-            locale: 'system.business.tab.termSettings',
-            routeQuery: {
-              tab: 'termSettings',
-            },
+            locale: 'system.business.tab.aiSettings',
+            routeQuery: { tab: 'aiSettings' },
+            children: [
+              {
+                key: 'SYSTEM_BUSINESS_AGENT_MODEL',
+                route: AppRouteEnum.SYSTEM_BUSINESS,
+                locale: 'system.business.tab.modelSettings',
+                routeQuery: { tab: 'modelSettings' },
+              },
+              {
+                key: 'SYSTEM_BUSINESS_AGENT_TERM',
+                route: AppRouteEnum.SYSTEM_BUSINESS,
+                locale: 'system.business.tab.termSettings',
+                routeQuery: { tab: 'termSettings' },
+              },
+            ],
           },
           // {
           //   key: 'SYSTEM_BUSINESS_AGENT_TASK',

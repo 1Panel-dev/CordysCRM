@@ -267,6 +267,27 @@ class AgentRunStreamTest {
         assertEquals(List.of("", "1", "snapshot"), cursors);
     }
 
+    @Test
+    void interruptedResetRestoresStartBeforeTheRecoveredAnswer() {
+        serveInterruptedRun("completed", "conversation", "request", "run", false);
+        server.createContext("/api/v1/runs/run/events", exchange -> {
+            try (exchange) {
+                recordCursor(exchange);
+                String frame = cursors.size() == 1 ? "id: 1\nevent: run.started\ndata: {}\n\n"
+                        : "event: reset\ndata: {\"eventEpoch\":\"run\"}\n\n";
+                byte[] bytes = frame.getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+            }
+        });
+        var result = client.streamCreatedRun("run", "conversation", "request", "user", "org")
+                .collectList().block(DEADLINE);
+        assertEquals(List.of("run.started", "reset", "run.started", "run.completed"),
+                result.stream().map(AgentRunClient.RunEvent::event).toList());
+        assertEquals(List.of(1L, 0L, 0L, 0L), result.stream().map(AgentRunClient.RunEvent::sequence).toList());
+        assertEquals(List.of("", "1", "snapshot"), cursors);
+    }
+
     @ParameterizedTest
     @CsvSource({"running,conversation,request,run", "completed,other,request,run",
             "completed,conversation,other,run", "completed,conversation,request,other"})

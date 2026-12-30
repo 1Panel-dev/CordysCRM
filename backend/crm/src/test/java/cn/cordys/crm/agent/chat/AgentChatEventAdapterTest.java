@@ -42,6 +42,29 @@ class AgentChatEventAdapterTest {
     }
 
     @Test
+    void resetReplacesStaleHistoryFramesWithoutErasingObservedToolFailuresFromTrace() {
+        collector.setRunId("run");
+        var adapter = new AgentChatEventAdapter(actions, true, true, collector, "user", "org", 3L);
+        adapter.adapt(event("run.started", Map.of()));
+        adapter.adapt(event(2, "tool.completed", Map.of("actionId", "prior", "status", "failed")));
+        adapter.adapt(event(3, "tool.started", Map.of("actionId", "stale")));
+        String previous = collector.getAssistantReply();
+        assertThrows(GenericException.class, () -> adapter.adapt(event(0, "reset", Map.of("eventEpoch", "other"))));
+        assertEquals(previous, collector.getAssistantReply());
+
+        adapter.adapt(event(0, "reset", Map.of("eventEpoch", "run", "lastSequence", 300)));
+        assertEquals("", collector.getAssistantReply());
+        String start = adapter.adapt(event("run.started", Map.of())).getFirst().data();
+        String next = adapter.adapt(event(301, "tool.completed", Map.of(
+                "actionId", "next", "status", "succeeded"))).getFirst().data();
+        adapter.adapt(event(302, "run.completed", Map.of("output", Map.of("text", "最终答复"))));
+        assertEquals(start + next + "最终答复", collector.getAssistantReply());
+        assertEquals("partial", collector.traceStatus());
+        assertEquals(2, collector.traceSnapshot().fields().get("toolCount"));
+        assertEquals(1, collector.traceSnapshot().fields().get("toolIssueCount"));
+    }
+
+    @Test
     void disabledProgressStillChecksRunOwnershipAndNeverStoresPrivateInteractions() {
         collector.setRunId("run");
         var adapter = new AgentChatEventAdapter(actions, false, true, collector, "user", "org", 3L);
@@ -89,9 +112,13 @@ class AgentChatEventAdapterTest {
     }
 
     private static AgentRunClient.RunEvent event(String name, Map<String, Object> fields) {
+        return event(1L, name, fields);
+    }
+
+    private static AgentRunClient.RunEvent event(long sequence, String name, Map<String, Object> fields) {
         Map<String, Object> data = new LinkedHashMap<>(Map.of(
                 "runId", "run", "conversationId", "conv", "requestId", "req", "dispatchVersion", 3));
         data.putAll(fields);
-        return new AgentRunClient.RunEvent(1L, name, JSON.toJSONString(data));
+        return new AgentRunClient.RunEvent(sequence, name, JSON.toJSONString(data));
     }
 }

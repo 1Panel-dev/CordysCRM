@@ -1,5 +1,6 @@
 package cn.cordys.crm.agent.dto;
 
+import cn.cordys.crm.agent.constants.AgentFeedbackReason;
 import cn.cordys.crm.agent.domain.AgentModel;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -32,6 +33,10 @@ public class AgentRunCreateRequest {
     @ToString.Exclude
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private AgentChatContext context;
+    // 仅交互式续聊派发时填入上一轮的标准原因。补充说明不属于运行协议。
+    @ToString.Exclude
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    private List<AgentFeedbackReason> feedbackReasons;
     private boolean progress;
     @JsonInclude(JsonInclude.Include.NON_DEFAULT)
     private boolean richAnswer;

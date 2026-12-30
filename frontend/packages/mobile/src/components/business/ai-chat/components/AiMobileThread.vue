@@ -117,7 +117,7 @@
 
   // 手动展开过程时保留当前阅读位置，避免新增内容把展开行推到视口外。
   function handleDisclosure(event: MouseEvent): void {
-    if (event.target instanceof Element && event.target.closest('button[aria-expanded="false"]')) {
+    if (event.target instanceof Element && event.target.closest('[data-ai-execution][aria-expanded="false"]')) {
       shouldStickToBottom.value = false;
       requestAnimationFrame(handleScroll);
     }

@@ -32,6 +32,8 @@ const useLicenseStore = defineStore('license', {
       if (this.licenseInfo) {
         this.licenseInfo.status = null;
       }
+      this.expiredDuring = false;
+      this.expiredDays = 0;
     },
     hasLicense() {
       return this.licenseInfo?.status === 'valid';
@@ -99,6 +101,8 @@ const useLicenseStore = defineStore('license', {
         }
         return true;
       } catch (error) {
+        // 当前服务未能完成校验时，不按上次缓存的授权状态加载扩展接口。
+        this.removeLicenseStatus();
         // eslint-disable-next-line no-console
         console.log(error);
         return false;

@@ -31,6 +31,11 @@ public interface ExtAgentConversationMapper {
     List<AgentMessage> selectMessages(@Param("conversationId") String conversationId,
             @Param("organizationId") String organizationId);
 
+    String previousFeedbackReasons(@Param("conversationId") String conversationId,
+            @Param("userId") String userId,
+            @Param("organizationId") String organizationId,
+            @Param("registrationSeq") long registrationSeq);
+
     void deleteMessages(@Param("conversationId") String conversationId,
             @Param("organizationId") String organizationId);
 
@@ -43,6 +48,9 @@ public interface ExtAgentConversationMapper {
      */
     int updateMessageHelpful(@Param("runId") String runId,
             @Param("helpful") Boolean helpful,
+            @Param("reasons") String reasons,
+            @Param("description") String description,
+            @Param("now") long now,
             @Param("userId") String userId,
             @Param("organizationId") String organizationId);
 }

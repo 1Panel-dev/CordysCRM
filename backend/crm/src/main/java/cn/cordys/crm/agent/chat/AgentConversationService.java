@@ -5,6 +5,7 @@ import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.Pager;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
+import cn.cordys.crm.agent.constants.AgentFeedbackReason;
 import cn.cordys.crm.agent.domain.AgentChatDispatch.Key;
 import cn.cordys.crm.agent.domain.AgentConversation;
 import cn.cordys.crm.agent.domain.AgentMessage;
@@ -99,12 +100,25 @@ public class AgentConversationService {
     }
 
     /**
-     * 记录点赞/点踩到对应的助手消息，便于历史对话回显；找不到消息时不报错。
+     * 点踩时将说明与评价一起写到助手消息，改赞或撤销时同步清空。旧版无原因评价允许没有本地历史。
      */
-    public void feedback(String runId, Boolean helpful, String userId, String organizationId) {
-        if (!StringUtils.isEmpty(runId)) {
-            extAgentConversationMapper.updateMessageHelpful(runId, helpful, userId, organizationId);
+    public void feedback(String runId, Boolean helpful, AgentFeedback feedback, String userId, String organizationId) {
+        var dislike = Boolean.FALSE.equals(helpful) ? feedback : AgentFeedback.EMPTY;
+        int matched = extAgentConversationMapper.updateMessageHelpful(runId, helpful, dislike.codes(),
+                dislike.description(), System.currentTimeMillis(), userId, organizationId);
+        // 流式回答异步归档，不能在尚未落库时静默丢弃原因与说明，也不能把同一条反馈写到多条回答。
+        if (matched > 1 || (matched == 0 && !dislike.reasons().isEmpty())) {
+            throw new GenericException(Translator.get("agent.feedback.message_unavailable"));
         }
+    }
+
+    /**
+     * 仅在已登记的续聊派发时读取前一轮的有效点踩原因，不读取正文和补充说明。
+     */
+    @Transactional(readOnly = true, propagation = Propagation.SUPPORTS)
+    public List<AgentFeedbackReason> previousFeedbackReasons(String conversationId, Key key, long registrationSeq) {
+        return AgentFeedbackReason.fromCodes(extAgentConversationMapper.previousFeedbackReasons(
+                conversationId, key.userId(), key.organizationId(), registrationSeq));
     }
 
     /**

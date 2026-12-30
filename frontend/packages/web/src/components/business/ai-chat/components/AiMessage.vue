@@ -85,20 +85,24 @@
         <template v-for="action in messageActions" :key="action.key">
           <n-popover
             v-if="action.key === 'dislike'"
-            v-model:show="showDislikePopover"
-            trigger="manual"
+            ref="feedbackPopovers"
+            :show="showDislikeForm"
+            trigger="click"
             placement="bottom"
-            @clickoutside="closeDislikePopover"
+            internal-trap-focus
+            @update:show="setDislikeFormVisible"
           >
             <template #trigger>
-              <n-tooltip :delay="300">
+              <n-tooltip :delay="300" :disabled="showDislikeForm">
                 <template #trigger>
                   <n-button
                     quaternary
                     size="small"
+                    :disabled="submittingFeedback"
                     :aria-pressed="feedback === false"
                     :aria-label="action.tooltipContent"
-                    @click="handleDislikeClick"
+                    :aria-expanded="showDislikeForm"
+                    aria-haspopup="dialog"
                   >
                     <CrmIcon :type="action.iconType" :size="16" :color="actionColor(action.key)" />
                   </n-button>
@@ -106,41 +110,81 @@
                 {{ action.tooltipContent }}
               </n-tooltip>
             </template>
-            <div class="w-[350px]">
-              <div class="mb-[8px] font-[600] text-[var(--text-n1)]">{{ t('aiChat.feedbackReasonTitle') }}</div>
-              <div class="mb-[16px] flex flex-wrap gap-[8px]">
-                <button
-                  v-for="reason in feedbackReasonOptions"
-                  :key="reason.value"
-                  class="h-[24px] min-w-[74px] cursor-pointer rounded-[3px] border border-[var(--text-n7)] bg-[var(--text-n10)] px-[7px] text-[var(--text-n1)]"
-                  :class="{
-                    '!border-[var(--primary-8)] !text-[var(--primary-8)]': selectedDislikeReasons.includes(
-                      reason.value
-                    ),
-                  }"
-                  type="button"
-                  @click="toggleDislikeReason(reason.value)"
+            <section
+              class="feedback-form max-h-[calc(50vh-32px)] w-[356px] max-w-[calc(100vw-48px)] overflow-y-auto overscroll-contain py-[4px]"
+              role="dialog"
+              :aria-label="t('aiChat.feedbackReasonTitle')"
+            >
+              <header class="mb-[12px] flex items-center gap-[8px]">
+                <strong class="text-[var(--text-n1)]">{{ t('aiChat.feedbackReasonTitle') }}</strong>
+                <span class="text-[12px] text-[var(--text-n2)]">{{ t('aiChat.multipleAnswers') }}</span>
+                <n-button
+                  quaternary
+                  circle
+                  size="small"
+                  class="ml-auto"
+                  :aria-label="t('common.cancel')"
+                  @click="showDislikeForm = false"
                 >
-                  {{ reason.label }}
-                </button>
+                  <CrmIcon type="iconicon_close" :size="16" />
+                </n-button>
+              </header>
+              <div class="mb-[12px] flex flex-wrap gap-[8px]">
+                <n-button
+                  v-for="reason in feedbackReasons"
+                  :key="reason"
+                  class="feedback-option"
+                  size="small"
+                  :type="reasons.includes(reason) ? 'primary' : 'default'"
+                  :secondary="reasons.includes(reason)"
+                  :aria-pressed="reasons.includes(reason)"
+                  :aria-expanded="reason === 'OTHER' ? descriptionRequired : undefined"
+                  :disabled="submittingFeedback"
+                  @click="toggleReason(reason)"
+                >
+                  {{ t(feedbackReasonLabels[reason]) }}
+                </n-button>
               </div>
+              <template v-if="descriptionRequired">
+                <div class="mb-[6px] text-[13px] text-[var(--text-n1)]">{{ descriptionLabel }}</div>
+                <n-input
+                  v-model:value="description"
+                  type="textarea"
+                  :rows="2"
+                  :resizable="false"
+                  :placeholder="t('aiChat.feedbackDescriptionPlaceholder')"
+                  :input-props="{ 'aria-label': descriptionLabel, 'aria-required': true }"
+                  :maxlength="feedbackDescriptionLimit"
+                  :count-graphemes="(text) => Array.from(text).length"
+                  show-count
+                  :disabled="submittingFeedback"
+                />
+              </template>
+              <p
+                v-if="showReviewHint || descriptionRequired"
+                class="mb-[14px] mt-[6px] text-[12px] leading-[18px] text-[var(--text-n2)]"
+              >
+                <span v-if="showReviewHint" class="block">{{ t('aiChat.feedbackReview') }}</span>
+                <span v-if="descriptionRequired">{{ t('aiChat.feedbackPrivacy') }}</span>
+              </p>
               <n-button
+                class="feedback-submit"
                 type="primary"
                 block
-                size="small"
-                :disabled="selectedDislikeReasons.length === 0"
-                :loading="submittingDislike"
+                :disabled="!canSubmitDislike"
+                :loading="submittingFeedback"
                 @click="submitDislikeMessage"
               >
                 {{ t('aiChat.feedbackSubmit') }}
               </n-button>
-            </div>
+            </section>
           </n-popover>
           <n-tooltip v-else :delay="300">
             <template #trigger>
               <n-button
                 quaternary
                 size="small"
+                :disabled="action.key === 'like' && submittingFeedback"
                 :aria-pressed="action.key === 'like' ? feedback === true : undefined"
                 :aria-label="action.tooltipContent"
                 @click="handleActionSelect(action.key)"
@@ -182,7 +226,7 @@
 </template>
 
 <script setup lang="ts">
-  import { NButton, NPopover, NTooltip, useMessage } from 'naive-ui';
+  import { NButton, NInput, NPopover, NTooltip, type PopoverInst, useMessage } from 'naive-ui';
 
   import {
     type AiChatMessage,
@@ -194,6 +238,8 @@
   } from '@lib/shared/ai-chat';
   import AiExecution from '@lib/shared/ai-chat/AiExecution.vue';
   import AiSourcePreview from '@lib/shared/ai-chat/AiSourcePreview.vue';
+  import useAiFeedback from '@lib/shared/ai-chat/composables/useAiFeedback';
+  import { feedbackDescriptionLimit, feedbackReasonLabels, feedbackReasons } from '@lib/shared/ai-chat/feedback';
   import { getClickedAnswerSource } from '@lib/shared/ai-chat/utils/message';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { formatThousands } from '@lib/shared/method';
@@ -273,51 +319,32 @@
   const copyableText = computed(() => getAiChatMessageCopyText(props.message));
   const canCopy = computed(() => copyableText.value.length > 0);
   const canShowActionArea = computed(() => !isEditing.value && (isUser.value || !isGenerating.value));
-  const runId = computed(() => props.message.metadata?.runId);
-  const canFeedback = computed(
-    () => !isUser.value && props.message.metadata?.finishReason === 'completed' && Boolean(runId.value)
-  );
-
   const tokenUsageText = computed(() =>
     props.message.metadata?.tokens
       ? t('aiChat.tokensUsed', { tokens: formatThousands(props.message.metadata.tokens) })
       : ''
   );
 
-  const showDislikePopover = ref(false);
-  const selectedDislikeReasons = ref<string[]>([]);
-  const submittingDislike = ref(false);
-  const feedback = ref<boolean | undefined>(props.message.metadata?.helpful);
-  const feedbackReasonOptions = computed(() => [
-    {
-      label: t('aiChat.feedbackReasonUnderstanding'),
-      value: t('aiChat.feedbackReasonUnderstanding'),
-    },
-    {
-      label: t('aiChat.feedbackReasonContext'),
-      value: t('aiChat.feedbackReasonContext'),
-    },
-    {
-      label: t('aiChat.feedbackReasonUnclear'),
-      value: t('aiChat.feedbackReasonUnclear'),
-    },
-    {
-      label: t('aiChat.feedbackReasonCode'),
-      value: t('aiChat.feedbackReasonCode'),
-    },
-    {
-      label: t('aiChat.feedbackReasonUnprofessional'),
-      value: t('aiChat.feedbackReasonUnprofessional'),
-    },
-    {
-      label: t('aiChat.feedbackReasonCodeFormat'),
-      value: t('aiChat.feedbackReasonCodeFormat'),
-    },
-    {
-      label: t('aiChat.feedbackReasonOther'),
-      value: t('aiChat.feedbackReasonOther'),
-    },
-  ]);
+  const {
+    canFeedback,
+    feedback,
+    showDislikeForm,
+    showReviewHint,
+    submittingFeedback,
+    reasons,
+    description,
+    descriptionRequired,
+    descriptionLabel,
+    canSubmitDislike,
+    toggleReason,
+    handleLikeMessage,
+    setDislikeFormVisible,
+    submitDislikeMessage,
+  } = useAiFeedback(() => props.message, { likeAgentChat, dislikeAgentChat, cancelAgentChatFeedback }, Message.success);
+
+  // 弹层位于操作按钮循环中。说明框展开或收起后，按实际高度重新计算弹出方向。
+  const feedbackPopovers = ref<PopoverInst[]>([]);
+  watch(descriptionRequired, () => feedbackPopovers.value[0]?.syncPosition(), { flush: 'post' });
 
   function actionColor(key: string): string | undefined {
     if ((key === 'like' && feedback.value === true) || (key === 'dislike' && feedback.value === false)) {
@@ -325,18 +352,6 @@
     }
 
     return undefined;
-  }
-
-  function setFeedback(value: boolean | undefined): void {
-    feedback.value = value;
-    if (props.message.metadata) {
-      props.message.metadata.helpful = value;
-    }
-  }
-
-  function closeDislikePopover(): void {
-    showDislikePopover.value = false;
-    selectedDislikeReasons.value = [];
   }
 
   const messageAttachments = computed(() => props.message.metadata?.attachments ?? []);
@@ -350,16 +365,8 @@
     () => {
       isEditing.value = false;
       editContent.value = '';
-      feedback.value = props.message.metadata?.helpful;
-      closeDislikePopover();
     }
   );
-
-  watch(showDislikePopover, (value) => {
-    if (value) {
-      selectedDislikeReasons.value = [];
-    }
-  });
 
   // 重试
   async function handleRetry(): Promise<void> {
@@ -374,77 +381,6 @@
     }
 
     await legacyCopy(text);
-  }
-
-  async function handleLikeMessage(): Promise<void> {
-    if (!runId.value) {
-      return;
-    }
-
-    try {
-      if (feedback.value === true) {
-        await cancelAgentChatFeedback(runId.value);
-        setFeedback(undefined);
-        return;
-      }
-
-      await likeAgentChat(runId.value);
-      setFeedback(true);
-      Message.success(t('aiChat.feedbackThanks'));
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.log(error);
-    }
-  }
-
-  function toggleDislikeReason(reason: string): void {
-    selectedDislikeReasons.value = selectedDislikeReasons.value.includes(reason)
-      ? selectedDislikeReasons.value.filter((item) => item !== reason)
-      : [...selectedDislikeReasons.value, reason];
-  }
-
-  async function handleDislikeClick() {
-    if (!runId.value) {
-      return;
-    }
-
-    try {
-      if (feedback.value === false) {
-        await cancelAgentChatFeedback(runId.value);
-        setFeedback(undefined);
-        closeDislikePopover();
-        return;
-      }
-
-      showDislikePopover.value = true;
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.log(error);
-    }
-  }
-
-  async function submitDislikeMessage() {
-    if (
-      !runId.value ||
-      feedback.value === false ||
-      selectedDislikeReasons.value.length === 0 ||
-      submittingDislike.value
-    ) {
-      return;
-    }
-
-    try {
-      submittingDislike.value = true;
-      await dislikeAgentChat(runId.value, { reason: selectedDislikeReasons.value.join(', ') });
-      setFeedback(false);
-      closeDislikePopover();
-      Message.success(t('aiChat.feedbackSubmitted'));
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.log(error);
-    } finally {
-      submittingDislike.value = false;
-    }
   }
 
   function startEdit(): void {
@@ -560,6 +496,23 @@
       margin-bottom: 0;
     }
   }
+  .feedback-form {
+    font-size: 14px;
+    line-height: 22px;
+    .feedback-submit:disabled {
+      color: var(--text-n2);
+      background: var(--text-n8);
+      opacity: 1;
+    }
+    .feedback-option {
+      min-height: 30px;
+      font-size: 13px;
+      border-radius: var(--border-radius-small);
+      &[aria-pressed='true'] {
+        box-shadow: inset 0 0 0 1px var(--primary-3);
+      }
+    }
+  }
   .ai-chat-message__actions {
     display: flex;
     align-items: center;
@@ -568,8 +521,8 @@
     color: var(--text-n3);
     :deep(.n-button) {
       padding: 0;
-      width: 28px;
-      height: 28px;
+      width: 32px;
+      height: 32px;
       border-radius: 7px;
       color: inherit;
       &:hover,

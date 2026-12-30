@@ -1,72 +1,75 @@
 <template>
-  <CrmCard hide-footer no-content-padding :special-height="licenseStore.expiredDuring ? 128 : 64">
-    <CrmSplitPanel class="h-full" :max="0.5" :min="0.2" :default-size="0.2">
-      <template #1>
-        <TermCategoryList
-          ref="termCategoryListRef"
-          v-model:selected-id="selectedCategoryId"
-          @loaded="handleCategoryLoaded"
-          @deleted="handleCategoryDeleted"
-        />
-      </template>
+  <CrmSplitPanel class="h-full" :max="0.5" :min="0.2" :default-size="0.2">
+    <template #1>
+      <TermCategoryList
+        ref="termCategoryListRef"
+        v-model:selected-id="selectedCategoryId"
+        @loaded="handleCategoryLoaded"
+        @deleted="handleCategoryDeleted"
+      />
+    </template>
 
-      <template #2>
-        <div class="h-full px-[24px] pt-[24px]">
-          <CrmTable
-            ref="crmTableRef"
-            v-bind="propsRes"
-            class="term-settings-table"
-            @page-change="propsEvent.pageChange"
-            @page-size-change="propsEvent.pageSizeChange"
-            @sorter-change="propsEvent.sorterChange"
-            @filter-change="propsEvent.filterChange"
-            @refresh="searchData"
-          >
-            <template #tableTop>
-              <div class="flex items-center gap-[12px]">
-                <n-button v-permission="['SYSTEM_SETTING:ADD']" type="primary" @click="openAddDrawer">
-                  {{ t('system.business.term.addTerm') }}
-                </n-button>
-                <CrmImportButton
-                  v-if="hasAnyPermission(['SYSTEM_SETTING:ADD'])"
-                  :api-type="ImportTypeExcludeFormDesignEnum.TERM_IMPORT"
-                  :catalog-id="selectedCategoryId"
-                  :title="t('system.business.term.term')"
-                  hide-import-updates
-                  hide-import-updates-tooltip
-                  @import-success="handleImportSuccess"
-                />
-              </div>
-            </template>
-            <template #actionRight>
-              <n-button
-                v-permission="['SYSTEM_SETTING:ADD']"
-                class="ai-discovery-button"
-                ghost
-                type="primary"
-                @click="openDiscoveryDrawer"
-              >
-                <svg class="ai-discovery-gradient-defs" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="aiDiscoveryIconGradient" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stop-color="#3370ff" />
-                      <stop offset="47.65%" stop-color="#e22e23" />
-                      <stop offset="100%" stop-color="#00c261" />
-                    </linearGradient>
-                  </defs>
-                </svg>
-                <template #icon>
-                  <CrmIcon class="ai-discovery-icon" type="iconicon_star1" :size="18" />
-                </template>
-                <span class="ai-discovery-text">{{ t('system.business.term.aiDiscovery') }}</span>
+    <template #2>
+      <div class="h-full px-[24px] pt-[24px]">
+        <CrmTable
+          ref="crmTableRef"
+          v-bind="propsRes"
+          class="term-settings-table"
+          @page-change="propsEvent.pageChange"
+          @page-size-change="propsEvent.pageSizeChange"
+          @sorter-change="propsEvent.sorterChange"
+          @filter-change="propsEvent.filterChange"
+          @refresh="searchData"
+        >
+          <template #tableTop>
+            <div class="flex items-center gap-[12px]">
+              <n-button v-permission="['SYSTEM_SETTING:ADD']" type="primary" @click="openAddDrawer">
+                {{ t('system.business.term.addTerm') }}
               </n-button>
-              <CrmSearchInput v-model:value="keyword" :placeholder="t('common.searchByName')" @search="searchData" />
-            </template>
-          </CrmTable>
-        </div>
-      </template>
-    </CrmSplitPanel>
-  </CrmCard>
+              <CrmImportButton
+                v-if="hasAnyPermission(['SYSTEM_SETTING:ADD'])"
+                :api-type="ImportTypeExcludeFormDesignEnum.TERM_IMPORT"
+                :catalog-id="selectedCategoryId"
+                :title="t('system.business.term.term')"
+                hide-import-updates
+                hide-import-updates-tooltip
+                @import-success="handleImportSuccess"
+              />
+            </div>
+          </template>
+          <template #actionRight>
+            <n-button
+              v-permission="['SYSTEM_SETTING:ADD']"
+              class="ai-discovery-button"
+              ghost
+              type="primary"
+              @click="openDiscoveryDrawer"
+            >
+              <svg class="ai-discovery-gradient-defs" aria-hidden="true">
+                <defs>
+                  <linearGradient id="aiDiscoveryIconGradient" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#3370ff" />
+                    <stop offset="47.65%" stop-color="#e22e23" />
+                    <stop offset="100%" stop-color="#00c261" />
+                  </linearGradient>
+                </defs>
+              </svg>
+              <template #icon>
+                <CrmIcon class="ai-discovery-icon" type="iconicon_star1" :size="18" />
+              </template>
+              <span class="ai-discovery-text">{{ t('system.business.term.aiDiscovery') }}</span>
+            </n-button>
+            <CrmSearchInput
+              v-model:value="keyword"
+              class="!w-[clamp(144px,16vw,240px)]"
+              placeholder="common.searchByName"
+              @search="searchData"
+            />
+          </template>
+        </CrmTable>
+      </div>
+    </template>
+  </CrmSplitPanel>
 
   <TermDrawer
     v-model:show="drawerVisible"
@@ -93,7 +96,6 @@
   import { characterLimit } from '@lib/shared/method';
   import type { TermCategoryItem, TermDiscoveryItem, TermItem } from '@lib/shared/models/system/term';
 
-  import CrmCard from '@/components/pure/crm-card/index.vue';
   import CrmNameTooltip from '@/components/pure/crm-name-tooltip/index.vue';
   import CrmSearchInput from '@/components/pure/crm-search-input/index.vue';
   import CrmSplitPanel from '@/components/pure/crm-split-panel/index.vue';
@@ -108,7 +110,6 @@
 
   import { deleteTerm, getTermDetail, getTermList, updateTermStatus } from '@/api/modules';
   import useModal from '@/hooks/useModal';
-  import useLicenseStore from '@/store/modules/setting/license';
   import { hasAnyPermission } from '@/utils/permission';
 
   const { t } = useI18n();
@@ -117,7 +118,6 @@
 
   const selectedCategoryId = ref('');
   const termCategoryListRef = ref<InstanceType<typeof TermCategoryList>>();
-  const licenseStore = useLicenseStore();
 
   const tableRefreshId = ref(0);
 

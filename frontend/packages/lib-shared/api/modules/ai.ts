@@ -1,3 +1,4 @@
+import type { AgentFeedbackReason } from '../../ai-chat/feedback';
 import { useI18n } from '../../hooks/useI18n';
 import { getToken } from '../../method/auth';
 import { getLocalStorage } from '../../method/local-storage';
@@ -398,7 +399,7 @@ export default function useAiApi(CDR: CordysAxios) {
     return CDR.post<void>({ url: `${AgentChatBaseUrl}/${runId}/like` });
   }
 
-  function dislikeAgentChat(runId: string, data?: { reason: string }) {
+  function dislikeAgentChat(runId: string, data: { reasons: AgentFeedbackReason[]; description?: string }) {
     return CDR.post<void>({ url: `${AgentChatBaseUrl}/${runId}/dislike`, data });
   }
 

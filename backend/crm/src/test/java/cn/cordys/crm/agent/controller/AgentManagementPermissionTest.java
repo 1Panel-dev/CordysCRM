@@ -4,6 +4,7 @@ import cn.cordys.config.ShiroConfig;
 import cn.cordys.crm.agent.chat.AgentTraceService;
 import cn.cordys.crm.agent.dto.AgentStatusRequest;
 import cn.cordys.crm.agent.dto.AgentTaskRequest;
+import cn.cordys.crm.agent.service.AgentFeedbackService;
 import cn.cordys.crm.agent.task.service.AgentTaskExecuteLogService;
 import cn.cordys.crm.agent.task.service.AgentTaskService;
 import org.apache.shiro.authc.UsernamePasswordToken;
@@ -43,12 +44,15 @@ class AgentManagementPermissionTest {
 
             var traces = secured(AgentTraceController.class,
                     new AgentTraceController(mock(AgentTraceService.class)), manager);
+            var feedback = secured(AgentFeedbackController.class,
+                    new AgentFeedbackController(mock(AgentFeedbackService.class)), manager);
             var tasks = secured(AgentTaskController.class,
                     new AgentTaskController(mock(AgentTaskService.class)), manager);
             var logs = secured(AgentTaskExecuteLogController.class,
                     new AgentTaskExecuteLogController(mock(AgentTaskExecuteLogService.class)), manager);
             assertThrows(UnauthorizedException.class, () -> traces.page(null));
             assertThrows(UnauthorizedException.class, () -> traces.eventDetail("trace"));
+            assertThrows(UnauthorizedException.class, () -> feedback.getDetail("message"));
             assertThrows(UnauthorizedException.class, () -> tasks.add(new AgentTaskRequest()));
             assertThrows(UnauthorizedException.class, () -> tasks.update(new AgentTaskRequest()));
             assertThrows(UnauthorizedException.class, () -> tasks.setEnabled("task", new AgentStatusRequest(true)));

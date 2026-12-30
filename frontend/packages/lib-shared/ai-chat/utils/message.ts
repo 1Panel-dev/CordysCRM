@@ -16,10 +16,11 @@ export function canRetryAiChatMessage(message: AiChatMessage): boolean {
   const finish = message.metadata?.finishReason;
   if (message.role !== 'assistant' || !finish || finish === 'interrupted' || message.metadata?.retryUnsafe)
     return false;
-  // 提交结果不明时不提供一键重发，避免创建重复记录。
-  return !message.parts.some(
-    (part) => part.type === 'data-progress' && ['PENDING', 'UNKNOWN'].includes(part.data.status)
-  );
+  return !message.parts.some((part) => {
+    // 兼容未携带 retryUnsafe 的失败/停止回执，避免按一键重试再次提交已发生的变更。
+    if (part.type === 'data-error') return part.data.message?.includes('请不要重复提交');
+    return part.type === 'data-progress' && ['PENDING', 'UNKNOWN', 'PARTIAL'].includes(part.data.status);
+  });
 }
 
 export function getAiChatMessageText(message: Pick<AiChatMessage, 'parts'>, separator = '\n\n'): string {

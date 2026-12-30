@@ -1,14 +1,14 @@
 <template>
   <n-scrollbar
     :class="`business ${activeTab === 'syncOrganization' && licenseStore.expiredDuring ? '!h-[calc(100%-64px)]' : ''} 
-    ${['modelSettings', 'termSettings', 'globalTask'].includes(activeTab) ? '!h-full' : ''}`"
+    ${['aiSettings', 'globalTask'].includes(activeTab) ? '!h-full' : ''}`"
     :content-class="`${
       ['pageSettings', 'syncOrganization'].includes(activeTab) ? 'overflow-auto' : 'h-full overflow-hidden'
     }`"
   >
     <div
       class="business-container"
-      :class="`${['modelSettings', 'termSettings', 'globalTask'].includes(activeTab) ? 'flex h-full flex-col' : ''}`"
+      :class="`${['aiSettings', 'globalTask'].includes(activeTab) ? 'flex h-full flex-col' : ''}`"
     >
       <CrmCard no-content-padding hide-footer auto-height class="mb-[16px]">
         <CrmTab
@@ -21,8 +21,7 @@
       </CrmCard>
       <PageSettings v-if="activeTab === 'pageSettings'" />
       <MailSettings v-if="activeTab === 'mailSettings'" />
-      <ModelSettings v-if="activeTab === 'modelSettings'" />
-      <TermSettings v-if="activeTab === 'termSettings'" />
+      <AiSettings v-if="activeTab === 'aiSettings'" v-model:active-tab="activeAiTab" />
       <!-- 全局任务先不上 <GlobalTask v-if="activeTab === 'globalTask'" /> -->
       <!-- TODO license 先放开 <IntegrationList v-if="activeTab === 'syncOrganization' && xPack" /> -->
       <IntegrationList v-if="activeTab === 'syncOrganization'" />
@@ -31,6 +30,7 @@
 </template>
 
 <script setup lang="ts">
+  import { useRoute } from 'vue-router';
   import { NScrollbar } from 'naive-ui';
 
   import { useI18n } from '@lib/shared/hooks/useI18n';
@@ -44,8 +44,7 @@
 
   const PageSettings = defineAsyncComponent(() => import('./components/pageSettings.vue'));
   const MailSettings = defineAsyncComponent(() => import('./components/mailSettings.vue'));
-  const ModelSettings = defineAsyncComponent(() => import('./components/modelSettings/index.vue'));
-  const TermSettings = defineAsyncComponent(() => import('./components/termSettings/index.vue'));
+  const AiSettings = defineAsyncComponent(() => import('./components/aiSettings.vue'));
   // const GlobalTask = defineAsyncComponent(() => import('./components/globalTask/index.vue'));
   const { t } = useI18n();
   const { openModal } = useModal();
@@ -53,6 +52,20 @@
   const licenseStore = useLicenseStore();
 
   const activeTab = ref('syncOrganization');
+  const activeAiTab = ref('modelSettings');
+  const route = useRoute();
+
+  // 兼容模型和术语原有的页签链接。
+  watch(
+    () => route.query.tab,
+    (tab) => {
+      if (typeof tab === 'string' && ['modelSettings', 'termSettings', 'userFeedback', 'aiSettings'].includes(tab)) {
+        activeTab.value = 'aiSettings';
+        activeAiTab.value = tab === 'aiSettings' ? 'modelSettings' : tab;
+      }
+    },
+    { immediate: true }
+  );
 
   // TODO license 先放开
   // const tabList = ref([{ name: 'mailSettings', tab: t('system.business.tab.mailSettings') }]);
@@ -61,8 +74,7 @@
     { name: 'pageSettings', tab: t('system.business.tab.interfaceSettings') },
     { name: 'syncOrganization', tab: t('system.business.tab.third') },
     { name: 'mailSettings', tab: t('system.business.tab.mailSettings') },
-    { name: 'modelSettings', tab: t('system.business.tab.modelSettings') },
-    { name: 'termSettings', tab: t('system.business.tab.termSettings') },
+    { name: 'aiSettings', tab: t('system.business.tab.aiSettings') },
     // { name: 'globalTask', tab: t('system.business.tab.globalTask') },
   ];
 

@@ -116,8 +116,8 @@ public class AgentChatController {
     public void dislike(
             @PathVariable("runId") String runId,
             @Valid @RequestBody(required = false) AgentFeedbackRequest feedback) {
-        agentChatService.submitFeedback(runId, false, feedback == null ? null : feedback.getReason(),
-                SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
+        agentChatService.submitFeedback(runId, false, feedback, SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId());
     }
 
     @PostMapping("/chat/{runId}/feedback/cancel")

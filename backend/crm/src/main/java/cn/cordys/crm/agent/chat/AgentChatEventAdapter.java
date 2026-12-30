@@ -114,6 +114,7 @@ final class AgentChatEventAdapter {
             throw new GenericException(INVALID_REPLAY);
         }
         progress.reset();
+        collector.resetDisplayFrames();
         return sse("reset", JSON.toJSONString(Map.of(RUN_ID, collector.getRunId(),
                 CONVERSATION_ID, collector.getConversationId(), "requestId", collector.getRequestId())), null);
     }

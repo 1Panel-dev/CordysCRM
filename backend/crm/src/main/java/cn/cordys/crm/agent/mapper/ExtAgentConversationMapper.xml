@@ -88,6 +88,34 @@
         order by am.registration_seq asc, am.create_time asc, am.id asc
     </select>
 
+    <!-- 先按历史展示顺序锁定本次登记之前的最后一条回复，再判断是否点踩。不能越过未评价的回复找旧反馈。 -->
+    <select id="previousFeedbackReasons" resultType="string" timeout="3">
+        select latest.feedback_reasons
+        from (
+            select am.registration_seq, am.helpful, am.feedback_reasons, am.status
+            from agent_message am
+            join agent_conversation ac on ac.id = cast(am.conversation_id as binary)
+            where am.conversation_id = cast(#{conversationId} as binary)
+              and am.organization_id = cast(#{organizationId} as binary)
+              and am.create_user = cast(#{userId} as binary)
+              and ac.organization_id = cast(#{organizationId} as binary)
+              and ac.user_id = cast(#{userId} as binary)
+              and am.role = 'ASSISTANT'
+              and (am.registration_seq is null or am.registration_seq &lt; #{registrationSeq})
+            order by am.registration_seq desc, am.create_time desc, am.id desc
+            limit 1
+        ) latest
+        where latest.helpful = 0 and (latest.status is null or latest.status = 'done')
+          <!-- 上一轮可能仍在异步归档，不能把更早的反馈误用到本轮。 -->
+          and not exists (
+              select 1 from agent_chat_request r
+              where r.organization_id = #{organizationId} and r.user_id = #{userId}
+                and r.conversation_id = #{conversationId} and r.archive_status = 'PENDING'
+                and r.registration_seq &gt; coalesce(latest.registration_seq, 0)
+                and r.registration_seq &lt; #{registrationSeq}
+          )
+    </select>
+
     <delete id="deleteMessages">
         delete
         from agent_message
@@ -118,16 +146,20 @@
         order by ac.create_time desc
     </select>
 
+    <!-- 同时匹配会话和消息的归属，区分运行号大小写。说明不写入正文，也不在历史消息中读取。 -->
     <update id="updateMessageHelpful">
         update agent_message am
-        set am.helpful     = #{helpful},
-            am.update_time = unix_timestamp() * 1000
-        where am.run_id = #{runId}
+        join agent_conversation ac on ac.id = cast(am.conversation_id as binary)
+        set am.helpful = #{helpful},
+            am.feedback_reasons = #{reasons},
+            am.feedback_description = #{description},
+            am.feedback_time = case when #{helpful} = 0 then #{now} else null end,
+            am.update_time = #{now}
+        where am.run_id = cast(#{runId} as binary)
           and am.role = 'ASSISTANT'
-          and am.organization_id = #{organizationId}
-          and am.conversation_id in (select id
-                                     from agent_conversation
-                                     where user_id = #{userId}
-                                       and organization_id = #{organizationId})
+          and am.organization_id = cast(#{organizationId} as binary)
+          and am.create_user = cast(#{userId} as binary)
+          and ac.user_id = cast(#{userId} as binary)
+          and ac.organization_id = cast(#{organizationId} as binary)
     </update>
 </mapper>

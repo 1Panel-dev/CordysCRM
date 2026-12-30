@@ -6,6 +6,7 @@ import type {
 } from '../../models/ai';
 import type { AiChatAttachment, AiChatFinishReason, AiChatMessage, AiChatMessagePart } from '../types';
 import parseAnswerSources from './answerSources';
+import { mergeProgress } from './progress';
 
 type AiChatRole = AiChatMessage['role'];
 type ParsedContentPiece =
@@ -320,17 +321,13 @@ function toAiChatMessageParts(
   }
 
   // 与 AI SDK 按 id 原位更新一致。并行工具的完成顺序可能与发起顺序不同。
-  const progress = new Map<string, AgentChatProgressData>();
+  const progress: AgentChatProgressData[] = [];
   let body = '';
-  parseEmbeddedJsonContent(parsedContent.text).forEach((piece, index) => {
+  parseEmbeddedJsonContent(parsedContent.text).forEach((piece) => {
     if (piece.type === 'text') {
       body += piece.content;
     } else if (isProgressData(piece.content)) {
-      const id = piece.content.actionId || `progress_${index}`;
-      const previous = progress.get(id);
-      if (!previous || !(previous.sequence > piece.content.sequence)) {
-        progress.set(id, piece.content);
-      }
+      progress.push(piece.content);
     } else if (!isAgentMetadata(piece.content)) {
       // 先拼回完整正文，避免普通 JSON 将 Markdown 或历史思考标签切成多段。
       body += piece.raw;
@@ -338,7 +335,7 @@ function toAiChatMessageParts(
   });
 
   const parts: AiChatMessagePart[] = [];
-  progress.forEach((data, id) => parts.push({ type: 'data-progress', id, data }));
+  mergeProgress(progress).forEach(({ data, id }) => parts.push({ type: 'data-progress', id, data }));
   if (parsedContent.answer !== undefined) {
     // 新版正文不再参与进度、元数据或思考标签解析，即使正文恰好是协议示例。
     parts.push({ type: 'text', text: parsedContent.answer });

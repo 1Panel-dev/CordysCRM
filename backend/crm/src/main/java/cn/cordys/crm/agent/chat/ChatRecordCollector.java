@@ -83,6 +83,16 @@ public class ChatRecordCollector {
     }
 
     /**
+     * 仅在校验同一运行的重置事件后调用。历史与页面一起丢弃过期展示帧，等待快照重发首帧。
+     * 快照不回放工具事件，执行日志里已经确认的工具结果和异常计数仍需保留。
+     */
+    void resetDisplayFrames() {
+        if (!isDone()) {
+            frames.clear();
+        }
+    }
+
+    /**
      * 只接收已明确拒绝、失败或取消的终态。断流时保留未完成状态，交给原请求补查。
      */
     void completeFailure(String message, boolean cancelled) {

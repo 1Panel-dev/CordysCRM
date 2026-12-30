@@ -68,6 +68,12 @@ export const UpdateAiModelStatusUrl = '/agent-model/status'; // 模型设置-更
 export const GetAiModelRouteStrategyUrl = '/agent-model-strategy/get'; // 模型设置-获取路由策略
 export const UpdateAiModelRouteStrategyUrl = '/agent-model-strategy/update'; // 模型设置-更新路由策略
 
+// AI 设置 - 用户反馈
+export const GetAgentFeedbackListUrl = '/agent-feedback/page';
+export const GetAgentFeedbackStatsUrl = '/agent-feedback/stats';
+export const GetAgentFeedbackDetailUrl = '/agent-feedback/detail';
+export const ExportAgentFeedbackUrl = '/agent-feedback/export';
+
 // 全局任务
 export const AddAgentTaskUrl = '/agent-task/add'; // 全局任务-添加任务
 export const UpdateAgentTaskUrl = '/agent-task/update'; // 全局任务-修改任务

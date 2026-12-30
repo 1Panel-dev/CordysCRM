@@ -20,7 +20,11 @@ import {
   DisableApiKeyUrl,
   DownloadTermTemplateUrl,
   EnableApiKeyUrl,
+  ExportAgentFeedbackUrl,
   ExportCenterDownloadUrl,
+  GetAgentFeedbackDetailUrl,
+  GetAgentFeedbackListUrl,
+  GetAgentFeedbackStatsUrl,
   GetAgentTaskDetailUrl,
   GetAgentTaskExecutionRecordListUrl,
   GetAgentTaskListUrl,
@@ -82,6 +86,13 @@ import { CompanyTypeEnum } from '@lib/shared/enums/commonEnum';
 import type { AgentStatusParams } from '@lib/shared/models/ai';
 import type { CommonList, ImportUploadParams, TableQueryParams } from '@lib/shared/models/common';
 import { CustomerFollowPlanTableParams, FollowDetailItem } from '@lib/shared/models/customer';
+import type {
+  AgentFeedbackDetail,
+  AgentFeedbackFilter,
+  AgentFeedbackItem,
+  AgentFeedbackQuery,
+  AgentFeedbackStats,
+} from '@lib/shared/models/system/agentFeedback';
 import type { AgentTaskExecutionRecordItem, AgentTaskItem, AgentTaskParams } from '@lib/shared/models/system/agentTask';
 import type {
   AiModelItem,
@@ -401,6 +412,32 @@ export default function useProductApi(CDR: CordysAxios) {
     return CDR.post<void>({ url: UpdateAiModelRouteStrategyUrl, data });
   }
 
+  function getAgentFeedbackList(data: AgentFeedbackQuery) {
+    return CDR.post<CommonList<AgentFeedbackItem>>({ url: GetAgentFeedbackListUrl, data }, { noErrorTip: true });
+  }
+
+  function getAgentFeedbackStats(data: AgentFeedbackFilter, signal?: AbortSignal) {
+    return CDR.post<AgentFeedbackStats>(
+      { url: GetAgentFeedbackStatsUrl, data, signal },
+      { ignoreCancelToken: true, noErrorTip: true }
+    );
+  }
+
+  function getAgentFeedbackDetail(id: string, signal: AbortSignal) {
+    return CDR.get<AgentFeedbackDetail>(
+      { url: `${GetAgentFeedbackDetailUrl}/${encodeURIComponent(id)}`, signal },
+      { ignoreCancelToken: true, noErrorTip: true }
+    );
+  }
+
+  function exportAgentFeedback(filters: AgentFeedbackFilter) {
+    const data = { ...filters, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+    return CDR.post<Blob>(
+      { url: ExportAgentFeedbackUrl, data, responseType: 'blob' },
+      { isTransformResponse: false, noErrorTip: true }
+    );
+  }
+
   // 全局任务-分页查询任务列表
   function getAgentTaskList(data: TableQueryParams) {
     return CDR.post<CommonList<AgentTaskItem>>({ url: GetAgentTaskListUrl, data });
@@ -586,6 +623,10 @@ export default function useProductApi(CDR: CordysAxios) {
     deleteAiModel,
     getAiModelRouteStrategy,
     updateAiModelRouteStrategy,
+    getAgentFeedbackList,
+    getAgentFeedbackStats,
+    getAgentFeedbackDetail,
+    exportAgentFeedback,
     getAgentTaskList,
     getAgentTaskExecutionRecordList,
     stopAgentTaskExecutionRecord,
