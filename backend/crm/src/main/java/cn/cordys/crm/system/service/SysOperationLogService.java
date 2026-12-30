@@ -132,7 +132,7 @@ public class SysOperationLogService {
      */
     public OperationLogDetailResponse getLogDetail(String id, String orgId) {
         OperationLog operationLog = operationLogMapper.selectByPrimaryKey(id);
-        if (operationLog == null) {
+        if (operationLog == null || StringUtils.isBlank(orgId) || !orgId.equals(operationLog.getOrganizationId())) {
             throw new GenericException(Translator.get("log.not_found"));
         }
 

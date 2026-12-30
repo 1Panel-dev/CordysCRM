@@ -169,6 +169,9 @@
         <appender-ref ref="console"/>
     </logger>
 
+    <!-- AI SQL 参数含对话、附件和凭据，开发环境也不输出绑定值或结果集。 -->
+    <logger name="cn.cordys.crm.agent.mapper" level="INFO"/>
+
     <!-- cn.cordys.Application 单独 INFO 输出 -->
     <logger name="cn.cordys.Application" additivity="false" level="${logback.level:INFO}">
         <appender-ref ref="infoAsyncAppender"/>

@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
+import lombok.ToString;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -26,10 +27,12 @@ public class UserKey implements Serializable {
     @Schema(description = "access_key", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "{user_key.access_key.not_blank}", groups = { Created.class })
     @Size(min = 1, max = 50, message = "{user_key.access_key.length_range}", groups = { Created.class, Updated.class })
+    @ToString.Exclude
     private String accessKey;
     @Schema(description = "secret key", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "{user_key.secret_key.not_blank}", groups = { Created.class })
     @Size(min = 1, max = 50, message = "{user_key.secret_key.length_range}", groups = { Created.class, Updated.class })
+    @ToString.Exclude
     private String secretKey;
     @Schema(description = "创建时间")
     private Long createTime;

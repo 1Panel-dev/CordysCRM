@@ -24,6 +24,11 @@
         <n-radio-group v-model:value="form.triggerType" name="triggerType">
           <n-space>
             <n-radio
+              v-if="props.task?.triggerType === AgentTaskTriggerTypeEnum.MANUAL"
+              :value="AgentTaskTriggerTypeEnum.MANUAL"
+              :label="t('system.business.globalTask.triggerTypeManual')"
+            />
+            <n-radio
               v-for="item in triggerTypeOptions"
               :key="item.value as string"
               :value="item.value"
@@ -150,7 +155,7 @@
   const defaultForm: AgentTaskForm = {
     id: undefined,
     name: '',
-    triggerType: AgentTaskTriggerTypeEnum.MANUAL,
+    triggerType: AgentTaskTriggerTypeEnum.EVENT,
     executionCondition: '',
     executionAction: '',
     confirmationLevel: AgentTaskConfirmationLevelEnum.ASK,
@@ -172,7 +177,7 @@
     isEdit.value ? t('system.business.globalTask.updateTask') : t('system.business.globalTask.addTask')
   );
   const conditionPlaceholder = computed(() =>
-    form.triggerType === AgentTaskTriggerTypeEnum.MANUAL
+    form.triggerType === AgentTaskTriggerTypeEnum.EVENT
       ? t('system.business.globalTask.conditionEventPlaceholder')
       : t('system.business.globalTask.conditionScheduledPlaceholder')
   );

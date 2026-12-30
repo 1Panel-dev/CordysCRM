@@ -92,7 +92,7 @@
 
   async function toggleModelStatus(row: AiModelItem, enable: boolean) {
     try {
-      await updateAiModelStatus({ id: row.id });
+      await updateAiModelStatus({ id: row.id, enable });
       Message.success(enable ? t('common.enableSuccess') : t('common.disableSuccess'));
       tableRefreshId.value += 1;
     } catch (error) {

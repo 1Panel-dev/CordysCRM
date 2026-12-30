@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="cn.cordys.crm.agent.mapper.ExtAgentTraceMapper">
+
+    <select id="traceStorage" resultType="cn.cordys.crm.agent.mapper.ExtAgentTraceMapper$TraceStorage">
+        select coalesce(max(case
+                                when table_name = 'agent_trace' and column_name = 'prompt'
+                                    then least(character_maximum_length, 1048576) end), 0)   as legacyPromptLimit,
+               max(case
+                       when table_name = 'agent_trace' and column_name = 'prompt'
+                           and data_type in ('blob', 'mediumblob', 'longblob') then 1
+                       else 0 end)                                                           as legacyPromptBinary,
+               coalesce(max(case
+                                when table_name = 'agent_trace' and column_name = 'prompt'
+                                    then least(character_octet_length, 1048576) end),
+                        max(case
+                                when table_name = 'agent_trace_event' and column_name = 'prompt'
+                                    then least(character_octet_length, 1048576) end), 65535) as promptBytes,
+               coalesce(max(case
+                                when table_name = 'agent_trace_event' and column_name = 'trace'
+                                    then least(character_octet_length, 1048576) end), 65535) as traceBytes
+        from information_schema.columns
+        where table_schema = database()
+          and table_name in ('agent_trace', 'agent_trace_event')
+          and column_name in ('prompt', 'trace')
+    </select>
+
+    <insert id="insertTrace">
+        insert into agent_trace (
+        id, name, status, operator, call_time, call_ip, run_id,
+        <if test="legacySchema">prompt,</if>
+        organization_id
+        ) values (
+        #{trace.id}, #{trace.name}, #{trace.status}, #{trace.operator},
+        #{trace.callTime}, #{trace.callIp}, #{trace.runId},
+        <if test="legacySchema">#{prompt},</if>
+        #{trace.organizationId}
+        )
+    </insert>
+
+    <insert id="insertTraceEvent">
+        insert into agent_trace_event (
+        id,
+        <if test="legacySchema == false">prompt,</if>
+        trace
+        ) values (
+        #{event.id},
+        <if test="legacySchema == false">#{event.prompt},</if>
+        #{event.trace}
+        )
+    </insert>
+
+    <select id="page" resultType="cn.cordys.crm.agent.dto.AgentTraceResponse">
+        select
+        t.id,
+        t.name,
+        t.status,
+        t.operator,
+        t.call_time as callTime,
+        t.run_id as runId
+        from agent_trace t
+        where t.organization_id = #{orgId}
+        <if test="request.keyword != null and request.keyword != ''">
+            and t.name like concat('%', #{request.keyword}, '%')
+        </if>
+        <if test="request.operator != null and request.operator != ''">
+            and t.operator = #{request.operator}
+        </if>
+        <if test="request.status != null and request.status != ''">
+            and t.status = #{request.status}
+        </if>
+        <if test="request.startTime != null and request.endTime != null">
+            and t.call_time between #{request.startTime} and #{request.endTime}
+        </if>
+        <include refid="filters">
+            <property name="filters" value="request.filters"/>
+        </include>
+        <include refid="cn.cordys.common.mapper.CommonMapper.sort">
+            <property name="sort" value="request.sort"/>
+            <property name="prefix" value="t"/>
+            <property name="defaultSort" value="call_time desc"/>
+        </include>
+        <!-- 同一毫秒内的日志按主键稳定分页，方向与执行时间一致，便于复用索引。 -->
+        <choose>
+            <when test="request.sort != null and request.sort.valid() and request.sort.type == 'asc'">
+                , t.id asc
+            </when>
+            <otherwise>
+                , t.id desc
+            </otherwise>
+        </choose>
+    </select>
+
+    <resultMap id="traceDetail" type="cn.cordys.crm.agent.dto.AgentTraceEventResponse" autoMapping="true">
+        <result column="prompt" property="prompt" typeHandler="cn.cordys.crm.agent.mapper.AgentTraceTextHandler"/>
+        <result column="trace" property="trace" typeHandler="cn.cordys.crm.agent.mapper.AgentTraceTextHandler"/>
+    </resultMap>
+
+    <select id="selectTraceDetail" resultMap="traceDetail">
+        select
+        t.id,
+        t.name,
+        t.status,
+        t.operator,
+        t.call_time as callTime,
+        t.call_ip as callIp,
+        t.run_id as runId,
+        <choose>
+            <when test="legacySchema">t.prompt</when>
+            <otherwise>e.prompt</otherwise>
+        </choose>
+        as prompt,
+        e.trace as trace
+        from agent_trace t
+        left join agent_trace_event e on e.id = t.id
+        where t.id = #{id}
+        and t.organization_id = #{orgId}
+    </select>
+
+    <sql id="usageTotals">
+        ifnull
+            (sum(u.total_tokens), 0)
+            as totalTokens,
+        ifnull(sum(u.call_count), 0) as callCount,
+        ifnull(sum(u.failure_count), 0) as failureCount,
+        ifnull(sum(u.total_latency_ms), 0) as totalLatencyMs
+    </sql>
+
+    <select id="sumTokensByRunIds"
+            resultType="cn.cordys.crm.agent.dto.AgentTraceTokenTotal">
+        select u.run_id as runId,
+        <include refid="usageTotals"/>
+        from agent_model_usage u
+        where u.organization_id = #{orgId}
+        and u.run_id in
+        <foreach collection="runIds" item="rid" open="(" close=")" separator=",">
+            #{rid}
+        </foreach>
+        group by u.run_id
+    </select>
+
+    <select id="sumUsageByModel"
+            resultType="cn.cordys.crm.agent.dto.AgentTraceModelUsage">
+        select u.model_id as modelId,
+        coalesce(nullif(trim(m.display_name), ''), m.model_name) as modelName,
+        ifnull(sum(u.input_tokens), 0) as inputTokens,
+        ifnull(sum(u.output_tokens), 0) as outputTokens,
+        ifnull(sum(u.success_count), 0) as successCount,
+        ifnull(sum(u.fallback_count), 0) as fallbackCount,
+        <include refid="usageTotals"/>
+        from agent_model_usage u
+        <!-- 模型已删除时仍需保留用量，且只允许读取当前组织的模型名称。 -->
+        left join agent_model m on m.id = u.model_id and m.organization_id = u.organization_id
+        where u.organization_id = #{orgId}
+        and u.run_id = #{runId}
+        group by u.model_id, m.display_name, m.model_name
+        order by min(u.create_time), u.model_id
+    </select>
+
+    <sql id="filters">
+        <if test="${filters} != null and ${filters}.size() > 0">
+            <trim prefix="and">
+                <foreach collection="${filters}" item="condition" open="(" close=")" separator="and">
+                    <include refid="condition"/>
+                </foreach>
+            </trim>
+        </if>
+    </sql>
+
+    <sql id="condition">
+        <choose>
+            <when test="condition.name == 'operator'">
+                <include refid="cn.cordys.common.mapper.CommonMapper.condition">
+                    <property name="condition" value="condition"/>
+                    <property name="column" value="t.operator"/>
+                </include>
+            </when>
+            <when test="condition.name == 'status'">
+                <include refid="cn.cordys.common.mapper.CommonMapper.condition">
+                    <property name="condition" value="condition"/>
+                    <property name="column" value="t.status"/>
+                </include>
+            </when>
+            <when test="condition.name == 'callTime'">
+                <include refid="cn.cordys.common.mapper.CommonMapper.condition">
+                    <property name="condition" value="condition"/>
+                    <property name="column" value="t.call_time"/>
+                </include>
+            </when>
+        </choose>
+    </sql>
+</mapper>

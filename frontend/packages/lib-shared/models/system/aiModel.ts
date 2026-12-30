@@ -20,10 +20,6 @@ export interface AiModelItem extends AiModelSaveParams {
   updateTime: number;
 }
 
-export interface AiModelStatusParams {
-  id: string;
-}
-
 export interface AiModelOption {
   id: string;
   name: string;

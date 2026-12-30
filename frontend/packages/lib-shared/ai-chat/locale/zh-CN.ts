@@ -68,7 +68,6 @@ export default {
   'aiChat.questionTitle': '补充创建信息',
   'aiChat.questionWarning': '请核对所有字段后再继续。旧版服务可能在提交回答后直接创建记录。',
   'aiChat.knownFields': '已有信息',
-  'aiChat.answerAndContinue': '确认并继续',
   'aiChat.completeFields': '请填写或选择所有必填项',
   'aiChat.like': '回答有帮助',
   'aiChat.dislike': '回答没帮助',

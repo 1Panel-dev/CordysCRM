@@ -15,27 +15,22 @@
         </n-tooltip>
       </div>
       <div class="flex items-center">
-        <n-tooltip placement="right" :disabled="userStore.apiKeyList.length < 5">
-          <template #trigger>
-            <n-button
-              v-permission="['PERSONAL_API_KEY:ADD']"
-              type="primary"
-              ghost
-              class="n-btn-outline-primary"
-              :loading="newLoading"
-              :disabled="userStore.apiKeyList.length >= 5"
-              @click="newApiKey"
-            >
-              {{ t('common.new') }}
-            </n-button>
-          </template>
-          {{ t('system.personal.maxTip') }}
-        </n-tooltip>
+        <n-button
+          v-if="canCreate"
+          type="primary"
+          ghost
+          class="n-btn-outline-primary"
+          :loading="newLoading"
+          :disabled="loading"
+          @click="newApiKey"
+        >
+          {{ t('common.new') }}
+        </n-button>
       </div>
 
       <n-spin class="h-full w-full" :show="loading">
         <div class="api-list-content">
-          <div v-for="item of userStore.apiKeyList" :key="item.id" class="api-item">
+          <div v-for="item of apiKeyList" :key="item.id" class="api-item">
             <div class="mb-[8px] border-b border-solid border-[var(--text-n8)]">
               <div class="px-[16px]">
                 <div class="api-item-label">Access Key</div>
@@ -132,14 +127,14 @@
               />
             </div>
           </div>
-          <div
-            v-if="userStore.apiKeyList.length === 0"
-            class="col-span-8 flex w-full items-center justify-center p-[44px]"
-          >
-            {{ hasCratePermission ? t('system.personal.noData') : t('system.personal.empty') }}
-            <n-button v-if="hasCratePermission" text class="ml-[8px]" type="primary" @click="newApiKey">
+          <div v-if="apiKeyList?.length === 0" class="col-span-8 flex w-full items-center justify-center p-[44px]">
+            {{ canCreate ? t('system.personal.noData') : t('system.personal.empty') }}
+            <n-button v-if="canCreate" text class="ml-[8px]" type="primary" :loading="newLoading" @click="newApiKey">
               {{ t('common.new') }}
             </n-button>
+          </div>
+          <div v-else-if="!loading && !apiKeyList" class="col-span-8 flex justify-center p-[44px]">
+            <n-button text type="primary" @click="loadApiKeys">{{ t('common.retry') }}</n-button>
           </div>
         </div>
       </n-spin>
@@ -204,27 +199,46 @@
   import CrmModal from '@/components/pure/crm-modal/index.vue';
   import CrmTag from '@/components/pure/crm-tag/index.vue';
 
-  import { addApiKey, deleteApiKey, disableApiKey, enableApiKey, updateApiKey } from '@/api/modules';
+  import { addApiKey, deleteApiKey, disableApiKey, enableApiKey, getApiKeyList, updateApiKey } from '@/api/modules';
   import useLegacyCopy from '@/hooks/useLegacyCopy';
   import useModal from '@/hooks/useModal';
-  import useUserStore from '@/store/modules/user';
   import { hasAnyPermission } from '@/utils/permission';
 
   const { openModal } = useModal();
   const { legacyCopy } = useLegacyCopy('.crm-drawer-content');
   const Message = useMessage();
   const { t } = useI18n();
-  const userStore = useUserStore();
-
-  const hasCratePermission = hasAnyPermission(['PERSONAL_API_KEY:ADD']);
+  const canCreate = computed(() => hasAnyPermission(['PERSONAL_API_KEY:ADD']));
   const loading = ref(false);
   const newLoading = ref(false);
+  // 列表含明文密钥，仅在个人中心当前标签页内持有。
+  const apiKeyList = ref<ApiKeyItem[]>();
+
+  async function loadApiKeys() {
+    try {
+      loading.value = true;
+      const keys = await getApiKeyList();
+      apiKeyList.value = keys.map((item) => ({
+        ...item,
+        isExpire: !item.forever && item.expireTime < Date.now(),
+        desensitization: true,
+        showDescInput: false,
+      }));
+    } catch {
+      // 加载失败时允许重试，不能把未确认的列表显示成空列表。
+      apiKeyList.value = undefined;
+    } finally {
+      loading.value = false;
+    }
+  }
+
   async function newApiKey() {
+    if (newLoading.value || loading.value || !canCreate.value) return;
     try {
       newLoading.value = true;
       await addApiKey();
       Message.success(t('common.newSuccess'));
-      userStore.initApiKeyList();
+      await loadApiKeys();
     } catch (error) {
       // eslint-disable-next-line no-console
       console.log(error);
@@ -296,7 +310,7 @@
         try {
           await deleteApiKey(item.id);
           Message.success(t('common.deleteSuccess'));
-          userStore.initApiKeyList();
+          await loadApiKeys();
         } catch (error) {
           // eslint-disable-next-line no-console
           console.log(error);
@@ -355,7 +369,7 @@
           });
           Message.success(t('common.updateSuccess'));
           handleTimeClose();
-          userStore.initApiKeyList();
+          await loadApiKeys();
         } catch (error) {
           // eslint-disable-next-line no-console
           console.log(error);
@@ -364,9 +378,7 @@
     });
   }
 
-  onBeforeMount(() => {
-    userStore.initApiKeyList();
-  });
+  onBeforeMount(loadApiKeys);
 </script>
 
 <style scoped lang="less">

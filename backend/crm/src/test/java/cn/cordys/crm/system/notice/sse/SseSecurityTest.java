@@ -2,6 +2,7 @@ package cn.cordys.crm.system.notice.sse;
 
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.response.handler.RestControllerExceptionHandler;
+import cn.cordys.common.response.handler.ResultResponseBodyAdvice;
 import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
@@ -22,6 +23,8 @@ import org.mockito.MockedStatic;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.ZSetOperations;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -43,7 +46,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class SseSecurityTest {
@@ -62,7 +69,7 @@ class SseSecurityTest {
         organization.when(OrganizationContext::getOrganizationId).thenReturn("org-a");
         login("user-a", "session-a");
         mvc = MockMvcBuilders.standaloneSetup(new SseController(service))
-                .setControllerAdvice(new RestControllerExceptionHandler()).build();
+                .setControllerAdvice(new RestControllerExceptionHandler(), new ResultResponseBodyAdvice()).build();
     }
 
     @AfterEach
@@ -102,6 +109,44 @@ class SseSecurityTest {
             mvc.perform(get("/sse/" + endpoint).param("clientId", "client"))
                     .andExpect(status().isUnauthorized());
         }
+    }
+
+    @Test
+    void eventSourceRejectsInvalidRequestsWithoutStartingAStreamOrWritingAnErrorBody() throws Exception {
+        mvc.perform(get("/sse/subscribe").accept(MediaType.TEXT_EVENT_STREAM))
+                .andExpect(status().isBadRequest()).andExpect(request().asyncNotStarted()).andExpect(content().string(""));
+        mvc.perform(get("/sse/subscribe").accept(MediaType.TEXT_EVENT_STREAM).param("clientId", " "))
+                .andExpect(status().isBadRequest()).andExpect(content().string(""));
+        mvc.perform(get("/sse/subscribe").accept(MediaType.TEXT_EVENT_STREAM)
+                        .param("clientId", "client").param("userId", "user-b"))
+                .andExpect(status().isForbidden()).andExpect(content().string(""));
+        login("user-a", null);
+        mvc.perform(get("/sse/subscribe").accept(MediaType.TEXT_EVENT_STREAM).param("clientId", "client"))
+                .andExpect(status().isUnauthorized()).andExpect(content().string(""));
+    }
+
+    @Test
+    void eventSourceRejectionsPreserveTheOriginalEventStream() throws Exception {
+        var stream = mvc.perform(get("/sse/subscribe").accept(MediaType.TEXT_EVENT_STREAM).param("clientId", "first"))
+                .andExpect(request().asyncStarted()).andReturn();
+        try {
+            listen(service.addClient(null, "second"));
+            for (String clientId : List.of("first", "third")) {
+                mvc.perform(get("/sse/subscribe").accept(MediaType.TEXT_EVENT_STREAM).param("clientId", clientId))
+                        .andExpect(status().isForbidden())
+                        .andExpect(request().asyncNotStarted())
+                        .andExpect(content().string(""));
+            }
+        } finally {
+            service.removeClient(null, "first");
+        }
+        var result = mvc.perform(asyncDispatch(stream))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Accel-Buffering", "no"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-cache"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM))
+                .andReturn();
+        assertTrue(result.getResponse().getContentAsString().contains("HEARTBEAT:"));
     }
 
     @Test

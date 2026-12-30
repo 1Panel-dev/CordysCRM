@@ -60,7 +60,10 @@ start_cockpit_after_cordys() {
       cockpitEmbeddedEnabled=$(get_property "cockpit.embedded.enabled")
       if [[ "${cockpitEmbeddedEnabled}" == "true" ]]; then
           log_info "启动内置 Cockpit 服务 ..."
-          /shells/wait-for-it.sh 127.0.0.1:8082 --timeout=150 --strict
+          /shells/wait-for-it.sh 127.0.0.1:8081 --timeout=120 --strict
+          if [[ "$(get_property "mcp.embedded.enabled")" == "true" ]]; then
+              /shells/wait-for-it.sh 127.0.0.1:8082 --timeout=150 --strict
+          fi
 
           log_info "Cordys CRM 已就绪，启动 Cockpit..."
           sh /shells/start-cockpit.sh &
@@ -111,6 +114,10 @@ main() {
         log_info "使用外部 Redis 服务"
     fi
 
+    # 内置模式下 CRM 与 Cockpit 共用网络，显式配置的外部地址优先。
+    if [[ "$(get_property "cockpit.embedded.enabled")" == "true" ]]; then
+        export CORDYS_CRM_COCKPIT="${CORDYS_CRM_COCKPIT:-http://127.0.0.1:8088}"
+    fi
     start_mcp_after_cordys &
     start_cockpit_after_cordys &
     sh /shells/start-cordys.sh

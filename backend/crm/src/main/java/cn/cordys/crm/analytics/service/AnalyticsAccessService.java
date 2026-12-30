@@ -70,6 +70,7 @@ import org.springframework.stereotype.Service;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -88,6 +89,9 @@ public class AnalyticsAccessService {
     private PoolCustomerService poolCustomerService;
     @Resource
     private PoolLeadService poolLeadService;
+
+    private static final Set<String> KEYWORD_FORMS = Set.of(
+            "customer", "contact", "clue", "opportunity", "contract", "record", "plan");
 
     static final Map<String, Source> SOURCES = Map.ofEntries(
             entry("clue", Lead.class, ExtLeadMapper.class, LeadPageRequest::new,
@@ -128,8 +132,18 @@ public class AnalyticsAccessService {
      * 按当前用户和组织检查模块权限，并用业务列表的视图标识解析数据范围。响应保留统计接口的视图名。
      */
     public Access resolve(String formKey, View view, String poolId, String userId, String orgId) {
+        return resolve(formKey, view, poolId, null, userId, orgId);
+    }
+
+    /**
+     * 仅主查询传入已校验的关键字。复用原列表的匹配字段与参数绑定，关联对象单独校验其可见范围。
+     */
+    public Access resolve(String formKey, View view, String poolId, String keyword, String userId, String orgId) {
         if (StringUtils.isAnyBlank(formKey, userId, orgId) || view == null) {
             throw new GenericException(CrmHttpResultCode.UNAUTHORIZED);
+        }
+        if (keyword != null && (poolId != null || !KEYWORD_FORMS.contains(formKey))) {
+            throw invalid("UNSUPPORTED_KEYWORD");
         }
         Source source = SOURCES.get(formKey);
         boolean custom = source == null;
@@ -157,6 +171,7 @@ public class AnalyticsAccessService {
         // VISIBLE 仅用于“我协作的客户”。直接传统计视图名会回退到普通角色范围，丢失实时协作关系过滤。
         String listViewId = view == View.VISIBLE ? InternalUserView.CUSTOMER_COLLABORATION.name() : view.name();
         request.setViewId(listViewId);
+        request.setKeyword(keyword);
         Map<String, Object> parameters = new LinkedHashMap<>();
         parameters.put("request", request);
         parameters.put("userId", userId);
@@ -208,6 +223,11 @@ public class AnalyticsAccessService {
 
         MappedStatement statement = sqlSessionFactory.getConfiguration().getMappedStatement(source.statementId());
         BoundSql boundSql = statement.getBoundSql(parameters);
+        // 列表改动若导致条件未绑定，拒绝统计，避免返回未过滤的全量结果。
+        if (keyword != null && boundSql.getParameterMappings().stream()
+                .noneMatch(mapping -> "request.keyword".equals(mapping.getProperty()))) {
+            throw invalid("UNSUPPORTED_KEYWORD");
+        }
         String description = List.of("record", "plan").contains(formKey)
                 ? "与跟进统一页面一致：线索和客户跟进，分别应用各模块的数据权限"
                 : "与对应业务列表一致，仅统计当前组织和当前用户在所选视图内可见的记录";

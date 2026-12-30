@@ -47,3 +47,18 @@
 ```
 > ✅ 备注：
 > mvnw 为项目自带打包工具，也可使用本地部署的 mvn
+
+## 5. 构建内置 AI 的开源镜像
+
+CRM 后端直接包含 AI 和 API Key，无需引入 XPack。使用内置服务时，先在相邻的 MCP Server 和 Cockpit 工程生成运行文件。Cockpit 使用 Node.js 26.12.1 及以上的 26.x 版本和 npm 12，CRM 后端和 MCP 使用 JDK 21。以下命令在 CRM 仓库根目录执行，构建目录应为干净的检出。
+
+```bash
+(cd ../CordysCRM-mcp-server && ./mvnw clean package -DskipTests)
+(cd ../CordysCRM-cockpit && npm ci --ignore-scripts && npm test)
+mkdir -p installer/mcp installer/cockpit
+cp ../CordysCRM-mcp-server/target/cordys-crm-mcp-server-*.jar installer/mcp/cordys-crm-mcp-server.jar
+cp -R ../CordysCRM-cockpit/bundle ../CordysCRM-cockpit/skills installer/cockpit/
+docker build -f installer/Dockerfile -t cordys-crm:local .
+```
+
+只打包 Cockpit 的 `bundle` 和 `skills`。开发页、`.env` 和本地密钥不进入镜像。独立部署时，CRM 用 `CORDYS_CRM_COCKPIT` 指向 Cockpit，Cockpit 用 `CORDYS_CRM_URL` 和 `CORDYS_MCP_URL` 指向 CRM 与 MCP。使用自定义 MCP 接口排除列表的环境需合并新版默认排除项，避免把模型和密钥管理接口作为工具提供。

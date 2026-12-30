@@ -95,8 +95,8 @@ public class AnalyticsService {
             }
             timing.stop();
             timing.start("scope");
-            var access = accessService.resolve(request.getFormKey(), request.getView(), request.getPoolId(), userId,
-                    orgId);
+            var access = accessService.resolve(request.getFormKey(), request.getView(), request.getPoolId(),
+                    request.getKeyword(), userId, orgId);
             timing.stop();
             timing.start("schema");
             var catalog = schemaService.load(request.getFormKey(), access.source(), orgId)

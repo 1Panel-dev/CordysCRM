@@ -68,7 +68,6 @@ export enum PersonalRouteEnum {
 
 export enum WorkbenchRouteEnum {
   WORKBENCH = 'workbench',
-  WORKBENCH_SMART = 'workbenchSmart',
   WORKBENCH_BOARD = 'workbenchBoard',
 }
 

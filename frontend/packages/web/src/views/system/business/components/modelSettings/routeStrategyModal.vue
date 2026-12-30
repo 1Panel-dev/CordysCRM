@@ -5,61 +5,50 @@
     :width="680"
     :positive-text="t('common.save')"
     :ok-loading="loading"
-    :ok-button-props="{ disabled: props.readonly }"
+    :ok-button-props="{ disabled: props.readonly || !strategy }"
     @confirm="save"
   >
-    <n-form label-placement="top">
-      <n-form-item>
-        <template #label>
-          {{ t('system.business.modelSettings.defaultModel') }}
-          <span class="text-[var(--text-n4)]">{{ t('system.business.modelSettings.defaultModelTip') }}</span>
-        </template>
+    <n-form v-if="strategy" label-placement="top">
+      <n-form-item :label="t('system.business.modelSettings.defaultModel')">
         <n-select
-          v-model:value="form.defaultModelId"
+          :value="strategy.chatModels[0] || null"
           clearable
-          :disabled="props.readonly"
-          :fallback-option="form.defaultModelId ? fallbackModelOption : false"
+          :disabled="props.readonly || loading"
+          :fallback-option="fallbackModelOption"
           :options="modelOptions"
           :placeholder="t('common.pleaseSelect')"
+          @update:value="strategy.chatModels[0] = $event ?? ''"
         />
       </n-form-item>
-      <n-form-item :label="t('system.business.modelSettings.insightModel')">
+      <n-form-item :label="t('system.business.modelSettings.backupChatModel')">
         <n-select
-          v-model:value="form.insightModelId"
+          :value="strategy.chatModels[1] || null"
           clearable
-          :disabled="props.readonly"
-          :fallback-option="form.insightModelId ? fallbackModelOption : false"
+          :disabled="props.readonly || loading"
+          :fallback-option="fallbackModelOption"
           :options="modelOptions"
           :placeholder="t('common.pleaseSelect')"
+          @update:value="strategy.chatModels[1] = $event ?? ''"
         />
       </n-form-item>
-      <n-form-item>
-        <template #label>
-          {{ t('system.business.modelSettings.classifyModel') }}
-          <span class="text-[var(--text-n4)]">{{ t('system.business.modelSettings.classifyModelTip') }}</span>
-        </template>
+      <n-form-item :label="t('system.business.modelSettings.taskModel')">
         <n-select
-          v-model:value="form.classifyModelId"
-          :options="modelOptions"
+          :value="strategy.taskModels[0] || null"
           clearable
-          :disabled="props.readonly"
-          :fallback-option="form.classifyModelId ? fallbackModelOption : false"
+          :disabled="props.readonly || loading"
+          :fallback-option="fallbackModelOption"
+          :options="modelOptions"
           :placeholder="t('common.pleaseSelect')"
+          @update:value="strategy.taskModels[0] = $event ?? ''"
         />
       </n-form-item>
-      <div class="flex items-center gap-[8px]">
-        <n-switch v-model:value="form.fallback" :disabled="props.readonly" :rubber-band="false" />
-        <div class="text-[var(--text-n1)]">
-          {{ t('system.business.modelSettings.autoFallback') }}
-        </div>
-      </div>
+      <p class="text-[var(--text-n4)]">{{ t('system.business.modelSettings.modelSelectionTip') }}</p>
     </n-form>
   </CrmModal>
 </template>
 
 <script setup lang="ts">
-  import { reactive, ref, watch } from 'vue';
-  import { NForm, NFormItem, NSelect, NSwitch, useMessage } from 'naive-ui';
+  import { NForm, NFormItem, NSelect, useMessage } from 'naive-ui';
 
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import type { AiModelRouteStrategy } from '@lib/shared/models/system/aiModel';
@@ -90,16 +79,7 @@
   const loading = ref(false);
   const modelOptions = ref<SelectOption[]>([]);
 
-  interface RouteStrategyForm {
-    defaultModelId?: string;
-    insightModelId?: string;
-    classifyModelId?: string;
-    fallback: boolean;
-  }
-
-  const form = reactive<RouteStrategyForm>({
-    fallback: true,
-  });
+  const strategy = ref<AiModelRouteStrategy>();
 
   function fallbackModelOption(value: string | number): SelectOption {
     return {
@@ -108,53 +88,33 @@
     };
   }
 
-  async function loadStrategy() {
+  watch(showModal, async (visible, _, onCleanup) => {
+    strategy.value = undefined;
+    if (!visible) return;
+    let active = true;
+    onCleanup(() => {
+      active = false;
+    });
+    loading.value = true;
     try {
-      loading.value = true;
-      const [strategy, models] = await Promise.all([getAiModelRouteStrategy(), getAiModelOptions()]);
-      form.defaultModelId = strategy?.chatModels?.[0];
-      form.insightModelId = strategy?.taskModels?.[0];
-      form.classifyModelId = strategy?.chatModels?.[1];
-      form.fallback = strategy?.fallback ?? true;
-      modelOptions.value = models.map((model) => ({
-        label: model.name,
-        value: model.id,
-      }));
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.log(error);
+      const [current, models] = await Promise.all([getAiModelRouteStrategy(), getAiModelOptions()]);
+      if (!active) return;
+      modelOptions.value = models.map((model) => ({ label: model.name, value: model.id }));
+      // 保留所有候选顺序和历史 fallback 值，只编辑界面展示的三个位置。
+      strategy.value = current;
+    } catch {
+      if (active) showModal.value = false;
     } finally {
-      loading.value = false;
+      if (active) loading.value = false;
     }
-  }
-
-  watch(
-    () => showModal.value,
-    (visible) => {
-      if (visible) {
-        loadStrategy();
-      }
-    }
-  );
-
-  function getStrategyParams(): AiModelRouteStrategy {
-    return {
-      chatModels: [form.defaultModelId ?? '', form.classifyModelId].filter(
-        (modelId, index) => index === 0 || modelId
-      ) as string[],
-      taskModels: [form.insightModelId].filter(Boolean) as string[],
-      fallback: form.fallback,
-    };
-  }
+  });
 
   async function save() {
-    if (props.readonly) {
-      return;
-    }
-
+    if (props.readonly || loading.value || !strategy.value) return;
+    const { chatModels, taskModels, fallback } = strategy.value;
     try {
       loading.value = true;
-      await updateAiModelRouteStrategy(getStrategyParams());
+      await updateAiModelRouteStrategy({ chatModels, taskModels, fallback });
       Message.success(t('common.saveSuccess'));
       showModal.value = false;
     } catch (error) {

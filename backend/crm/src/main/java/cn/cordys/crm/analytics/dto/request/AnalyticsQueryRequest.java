@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import tools.jackson.core.JsonParser;
@@ -42,6 +43,12 @@ public class AnalyticsQueryRequest extends AnalyticsInput {
     @Schema(description = "仅线索池、公海统计使用；后端校验对应池成员权限")
     private String poolId;
 
+    @Size(min = 1, max = 1000)
+    @Pattern(regexp = ".*[^\\s\\p{Z}\\uFEFF].*", flags = Pattern.Flag.DOTALL)
+    @JsonDeserialize(using = KeywordDeserializer.class)
+    @Schema(description = "按主列表关键字搜索，与 conditions 同时生效。仅支持 customer、contact、clue、opportunity、contract、record、plan，不可与 poolId 同传")
+    private String keyword;
+
     @NotBlank
     @Size(max = 64)
     @Schema(description = "默认固定东八区；命名时区需要数据库已加载对应时区数据")
@@ -52,19 +59,16 @@ public class AnalyticsQueryRequest extends AnalyticsInput {
 
     @NotNull
     @Size(max = 20)
-    @Valid
     @Schema(description = "条件之间为 AND；字段键和合法操作符来自统计 Schema")
-    private List<Condition> conditions = new ArrayList<>();
+    private List<@Valid Condition> conditions = new ArrayList<>();
 
     @NotNull
     @Size(max = 4)
-    @Valid
-    private List<Dimension> dimensions = new ArrayList<>();
+    private List<@Valid Dimension> dimensions = new ArrayList<>();
 
     @NotEmpty
     @Size(max = 8)
-    @Valid
-    private List<Metric> metrics;
+    private List<@Valid Metric> metrics;
 
     @Valid
     private OrderBy orderBy;
@@ -119,6 +123,17 @@ public class AnalyticsQueryRequest extends AnalyticsInput {
         @Schema(description = "标量或最多 100 项数组；EMPTY/NOT_EMPTY 不传值，日期支持毫秒时间戳或 ISO 时间")
         @JsonDeserialize(using = ConditionValueDeserializer.class)
         private Object value;
+    }
+
+    /** 防止 JSON 数字或布尔值被自动转换成另一种搜索条件。 */
+    public static class KeywordDeserializer extends ValueDeserializer<String> {
+        @Override
+        public String deserialize(JsonParser parser, DeserializationContext context) {
+            if (parser.currentToken() != JsonToken.VALUE_STRING) {
+                return context.reportInputMismatch(String.class, "Keyword must be a string");
+            }
+            return parser.getString();
+        }
     }
 
     /** 金额条件直接按十进制解析，不能先经 Double 丢失精度；仅影响新增统计接口。 */

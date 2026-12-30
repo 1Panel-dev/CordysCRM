@@ -106,7 +106,7 @@
   import TermDiscoveryDrawer from './components/termDiscoveryDrawer.vue';
   import TermDrawer from './components/termDrawer.vue';
 
-  import { deleteTerm, getTermDetail, getTermList, switchTerm } from '@/api/modules';
+  import { deleteTerm, getTermDetail, getTermList, updateTermStatus } from '@/api/modules';
   import useModal from '@/hooks/useModal';
   import useLicenseStore from '@/store/modules/setting/license';
   import { hasAnyPermission } from '@/utils/permission';
@@ -132,10 +132,10 @@
     }
   }
 
-  async function toggleTermStatus(row: TermItem) {
+  async function toggleTermStatus(row: TermItem, enable: boolean) {
     try {
-      await switchTerm(row.id);
-      Message.success(row.enable ? t('common.disableSuccess') : t('common.enableSuccess'));
+      await updateTermStatus({ id: row.id, enable });
+      Message.success(enable ? t('common.enableSuccess') : t('common.disableSuccess'));
       tableRefreshId.value += 1;
     } catch (error) {
       // eslint-disable-next-line no-console
@@ -155,6 +155,7 @@
   async function handleEdit(row: TermItem) {
     try {
       editingTerm.value = await getTermDetail(row.id);
+      adoptDiscoveryId.value = '';
       drawerVisible.value = true;
     } catch (error) {
       // eslint-disable-next-line no-console
@@ -267,9 +268,9 @@
           'value': row.enable,
           'disabled': !hasAnyPermission(['SYSTEM_SETTING:UPDATE']),
           'rubberBand': false,
-          'onUpdate:value': () => {
+          'onUpdate:value': (enable: boolean) => {
             if (!hasAnyPermission(['SYSTEM_SETTING:UPDATE'])) return;
-            toggleTermStatus(row);
+            toggleTermStatus(row, enable);
           },
         }),
     },
@@ -369,11 +370,11 @@
   }
 
   async function handleTermSaved(refreshId?: string, savedAdoptDiscoveryId?: string) {
-    await termCategoryListRef.value?.initCategoryList();
     if (savedAdoptDiscoveryId) {
-      termDiscoveryDrawerRef.value?.removeItemFromList(savedAdoptDiscoveryId);
       adoptDiscoveryId.value = '';
+      termDiscoveryDrawerRef.value?.removeItemFromList(savedAdoptDiscoveryId);
     }
+    await termCategoryListRef.value?.initCategoryList();
     searchData(keyword.value, refreshId);
   }
 

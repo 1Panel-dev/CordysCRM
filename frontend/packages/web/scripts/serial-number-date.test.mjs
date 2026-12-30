@@ -48,6 +48,7 @@ test('自定义日期编辑、回显、保存及异步预览保持一致', async
     previewSerialNumberDate: (pattern) => new Promise((resolve, reject) => requests.push({ pattern, resolve, reject })),
     useI18n: () => ({ t: (value) => value }),
     useMessage: () => ({ error: assert.fail }),
+    getGenerateId: () => 'change-log-tab',
     safeFractionConvert: (value) => value,
   };
   try {

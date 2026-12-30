@@ -2,6 +2,7 @@ package cn.cordys.crm.system.service;
 
 import cn.cordys.aspectj.constants.LogModule;
 import cn.cordys.common.util.CommonBeanFactory;
+import cn.cordys.crm.agent.service.AgentLogService;
 import cn.cordys.crm.approval.service.ApprovalFlowLogService;
 import cn.cordys.crm.contract.service.ContractLogService;
 import cn.cordys.crm.customer.service.ContractInvoiceLogService;
@@ -53,24 +54,10 @@ public class ModuleLogServiceFactory {
         logServiceMap.put(LogModule.CUSTOM_FORM, CommonBeanFactory.getBean(CustomFormLogService.class));
         logServiceMap.put(LogModule.CUSTOM_FORM_DATA, CommonBeanFactory.getBean(CustomFormDataLogService.class));
         logServiceMap.put(LogModule.SYSTEM_MESSAGE_MESSAGE, CommonBeanFactory.getBean(MessageTaskLogService.class));
-        registerAgentLogService();
-    }
-
-    /**
-     * Agent 模块位于可选的 xpack 包中，使用反射注册，避免 CRM 基础模块反向依赖 xpack。
-     */
-    private static void registerAgentLogService() {
-        try {
-            Class<?> serviceClass = Class.forName("cn.cordys.xpack.crm.agent.service.AgentLogService");
-            Object service = CommonBeanFactory.getBean(serviceClass);
-            if (service instanceof BaseModuleLogService agentLogService) {
-                logServiceMap.put(LogModule.AGENT_MODEL_CONFIG, agentLogService);
-                logServiceMap.put(LogModule.AGENT_TERM_CONFIG, agentLogService);
-                logServiceMap.put(LogModule.AGENT_TASK_CONFIG, agentLogService);
-            }
-        } catch (ClassNotFoundException ignored) {
-            // 未安装 xpack 时不影响 CRM 基础模块的日志功能。
-        }
+        AgentLogService agentLogService = CommonBeanFactory.getBean(AgentLogService.class);
+        logServiceMap.put(LogModule.AGENT_MODEL_CONFIG, agentLogService);
+        logServiceMap.put(LogModule.AGENT_TERM_CONFIG, agentLogService);
+        logServiceMap.put(LogModule.AGENT_TASK_CONFIG, agentLogService);
     }
 
     public static BaseModuleLogService getModuleLogService(String type) {

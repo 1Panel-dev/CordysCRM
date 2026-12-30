@@ -181,7 +181,7 @@ public class UserLoginService {
     }
 
     /**
-     * 密钥已经过双重校验。仅检查账号和组织状态，不生成用于业务授权的角色、部门或令牌。
+     * 密钥已由身份过滤器校验。仅检查账号和组织状态，不生成用于业务授权的角色、部门或令牌。
      * 普通成员的上次组织失效时沿用登录限制，不自动切换到其他组织。
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)

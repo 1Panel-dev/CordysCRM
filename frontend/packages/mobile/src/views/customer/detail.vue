@@ -27,7 +27,7 @@
             :avatar="person.avatar ?? undefined"
             :size="22"
             :text="person.userName"
-            class="!bg-[var(--text-n5)] text-white"
+            class="!bg-[var(--text-n5)] !text-white"
           />
         </div>
         <div
@@ -35,11 +35,9 @@
           class="relative flex h-[24px] w-[24px] items-center justify-center rounded-full border border-[var(--text-n10)] bg-[var(--text-n10)]"
           :style="{ zIndex: displayedCollaborators.length + 1 }"
         >
-          <van-image round :width="22" :height="22" src="no-res" class="!bg-[var(--text-n5)] text-white">
-            <template #error>
-              <div class="text-[10px]">+{{ hiddenCollaboratorCount }}</div>
-            </template>
-          </van-image>
+          <CrmAvatar :size="22" class="!bg-[var(--text-n5)] !text-white">
+            <span class="text-[10px]">+{{ hiddenCollaboratorCount }}</span>
+          </CrmAvatar>
         </div>
       </div>
     </template>
@@ -173,8 +171,8 @@
   import { showConfirmDialog, showSuccessToast } from 'vant';
 
   import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
-  import { ProcessStatusEnum } from '@lib/shared/enums/process';
   import { ReasonTypeEnum } from '@lib/shared/enums/moduleEnum';
+  import { ProcessStatusEnum } from '@lib/shared/enums/process';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import type { ApprovalDetail, ApprovalNode } from '@lib/shared/models/system/process';
 
@@ -182,16 +180,16 @@
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import CrmPageWrapper from '@/components/pure/crm-page-wrapper/index.vue';
   import { useAiMobileDetail } from '@/components/business/ai-chat/utils/initialPayload';
-  import CrmAvatar from '@/components/business/crm-avatar/index.vue';
-  import ApprovalStatus from '@/components/business/crm-approval/crm-approval-status.vue';
+  import CrmActionButtons, { CrmActionButtonsItem } from '@/components/business/crm-action-buttons/index.vue';
   import CrmApprovalLine from '@/components/business/crm-approval/crm-approval-line.vue';
   import CrmApprovalRecordActions from '@/components/business/crm-approval/crm-approval-record-actions.vue';
-  import CrmActionButtons, { CrmActionButtonsItem } from '@/components/business/crm-action-buttons/index.vue';
+  import ApprovalStatus from '@/components/business/crm-approval/crm-approval-status.vue';
+  import CrmAvatar from '@/components/business/crm-avatar/index.vue';
+  import CrmChangeRecord from '@/components/business/crm-change-record/index.vue';
   import CrmContactList from '@/components/business/crm-contact-list/index.vue';
   import CrmFollowPlanList from '@/components/business/crm-follow-list/followPlan.vue';
   import CrmFollowRecordList from '@/components/business/crm-follow-list/followRecord.vue';
   import CrmHeaderList from '@/components/business/crm-header-list/index.vue';
-  import CrmChangeRecord from '@/components/business/crm-change-record/index.vue';
   import collaborator from './components/collaborator.vue';
   import relation from './components/relation.vue';
 
@@ -199,8 +197,8 @@
   import { clearApprovalConfigCache } from '@/hooks/useApprovalConfigCache';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
   import useApprovalResourceAction from '@/hooks/useApprovalResourceAction';
-  import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useCustomerCollaborators from '@/hooks/useCustomerCollaborators';
+  import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useUserStore from '@/store/modules/user';
   import { hasAnyPermission } from '@/utils/permission';
 
@@ -243,6 +241,34 @@
   const { reviewByResourceId, revokeByResourceId } = useApprovalResourceAction({
     formKey: FormDesignKeyEnum.CUSTOMER,
   });
+  const approvalInfo = ref<ApprovalDetail>();
+  const currentApprovalNode = ref<ApprovalNode>();
+  const currentApprovalNodeIndex = ref(0);
+
+  async function initApprovalDetail() {
+    if (
+      !sourceId.value ||
+      !detail.value.approvalStatus ||
+      [ProcessStatusEnum.PENDING, ProcessStatusEnum.NONE].includes(detail.value.approvalStatus)
+    ) {
+      approvalInfo.value = undefined;
+      currentApprovalNode.value = undefined;
+      return;
+    }
+
+    try {
+      approvalInfo.value = await getApprovalResourceDetail(sourceId.value);
+      currentApprovalNodeIndex.value =
+        approvalInfo.value?.nodes.findIndex((node) => node.nodeId === approvalInfo.value?.currentNodeId) ?? 0;
+      currentApprovalNode.value = approvalInfo.value?.nodes[currentApprovalNodeIndex.value];
+    } catch (error) {
+      approvalInfo.value = undefined;
+      currentApprovalNode.value = undefined;
+      // eslint-disable-next-line no-console
+      console.log(error);
+    }
+  }
+
   const approvalHistoryRefreshKey = ref(0);
   const refreshDetail = async () => {
     await initFormDescription();
@@ -479,33 +505,6 @@
   const planListRef = ref<InstanceType<typeof CrmFollowPlanList>[]>();
   const relationListRef = ref<InstanceType<typeof relation>[]>();
   const collaboratorListRef = ref<InstanceType<typeof collaborator>[]>();
-  const approvalInfo = ref<ApprovalDetail>();
-  const currentApprovalNode = ref<ApprovalNode>();
-  const currentApprovalNodeIndex = ref(0);
-
-  async function initApprovalDetail() {
-    if (
-      !sourceId.value ||
-      !detail.value.approvalStatus ||
-      [ProcessStatusEnum.PENDING, ProcessStatusEnum.NONE].includes(detail.value.approvalStatus)
-    ) {
-      approvalInfo.value = undefined;
-      currentApprovalNode.value = undefined;
-      return;
-    }
-
-    try {
-      approvalInfo.value = await getApprovalResourceDetail(sourceId.value);
-      currentApprovalNodeIndex.value =
-        approvalInfo.value?.nodes.findIndex((node) => node.nodeId === approvalInfo.value?.currentNodeId) ?? 0;
-      currentApprovalNode.value = approvalInfo.value?.nodes[currentApprovalNodeIndex.value];
-    } catch (error) {
-      approvalInfo.value = undefined;
-      currentApprovalNode.value = undefined;
-      // eslint-disable-next-line no-console
-      console.log(error);
-    }
-  }
 
   onBeforeMount(async () => {
     initApprovalPermission();
@@ -549,7 +548,7 @@
       }
     }
   }
-  :deep(.customer-owner-avatar .van-image__error) {
+  :deep(.customer-owner-avatar .crm-avatar-placeholder) {
     color: var(--text-n10);
     background-color: var(--primary-1);
   }

@@ -21,8 +21,7 @@ public class BaseCondition {
     private String keyword;
 
     @Schema(description = "筛选条件列表，用于定义多个搜索条件")
-    @Valid
-    private List<FilterCondition> filters;
+    private List<@Valid FilterCondition> filters;
 
     @Schema(description = "高级搜索条件，支持组合搜索")
     @Valid

@@ -95,7 +95,7 @@ class AnalyticsServiceTest {
         ReflectionTestUtils.setField(service, "queryMapper", mapper);
         ReflectionTestUtils.setField(service, "moduleFormService", forms);
         ReflectionTestUtils.setField(service, "validator", VALIDATION.getValidator());
-        when(accessService.resolve(anyString(), any(), any(), anyString(), anyString())).thenReturn(access);
+        when(accessService.resolve(anyString(), any(), any(), any(), anyString(), anyString())).thenReturn(access);
         when(schemaService.load(anyString(), any(), anyString())).thenReturn(catalog);
     }
 
@@ -176,7 +176,7 @@ class AnalyticsServiceTest {
         assertEquals(25001, response.matchedRecords());
         assertEquals("12345678901234567890.1234567890123456789", response.rows().getFirst().metrics().get("amount"));
         verify(mapper, times(1)).query(any());
-        verify(accessService).resolve("customer", View.ALL, null, "viewer", "org-a");
+        verify(accessService).resolve("customer", View.ALL, null, null, "viewer", "org-a");
         verify(schemaService).load("customer", access.source(), "org-a");
     }
 
@@ -509,9 +509,56 @@ class AnalyticsServiceTest {
     }
 
     @Test
+    void nestedConditionsDimensionsAndMetricsAreStillValidatedBeforeQuerying() {
+        var request = request();
+        request.setConditions(List.of(new Condition()));
+        request.setDimensions(List.of(new Dimension()));
+        request.setMetrics(List.of(new Metric()));
+        var violations = VALIDATION.getValidator().validate(request);
+        for (String property : List.of("conditions[0].field", "dimensions[0].field", "metrics[0].op")) {
+            assertTrue(violations.stream().anyMatch(error -> property.equals(error.getPropertyPath().toString())));
+        }
+    }
+
+    @Test
+    void invalidKeywordsFailBeforeScopeOrSql() {
+        var request = request();
+        for (String keyword : List.of("", " \r\n\t", "\u00a0\u3000\ufeff", "客".repeat(1001))) {
+            request.setKeyword(keyword);
+            assertThrows(GenericException.class, () -> service.query(request, "viewer", "org-a"));
+        }
+        verifyNoInteractions(accessService, mapper);
+        request.setKeyword("客".repeat(1000));
+        assertTrue(VALIDATION.getValidator().validate(request).isEmpty());
+    }
+
+    @Test
+    void keywordIsAppliedOnlyToTheMainListWhenCheckingRelatedPermissions() {
+        var relation = field(new DatasourceField(), "product-id", "DATA_SOURCE", null);
+        relation.setDataSourceType("PRODUCT");
+        var source = AnalyticsSchemaService.catalog("customer", List.of(relation), Map.of());
+        when(schemaService.load("customer", access.source(), "org-a")).thenReturn(source);
+        when(accessService.resolve("product", View.ALL, null, "viewer", "org-a"))
+                .thenReturn(access("product", false));
+        when(mapper.query(any())).thenReturn(List.of(row(1, 1, null)));
+        var request = request();
+        request.setKeyword("华");
+        request.setRelationField("product-id");
+        request.setMetrics(List.of(metric(Aggregate.COUNT, null, "count")));
+        service.query(request, "viewer", "org-a");
+        verify(accessService).resolve("customer", View.ALL, null, "华", "viewer", "org-a");
+        verify(accessService).resolve("product", View.ALL, null, "viewer", "org-a");
+    }
+
+    @Test
     void jsonRejectsUnknownIdentityAndMisspelledFiltersAndPreservesNumbers() throws Exception {
         var json = JsonMapper.builderWithJackson2Defaults()
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
+        assertEquals("华东", json.readValue("{\"keyword\":\"华东\"}", AnalyticsQueryRequest.class).getKeyword());
+        for (String nonText : List.of("1", "true", "[\"华东\"]")) {
+            assertThrows(Exception.class,
+                    () -> json.readValue("{\"keyword\":" + nonText + "}", AnalyticsQueryRequest.class));
+        }
         for (String unknown : List.of("organizationId", "userId", "sql", "conditions")) {
             assertThrows(Exception.class,
                     () -> json.readValue("{\"" + unknown + "\":\"x\"}", AnalyticsQueryRequest.class));

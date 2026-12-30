@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="cn.cordys.crm.agent.mapper.ExtAgentModelMapper">
+    <insert id="markApiKeyMigration">
+        insert ignore into sys_parameter (param_key, param_value)
+        values ('encrypt.agent.model.keys', 'done')
+    </insert>
+
+    <select id="selectLegacyApiKeysForUpdate" resultType="cn.cordys.crm.agent.domain.AgentModel">
+        select id, api_key
+        from agent_model
+        where api_key != ''
+          and cast(api_key as binary) not like concat(#{prefix}, '%')
+            for
+        update
+    </select>
+
+    <update id="updateEncryptedApiKey">
+        update agent_model
+        set api_key = #{encryptedKey}
+        where id = #{id}
+    </update>
+
+    <select id="list" resultType="cn.cordys.crm.agent.dto.AgentModelResponse">
+        select
+        id,
+        display_name,
+        model_name,
+        provider,
+        api_url,
+        enable,
+        user_daily_limit,
+        global_daily_limit,
+        model_params,
+        organization_id,
+        create_user,
+        create_time,
+        update_user,
+        update_time
+        from agent_model am
+        where am.organization_id = #{orgId}
+        and am.`scope` = #{scope}
+        <if test='scope == "USER"'>
+            and am.user_id = #{userId}
+        </if>
+        <if test="request.keyword != null and request.keyword != ''">
+            and am.display_name like concat('%', #{request.keyword}, '%')
+        </if>
+        <include refid="filters">
+            <property name="filters" value="request.filters"/>
+        </include>
+        <include refid="cn.cordys.common.mapper.CommonMapper.sort">
+            <property name="sort" value="request.sort"/>
+            <property name="prefix" value="am"/>
+            <property name="defaultSort" value="create_time desc"/>
+        </include>
+    </select>
+
+    <update id="updateDailyLimits">
+        update agent_model
+        set user_daily_limit   = #{model.userDailyLimit, jdbcType=DECIMAL},
+            global_daily_limit = #{model.globalDailyLimit, jdbcType=DECIMAL}
+        where id = #{model.id}
+    </update>
+
+    <select id="sumDailyTotalByModelIds" resultType="cn.cordys.crm.agent.dto.AgentModelDailyTotal">
+        select model_id,
+        sum(total_tokens) as daily_total
+        from agent_model_usage
+        where organization_id = #{orgId}
+        and create_time >= #{startTime}
+        and create_time &lt; #{endTime}
+        and model_id in
+        <foreach collection="modelIds" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+        group by model_id
+    </select>
+
+    <select id="getEnableOptions" resultType="cn.cordys.common.dto.OptionDTO">
+        select id,
+               display_name as name
+        from agent_model
+        where organization_id = #{orgId}
+          and enable = true
+          and `scope` = 'SYSTEM'
+        order by create_time desc
+    </select>
+
+    <sql id="systemModelsByIds">
+        from agent_model
+        where cast(organization_id as binary) = cast(#{orgId} as binary)
+        and `scope` = 'SYSTEM'
+        and id in
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+    </sql>
+
+    <select id="selectStrategyModelIds" resultType="string">
+        select id
+        <include refid="systemModelsByIds"/>
+    </select>
+
+    <select id="selectSystemModelNames" resultType="cn.cordys.common.dto.OptionDTO">
+        select id, coalesce(nullif(trim(display_name), ''), nullif(trim(model_name), ''), id) as name
+        <include refid="systemModelsByIds"/>
+    </select>
+
+    <select id="getChatOptions" resultType="cn.cordys.crm.agent.dto.AgentModelOption">
+        select am.id,
+               am.display_name                                       as name,
+               am.`scope`,
+               case when p.model_id is null then false else true end as default_model
+        from agent_model am
+                 left join agent_user_model_preference p
+                           on p.organization_id = #{orgId}
+                               and p.user_id = #{userId}
+                               and p.model_id = am.id
+        where am.organization_id = #{orgId}
+          and am.enable = true
+          and (am.`scope` = 'SYSTEM' or (am.`scope` = 'USER' and am.user_id = #{userId}))
+        order by case when am.`scope` = 'USER' then 0 else 1 end, am.create_time desc, am.id
+    </select>
+
+    <sql id="executionModelColumns">
+        am.id, am.display_name, am.model_name, am.provider, am.api_url, am.api_key, am.enable,
+        am.user_daily_limit, am.global_daily_limit, am.model_params, am.organization_id, am.`scope`,
+        am.user_id, am.create_user, am.create_time, am.update_user, am.update_time
+    </sql>
+
+    <sql id="usableModel">
+        am.organization_id =
+        #{orgId}
+        and
+        am
+        .
+        enable
+        =
+        true
+        and
+        am
+        .
+        model_name
+        regexp
+        '[^[:space:]]'
+        and
+        am
+        .
+        api_key
+        regexp
+        '[^[:space:]]'
+    </sql>
+
+    <select id="selectChatModel" resultType="cn.cordys.crm.agent.dto.AgentModelChatCandidate">
+        select<include refid="executionModelColumns"/>,
+        case when p.model_id is null then false else true end as preferred
+        from agent_model am
+        left join agent_user_model_preference p
+        on p.organization_id = am.organization_id
+        and p.user_id = #{userId}
+        and p.model_id = am.id
+        where
+        <include refid="usableModel"/>
+        and (am.`scope` = 'SYSTEM' or (am.`scope` = 'USER' and am.user_id = #{userId}))
+        <choose>
+            <when test="modelId != null">
+                order by case when am.id = #{modelId} then 0 else 1 end,
+                case when am.`scope` = 'USER' then 0 else 1 end, am.create_time desc, am.id
+            </when>
+            <otherwise>
+                and p.model_id is not null
+            </otherwise>
+        </choose>
+        limit 1
+    </select>
+
+    <select id="selectSystemModel" resultType="cn.cordys.crm.agent.domain.AgentModel">
+        select
+        <include refid="executionModelColumns"/>
+        from agent_model am
+        where
+        <include refid="usableModel"/>
+        and am.`scope` = 'SYSTEM'
+        order by
+        <if test="priority.size() > 0">
+            case am.id
+            <foreach collection="priority" item="modelId" index="position">
+                when #{modelId} then #{position}
+            </foreach>
+            else 2147483647
+            end,
+        </if>
+        am.create_time, am.id
+        limit 1
+    </select>
+
+    <insert id="saveLastSelectedModel">
+        insert into agent_user_model_preference (organization_id, user_id, model_id, update_time)
+        values (#{orgId}, #{userId}, #{modelId}, #{updateTime})
+        on duplicate key update model_id    = #{modelId},
+                                update_time = #{updateTime}
+    </insert>
+
+    <sql id="filters">
+        <if test="${filters} != null and ${filters}.size() > 0">
+            <trim prefix="and">
+                <foreach collection="${filters}" item="condition" open="(" close=")" separator="and">
+                    <include refid="condition"/>
+                </foreach>
+            </trim>
+        </if>
+    </sql>
+
+    <sql id="condition">
+        <choose>
+            <when test="condition.name == 'enable'">
+                <include refid="cn.cordys.common.mapper.CommonMapper.condition">
+                    <property name="condition" value="condition"/>
+                    <property name="column" value="am.enable"/>
+                </include>
+            </when>
+        </choose>
+    </sql>
+
+    <update id="updateEnabled">
+        update agent_model
+        set enable      = #{enable},
+            update_user = #{userId},
+            update_time = #{updateTime}
+        where id = #{id}
+          and organization_id = #{orgId}
+          and enable != #{enable}
+    </update>
+</mapper>

@@ -39,7 +39,7 @@
   import CrmOperationButton from '@/components/business/crm-operation-button/index.vue';
   import GlobalTaskDrawer from './globalTaskDrawer.vue';
 
-  import { deleteAgentTask, getAgentTaskDetail, getAgentTaskList, switchAgentTask } from '@/api/modules';
+  import { deleteAgentTask, getAgentTaskDetail, getAgentTaskList, updateAgentTaskStatus } from '@/api/modules';
   import { confirmationLevelOptions } from '@/config/globalTask';
   import useModal from '@/hooks/useModal';
   import { hasAnyPermission } from '@/utils/permission';
@@ -61,7 +61,7 @@
 
   async function toggleTaskStatus(row: AgentTaskItem, enable: boolean) {
     try {
-      await switchAgentTask(row.id);
+      await updateAgentTaskStatus({ id: row.id, enable });
       Message.success(enable ? t('common.enableSuccess') : t('common.disableSuccess'));
       tableRefreshId.value += 1;
     } catch (error) {

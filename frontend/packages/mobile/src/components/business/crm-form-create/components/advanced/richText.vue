@@ -42,7 +42,7 @@
 
   import type { FormCreateField } from '@cordys/web/src/components/business/crm-form-create/types';
 
-  const RichTextEditor = defineAsyncComponent(() => import('../richText/index.vue'));
+  const RichTextEditor = defineAsyncComponent(() => import('../richText/richTextEditor.vue'));
   const props = defineProps<{
     fieldConfig: FormCreateField;
     approvalTaskId?: string;

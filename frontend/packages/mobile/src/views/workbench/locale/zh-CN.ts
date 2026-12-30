@@ -1,7 +1,5 @@
 export default {
   'workbench.searchPlaceholder': '请输入客户名或手机号',
-  'workbench.smartWorkbench': '智慧工作台',
-  'workbench.myDashboard': '我的看板',
   'workbench.quickEntry': '快速入口',
   'workbench.duplicateCheck': '搜索',
   'workbench.duplicateCheck.result': '客户相关',

@@ -57,27 +57,7 @@ public class SystemInterceptor {
         configList.add(new MybatisInterceptorConfig(ContractInvoiceSnapshot.class, "invoiceProp", CompressUtils.class,
                 "zipString", "unzipString"));
 
-        registerAgentTraceEventCompression(configList);
+        // AI 执行日志由 AgentTraceTextHandler 按内容选择压缩，不能在通用拦截器重复处理。
         return configList;
-    }
-
-    /**
-     * 注册 agent_trace_event 表 BLOB 字段（prompt / trace）的压缩配置。
-     * <p>
-     * AgentTraceEvent 类位于 Xpack 模块，本类位于 crm 模块，故采用
-     * {@link Class#forName(String)} 按全限定名运行时解析；找不到时跳过注册，
-     * 不影响其他拦截器。
-     * </p>
-     */
-    private static void registerAgentTraceEventCompression(List<MybatisInterceptorConfig> configList) {
-        try {
-            Class<?> agentTraceEventClass = Class.forName("cn.cordys.crm.integration.agent.domain.AgentTraceEvent");
-            configList.add(
-                    new MybatisInterceptorConfig(agentTraceEventClass, "prompt", CompressUtils.class, "zip", "unzip"));
-            configList.add(
-                    new MybatisInterceptorConfig(agentTraceEventClass, "trace", CompressUtils.class, "zip", "unzip"));
-        } catch (ClassNotFoundException e) {
-            // Xpack 未引入，AgentTraceEvent 不在类路径上，跳过注册。
-        }
     }
 }

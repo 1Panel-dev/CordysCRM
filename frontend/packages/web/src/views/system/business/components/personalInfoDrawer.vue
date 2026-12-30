@@ -10,14 +10,7 @@
   >
     <n-scrollbar>
       <CrmCard no-content-padding hide-footer auto-height class="mb-[16px]">
-        <CrmTab
-          v-model:active-tab="activeTab"
-          no-content
-          :tab-list="tabList"
-          type="line"
-          :before-leave="beforeLeavePersonalTab"
-          @change="searchData()"
-        />
+        <CrmTab v-model:active-tab="activeTab" no-content :tab-list="tabList" type="line" @change="searchData()" />
       </CrmCard>
       <CrmCard v-if="activeTab === PersonalEnum.INFO" hide-footer :special-height="64">
         <div class="flex font-medium text-[var(--text-n1)]">
@@ -95,8 +88,8 @@
           :any-permission="['CUSTOMER_MANAGEMENT:READ', 'OPPORTUNITY_MANAGEMENT:READ', 'CLUE_MANAGEMENT:READ']"
         />
       </CrmCard>
-      <apiKey v-if="activeTab === PersonalEnum.API_KEY" />
-      <PersonalAiModel v-if="activeTab === PersonalEnum.MODEL && licenseStore.hasLicense()" />
+      <apiKey v-if="activeTab === PersonalEnum.API_KEY && canReadApiKeys" :key="userStore.userInfo.id" />
+      <PersonalAiModel v-if="activeTab === PersonalEnum.MODEL" />
     </n-scrollbar>
   </CrmDrawer>
   <EditPersonalInfoModal v-model:show="showEditPersonalModal" :integration="currentInfo" @init-sync="searchData()" />
@@ -125,15 +118,11 @@
 
   import { getPersonalInfo } from '@/api/modules';
   import { defaultUserInfo } from '@/config/business';
-  import useModal from '@/hooks/useModal.js';
   import { useUserStore } from '@/store';
-  import useLicenseStore from '@/store/modules/setting/license.js';
   import { hasAnyPermission } from '@/utils/permission';
 
   const { t } = useI18n();
   const userStore = useUserStore();
-  const { openModal } = useModal();
-  const licenseStore = useLicenseStore();
 
   const visible = defineModel<boolean>('visible', {
     required: true,
@@ -158,6 +147,7 @@
   const showEditPersonalModal = ref<boolean>(false); // 已配置
   const showEditPasswordModal = ref<boolean>(false); // 已配置
 
+  const canReadApiKeys = computed(() => hasAnyPermission(['PERSONAL_API_KEY:READ']));
   const tabList = computed<TabPaneProps[]>(() => {
     return [
       {
@@ -168,7 +158,7 @@
         name: PersonalEnum.MY_PLAN,
         tab: t('system.personal.plan'),
       },
-      ...(hasAnyPermission(['PERSONAL_API_KEY:READ'])
+      ...(canReadApiKeys.value
         ? [
             {
               name: PersonalEnum.API_KEY,
@@ -198,29 +188,10 @@
     showEditPasswordModal.value = true;
   }
 
-  function beforeLeavePersonalTab(newVal: string | number) {
-    if (newVal !== PersonalEnum.MODEL || licenseStore.hasLicense()) {
-      return true;
-    }
-
-    openModal(licenseStore.getNoLicenseModalConfig());
-    return false;
-  }
-
-  function ensureInitialTabLicense() {
-    if (activeTab.value !== PersonalEnum.MODEL || licenseStore.hasLicense()) {
-      return;
-    }
-
-    openModal(licenseStore.getNoLicenseModalConfig());
-    activeTab.value = PersonalEnum.INFO;
-  }
-
   watch(
     () => visible.value,
     (val) => {
       if (val) {
-        ensureInitialTabLicense();
         searchData();
       }
     }

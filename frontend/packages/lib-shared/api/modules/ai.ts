@@ -1,5 +1,6 @@
 import { useI18n } from '../../hooks/useI18n';
 import { getToken } from '../../method/auth';
+import { getLocalStorage } from '../../method/local-storage';
 import type {
   AgentActionApproveItem,
   AgentActionSuggestionItem,
@@ -7,6 +8,7 @@ import type {
   AgentChatCancelParams,
   AgentChatConfirmData,
   AgentChatConfirmRequest,
+  AgentChatConfirmResponse,
   AgentChatDoneData,
   AgentChatProgressData,
   AgentChatReconnectData,
@@ -18,6 +20,8 @@ import type {
   AgentChatStreamEvent,
   AgentChatStreamOptions,
   AgentChatStreamParams,
+  AgentConversationDetail,
+  AgentConversationPageResult,
   AgentConversationQueryRequest,
   AgentMcpConfigItem,
   AgentModelOption,
@@ -32,13 +36,13 @@ import {
   AgentActionSuggestionIgnoreUrl,
   AgentActionSuggestionPageUrl,
   AgentActionSuggestionSubmitUrl,
+  AgentChatAttachmentsUrl,
+  AgentChatBaseUrl,
   AgentChatCancelUrl,
-  AgentChatConfirmUrl,
-  AgentChatFileUploadUrl,
+  AgentChatInteractionsUrl,
   AgentChatReconnectUrl,
   AgentChatStatusUrl,
   AgentChatStreamUrl,
-  AgentChatUrl,
   AgentConversationDeleteUrl,
   AgentConversationDetailUrl,
   AgentConversationPageUrl,
@@ -86,7 +90,9 @@ function getApiUrl(path: string): string {
 function getAgentHeaders(): Record<string, string> {
   const currentLocale = localStorage.getItem('CRM-locale') || 'zh-CN';
   const token = getToken();
+  const app = getLocalStorage<{ orgId?: string }>('app', true);
   const headers: Record<string, string> = {
+    'Accept': 'text/event-stream',
     'Content-Type': 'application/json',
   };
 
@@ -98,6 +104,7 @@ function getAgentHeaders(): Record<string, string> {
       'X-AUTH-TOKEN': sessionId ?? '',
       'CSRF-TOKEN': csrfToken ?? '',
       'Accept-Language': currentLocale,
+      ...(app?.orgId ? { 'Organization-Id': app.orgId } : {}),
     };
   }
 
@@ -141,7 +148,7 @@ function getStreamError(data: string) {
     const errorData = JSON.parse(data) as AgentErrorEventData;
     const message = errorData?.error || errorData?.message;
     return {
-      sessionId: typeof errorData?.runId === 'string' ? errorData.runId.trim() : undefined,
+      runId: typeof errorData?.runId === 'string' ? errorData.runId.trim() : undefined,
       interrupted: errorData?.code === 'STREAM_INTERRUPTED',
       rejected: errorData?.code === 'REQUEST_REJECTED',
       errorMessage: typeof message === 'string' && message.trim() ? message : fallback,
@@ -163,7 +170,7 @@ function getSseSequence(block: SseBlock): number | undefined {
 }
 
 function toStreamEvent(block: SseBlock): AgentChatStreamEvent | undefined {
-  // 登记回执属于 XPack，不能将它的 id 作为 Cockpit 续接游标。
+  // 登记回执由 CRM 生成，不能将它的 id 作为 Cockpit 续接游标。
   if (block.event === 'accepted') {
     return { type: 'accepted', accepted: JSON.parse(block.data) as AgentChatAcceptedData, raw: block };
   }
@@ -231,7 +238,6 @@ function toStreamEvent(block: SseBlock): AgentChatStreamEvent | undefined {
       type: 'confirm',
       sequence,
       conversationId: confirm.conversationId,
-      sessionId: confirm.sessionId,
       confirm,
       raw: block,
     };
@@ -242,7 +248,7 @@ function toStreamEvent(block: SseBlock): AgentChatStreamEvent | undefined {
     return {
       type: 'error',
       // 查找原运行失败和主动停止时 SSE id 是会话号，不能作为后续重连的事件游标。
-      sequence: error.sessionId && !error.stopped ? sequence : undefined,
+      sequence: error.runId && !error.stopped ? sequence : undefined,
       ...error,
       raw: block,
     };
@@ -285,7 +291,7 @@ async function* readAgentStream(
       buffer = buffer.slice(boundary + 2);
       const event = rawBlock.trim() ? toStreamEvent(parseSseBlock(rawBlock)) : undefined;
       if (event) {
-        if (event.run) options.onSession?.(event.run.runId, event.run.conversationId);
+        if (event.run) options.onRun?.(event.run.runId, event.run.conversationId);
         yield event;
         if (event.type === 'error' || event.type === 'done') return;
       }
@@ -298,139 +304,129 @@ async function* readAgentStream(
   }
 }
 
+async function* requestAgentStream(
+  url: typeof AgentChatStreamUrl | typeof AgentChatReconnectUrl,
+  params: AgentChatStreamParams | AgentChatReconnectParams,
+  options: AgentChatStreamOptions
+): AsyncIterable<AgentChatStreamEvent> {
+  let body: ReadableStream<Uint8Array> | null = null;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  try {
+    const response = await fetch(getApiUrl(url), {
+      method: 'POST',
+      headers: getAgentHeaders(),
+      credentials: 'include',
+      redirect: 'error',
+      body: JSON.stringify(params),
+      signal: options.signal,
+    });
+    body = response.body;
+
+    // 网关超时、冲突和上游异常时创建请求可能已生效，按首帧前断流只读核对原请求。
+    if (url === AgentChatStreamUrl && (response.status >= 500 || [408, 409, 499].includes(response.status))) {
+      return;
+    }
+    if (!response.ok) {
+      const { t } = useI18n();
+      throw new Error((await response.text()) || `${t('common.operationFailed')}：${response.status}`);
+    }
+    if (!body || !response.headers.get('Content-Type')?.startsWith('text/event-stream')) {
+      throw new Error(useI18n().t('common.operationFailed'));
+    }
+
+    reader = body.getReader();
+    // 流关闭可能是中途断开，只有服务端的 done 事件才能表示完成。
+    yield* readAgentStream(reader, options);
+  } catch (error) {
+    if (!options.signal?.aborted) throw error;
+  } finally {
+    // 提前退出、回调失败或协议错误只关闭当前 HTTP 响应，不中止服务端运行。
+    try {
+      await (reader ?? body)?.cancel();
+    } catch {
+      // 断流或已中止时取消可能失败，保留原始异常。
+    } finally {
+      reader?.releaseLock();
+    }
+  }
+}
+
 export default function useAiApi(CDR: CordysAxios) {
-  async function* streamAgentChat(
-    params: AgentChatStreamParams,
-    options: AgentChatStreamOptions = {}
-  ): AsyncIterable<AgentChatStreamEvent> {
-    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  function streamAgentChat(params: AgentChatStreamParams, options: AgentChatStreamOptions = {}) {
+    return requestAgentStream(AgentChatStreamUrl, params, options);
+  }
 
-    try {
-      const response = await fetch(getApiUrl(AgentChatStreamUrl), {
-        method: 'POST',
-        headers: getAgentHeaders(),
-        credentials: 'include',
-        body: JSON.stringify(params),
-        signal: options.signal,
-      });
+  function reconnectAgentChat(params: AgentChatReconnectParams, options: AgentChatStreamOptions = {}) {
+    return requestAgentStream(AgentChatReconnectUrl, params, options);
+  }
 
-      // 网关超时、冲突和上游异常时创建请求可能已生效，按首帧前断流只读核对原请求。
-      if (response.status >= 500 || [408, 409, 499].includes(response.status)) {
-        await response.body?.cancel();
-        return;
-      }
-      if (!response.ok) {
-        const { t } = useI18n();
+  function cancelAgentChat(data: AgentChatCancelParams) {
+    return CDR.post<void>({ url: AgentChatCancelUrl, data });
+  }
 
-        throw new Error((await response.text()) || `${t('common.operationFailed')}：${response.status}`);
-      }
-
-      if (!response.body) {
-        throw new Error(useI18n().t('common.operationFailed'));
-      }
-
-      reader = response.body.getReader();
-      // 流关闭可能是中途断开，只有服务端的 done 事件才能表示完成。
-      yield* readAgentStream(reader, options);
-    } catch (error) {
-      if (!options.signal?.aborted) {
-        throw error;
-      }
-    } finally {
-      reader?.releaseLock();
+  async function getAgentChatStatus({ requestIds }: AgentChatStatusParams): Promise<AgentChatStatusResult> {
+    // 后端每批最多 100 条。同一路径的并发请求会被 Axios 取消，按批次依次查询。
+    const batchSize = 100;
+    const statuses: AgentChatStatusResult = {};
+    for (let offset = 0; offset < requestIds.length; offset += batchSize) {
+      const batch = requestIds.slice(offset, offset + batchSize);
+      // eslint-disable-next-line no-await-in-loop
+      const result = await CDR.post<AgentChatStatusResult>({ url: AgentChatStatusUrl, data: { requestIds: batch } });
+      Object.assign(statuses, result);
     }
-  }
-
-  async function* reconnectAgentChat(
-    params: AgentChatReconnectParams,
-    options: AgentChatStreamOptions = {}
-  ): AsyncIterable<AgentChatStreamEvent> {
-    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
-
-    try {
-      const response = await fetch(getApiUrl(AgentChatReconnectUrl), {
-        method: 'POST',
-        headers: getAgentHeaders(),
-        credentials: 'include',
-        body: JSON.stringify(params),
-        signal: options.signal,
-      });
-
-      if (!response.ok) {
-        const { t } = useI18n();
-
-        throw new Error((await response.text()) || `${t('common.operationFailed')}：${response.status}`);
-      }
-
-      if (!response.body) {
-        throw new Error(useI18n().t('common.operationFailed'));
-      }
-
-      reader = response.body.getReader();
-
-      yield* readAgentStream(reader, options);
-    } catch (error) {
-      if (!options.signal?.aborted) {
-        throw error;
-      }
-    } finally {
-      reader?.releaseLock();
-    }
-  }
-
-  async function cancelAgentChat(data: AgentChatCancelParams) {
-    await CDR.post({ url: AgentChatCancelUrl, data });
-  }
-
-  async function getAgentChatStatus(data: AgentChatStatusParams) {
-    return CDR.post<AgentChatStatusResult>({ url: AgentChatStatusUrl, data });
+    return statuses;
   }
 
   async function confirmAgentChat(dialogId: string, request: AgentChatConfirmRequest) {
-    const result = await CDR.post<{ success: boolean; errorMessage?: string }>({
-      url: `${AgentChatConfirmUrl}/${dialogId}`,
+    const result = await CDR.post<AgentChatConfirmResponse>({
+      url: `${AgentChatInteractionsUrl}/${encodeURIComponent(dialogId)}/response`,
       data: request,
     });
-    if (result?.success === false) {
-      // 确认接口暂未返回错误码，只有明确失效的交互才可在本地关闭。
-      if (result.errorMessage === '交互已失效') throw new AgentChatConfirmExpiredError(dialogId);
+    // 只有当前交互的明确回执才能关闭确认窗口。空响应或其他交互的回执应允许重试。
+    if (result?.dialogId !== dialogId) throw new Error(useI18n().t('common.operationFailed'));
+    if (result.success !== true) {
+      // 旧版 CRM 未返回 expired 时才按原回执判断。
+      const expired = result.expired === true || (result.expired === undefined && result.errorMessage === '交互已失效');
+      if (result.success === false && expired) {
+        throw new AgentChatConfirmExpiredError(dialogId);
+      }
       throw new Error(result.errorMessage || useI18n().t('common.operationFailed'));
     }
   }
 
   function likeAgentChat(runId: string) {
-    return CDR.post({ url: `${AgentChatUrl}/${runId}/like` });
+    return CDR.post<void>({ url: `${AgentChatBaseUrl}/${runId}/like` });
   }
 
   function dislikeAgentChat(runId: string, data?: { reason: string }) {
-    return CDR.post({ url: `${AgentChatUrl}/${runId}/dislike`, data });
+    return CDR.post<void>({ url: `${AgentChatBaseUrl}/${runId}/dislike`, data });
   }
 
   function cancelAgentChatFeedback(runId: string) {
-    return CDR.post({ url: `${AgentChatUrl}/${runId}/feedback/cancel` });
+    return CDR.post<void>({ url: `${AgentChatBaseUrl}/${runId}/feedback/cancel` });
   }
 
   function getAgentConversationPage(data: AgentConversationQueryRequest) {
-    return CDR.post({ url: AgentConversationPageUrl, data });
+    return CDR.post<AgentConversationPageResult>({ url: AgentConversationPageUrl, data });
   }
 
   function getAgentConversationDetail(conversationId: string) {
-    return CDR.get({ url: `${AgentConversationDetailUrl}/${conversationId}` });
+    return CDR.get<AgentConversationDetail>({ url: `${AgentConversationDetailUrl}/${conversationId}` });
   }
 
   function deleteAgentConversation(conversationId: string) {
-    return CDR.get({ url: `${AgentConversationDeleteUrl}/${conversationId}` });
+    return CDR.delete<void>({ url: `${AgentConversationDeleteUrl}/${conversationId}` });
   }
 
   function renameAgentConversation(conversationId: string, data: { title: string }) {
-    return CDR.put({
+    return CDR.put<void>({
       url: `${AgentConversationRenameUrl}/${conversationId}`,
       data,
     });
   }
 
   function uploadAgentChatFile(files: File[]) {
-    return CDR.uploadFile<{ data: string[] }>({ url: AgentChatFileUploadUrl }, { fileList: files }, 'files', true);
+    return CDR.uploadFile<{ data: string[] }>({ url: AgentChatAttachmentsUrl }, { fileList: files }, 'files', true);
   }
 
   function getAgentMcpConfigList() {
@@ -446,7 +442,7 @@ export default function useAiApi(CDR: CordysAxios) {
   }
 
   function deleteAgentMcpConfig(id: string) {
-    return CDR.get({ url: `${AgentMcpConfigDeleteUrl}/${id}` });
+    return CDR.delete<void>({ url: `${AgentMcpConfigDeleteUrl}/${id}` });
   }
 
   function getSmartDataOverview() {
@@ -454,11 +450,11 @@ export default function useAiApi(CDR: CordysAxios) {
   }
 
   function regenerateSmartDataOverview() {
-    return CDR.post<string>({ url: SmartDataOverviewRegenerateUrl });
+    return CDR.post<string>({ url: SmartDataOverviewRegenerateUrl, data: {} });
   }
 
-  function getSmartAiSummary(data: SmartFocusParams) {
-    return CDR.post<string>({ url: SmartAiSummaryUrl, data });
+  function getSmartAiSummary() {
+    return CDR.post<string>({ url: SmartAiSummaryUrl });
   }
 
   function regenerateSmartAiSummary(data: SmartFocusParams) {
@@ -470,11 +466,11 @@ export default function useAiApi(CDR: CordysAxios) {
   }
 
   function ignoreAgentActionSuggestion(id: string) {
-    return CDR.post({ url: `${AgentActionSuggestionIgnoreUrl}/${id}` });
+    return CDR.post<void>({ url: `${AgentActionSuggestionIgnoreUrl}/${id}` });
   }
 
   function submitAgentActionSuggestion(id: string, label: string) {
-    return CDR.post({ url: `${AgentActionSuggestionSubmitUrl}/${id}`, params: { label } });
+    return CDR.post<void>({ url: `${AgentActionSuggestionSubmitUrl}/${id}`, data: { label } });
   }
 
   function getAgentActionApprovePage(data: TableQueryParams) {
@@ -482,11 +478,11 @@ export default function useAiApi(CDR: CordysAxios) {
   }
 
   function ignoreAgentActionApprove(id: string) {
-    return CDR.post({ url: `${AgentActionApproveIgnoreUrl}/${id}` });
+    return CDR.post<void>({ url: `${AgentActionApproveIgnoreUrl}/${id}` });
   }
 
   function confirmAgentActionApprove(id: string) {
-    return CDR.post({ url: `${AgentActionApproveConfirmUrl}/${id}` });
+    return CDR.post<void>({ url: `${AgentActionApproveConfirmUrl}/${id}` });
   }
 
   return {

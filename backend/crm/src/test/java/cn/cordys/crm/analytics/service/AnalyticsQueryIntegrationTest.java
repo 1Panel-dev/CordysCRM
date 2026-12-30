@@ -63,6 +63,40 @@ class AnalyticsQueryIntegrationTest extends BaseTest {
     }
 
     @Test
+    void customerKeywordCombinesWithConditionsAndKeepsOrganizationAndPoolRestrictions() {
+        var jdbc = new JdbcTemplate(dataSource);
+        for (int i = 1; i <= 5; i++) {
+            jdbc.update("""
+                    insert into customer(id, name, owner, organization_id, in_shared_pool,
+                                         create_time, update_time, create_user, update_user)
+                    values (?, ?, ?, ?, ?, 1000, 1000, 'test', 'test')
+                    """, "analytics-customer-" + i, i == 3 ? "华南贸易" : "上海华东贸易" + i,
+                    i == 2 ? "other" : "viewer", i == 4 ? "analytics-foreign-org" : ORG, i == 5);
+        }
+        var request = request();
+        request.setMetrics(List.of(metric(Aggregate.COUNT, null, "count")));
+        try (var permission = AnalyticsAccessServiceTest.permitted()) {
+            String admin = InternalUser.ADMIN.getValue();
+            var all = accessService.resolve("customer", View.ALL, null, admin, ORG);
+            assertNumber("3", queryMapper.query(AnalyticsSqlBuilder.compile(all, catalog(), request))
+                    .getFirst().get("m0"));
+            request.setKeyword("华东");
+            var filtered = accessService.resolve("customer", View.ALL, null, request.getKeyword(), admin, ORG);
+            assertNumber("2", queryMapper.query(AnalyticsSqlBuilder.compile(filtered, catalog(), request))
+                    .getFirst().get("m0"));
+
+            var owner = new Condition();
+            owner.setField("owner");
+            owner.setOperator(Operator.EQUALS);
+            owner.setValue("viewer");
+            request.setConditions(List.of(owner));
+            var row = queryMapper.query(AnalyticsSqlBuilder.compile(filtered, catalog(), request)).getFirst();
+            assertNumber("1", row.get("m0"));
+            assertNumber("1", row.get("_matched"));
+        }
+    }
+
+    @Test
     void databaseComputesAllMetricsBeforeSelectingTopNAndExcludesOtherOrganizations() {
         seed();
         var request = request();

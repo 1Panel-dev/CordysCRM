@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.cordys.crm.agent.mapper.ExtAgentChatRequestMapper">
+    <sql id="scope">
+        organization_id =
+        #{key.organizationId}
+        and
+        user_id
+        =
+        #{key.userId}
+        and
+        request_id
+        =
+        #{key.requestId}
+    </sql>
+
+    <!-- 主键冲突必须回滚同一事务中预建的会话，禁止覆盖已经冻结的输入。 -->
+    <insert id="register" useGeneratedKeys="true" keyColumn="registration_seq" keyProperty="row.registrationSeq">
+        insert into agent_chat_request
+        (organization_id, user_id, request_id, conversation_id, input_snapshot, policy_snapshot, input_digest,
+         dispatch_state, archive_status, create_time, update_time)
+        values (#{key.organizationId}, #{key.userId}, #{key.requestId}, #{conversationId}, #{input}, #{policy},
+                #{digest},
+                'REGISTERED', 'PENDING', #{now}, #{now})
+    </insert>
+
+    <select id="find" resultType="cn.cordys.crm.agent.domain.AgentChatDispatch">
+        select registration_seq as registrationSeq, conversation_id as conversationId,
+        dispatch_state as dispatchState, dispatch_version as dispatchVersion,
+        run_id as runId, cancel_requested as cancelRequested, archive_status = 'SAVED' as saved
+        from agent_chat_request where
+        <include refid="scope"/>
+    </select>
+
+    <!-- 只查询已领派发权的记录。按最早到期顺序领取，无法核实的旧记录下次再查。 -->
+    <select id="dueArchives" resultType="cn.cordys.crm.agent.domain.AgentChatArchive" timeout="3">
+        select registration_seq as registrationSeq,
+               archive_due_at   as archiveDueAt,
+               archive_attempts as archiveAttempts,
+               organization_id  as organizationId,
+               user_id          as userId,
+               request_id       as requestId,
+               conversation_id  as conversationId,
+               dispatch_version as dispatchVersion,
+               run_id           as runId
+        from agent_chat_request
+        where archive_status = 'PENDING'
+          and archive_due_at &lt;= #{now}
+          and dispatch_state in ('DISPATCHING', 'BOUND')
+          and dispatch_version &gt; 0
+        order by archive_due_at, registration_seq
+        limit #{limit}
+    </select>
+
+    <sql id="archiveScope">
+        registration_seq =
+        #{item.registrationSeq}
+        and
+        organization_id
+        =
+        #{item.organizationId}
+        and
+        user_id
+        =
+        #{item.userId}
+        and
+        request_id
+        =
+        #{item.requestId}
+        and
+        conversation_id
+        =
+        #{item.conversationId}
+        and
+        dispatch_version
+        =
+        #{item.dispatchVersion}
+        and
+        archive_status
+        =
+        'PENDING'
+    </sql>
+
+    <!-- 短更新先推进时间再发 GET，进程中断后自动可再领取，不占用连接等待远端。 -->
+    <update id="claimArchive" timeout="3">
+        update agent_chat_request
+        set archive_due_at = #{next}, archive_attempts = archive_attempts + 1
+        where
+        <include refid="archiveScope"/>
+        and archive_due_at = #{item.archiveDueAt}
+        and dispatch_state in ('DISPATCHING', 'BOUND')
+    </update>
+
+    <select id="archiveInput" resultType="cn.cordys.crm.agent.domain.AgentChatArchive$Snapshot" timeout="3">
+        select input_version as inputVersion, input_digest as inputDigest, input_snapshot as inputSnapshot,
+        policy_snapshot as policySnapshot
+        from agent_chat_request
+        where
+        <include refid="archiveScope"/>
+        and archive_due_at = #{next}
+        and dispatch_state = 'BOUND' and run_id = #{runId}
+    </select>
+
+    <!-- 只有第一次成功领取能从 0 变成 1。派发超时只能查原运行，不能重新领取。 -->
+    <update id="claim">
+        update agent_chat_request
+        set dispatch_state = 'DISPATCHING', dispatch_version = dispatch_version + 1, update_time = #{now},
+        dispatch_token_hash = #{tokenHash}, archive_due_at = #{now} + 60000
+        where
+        <include refid="scope"/>
+        and conversation_id = #{conversationId}
+        and dispatch_state = 'REGISTERED' and dispatch_version = 0 and cancel_requested = 0
+    </update>
+
+    <update id="bind">
+        update agent_chat_request set dispatch_state = 'BOUND', run_id = #{runId}, update_time = #{now}
+        where
+        <include refid="scope"/>
+        and conversation_id = #{conversationId}
+        and dispatch_state = 'DISPATCHING' and dispatch_version = #{version} and run_id is null
+    </update>
+
+    <update id="reject">
+        update agent_chat_request
+        set dispatch_state = 'REJECTED', dispatch_token_hash = null, archive_status = 'SKIPPED', archive_due_at = null,
+        input_snapshot = null,
+        policy_snapshot = null, update_time = #{now}
+        where
+        <include refid="scope"/>
+        and conversation_id = #{conversationId}
+        and dispatch_state = 'DISPATCHING' and dispatch_version = #{version} and run_id is null
+    </update>
+
+    <!-- 取消比登记更早时保留最小占位。已派发时仍须查询原运行，不能把取消意向当作执行终态。 -->
+    <insert id="cancel">
+        insert into agent_chat_request
+        (organization_id, user_id, request_id, dispatch_state, archive_status, cancel_requested, create_time,
+         update_time)
+        values (#{key.organizationId}, #{key.userId}, #{key.requestId}, 'CANCELLED', 'SKIPPED', 1, #{now}, #{now})
+        on duplicate key update cancel_requested = 1,
+                                input_snapshot   = if(dispatch_state = 'REGISTERED', null, input_snapshot),
+                                policy_snapshot  = if(dispatch_state = 'REGISTERED', null, policy_snapshot),
+                                archive_status   = if(dispatch_state = 'REGISTERED', 'SKIPPED', archive_status),
+                                dispatch_state   = if(dispatch_state = 'REGISTERED', 'CANCELLED', dispatch_state),
+                                update_time      = #{now}
+    </insert>
+
+    <sql id="withActions">
+        agent_chat_request r
+        left join agent_chat_action a on a.registration_seq = r.registration_seq
+        left join agent_chat_action_item i on i.write_id = a.write_id
+    </sql>
+
+    <!-- 仅在消息与用量提交的同一事务内清除输入副本。 -->
+    <update id="archive">
+        update
+        <include refid="withActions"/>
+        set a.preview = null, a.delivery_due_at = null, i.arguments_json = null, i.target_versions = null,
+        archive_status = 'SAVED', input_snapshot = null, policy_snapshot = null, update_time = #{now},
+        archive_due_at = null, dispatch_token_hash = null
+        where
+        <include refid="scope"/>
+        and conversation_id = #{conversationId} and run_id = #{runId}
+        and dispatch_state = 'BOUND' and archive_status = 'PENDING'
+    </update>
+
+    <!-- 删除对话清除内容，保留防重占位，禁止迟到的派发、回执或历史再次激活。 -->
+    <update id="forgetConversation">
+        update
+        <include refid="withActions"/>
+        set a.preview = null, a.delivery_due_at = null, i.arguments_json = null, i.target_versions = null,
+        dispatch_state = 'DELETED', input_digest = null, dispatch_token_hash = null,
+        input_snapshot = null, policy_snapshot = null,
+        archive_status = 'SKIPPED', archive_due_at = null, update_time = #{now}
+        where organization_id = #{organizationId} and user_id = #{userId} and conversation_id = #{conversationId}
+    </update>
+</mapper>

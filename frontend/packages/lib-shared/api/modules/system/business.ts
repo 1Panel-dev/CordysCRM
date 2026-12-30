@@ -1,16 +1,16 @@
 import type { CordysAxios } from '@lib/shared/api/http/Axios';
 import {
-  AddApiKeyUrl,
-  AddAiModelUrl,
-  AddPersonalAiModelUrl,
   AddAgentTaskUrl,
+  AddAiModelUrl,
+  AddApiKeyUrl,
+  AddPersonalAiModelUrl,
   AddTermCategoryUrl,
   AddTermUrl,
   AdoptTermDiscoveryUrl,
   CancelCenterExportUrl,
   CreateAuthUrl,
-  DeleteAgentTaskUrl,
   DeleteAgentTaskExecutionRecordUrl,
+  DeleteAgentTaskUrl,
   DeleteAiModelUrl,
   DeleteApiKeyUrl,
   DeleteAuthUrl,
@@ -49,18 +49,17 @@ import {
   GetThirdPartyConfigUrl,
   GetThirdPartyResourceUrl,
   GetThirdTypeListUrl,
-  ImportTermUrl,
   IgnoreTermDiscoveryUrl,
+  ImportTermUrl,
   PreCheckImportTermUrl,
   SavePageConfigUrl,
   SendEmailCodeUrl,
-  SwitchAgentTaskUrl,
   StopAgentTaskExecutionRecordUrl,
-  SwitchTermUrl,
   SwitchThirdPartyUrl,
   SyncDEUrl,
   TestConfigEmailUrl,
   TestConfigSynchronizationUrl,
+  UpdateAgentTaskStatusUrl,
   UpdateAgentTaskUrl,
   UpdateAiModelRouteStrategyUrl,
   UpdateAiModelStatusUrl,
@@ -75,12 +74,21 @@ import {
   UpdatePersonalAiModelUrl,
   UpdatePersonalUrl,
   UpdateTermCategoryUrl,
+  UpdateTermStatusUrl,
   UpdateTermUrl,
   UpdateUserPasswordUrl,
 } from '@lib/shared/api/requrls/system/business';
 import { CompanyTypeEnum } from '@lib/shared/enums/commonEnum';
+import type { AgentStatusParams } from '@lib/shared/models/ai';
 import type { CommonList, ImportUploadParams, TableQueryParams } from '@lib/shared/models/common';
 import { CustomerFollowPlanTableParams, FollowDetailItem } from '@lib/shared/models/customer';
+import type { AgentTaskExecutionRecordItem, AgentTaskItem, AgentTaskParams } from '@lib/shared/models/system/agentTask';
+import type {
+  AiModelItem,
+  AiModelOption,
+  AiModelRouteStrategy,
+  AiModelSaveParams,
+} from '@lib/shared/models/system/aiModel';
 import type {
   ApiKey,
   Auth,
@@ -88,13 +96,13 @@ import type {
   AuthTableQueryParams,
   AuthUpdateParams,
   ConfigEmailParams,
-  ThirdPartyResourceConfig,
   DEOrgItem,
   PageConfigReturns,
   SavePageConfigParams,
-  ThirdPartyResource,
-  UpdateApiKeyParams,
   ThirdPartyDEConfig,
+  ThirdPartyResource,
+  ThirdPartyResourceConfig,
+  UpdateApiKeyParams,
 } from '@lib/shared/models/system/business';
 import {
   ExportCenterItem,
@@ -104,14 +112,6 @@ import {
   PersonalPassword,
   SendEmailDTO,
 } from '@lib/shared/models/system/business';
-import type {
-  AiModelItem,
-  AiModelOption,
-  AiModelRouteStrategy,
-  AiModelSaveParams,
-  AiModelStatusParams,
-} from '@lib/shared/models/system/aiModel';
-import type { AgentTaskExecutionRecordItem, AgentTaskItem, AgentTaskParams } from '@lib/shared/models/system/agentTask';
 import { type DEToken, OrgUserInfo, type ValidateInfo } from '@lib/shared/models/system/org';
 import type {
   TermCategoryItem,
@@ -323,22 +323,22 @@ export default function useProductApi(CDR: CordysAxios) {
 
   // 个人中心模型-添加模型
   function addPersonalAiModel(data: AiModelSaveParams) {
-    return CDR.post({ url: AddPersonalAiModelUrl, data });
+    return CDR.post<void>({ url: AddPersonalAiModelUrl, data });
   }
 
   // 个人中心模型-更新模型
   function updatePersonalAiModel(data: AiModelSaveParams) {
-    return CDR.post({ url: UpdatePersonalAiModelUrl, data });
+    return CDR.post<void>({ url: UpdatePersonalAiModelUrl, data });
   }
 
   // 个人中心模型-更新模型状态
-  function updatePersonalAiModelStatus(data: AiModelStatusParams) {
-    return CDR.get({ url: `${UpdatePersonalAiModelStatusUrl}/${data.id}` });
+  function updatePersonalAiModelStatus({ id, enable }: AgentStatusParams) {
+    return CDR.put<void>({ url: `${UpdatePersonalAiModelStatusUrl}/${id}`, data: { enable } });
   }
 
   // 个人中心模型-删除模型
   function deletePersonalAiModel(id: string) {
-    return CDR.get({ url: `${DeletePersonalAiModelUrl}/${id}` });
+    return CDR.delete<void>({ url: `${DeletePersonalAiModelUrl}/${id}` });
   }
 
   // 保存界面配置
@@ -373,22 +373,22 @@ export default function useProductApi(CDR: CordysAxios) {
 
   // 模型设置-添加模型
   function addAiModel(data: AiModelSaveParams) {
-    return CDR.post({ url: AddAiModelUrl, data });
+    return CDR.post<void>({ url: AddAiModelUrl, data });
   }
 
   // 模型设置-更新模型
   function updateAiModel(data: AiModelSaveParams) {
-    return CDR.post({ url: UpdateAiModelUrl, data });
+    return CDR.post<void>({ url: UpdateAiModelUrl, data });
   }
 
   // 模型设置-更新模型状态
-  function updateAiModelStatus(data: AiModelStatusParams) {
-    return CDR.get({ url: `${UpdateAiModelStatusUrl}/${data.id}` });
+  function updateAiModelStatus({ id, enable }: AgentStatusParams) {
+    return CDR.put<void>({ url: `${UpdateAiModelStatusUrl}/${id}`, data: { enable } });
   }
 
   // 模型设置-删除模型
   function deleteAiModel(id: string) {
-    return CDR.get({ url: `${DeleteAiModelUrl}/${id}` });
+    return CDR.delete<void>({ url: `${DeleteAiModelUrl}/${id}` });
   }
 
   // 模型设置-获取路由策略
@@ -398,7 +398,7 @@ export default function useProductApi(CDR: CordysAxios) {
 
   // 模型设置-更新路由策略
   function updateAiModelRouteStrategy(data: AiModelRouteStrategy) {
-    return CDR.post({ url: UpdateAiModelRouteStrategyUrl, data });
+    return CDR.post<void>({ url: UpdateAiModelRouteStrategyUrl, data });
   }
 
   // 全局任务-分页查询任务列表
@@ -408,17 +408,17 @@ export default function useProductApi(CDR: CordysAxios) {
 
   // 全局任务-添加任务
   function addAgentTask(data: AgentTaskParams) {
-    return CDR.post({ url: AddAgentTaskUrl, data });
+    return CDR.post<void>({ url: AddAgentTaskUrl, data });
   }
 
   // 全局任务-修改任务
   function updateAgentTask(data: AgentTaskParams) {
-    return CDR.post({ url: UpdateAgentTaskUrl, data });
+    return CDR.post<void>({ url: UpdateAgentTaskUrl, data });
   }
 
   // 全局任务-启用/禁用任务
-  function switchAgentTask(id: string) {
-    return CDR.get({ url: `${SwitchAgentTaskUrl}/${id}` });
+  function updateAgentTaskStatus({ id, enable }: AgentStatusParams) {
+    return CDR.put<void>({ url: `${UpdateAgentTaskStatusUrl}/${id}`, data: { enable } });
   }
 
   // 全局任务-获取任务详情
@@ -428,7 +428,7 @@ export default function useProductApi(CDR: CordysAxios) {
 
   // 全局任务-删除任务
   function deleteAgentTask(id: string) {
-    return CDR.get({ url: `${DeleteAgentTaskUrl}/${id}` });
+    return CDR.delete<void>({ url: `${DeleteAgentTaskUrl}/${id}` });
   }
 
   // 全局任务-分页查询执行记录
@@ -438,12 +438,12 @@ export default function useProductApi(CDR: CordysAxios) {
 
   // 全局任务-停止执行记录
   function stopAgentTaskExecutionRecord(id: string) {
-    return CDR.get({ url: `${StopAgentTaskExecutionRecordUrl}/${id}` });
+    return CDR.post<void>({ url: `${StopAgentTaskExecutionRecordUrl}/${id}` });
   }
 
   // 全局任务-删除执行记录
   function deleteAgentTaskExecutionRecord(id: string) {
-    return CDR.get({ url: `${DeleteAgentTaskExecutionRecordUrl}/${id}` });
+    return CDR.delete<void>({ url: `${DeleteAgentTaskExecutionRecordUrl}/${id}` });
   }
 
   // 术语设置-分类列表
@@ -453,17 +453,17 @@ export default function useProductApi(CDR: CordysAxios) {
 
   // 术语设置-新增分类
   function addTermCategory(data: TermCategoryParams) {
-    return CDR.post<TermCategoryItem>({ url: AddTermCategoryUrl, data });
+    return CDR.post<void>({ url: AddTermCategoryUrl, data });
   }
 
   // 术语设置-更新分类
   function updateTermCategory(data: TermCategoryParams) {
-    return CDR.post({ url: UpdateTermCategoryUrl, data });
+    return CDR.post<void>({ url: UpdateTermCategoryUrl, data });
   }
 
   // 术语设置-删除分类
   function deleteTermCategory(id: string) {
-    return CDR.get({ url: `${DeleteTermCategoryUrl}/${id}` });
+    return CDR.delete<void>({ url: `${DeleteTermCategoryUrl}/${id}` });
   }
 
   // 术语设置-分页查询术语列表
@@ -473,12 +473,12 @@ export default function useProductApi(CDR: CordysAxios) {
 
   // 术语设置-新增术语
   function addTerm(data: TermParams) {
-    return CDR.post<TermItem>({ url: AddTermUrl, data });
+    return CDR.post<void>({ url: AddTermUrl, data });
   }
 
   // 术语设置-更新术语
   function updateTerm(data: TermParams) {
-    return CDR.post({ url: UpdateTermUrl, data });
+    return CDR.post<void>({ url: UpdateTermUrl, data });
   }
 
   // 术语设置-术语详情
@@ -488,12 +488,12 @@ export default function useProductApi(CDR: CordysAxios) {
 
   // 术语设置-删除术语
   function deleteTerm(id: string) {
-    return CDR.get({ url: `${DeleteTermUrl}/${id}` });
+    return CDR.delete<void>({ url: `${DeleteTermUrl}/${id}` });
   }
 
   // 术语设置-启用/禁用术语
-  function switchTerm(id: string) {
-    return CDR.get({ url: `${SwitchTermUrl}/${id}` });
+  function updateTermStatus({ id, enable }: AgentStatusParams) {
+    return CDR.put<void>({ url: `${UpdateTermStatusUrl}/${id}`, data: { enable } });
   }
 
   // 术语设置-导入预检查
@@ -524,12 +524,12 @@ export default function useProductApi(CDR: CordysAxios) {
 
   // 术语设置-忽略术语发现
   function ignoreTermDiscovery(id: string) {
-    return CDR.get({ url: `${IgnoreTermDiscoveryUrl}/${id}` });
+    return CDR.post<void>({ url: `${IgnoreTermDiscoveryUrl}/${id}` });
   }
 
   // 术语设置-采纳术语发现
   function adoptTermDiscovery(data: TermDiscoveryAdoptParams) {
-    return CDR.post<TermItem>({ url: AdoptTermDiscoveryUrl, data });
+    return CDR.post<void>({ url: AdoptTermDiscoveryUrl, data });
   }
 
   return {
@@ -592,7 +592,7 @@ export default function useProductApi(CDR: CordysAxios) {
     deleteAgentTaskExecutionRecord,
     addAgentTask,
     updateAgentTask,
-    switchAgentTask,
+    updateAgentTaskStatus,
     getAgentTaskDetail,
     deleteAgentTask,
     getTermCategoryList,
@@ -604,7 +604,7 @@ export default function useProductApi(CDR: CordysAxios) {
     updateTerm,
     getTermDetail,
     deleteTerm,
-    switchTerm,
+    updateTermStatus,
     preCheckImportTerm,
     downloadTermTemplate,
     importTerm,

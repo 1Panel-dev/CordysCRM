@@ -332,7 +332,7 @@
         negativeText: t('common.cancel'),
         onPositiveClick: async () => {
           try {
-            await updatePersonalAiModelStatus({ id: item.id });
+            await updatePersonalAiModelStatus({ id: item.id, enable: false });
             Message.success(t('common.closeSuccess'));
             item.enable = false;
           } catch (error) {
@@ -343,7 +343,7 @@
       });
     } else {
       try {
-        await updatePersonalAiModelStatus({ id: item.id });
+        await updatePersonalAiModelStatus({ id: item.id, enable: true });
         Message.success(t('common.enableSuccess'));
         item.enable = true;
       } catch (error) {

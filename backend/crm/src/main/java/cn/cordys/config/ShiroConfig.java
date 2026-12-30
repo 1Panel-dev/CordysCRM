@@ -2,10 +2,10 @@ package cn.cordys.config;
 
 import cn.cordys.common.security.AgentIdentityFilter;
 import cn.cordys.common.security.ApiKeyFilter;
+import cn.cordys.common.security.ApiKeyHandler;
 import cn.cordys.common.security.AuthFilter;
 import cn.cordys.common.security.CsrfFilter;
 import cn.cordys.common.security.realm.LocalRealm;
-import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.security.FileAccessAuthFilter;
 import cn.cordys.security.SessionConstants;
 import cn.cordys.security.SessionUser;
@@ -36,6 +36,7 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.web.filter.DelegatingFilterProxy;
 
 import java.util.ArrayList;
@@ -63,10 +64,12 @@ public class ShiroConfig {
      * </p>
      *
      * @param sessionManager 默认的 Web 安全管理器
+     * @param apiKeys 密钥认证服务，避免初始化 Shiro 时提前创建业务服务
      * @return 配置好的 {@link ShiroFilterFactoryBean} 实例
      */
     @Bean
-    public ShiroFilterFactoryBean shiroFilterFactoryBean(final DefaultWebSecurityManager sessionManager) {
+    public ShiroFilterFactoryBean shiroFilterFactoryBean(final DefaultWebSecurityManager sessionManager,
+            @Lazy ApiKeyHandler apiKeys) {
         final var bean = new ShiroFilterFactoryBean();
         // 与 Spring MVC 的大小写敏感路径匹配保持一致。
         bean.setCaseInsensitive(false);
@@ -78,7 +81,7 @@ public class ShiroConfig {
         final Map<String, String> chain = bean.getFilterChainDefinitionMap();
         final Map<String, Filter> filters = bean.getFilters();
 
-        filters.put("apikey", new ApiKeyFilter());
+        filters.put("apikey", new ApiKeyFilter(apiKeys));
         filters.put("csrf", new CsrfFilter());
         filters.put("authc", new AuthFilter());
         filters.put("authf", new FileAccessAuthFilter());
@@ -96,23 +99,11 @@ public class ShiroConfig {
         chain.put("/v3/api-docs/**", "anon");
         chain.put("/v3/api-docs.yaml", "anon");
 
-        // 配置自定义的过滤器链
-        configureXFilter(chain, filters);
-
-        return bean;
-    }
-
-    private void configureXFilter(Map<String, String> chain, Map<String, Filter> filters) {
-        String pattern = "apikey, csrf, authc";
-        final Filter preApiKey = CommonBeanFactory.getFilter();
-        if (preApiKey != null) {
-            filters.put("preApikey", preApiKey);
-            pattern = "preApikey, " + pattern;
-        }
-        // 只有精确匹配的身份查询可使用无会话链，其他请求始终进入完整的业务认证。
-        filters.put("agentIdentity", new AgentIdentityFilter(preApiKey));
+        // 只有精确匹配的身份查询使用无会话链。业务请求始终进入完整的身份与权限校验。
+        filters.put("agentIdentity", new AgentIdentityFilter(apiKeys));
         chain.put(AgentIdentityFilter.PATH, "noSessionCreation, agentIdentity");
-        chain.put("/**", pattern);
+        chain.put("/**", "apikey, csrf, authc");
+        return bean;
     }
 
     /**

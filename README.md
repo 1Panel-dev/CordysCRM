@@ -22,7 +22,33 @@
 - **灵活配置 · 高效协同**：现代化架构，操作简洁流畅；精细权限与模块化配置，无缝集成主流办公平台，赋能团队高效协同；
 - **安全自主 · 深度可控**：为私有化部署而生，数据100%自主可控；开放API与标准接口，支持深度集成与定制开发，筑牢安全与发展基石；
 - **智能 BI · 决策赋能**：深度融合 DataEase 分析引擎，销售数据可视化呈现；支持自助探索与实时洞察，驱动精准决策与业绩增长；
-- **AI 赋能 · 智能提效**：面开放 MCP Server，内置 Agent Harness 架构，持续迭代 Skills 技能，让 AI 深入销售每个环节。
+- **AI 赋能 · 智能提效**：全面开放 MCP Server，内置 Agent Harness 架构，持续迭代 Skills 技能，让 AI 深入销售每个环节。
+
+## AI 与 API Key
+
+开源版可使用 AI 对话、模型配置、术语库、MCP 和个人 API Key。CRM 不限制个人密钥数量或每日 API 调用次数。用户权限、组织范围、密钥有效期和模型提供方的配额仍然生效。
+
+- 在个人中心配置个人模型和 API Key。管理员可在系统设置中维护组织模型和术语。外部部署需配置 Cockpit 和 MCP 服务，内置模式默认连接同一容器内的服务。
+- 从使用 XPack 的版本升级时，请同步更新扩展或移除旧扩展，避免重复注册控制器和任务。沿用原有 AI 表、会话、模型和密钥，无需重新导入。
+- 升级时执行 [术语发现迁移](backend/crm/src/main/resources/migration/1.10.3/ddl/V1.10.3_3__agent_term_discovery_scope.sql)。单组织实例自动关联历史候选术语。多组织实例保留原有归属，未标明组织的候选术语在确认归属前不会展示。
+- 首次主动对话时，若本人没有密钥，CRM 会初始化一把个人密钥。停用或过期的密钥不会被自动替换，后台任务不会自行创建密钥。
+
+### Agent 接口升级
+
+升级时同步更新 CRM、Web、移动端和 MCP，并重启 MCP 重新加载 OpenAPI。自行对接的客户端请根据 `/v3/api-docs` 刷新操作标识和请求结构。历史客户端可继续使用下表的旧查询和提交路径。旧版 GET 写操作已停用。
+
+| 用途 | 当前调用 | 兼容说明 |
+| --- | --- | --- |
+| 个人模型与智慧工作台 | `/agent-personal-model/*`、`/agent-workbench/*` | 原前缀为 `/user-model`、`/smart` |
+| 更新模型策略 | `POST /agent-model-strategy/update` | 兼容 `/agent-model-strategy/config` |
+| 上传对话附件 | `POST /agent/chat/attachments` | 兼容 `/agent/chat/file/upload`，文件字段仍为 `files` |
+| 回复追问或确认操作 | `POST /agent/chat/interactions/{interactionId}/response` | 兼容 `/agent/confirm/{dialogId}`。回执的 `dialogId` 必须匹配，`expired` 表示明确失效 |
+| 取消运行 | `POST /agent/chat/cancel` | 用 `requestId` 补查原请求，已知运行时传 `runId`，兼容旧字段 `sessionId` |
+| 模型、任务和术语启停 | `PUT /{资源}/status/{id}`，请求体为 `{"enable":true}` 或 `{"enable":false}` | 替换原 GET 切换接口。重复提交同一状态不会反转 |
+| 删除资源 | `DELETE /{资源}/delete/{id}` | 沿用对应资源的删除路径 |
+| 停止任务、忽略发现词 | `POST /agent-task/execution-record/stop/{id}`、`POST /agent-term-discovery/ignore/{id}` | 原 GET 改为 POST |
+
+模型策略按组织保存，默认组织继续使用历史配置，其他组织可在模型设置中独立配置。备用模型仅在创建运行前参与选择。运行提交后，断线恢复使用原请求号，避免重复发起业务操作。
 
 ## 快速开始
 
