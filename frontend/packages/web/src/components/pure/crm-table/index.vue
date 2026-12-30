@@ -214,6 +214,7 @@
   import useViewStore from '@/store/modules/view';
   import { hasAnyPermission } from '@/utils/permission';
 
+  import { aggregateSelectedValues, type SummaryValues } from './aggregate';
   import { BatchActionConfig, BatchActionItem } from './type';
   import type {
     DataTableBaseColumn,
@@ -701,7 +702,7 @@
     return columnsReady;
   }
 
-  const displayAggregateValues = computed<AggregateValues | undefined>(() => {
+  const displayAggregateValues = computed<SummaryValues | undefined>(() => {
     if (props.notShowTable || !checkedRowKeys.value.length || !summaryGroups.value.length) {
       return props.aggregateValues;
     }
@@ -710,24 +711,11 @@
     const checkedRows = rows.filter((row) => checkedKeys.has(getRowKey(row)));
 
     return Object.fromEntries(
-      summaryGroups.value.map(({ fieldId }) => {
-        let sum = 0;
-        let count = 0;
-        let min: number | null = null;
-        let max: number | null = null;
-        checkedRows.forEach((row) => {
-          const raw = (row.aggregateSourceValues as Record<string, unknown> | undefined)?.[fieldId];
-          if (typeof raw !== 'number' && (typeof raw !== 'string' || !raw.trim())) return;
-          const value = Number(
-            typeof raw === 'string' && /^-?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(raw) ? raw.replace(/,/g, '') : raw
-          );
-          if (!Number.isFinite(value)) return;
-          count += 1;
-          sum += value;
-          min = min === null ? value : Math.min(min, value);
-          max = max === null ? value : Math.max(max, value);
-        });
-        return [fieldId, { SUM: sum, AVG: count ? sum / count : 0, MIN: min, MAX: max }];
+      summaryGroups.value.map(({ fieldId, methods }) => {
+        const values = checkedRows.map(
+          (row) => (row.aggregateSourceValues as Record<string, unknown> | undefined)?.[fieldId]
+        );
+        return [fieldId, aggregateSelectedValues(values, methods)];
       })
     );
   });
