@@ -11,6 +11,7 @@ import type { CustomFormDetail } from '@lib/shared/models/customForm';
 import type { StageConfigItem } from '@lib/shared/models/opportunity';
 import type { FormDesignConfigDetailParams, FormDetailTabPageQuery } from '@lib/shared/models/system/module';
 
+import { maxAggregateSourceValue } from '@/components/pure/crm-table/aggregate';
 import type { AggregateFieldConfig, CrmDataTableColumn } from '@/components/pure/crm-table/type';
 import useTable from '@/components/pure/crm-table/useTable';
 import {
@@ -663,7 +664,10 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
     },
     (item, originalData) => {
       const moduleFields: ModuleField[] = item.moduleFields ?? [];
-      const moduleValues = new Map(moduleFields.map(({ fieldId, fieldValue }) => [fieldId, fieldValue]));
+      const moduleValues = new Map<string, ModuleField['fieldValue']>();
+      moduleFields.forEach(({ fieldId, fieldValue }) => {
+        moduleValues.set(fieldId, maxAggregateSourceValue(moduleValues.get(fieldId), fieldValue));
+      });
       // 保留格式化前的数值，避免按已选行汇总时使用展示精度。
       const aggregateSourceValues = Object.fromEntries(
         fieldList.value
