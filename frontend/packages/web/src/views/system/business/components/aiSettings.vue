@@ -3,10 +3,6 @@
     <div class="flex h-full flex-col">
       <div class="ai-settings-header">
         <CrmTab v-model:active-tab="activeTab" type="segment" no-content :tab-list="tabs" />
-        <span v-if="activeTab === 'userFeedback'" class="feedback-tip">
-          <CrmIcon type="iconicon_info_circle" :size="16" />
-          {{ t('aiChat.feedbackPrivacy') }}
-        </span>
       </div>
       <div class="relative min-h-0 flex-1">
         <ModelSettings v-if="activeTab === 'modelSettings'" />
@@ -26,7 +22,6 @@
   import { useI18n } from '@lib/shared/hooks/useI18n';
 
   import CrmCard from '@/components/pure/crm-card/index.vue';
-  import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import CrmTab from '@/components/pure/crm-tab/index.vue';
 
   import { getAgentFeedbackStats } from '@/api/modules';
@@ -83,9 +78,6 @@
 <style scoped lang="less">
   .ai-settings-header {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px 24px;
     padding: 16px 24px;
     border-bottom: 1px solid var(--text-n8);
     :deep(.n-tabs) {
@@ -96,12 +88,5 @@
       font-size: 12px;
       font-variant-numeric: tabular-nums;
     }
-  }
-  .feedback-tip {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-    color: var(--text-n3);
   }
 </style>
