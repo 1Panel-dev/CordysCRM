@@ -152,15 +152,7 @@ export function useAiReferenceSearch(
   const options = computed(() => (Object.keys(permissions) as AiEntityType[]).filter(canRead));
   const formType = computed(() => toCrmFormKey(currentType.value));
   const approval = useApproval(formType);
-  // 跟进记录和计划各自沿用列表筛选，弹窗中的临时搜索也按页签隔离。
-  const terms = ref<Partial<Record<FollowType | 'common', string>>>({});
-  const termKey = computed(() => (getFollowConditions && isFollowUp(currentType.value) ? currentType.value : 'common'));
-  const keyword = computed({
-    get: () => terms.value[termKey.value] ?? '',
-    set(value: string) {
-      terms.value[termKey.value] = value;
-    },
-  });
+  const keyword = ref('');
   const pageSize = 8;
   const page = ref(1);
   const total = ref(0);
@@ -240,14 +232,14 @@ export function useAiReferenceSearch(
   }
 
   watch(
-    terms,
+    keyword,
     () => {
       if (!show.value) return;
       clear();
       loading.value = true;
       timer = setTimeout(() => search(), 250);
     },
-    { deep: true, flush: 'sync' }
+    { flush: 'sync' }
   );
 
   watch(
@@ -255,7 +247,7 @@ export function useAiReferenceSearch(
     ([visible, allowed]) => {
       clear();
       if (!visible) {
-        terms.value = {};
+        keyword.value = '';
         return;
       }
       const target = allowed.find((type) => type === context.value?.page) ?? allowed[0];
