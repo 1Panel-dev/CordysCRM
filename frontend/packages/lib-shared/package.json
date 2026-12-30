@@ -19,7 +19,7 @@
     "eventsource-parser": "3.1.1",
     "highlight.js": "^11.11.1",
     "katex": "^0.18.1",
-    "markdown-it": "^14.3.0"
+    "markdown-it": "^14.5.0"
   },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
