@@ -14,6 +14,11 @@ import java.util.List;
 
 public interface ExtUserMapper {
 
+    record AgentMembership(String userId, String lastOrganizationId, String organizationId) {
+    }
+
+    List<AgentMembership> selectAgentMemberships(@Param("userId") String userId, @Param("admin") boolean admin);
+
     UserDTO selectByPhoneOrEmail(String id);
 
     List<OptionDTO> selectUserOptionByIds(@Param("userIds") List<String> userIds);

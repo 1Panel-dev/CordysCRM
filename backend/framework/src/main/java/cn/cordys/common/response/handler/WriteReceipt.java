@@ -10,6 +10,7 @@ import java.util.List;
  */
 public record WriteReceipt(int version, Action action, String module, List<Item> items) {
     public static final String HEADER = "X-Cordys-Write-Receipt";
+    public static final String AGENT = "agent-v1";
 
     public enum Action {
         CREATE, UPDATE, DELETE, BATCH_UPDATE
@@ -23,6 +24,10 @@ public record WriteReceipt(int version, Action action, String module, List<Item>
     }
 
     public static boolean requested(HttpServletRequest request) {
-        return request != null && "1".equals(request.getHeader(HEADER));
+        if (request == null) {
+            return false;
+        }
+        String mode = request.getHeader(HEADER);
+        return "1".equals(mode) || AGENT.equals(mode);
     }
 }

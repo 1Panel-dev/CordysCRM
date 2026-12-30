@@ -3,6 +3,7 @@ import { getToken } from '../../method/auth';
 import type {
   AgentActionApproveItem,
   AgentActionSuggestionItem,
+  AgentChatAcceptedData,
   AgentChatCancelParams,
   AgentChatConfirmData,
   AgentChatConfirmRequest,
@@ -10,6 +11,7 @@ import type {
   AgentChatProgressData,
   AgentChatReconnectData,
   AgentChatReconnectParams,
+  AgentChatResetData,
   AgentChatRunData,
   AgentChatStatusParams,
   AgentChatStatusResult,
@@ -140,6 +142,8 @@ function getStreamError(data: string) {
     const message = errorData?.error || errorData?.message;
     return {
       sessionId: typeof errorData?.runId === 'string' ? errorData.runId.trim() : undefined,
+      interrupted: errorData?.code === 'STREAM_INTERRUPTED',
+      rejected: errorData?.code === 'REQUEST_REJECTED',
       errorMessage: typeof message === 'string' && message.trim() ? message : fallback,
       stopped: errorData?.code === 'STOPPED' || errorData?.status === 'stopped',
     };
@@ -158,7 +162,15 @@ function getSseSequence(block: SseBlock): number | undefined {
   return Number.isSafeInteger(sequence) && sequence > 0 ? sequence : undefined;
 }
 
-function toStreamEvent(block: SseBlock, options: AgentChatStreamOptions): AgentChatStreamEvent | undefined {
+function toStreamEvent(block: SseBlock): AgentChatStreamEvent | undefined {
+  // 登记回执属于 XPack，不能将它的 id 作为 Cockpit 续接游标。
+  if (block.event === 'accepted') {
+    return { type: 'accepted', accepted: JSON.parse(block.data) as AgentChatAcceptedData, raw: block };
+  }
+  if (block.event === 'reset') {
+    return { type: 'reset', reset: JSON.parse(block.data) as AgentChatResetData, raw: block };
+  }
+
   const sequence = getSseSequence(block);
 
   if (block.event === 'reconnect') {
@@ -171,8 +183,6 @@ function toStreamEvent(block: SseBlock, options: AgentChatStreamOptions): AgentC
 
   if (block.event === 'run') {
     const run = JSON.parse(block.data) as AgentChatRunData;
-
-    options.onSession?.(run.runId, run.conversationId);
 
     return {
       type: 'run',
@@ -191,6 +201,18 @@ function toStreamEvent(block: SseBlock, options: AgentChatStreamOptions): AgentC
       progress,
       raw: block,
     };
+  }
+
+  if (block.event === 'preview') {
+    // 瞬时快照不参与正文拼接。无游标或损坏的快照直接跳过，仍等原终态。
+    if (!sequence) return undefined;
+    try {
+      const snapshot = JSON.parse(block.data);
+      if (typeof snapshot?.text !== 'string' || snapshot.text.length > 4096) return undefined;
+      return { type: 'preview', sequence, content: snapshot.text };
+    } catch {
+      return undefined;
+    }
   }
 
   if (block.event === 'chunk') {
@@ -245,28 +267,6 @@ async function* readAgentStream(
   const decoder = new TextDecoder();
   let buffer = '';
 
-  function readBufferedEvents(): AgentChatStreamEvent[] {
-    const events: AgentChatStreamEvent[] = [];
-    let boundary = buffer.indexOf('\n\n');
-
-    while (boundary >= 0) {
-      const rawBlock = buffer.slice(0, boundary);
-      buffer = buffer.slice(boundary + 2);
-
-      if (rawBlock.trim()) {
-        const event = toStreamEvent(parseSseBlock(rawBlock), options);
-
-        if (event) {
-          events.push(event);
-        }
-      }
-
-      boundary = buffer.indexOf('\n\n');
-    }
-
-    return events;
-  }
-
   while (true) {
     // 逐块解码 SSE，须先处理上一块的缓冲区才能判断是否继续读取。
     // eslint-disable-next-line no-await-in-loop
@@ -276,28 +276,24 @@ async function* readAgentStream(
       '\n'
     );
 
-    const events = readBufferedEvents();
-
-    for (let index = 0; index < events.length; index += 1) {
-      const event = events[index];
-
-      yield event;
-
-      if (event.type === 'error' || event.type === 'done') {
-        return;
+    if (result.done && buffer.trim()) buffer += '\n\n';
+    // 逐帧解析并交付，后面损坏的 run 不能使同一网络包中已完整的 accepted 丢失。
+    let boundary = buffer.indexOf('\n\n');
+    while (boundary >= 0) {
+      if (options.signal?.aborted) return;
+      const rawBlock = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      const event = rawBlock.trim() ? toStreamEvent(parseSseBlock(rawBlock)) : undefined;
+      if (event) {
+        if (event.run) options.onSession?.(event.run.runId, event.run.conversationId);
+        yield event;
+        if (event.type === 'error' || event.type === 'done') return;
       }
+      boundary = buffer.indexOf('\n\n');
     }
 
     if (result.done) {
       break;
-    }
-  }
-
-  if (buffer.trim()) {
-    const event = toStreamEvent(parseSseBlock(buffer), options);
-
-    if (event) {
-      yield event;
     }
   }
 }
@@ -318,6 +314,11 @@ export default function useAiApi(CDR: CordysAxios) {
         signal: options.signal,
       });
 
+      // 网关超时、冲突和上游异常时创建请求可能已生效，按首帧前断流只读核对原请求。
+      if (response.status >= 500 || [408, 409, 499].includes(response.status)) {
+        await response.body?.cancel();
+        return;
+      }
       if (!response.ok) {
         const { t } = useI18n();
 

@@ -30,10 +30,15 @@ export interface AgentChatTransportOptions {
     startedAt?: number;
     signal?: AbortSignal;
     isActive?: () => boolean;
-    recoverFromHistory?: () => Promise<boolean>;
+    handleReconnectFailure?: () => Promise<boolean>;
   };
-  onEvent?: (event: AgentChatStreamEvent) => void;
+  onEvent?: (event: AgentChatStreamEvent) => void | false;
   onReconnectFinished?: () => void | Promise<void>;
+}
+
+// 创建被拒绝、派发前停止都可能没有 runId，但已是明确结果。
+export function isUnconfirmedStreamError(event: AgentChatStreamEvent): boolean {
+  return event.type === 'error' && !event.sessionId && !event.rejected && !event.stopped;
 }
 
 // 流式文本可能把 <think> 标签切成几段，这里先保留可疑尾巴，等下一段再判断。
@@ -147,9 +152,10 @@ function createReadableAgentUiStream(
     startedAt?: number;
     signal?: AbortSignal;
     isActive?: () => boolean;
+    initial?: boolean;
   } = {}
 ): ReadableStream<UIMessageChunk> {
-  const parser = createThinkingMarkdownParser();
+  let parser = createThinkingMarkdownParser();
 
   return new ReadableStream<UIMessageChunk>({
     async start(controller) {
@@ -193,6 +199,13 @@ function createReadableAgentUiStream(
         activePartId = '';
       }
 
+      // 让 SDK 在已排队的旧分块之后处理清空指令，防止旧草稿在重置后再次写入。
+      function discardDraft(scope: 'all' | 'answer'): void {
+        closeActivePart();
+        parser = createThinkingMarkdownParser();
+        controller.enqueue({ type: 'data-reset', transient: true, data: scope });
+      }
+
       function enqueuePiece(piece: MarkdownDeltaPiece): void {
         enqueueStart();
 
@@ -232,6 +245,8 @@ function createReadableAgentUiStream(
         // XPack 把同一个终态拆为无序号的正文和紧随其后的 done。等到 done 确认格式，
         // 才能在新答复的草稿、代码里保留字面标签，旧流依然交给思考标签解析器。
         let finalChunk: string | undefined;
+        let showingPreview = false;
+        let hasDraft = Boolean(streamContext.messageId);
         // SSE 必须按序消费，提前结束时由异步迭代器释放底层连接。
         // eslint-disable-next-line no-restricted-syntax
         for await (const event of events) {
@@ -240,9 +255,17 @@ function createReadableAgentUiStream(
             return;
           }
 
-          options.onEvent?.(event);
+          const showEvent = options.onEvent?.(event) !== false;
+          if (event.type === 'reset') {
+            finalChunk = undefined;
+            hasDraft = false;
+            discardDraft('all');
+          }
           const richAnswer = event.type === 'done' && event.data?.state === 'SUCCESS' && event.data.richAnswer === true;
-          if (finalChunk !== undefined) {
+          // accepted 仅更新工作台的登记信息，重复回执也不能提前提交终态正文。
+          if (event.type !== 'accepted' && event.type !== 'preview' && finalChunk !== undefined) {
+            // XPack 的终态正文是一份完整回答。续接前已展示的增量草稿要整体替换。
+            if (hasDraft && event.type === 'done' && event.data?.state === 'SUCCESS') discardDraft('answer');
             if (richAnswer) enqueuePiece({ kind: 'text', content: finalChunk });
             else parser.append(finalChunk).forEach(enqueuePiece);
             finalChunk = undefined;
@@ -251,7 +274,7 @@ function createReadableAgentUiStream(
           if (event.type === 'run') {
             runStartedAt ??= Date.now();
             enqueueStart(event.run?.assistantMessageId);
-          } else if (event.type === 'progress') {
+          } else if (event.type === 'progress' && showEvent) {
             closeActivePart();
             enqueueStart();
             controller.enqueue({
@@ -260,10 +283,22 @@ function createReadableAgentUiStream(
               data: event.progress ?? {},
             });
             partIndex += 1;
-          } else if (event.type === 'chunk') {
+          } else if (event.type === 'preview' && showEvent && finalChunk === undefined) {
+            // 快照整体替换，既不交给思考标签解析器，也不写入可复用的消息 parts。
+            enqueueStart();
+            showingPreview = Boolean(event.content);
+            controller.enqueue({ type: 'data-preview', transient: true, data: event.content ?? '' });
+          } else if (event.type === 'chunk' && showEvent) {
+            if (showingPreview) {
+              controller.enqueue({ type: 'data-preview', transient: true, data: '' });
+              showingPreview = false;
+            }
             if (event.sequence === undefined) finalChunk = event.content;
-            else parser.append(event.content ?? '').forEach(enqueuePiece);
-          } else if (event.type === 'confirm') {
+            else {
+              hasDraft = true;
+              parser.append(event.content ?? '').forEach(enqueuePiece);
+            }
+          } else if (event.type === 'confirm' && showEvent) {
             closeActivePart();
             enqueueStart();
             controller.enqueue({
@@ -274,7 +309,7 @@ function createReadableAgentUiStream(
               data: event.confirm ?? {},
             });
             partIndex += 1;
-          } else if (event.type === 'error') {
+          } else if (event.type === 'error' && showEvent) {
             closeActivePart();
             enqueueStart();
             controller.enqueue({
@@ -284,8 +319,10 @@ function createReadableAgentUiStream(
                 message: event.errorMessage || '',
               },
             });
+            const failure = !streamContext.initial && isUnconfirmedStreamError(event) ? 'interrupted' : 'failed';
             finish({
-              finishReason: event.stopped ? 'stopped' : 'failed',
+              finishReason: event.stopped ? 'stopped' : failure,
+              retryUnsafe: failure === 'interrupted',
               duration: getDuration(runStartedAt, Date.now()),
             });
             return;
@@ -310,16 +347,23 @@ function createReadableAgentUiStream(
           return;
         }
 
-        // 终态正文没有独立游标，断线后会随 done 一起重放，避免重复展示。
-        if (!started && finalChunk) parser.append(finalChunk).forEach(enqueuePiece);
-        // 首个事件之前断开时没有可续接的运行。已启动的流交给工作台按游标恢复。
+        // 未配对 done 的终态正文没有独立游标，断线后须随原终态一起重放。
+        // run 前断开（含只收到 accepted）保留最后的用户消息，等待按 requestId 只读续接。
+        if (!started && streamContext.initial) {
+          controller.close();
+          return;
+        }
         finish(started || streamContext.messageId ? undefined : { finishReason: 'failed' });
       }
 
       try {
         await consume();
       } catch (error) {
-        if (!started && !streamContext.messageId && isStreamActive()) {
+        const disconnected = error instanceof TypeError || error instanceof SyntaxError;
+        if (!started && streamContext.initial && isStreamActive() && disconnected) {
+          // fetch 网络错误或截断的首帧可以只读续接，明确的 HTTP 拒绝仍按失败处理。
+          controller.close();
+        } else if (!started && !streamContext.messageId && isStreamActive()) {
           finish({ finishReason: 'failed' });
         } else {
           controller.error(error);
@@ -329,19 +373,40 @@ function createReadableAgentUiStream(
   });
 }
 
+// 旧服务端拒绝按 requestId 恢复，或未找到原运行。结果未知时禁止一键重发。
+function interruptedStream(): ReadableStream<UIMessageChunk> {
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue({ type: 'finish', messageMetadata: { finishReason: 'interrupted', retryUnsafe: true } });
+      controller.close();
+    },
+  });
+}
+
 async function readFirstEvent(events: AsyncIterable<AgentChatStreamEvent>): Promise<{
+  run?: AgentChatStreamEvent;
   first?: AgentChatStreamEvent;
   rest: AsyncIterable<AgentChatStreamEvent>;
   close: () => Promise<void>;
 }> {
   const iterator = events[Symbol.asyncIterator]();
-  const result = await iterator.next().catch(async (error) => {
+  let run: AgentChatStreamEvent | undefined;
+  let first: AgentChatStreamEvent | undefined;
+  try {
+    first = (await iterator.next()).value;
+    // 首帧丢失时，服务端先用无序号的 run 补齐会话，再按原协议报告是否已归档。
+    if (first?.type === 'run' && first.sequence === undefined) {
+      run = first;
+      first = (await iterator.next()).value;
+    }
+  } catch (error) {
     await iterator.return?.();
     throw error;
-  });
+  }
 
   return {
-    first: result.done ? undefined : result.value,
+    run,
+    first,
     rest: { [Symbol.asyncIterator]: () => iterator },
     async close() {
       await iterator.return?.();
@@ -360,7 +425,7 @@ export default function createAgentChatTransport(options: AgentChatTransportOpti
           metadata: metadata as AiChatMeta | undefined,
         }),
         options,
-        { signal: abortSignal }
+        { signal: abortSignal, initial: true }
       );
     },
     async reconnectToStream() {
@@ -372,10 +437,10 @@ export default function createAgentChatTransport(options: AgentChatTransportOpti
       const isActive = () => !reconnectContext.signal?.aborted && reconnectContext.isActive?.() !== false;
       if (!isActive()) return null;
 
-      async function recoverFromHistory(): Promise<boolean> {
-        if (!isActive() || !reconnectContext.recoverFromHistory) return false;
+      async function handleReconnectFailure(): Promise<boolean> {
+        if (!isActive() || !reconnectContext.handleReconnectFailure) return false;
         try {
-          return await reconnectContext.recoverFromHistory();
+          return await reconnectContext.handleReconnectFailure();
         } catch {
           // 详情不可用时保留原始重连错误。
           return false;
@@ -386,20 +451,21 @@ export default function createAgentChatTransport(options: AgentChatTransportOpti
       try {
         stream = await readFirstEvent(options.reconnect(reconnectContext));
       } catch (error) {
-        if (await recoverFromHistory()) return null;
+        if ((await handleReconnectFailure()) || !isActive()) return null;
+        if (!reconnectContext.messageId) return interruptedStream();
         throw error;
       }
 
       // 空流或首条就是终态时不会再读取 rest。先释放 SSE，再按需核对已落库的回答。
-      const { first, rest, close } = stream;
+      const { run, first, rest, close } = stream;
       const terminal = !first || first.type === 'error' || first.type === 'done' || first.reconnect?.finished;
       if (terminal || !isActive()) await close();
       if (!isActive()) return null;
 
-      // 有运行号的失败和明确停止都是运行终态，不能被历史回填覆盖。
-      if (!first || (first.type === 'error' && !first.sessionId && !first.stopped)) {
-        const recovered = await recoverFromHistory();
-        if (!first || recovered || !isActive()) return null;
+      // 明确的运行终态、拒绝和停止不能被历史回填覆盖。
+      if (!first || isUnconfirmedStreamError(first)) {
+        if ((await handleReconnectFailure()) || !isActive()) return null;
+        if (!first) return interruptedStream();
       }
 
       if (first.type === 'reconnect') {
@@ -409,7 +475,7 @@ export default function createAgentChatTransport(options: AgentChatTransportOpti
           return null;
         }
 
-        return createReadableAgentUiStream(rest, options, reconnectContext);
+        if (!run) return createReadableAgentUiStream(rest, options, reconnectContext);
       }
 
       const firstEvent = first;
@@ -417,7 +483,8 @@ export default function createAgentChatTransport(options: AgentChatTransportOpti
       async function* readFromFirst(): AsyncIterable<AgentChatStreamEvent> {
         let readingRest = false;
         try {
-          yield firstEvent;
+          if (run) yield run;
+          if (firstEvent.type !== 'reconnect') yield firstEvent;
           readingRest = true;
           yield* rest;
         } finally {

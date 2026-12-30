@@ -22,6 +22,7 @@ import cn.cordys.crm.system.domain.OrganizationConfigDetail;
 import cn.cordys.crm.system.domain.OrganizationUser;
 import cn.cordys.crm.system.domain.User;
 import cn.cordys.crm.system.dto.ThirdAuthConfigDTO;
+import cn.cordys.crm.system.dto.response.AgentIdentity;
 import cn.cordys.crm.system.mapper.ExtOrganizationConfigDetailMapper;
 import cn.cordys.crm.system.mapper.ExtOrganizationConfigMapper;
 import cn.cordys.crm.system.mapper.ExtOrganizationMapper;
@@ -46,6 +47,7 @@ import org.apache.shiro.authc.UsernamePasswordToken;
 import org.apache.shiro.authz.UnauthorizedException;
 import org.apache.shiro.subject.Subject;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
@@ -176,6 +178,38 @@ public class UserLoginService {
         userDTO.setDefaultPwd(initialPassword != null && checkUserPassword(userDTO.getId(), initialPassword));
 
         return userDTO;
+    }
+
+    /**
+     * 密钥已经过双重校验。仅检查账号和组织状态，不生成用于业务授权的角色、部门或令牌。
+     * 普通成员的上次组织失效时沿用登录限制，不自动切换到其他组织。
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public AgentIdentity agentIdentity(String userId, String requestedOrganizationId) {
+        boolean admin = isAdminUser(userId);
+        var memberships = extUserMapper.selectAgentMemberships(userId, admin);
+        if (memberships.isEmpty() || !userId.equals(memberships.getFirst().userId())) {
+            throw new DisabledAccountException(Translator.get("password_is_incorrect"));
+        }
+        String previous = memberships.getFirst().lastOrganizationId();
+        Set<String> organizationIds = memberships.stream()
+                .map(ExtUserMapper.AgentMembership::organizationId)
+                .collect(Collectors.toUnmodifiableSet());
+        boolean previousEnabled = StringUtils.isNotBlank(previous) && organizationIds.contains(previous);
+        if (!admin && StringUtils.isNotBlank(previous) && !previousEnabled) {
+            throw new DisabledAccountException(Translator.get("password_is_incorrect"));
+        }
+        String organizationId = requestedOrganizationId;
+        if (StringUtils.isBlank(organizationId)) {
+            organizationId = previousEnabled ? previous : organizationIds.iterator().next();
+        }
+        if (!organizationIds.contains(organizationId)) {
+            throw new UnauthorizedException("No organization permission");
+        }
+        if (isMobileRequest()) {
+            checkMobileAuthConfig(organizationId);
+        }
+        return new AgentIdentity(userId, organizationIds);
     }
 
     public static boolean isDefaultPassword(String userId, String phone, String password) {

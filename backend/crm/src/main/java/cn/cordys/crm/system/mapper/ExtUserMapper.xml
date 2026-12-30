@@ -2,6 +2,22 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.cordys.crm.system.mapper.ExtUserMapper">
 
+    <!-- 密钥所有者只按用户主键匹配。用一次查询核验用户与现存组织，管理员沿用全部组织范围。 -->
+    <select id="selectAgentMemberships" resultType="cn.cordys.crm.system.mapper.ExtUserMapper$AgentMembership">
+        SELECT u.id AS userId, u.last_organization_id AS lastOrganizationId, o.id AS organizationId
+        FROM sys_user u
+        <choose>
+            <when test="admin">
+                CROSS JOIN sys_organization o
+            </when>
+            <otherwise>
+                INNER JOIN sys_organization_user ou ON ou.user_id = u.id AND ou.enable = 1
+                INNER JOIN sys_organization o ON o.id = ou.organization_id
+            </otherwise>
+        </choose>
+        WHERE u.id = #{userId}
+    </select>
+
     <select id="selectByPhoneOrEmail" resultType="cn.cordys.security.UserDTO">
         SELECT sys_user.id,
                sys_user.name,

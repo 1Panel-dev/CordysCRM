@@ -17,6 +17,7 @@ import cn.cordys.crm.system.dto.request.ResourceBatchEditRequest;
 import cn.cordys.crm.system.dto.response.BatchAffectReasonResponse;
 import cn.cordys.crm.system.dto.response.BatchAffectResponse;
 import cn.cordys.security.SessionUtils;
+import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,6 +52,8 @@ public class WriteReceiptAspect {
     private static final int MAX_TARGETS = 100;
     private static final Map<String, Route> ROUTES = routes();
     private final WriteReceiptMapper mapper;
+    @Resource
+    private AgentWriteGuard agentWriteGuard;
 
     private record Route(Module module, Action action, boolean filteredDelete) {
     }
@@ -75,7 +78,7 @@ public class WriteReceiptAspect {
     }
 
     /**
-     * 在业务方法调用前保留原始目标，防止批量权限筛选修改入参。业务异常原样传播且绝不重放。
+     * 在业务方法调用前保留原始目标，防止批量权限筛选修改入参。携带助手授权时强制使用业务事务，无法核验即拒绝。
      */
     @Around("execution(public * cn.cordys.crm..controller.*Controller.add(..)) || "
             + "execution(public * cn.cordys.crm..controller.*Controller.update(..)) || "
@@ -84,13 +87,22 @@ public class WriteReceiptAspect {
             + "execution(public * cn.cordys.crm..controller.*Controller.deleteOpportunity(..)) || "
             + "execution(public * cn.cordys.crm..controller.*Controller.batchDelete(..))")
     public Object collect(ProceedingJoinPoint call) throws Throwable {
-        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)
-                || !WriteReceipt.requested(attributes.getRequest())) {
+        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)) {
             return call.proceed();
         }
         HttpServletRequest request = attributes.getRequest();
+        String grant = request.getHeader(AgentWriteGuard.HEADER);
+        if (WriteReceipt.AGENT.equals(request.getHeader(WriteReceipt.HEADER)) && grant == null) {
+            throw AgentWriteGuard.invalid();
+        }
+        if (grant == null && !WriteReceipt.requested(request)) {
+            return call.proceed();
+        }
         Route route = ROUTES.get(String.valueOf(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE)));
         if (route == null || request.getAttribute(WriteReceiptEvidence.KEY) != null) {
+            if (grant != null) {
+                throw AgentWriteGuard.invalid();
+            }
             return call.proceed();
         }
 
@@ -103,10 +115,16 @@ public class WriteReceiptAspect {
             userId = SessionUtils.getUserId();
             targets = targets(route.action(), call.getArgs(), evidence);
         } catch (RuntimeException e) {
+            if (grant != null) {
+                throw AgentWriteGuard.invalid();
+            }
             log.warn("无法定位回执目标: module={}, error={}", route.module(), e.getClass().getSimpleName());
             return call.proceed();
         }
         if (targets == null) {
+            if (grant != null) {
+                throw AgentWriteGuard.invalid();
+            }
             return call.proceed();
         }
         boolean canRead = StringUtils.isNoneBlank(orgId, userId)
@@ -115,7 +133,8 @@ public class WriteReceiptAspect {
         request.setAttribute(WriteReceiptEvidence.KEY, evidence);
         try {
             long started = System.currentTimeMillis();
-            Object result = call.proceed();
+            Object result = grant == null ? call.proceed()
+                    : agentWriteGuard.submit(call, grant, orgId, userId, route.module(), route.action(), targets);
             try {
                 WriteReceipt receipt = verify(route, targets, orgId, userId, started, before, result, evidence);
                 if (receipt != null) {

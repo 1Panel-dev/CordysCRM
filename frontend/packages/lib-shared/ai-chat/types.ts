@@ -65,6 +65,8 @@ export type AiChatDataParts = {
   error: AiChatError;
   confirm: AgentChatConfirmData;
   progress: AgentChatProgressData;
+  preview: string;
+  reset: 'all' | 'answer';
 };
 
 export type AiChatMessage = UIMessage<AiChatMeta, AiChatDataParts, UITools>;
