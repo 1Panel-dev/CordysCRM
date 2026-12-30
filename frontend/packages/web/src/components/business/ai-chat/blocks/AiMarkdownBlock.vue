@@ -9,7 +9,7 @@
     <template v-if="isThinkingBlock">
       <n-collapse v-model:expanded-names="expandedNames" arrow-placement="right">
         <n-collapse-item :title="t('aiChat.thinking')" :name="partId">
-          <div v-html="blocks[0].html" />
+          <div class="ai-reasoning" v-html="blocks[0].html" />
         </n-collapse-item>
       </n-collapse>
     </template>
@@ -228,161 +228,6 @@
 
 <style scoped lang="scss">
   .ai-chat-block-markdown {
-    // 基础块级排版
-    :deep(p),
-    :deep(blockquote),
-    :deep(hr),
-    :deep(ol),
-    :deep(pre),
-    :deep(ul),
-    :deep(.ai-code-block),
-    :deep(.ai-chart),
-    :deep(.ai-table-wrapper),
-    :deep(.ai-mermaid) {
-      margin: 0 0 12px;
-    }
-
-    // 标题
-    :deep(h1),
-    :deep(h2),
-    :deep(h3),
-    :deep(h4),
-    :deep(h5),
-    :deep(h6) {
-      margin: 24px 0 10px;
-      font-weight: 600;
-      color: var(--text-n1);
-      line-height: 1.35;
-    }
-    :deep(h1) {
-      padding-bottom: 8px;
-      font-size: 24px;
-    }
-    :deep(h2) {
-      padding-bottom: 6px;
-      font-size: 20px;
-    }
-    :deep(h3) {
-      font-size: 18px;
-    }
-    :deep(h4) {
-      font-size: 16px;
-    }
-    :deep(h5) {
-      font-size: 14px;
-    }
-    :deep(h6) {
-      font-size: 14px;
-      color: var(--text-n3);
-    }
-
-    // 列表
-    :deep(ul) {
-      padding-left: 24px;
-    }
-    :deep(ul) {
-      list-style: disc;
-    }
-    :deep(ol) {
-      padding-left: 4em;
-      list-style: decimal;
-    }
-    :deep(ul ul),
-    :deep(ol ul) {
-      list-style: circle;
-    }
-    :deep(ol ol),
-    :deep(ul ol) {
-      list-style: lower-alpha;
-    }
-    :deep(li + li) {
-      margin-top: 4px;
-    }
-    :deep(li > p) {
-      margin: 0;
-    }
-
-    // 行内元素
-    :deep(a) {
-      text-decoration: none;
-      color: var(--primary-8);
-    }
-    :deep(a:hover) {
-      text-decoration: underline;
-    }
-    :deep(strong) {
-      font-weight: 600;
-    }
-    :deep(del) {
-      color: var(--text-n3);
-    }
-    :deep(img) {
-      max-width: 100%;
-      border-radius: 4px;
-    }
-
-    // 代码
-    :deep(code) {
-      padding: 2px 4px;
-      font-size: 12px;
-      border-radius: 4px;
-      background: var(--text-n8);
-    }
-    :deep(pre) {
-      overflow: auto;
-      border-radius: 6px;
-      background: var(--text-n9);
-    }
-    :deep(pre code) {
-      padding: 0;
-      background: transparent;
-    }
-    :deep(.ai-code-block) {
-      padding: 0;
-      border-radius: 6px;
-      background: var(--text-n9);
-    }
-    :deep(.ai-code-block__header) {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 6px 10px;
-      font-size: 12px;
-      border-bottom: 1px solid var(--text-n8);
-      color: var(--text-n4);
-      gap: 8px;
-    }
-    :deep(.ai-code-block__lang) {
-      overflow: hidden;
-      min-width: 0;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    :deep(.ai-code-block__lang:empty::before) {
-      content: 'text';
-    }
-    :deep(.ai-code-block__copy) {
-      padding: 0;
-      font-size: 12px;
-      border: 0;
-      color: var(--primary-8);
-      background: transparent;
-      flex: none;
-      cursor: pointer;
-    }
-    :deep(.ai-code-block__body) {
-      display: block;
-      overflow: auto;
-      padding: 10px 12px;
-      background: transparent;
-    }
-
-    // 公式和图表
-    :deep(.katex-display) {
-      overflow-x: auto;
-      overflow-y: hidden;
-      padding: 2px 0;
-    }
     :deep(.ai-chart),
     :deep(.ai-mermaid) {
       overflow: auto;
@@ -392,7 +237,7 @@
       background: var(--text-n10);
     }
     :deep(.ai-chart) {
-      min-width: 280px;
+      min-width: min(100%, 280px);
       height: 360px;
     }
     :deep(.ai-chart__source) {
@@ -430,58 +275,6 @@
       white-space: pre-wrap;
       color: var(--error-red);
       background: transparent;
-    }
-
-    // 引用、分割线、表格
-    :deep(blockquote) {
-      padding: 0 0 0 12px;
-      border-left: 4px solid var(--text-n8);
-      color: var(--text-n3);
-    }
-    :deep(hr) {
-      height: 1px;
-      border: 0;
-      background: var(--text-n8);
-    }
-    :deep(.ai-table-wrapper) {
-      overflow-x: auto;
-      width: 100%;
-      max-width: 100%;
-    }
-    :deep(table) {
-      width: 100%;
-      font-size: 14px;
-      border-top: 1px solid var(--text-n9);
-      border-bottom: 1px solid var(--text-n9);
-      background: var(--text-n10);
-      border-collapse: collapse;
-    }
-    :deep(.ai-table-wrapper table) {
-      width: max-content;
-      min-width: 100%;
-    }
-    :deep(th),
-    :deep(td) {
-      padding: 0 10px;
-      height: 46px;
-      border-top: 1px solid var(--text-n9);
-      border-bottom: 1px solid var(--text-n9);
-      text-align: left;
-      vertical-align: middle;
-    }
-    :deep(th) {
-      font-weight: 500;
-      white-space: nowrap;
-      color: var(--text-n4);
-      background: var(--text-n10);
-    }
-    :deep(td) {
-      max-width: 320px;
-      overflow-wrap: anywhere;
-      white-space: normal;
-      color: var(--text-n1);
-      background: var(--text-n10);
-      word-break: break-word;
     }
   }
   .ai-chat-block-markdown--thinking {

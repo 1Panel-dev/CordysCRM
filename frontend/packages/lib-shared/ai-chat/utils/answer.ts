@@ -39,6 +39,7 @@ const statusHeader = /(?:状态|进度|处理结果|审批结果|\bstatus)$/i;
 const metricHeader =
   /(?:金额|总额|余额|应收款|回款额|数量|笔数|个数|客户数|商机数|次数|合同数|占比|百分比|比例|比率|转化率|\b(?:amount|count|share|percentage|ratio))\s*(?:[（(](?:元|万元|亿元|笔|个|条|万|亿|CNY|USD|%)[）)])?$/i;
 const totalLabel = /^(?:总计|合计|小计|总数|(?:grand )?total|subtotal)$/i;
+const numericValue = /^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?[%％]?$/u;
 
 interface Cell {
   open: Token;
@@ -46,7 +47,7 @@ interface Cell {
   value: string;
 }
 
-function decorateColumn(header: Cell, cells: Cell[]) {
+function decorateColumn(header: Cell, cells: Cell[], index: number) {
   if (statusHeader.test(header.value)) {
     cells.forEach(({ inline, value }) => {
       const tone = statusClass(value);
@@ -63,7 +64,9 @@ function decorateColumn(header: Cell, cells: Cell[]) {
     return;
   }
 
-  if (!metricHeader.test(header.value)) return;
+  // “有最近跟进时间”等表头也可能整列都是统计值。首列保留行名，混有说明的列不推断。
+  const numeric = index > 0 && cells.length > 1 && cells.every(({ value }) => numericValue.test(value));
+  if (!metricHeader.test(header.value) && !numeric) return;
   header.open.attrJoin('class', 'ai-amount');
   cells.forEach(({ open }) => open.attrJoin('class', 'ai-amount'));
 }
@@ -120,15 +123,31 @@ function decorateTable(table: Token, body: Token[], labels?: SourceLabel[]) {
     columns.every((cells) => cells.length === 1 && cells[0].value && cells[0].value.length <= 26);
   if (compact) table.attrJoin('class', 'ai-snapshot');
   columns.forEach((cells, i) => {
-    decorateColumn(headers[i], cells);
+    decorateColumn(headers[i], cells, i);
     if (compact) {
       cells[0].open.attrSet('data-label', headers[i].value);
       cells[0].inline.children = span('ai-snapshot-value', cells[0].inline.children ?? []);
     }
   });
+
+  // 窄屏只让短数值等宽滚动。长金额优先按原始数字的宽度分配空间。
+  if (!compact && headers.length >= 4 && headers.slice(1).every(({ open }) => open.attrGet('class') === 'ai-amount')) {
+    const short = columns.slice(1).every((cells) => cells.every(({ value }) => value && value.length <= 8));
+    table.attrJoin('class', short ? 'ai-metrics' : 'ai-wide-metrics');
+  }
 }
 
 const notice = /^(?:需要?(?:核实|确认|注意|留意)|待核实|风险提示|注意事项|注意|待确认|警告|warning|caution)\s*[:：]/i;
+
+// 常见的长回复只有“客户：…”一类的行首标签。只强调短标签，保留后面的链接、引用和用户原文。
+function emphasizeLabel(inline: Token) {
+  const first = inline.children?.[0];
+  if (first?.type !== 'text') return;
+  const label = first.content.match(/^[\p{L}][\p{L}\d ]{0,11}(?:（[^（）\n]{1,12}）)?(?:：|:\s)/u)?.[0];
+  if (!label) return;
+  first.content = first.content.slice(label.length);
+  inline.children?.unshift(...span('ai-label', [text(label)]));
+}
 
 // 只将整组紧凑的“字段：值”列表排成摘要。嵌套列表、富文本和长叙述保留 Markdown。
 function decorateFields(list: Token, items: Token[]) {
@@ -210,6 +229,7 @@ export default function decorateAnswer(tokens: Token[], sourceLabels?: SourceLab
     if (token.type !== 'paragraph_open' || token.level > 2) return;
     const block = tokens[i - 1]?.type === 'list_item_open' ? tokens[i - 1] : token;
     if (notice.test(plainText(tokens[i + 1]))) block.attrJoin('class', 'ai-notice');
+    if (token.level === 0 || block.type === 'list_item_open') emphasizeLabel(tokens[i + 1]);
   });
 
   if (sourceLabels?.length) {

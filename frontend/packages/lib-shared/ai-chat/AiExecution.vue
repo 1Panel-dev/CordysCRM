@@ -104,10 +104,15 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
   }
-  .answer-preview {
+  // 预览切换为正式答复时，纯文本部分保持相同的行宽和行高。
+  .answer-preview,
+  :deep(.ai-answer) {
     font-size: 14px;
+    line-height: 1.75;
+  }
+  .answer-preview {
+    max-width: 52em;
     white-space: pre-wrap;
-    line-height: 1.7;
     user-select: none;
   }
   .notice {

@@ -12,6 +12,9 @@
       </template>
       <div class="max-w-[340px] break-words text-[13px]">
         <b>{{ t('aiChat.entity.' + context.page) }}</b>
+        <div v-if="removable && context.page === 'dashboard' && !context.references?.length" class="mt-[4px]">
+          {{ t('aiChat.dashboardHint') }}
+        </div>
         <div v-if="context.record">{{ context.record.name }}</div>
         <div v-if="context.filters" class="mt-[4px]">{{ context.filters }}</div>
         <div v-if="context.selected?.length" class="mt-[6px] max-h-[180px] overflow-y-auto">

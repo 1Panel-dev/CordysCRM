@@ -1,14 +1,15 @@
 <template>
   <div class="relative h-full">
-    <div ref="threadRef" class="h-full overflow-y-auto px-[16px] pb-[14px]" @scroll="handleScroll">
+    <div
+      ref="threadRef"
+      class="h-full overflow-y-auto px-[16px] pb-[14px] max-[360px]:px-[12px]"
+      @scroll="handleScroll"
+    >
       <section
         v-if="messages.length === 0"
+        :aria-label="t('aiChat.shortcuts')"
         class="mx-auto flex min-h-full max-w-[480px] flex-col justify-center px-[4px] py-[16px] text-[var(--text-n1)]"
       >
-        <header class="mb-[20px] flex items-center gap-[10px]">
-          <CrmIcon name="iconicon_crmbot" width="32px" height="32px" color="var(--primary-8)" />
-          <h2 class="text-[21px] font-semibold leading-[30px]">{{ t('aiChat.welcome') }}</h2>
-        </header>
         <van-tabs
           v-if="canSwitchGroup"
           v-model:active="promptGroup"
@@ -19,22 +20,24 @@
           <van-tab name="sales" :title="t('aiChat.sales')" />
           <van-tab name="management" :title="t('aiChat.management')" />
         </van-tabs>
-        <div class="flex flex-col gap-[8px]">
+        <div class="mx-auto flex w-full max-w-[360px] flex-col gap-[10px]">
           <button
-            v-for="(key, index) in suggestions"
-            :key="key"
+            v-for="card in suggestionCards"
+            :key="card.key"
             type="button"
-            class="flex w-full items-center gap-[12px] rounded-[12px] border border-solid border-[var(--text-n8)] bg-[var(--text-n10)] px-[12px] py-[10px] text-left active:bg-[var(--primary-7)]"
-            @click="emit('prompt', key)"
+            class="flex min-h-[72px] w-full items-center gap-[12px] rounded-[14px] border border-solid border-[var(--text-n8)] bg-[var(--text-n10)] px-[14px] py-[12px] text-left active:bg-[var(--primary-7)]"
+            @click="emit('prompt', card.key)"
           >
-            <CrmIcon :name="icons[index]" width="24px" height="24px" class="shrink-0" />
-            <span class="flex min-w-0 flex-1 flex-col gap-[2px]">
-              <strong class="text-[15px] font-semibold leading-[20px]">{{ t('aiChat.short.' + key) }}</strong>
-              <span class="text-[13px] leading-[19px] text-[var(--text-n2)] [overflow-wrap:anywhere]">{{
-                t('aiChat.' + key)
-              }}</span>
+            <span
+              class="grid size-[38px] shrink-0 place-items-center rounded-[12px] bg-[var(--primary-7)]"
+              aria-hidden="true"
+            >
+              <CrmIcon :name="card.icon" width="20px" height="20px" color="var(--primary-0)" />
             </span>
-            <van-icon name="arrow" size="14" color="var(--text-n4)" />
+            <span class="flex min-w-0 flex-1 flex-col gap-[4px] [overflow-wrap:anywhere]">
+              <strong class="text-[14px] font-semibold leading-[22px]">{{ card.title }}</strong>
+              <span class="text-[13px] leading-[20px] text-[var(--text-n2)]">{{ card.caption }}</span>
+            </span>
           </button>
         </div>
       </section>
@@ -98,8 +101,7 @@
   const messages = computed(() => runtime.state.messages.value);
   const latestMessage = computed(() => messages.value.at(-1));
   const latestMessageId = computed(() => latestMessage.value?.id);
-  const { suggestions, canSwitchGroup, promptGroup } = useAiBusiness(runtime);
-  const icons = ['icon-ai', 'icon-ai3', 'icon-ai2', 'icon-ai4'];
+  const { suggestionCards, canSwitchGroup, promptGroup } = useAiBusiness(runtime);
   const showThreadLoading = computed(() => runtime.state.loading.value && latestMessage.value?.role === 'user');
   const showBackToBottom = computed(() => messages.value.length > 0 && !shouldStickToBottom.value);
 

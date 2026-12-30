@@ -1,74 +1,211 @@
-// 同一段答复里只在相邻块之间留白，段内的标题和列表仍由 Markdown 样式控制。
+// 图表、草稿和 Markdown 可以交替出现，间距只加在相邻块之间。
 .ai-chat-block:is(.ai-chat-block-markdown, .ai-mobile-markdown) {
-  &:not(.ai-chat-block-markdown--thinking, .ai-mobile-markdown--thinking) > * + * {
-    margin-top: 12px;
+  min-width: 0;
+  > * + * {
+    margin-top: 14px;
   }
 }
-.ai-chat-block:is(.ai-chat-block-markdown, .ai-mobile-markdown) > .ai-answer {
+
+// 只排版 Markdown 生成的内容，避免影响同一条消息中的折叠面板、草稿和试算。
+.ai-chat-block :is(.ai-answer, .ai-reasoning) {
   container-type: inline-size;
-  font-size: 14px;
-  color: var(--text-n1);
-  line-height: 1.7;
   overflow-wrap: anywhere;
-  > p,
-  > ol,
-  > ul {
-    margin: 0 0 12px;
+  > * + * {
+    margin-top: 12px;
   }
-  > h1,
-  > h2,
-  > h3,
-  > h4 {
-    margin: 18px 0 8px;
-    padding-bottom: 0;
-    font-size: 14px;
-    line-height: 1.55;
-  }
-  > h1 {
-    font-size: 17px;
-  }
-  > h2 {
-    font-size: 16px;
-  }
-  > h3 {
-    font-size: 15px;
-  }
-  > p,
-  > ol > li,
-  > ul > li {
+  :is(h1, h2, h3, h4, h5, h6) {
+    font-weight: 600;
+    line-height: 1.5;
     text-wrap: pretty;
   }
-  > ul,
-  > ol {
-    padding-left: 1.6em;
+  h1 {
+    font-size: 17px;
   }
-  li > p {
-    margin: 0;
+  h2 {
+    font-size: 16px;
   }
-  li > :is(ol, ul) {
-    margin: 4px 0 0;
-    padding-left: 1.5em;
+  h3 {
+    font-size: 15px;
+  }
+  > * + :is(h1, h2, h3, h4, h5, h6) {
+    margin-top: 22px;
+  }
+  > :is(h1, h2, h3, h4, h5, h6) + * {
+    margin-top: 8px;
+  }
+  p,
+  li {
+    text-wrap: pretty;
+  }
+  // 连续叙述控制行长，明细表仍使用对话区的全部宽度。
+  > p,
+  > :is(ol, ul):not(.ai-fields) {
+    max-width: 52em;
+  }
+  strong,
+  .ai-label {
+    font-weight: 600;
+  }
+  > p + :is(ol, ul) {
+    margin-top: 8px;
+  }
+  del {
+    color: var(--text-n2);
+  }
+  img {
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--border-radius-medium);
+  }
+  blockquote {
+    padding-left: 14px;
+    border-left: 3px solid var(--text-n6);
+    color: var(--text-n2);
+    > * + * {
+      margin-top: 8px;
+    }
+  }
+  hr {
+    height: 1px;
+    border: 0;
+    background: var(--text-n8);
+  }
+  > * + hr,
+  > hr + * {
+    margin-top: 20px;
+  }
+  ul,
+  ol {
+    padding-left: 1.55em;
+  }
+  ul {
+    list-style: disc;
+  }
+  ol {
+    list-style: decimal;
+  }
+  li > ul {
+    list-style: circle;
+  }
+  li {
+    padding-left: 0.2em;
+    &::marker {
+      color: var(--text-n2);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+  ol > li::marker {
+    font-weight: 600;
+    color: var(--text-n1);
   }
   li + li {
     margin-top: 6px;
   }
-  li > p + p,
+  li > :is(ol, ul),
   li li + li {
     margin-top: 4px;
   }
-  > .ai-lead:not(.ai-notice) {
+  li > * + :is(p, pre, blockquote, .ai-table-wrapper) {
+    margin-top: 8px;
+  }
+  :not(pre) > code {
+    padding: 0.12em 0.35em;
+    font-size: 0.925em;
+    border-radius: 5px;
+    white-space: break-spaces;
+    background: var(--text-n8);
+    box-decoration-break: clone;
+  }
+  pre {
+    overflow-x: auto;
+    padding: 14px 16px;
+    font-size: 13px;
+    border-radius: 12px;
+    background: var(--text-n9);
+    line-height: 1.6;
+    scrollbar-width: thin;
+  }
+  .ai-code-block {
+    overflow: hidden;
+    padding: 0;
+    border: 1px solid var(--text-n8);
+  }
+  .ai-code-block__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 10px 4px 16px;
+    font-size: 12px;
+    border-bottom: 1px solid var(--text-n8);
+    color: var(--text-n2);
+    gap: 8px;
+  }
+  .ai-code-block__lang {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    &:empty::before {
+      content: 'text';
+    }
+  }
+  .ai-code-block__copy,
+  .ai-table-copy {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    padding: 0 6px;
+    min-height: 28px;
+    font-size: 12px;
+    border: 0;
+    border-radius: 6px;
+    color: var(--text-n2);
+    background: transparent;
+    cursor: pointer;
+    gap: 5px;
+    user-select: none;
+    &:hover,
+    &:focus-visible {
+      color: var(--text-n1);
+      background: var(--text-n8);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--primary-0);
+      outline-offset: -2px;
+    }
+    @media (pointer: coarse) {
+      min-height: 36px;
+    }
+  }
+  .ai-code-block__body {
+    display: block;
+    overflow-x: auto;
+    padding: 14px 16px;
+    white-space: pre;
+    background: transparent;
+    scrollbar-width: thin;
+  }
+  .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+    margin-bottom: 0;
+    padding: 2px 0;
+  }
+  > .ai-lead {
     font-variant-numeric: tabular-nums;
   }
-  > .ai-lead strong,
-  > ol > li strong {
-    font-weight: 600;
-  }
-  > ol > li {
-    padding-left: 3px;
-    &::marker {
-      font-weight: 600;
-      color: var(--primary-0);
-      font-variant-numeric: tabular-nums;
+  a,
+  .ai-source-name {
+    text-decoration: underline;
+    text-decoration-color: var(--primary-4);
+    text-underline-offset: 3px;
+    color: color-mix(in srgb, var(--primary-0) 72%, var(--text-n1));
+    &:hover,
+    &:focus-visible {
+      text-decoration-color: currentcolor;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--primary-0);
+      outline-offset: -1px;
     }
   }
   .ai-source-name {
@@ -82,22 +219,10 @@
     border: 0;
     border-radius: 3px;
     text-align: inherit;
-    text-decoration: underline;
-    text-decoration-color: var(--primary-4);
-    text-underline-offset: 3px;
     white-space: normal;
-    color: color-mix(in srgb, var(--primary-0) 78%, var(--text-n1));
     background: transparent;
     cursor: pointer;
     overflow-wrap: anywhere;
-    &:hover,
-    &:focus-visible {
-      text-decoration-color: currentcolor;
-    }
-    &:focus-visible {
-      outline: 2px solid var(--primary-0);
-      outline-offset: -1px;
-    }
     @media (pointer: coarse) {
       min-width: 32px;
       min-height: 32px;
@@ -112,11 +237,11 @@
     min-width: 22px;
     height: 22px;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 500;
     border: 0;
-    border-radius: 6px;
-    color: var(--primary-0);
-    background: var(--primary-6);
+    border-radius: 999px;
+    color: var(--text-n2);
+    background: var(--text-n8);
     vertical-align: 1px;
     cursor: pointer;
     &::before {
@@ -124,7 +249,8 @@
     }
     &:hover,
     &:focus-visible {
-      background: var(--primary-5);
+      color: var(--primary-0);
+      background: var(--primary-6);
     }
     &:focus-visible {
       outline: 2px solid var(--primary-8);
@@ -135,10 +261,6 @@
       height: 28px;
     }
   }
-  li::marker {
-    font-weight: 500;
-    color: var(--text-n2);
-  }
   .ai-notice {
     padding-left: 12px;
     font-size: 14px;
@@ -146,17 +268,20 @@
     color: var(--text-n2);
   }
   ul > .ai-notice {
-    margin-left: -1.6em;
+    margin-left: -1.55em;
     list-style: none;
   }
   .ai-fields {
     display: grid;
-    padding: 4px 0;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: var(--text-n9);
     list-style: none;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
     gap: 14px 20px;
     li {
       margin: 0;
+      padding: 0;
       min-width: 0;
       line-height: 1.5;
     }
@@ -187,7 +312,7 @@
   .ai-state {
     display: inline-block;
     padding: 2px 8px;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 500;
     border-radius: 6px;
     color: var(--text-n1);
@@ -205,9 +330,10 @@
   }
   .ai-table-wrapper {
     overflow-x: auto;
-    margin: 4px 0 16px;
     max-width: 100%;
+    overscroll-behavior-x: contain;
     scrollbar-width: thin;
+    // 操作放在表格下方，横向滚动时也不会遮住数据或表头。
     &:has(> .ai-table-copy) {
       display: flex;
       flex-direction: column;
@@ -215,31 +341,12 @@
     .ai-table-copy {
       position: sticky;
       left: 0;
-      display: grid;
       order: 1;
+      align-self: flex-start;
       margin-top: 4px;
-      padding: 0;
-      width: 28px;
-      height: 28px;
-      border: 0;
-      border-radius: 7px;
-      color: var(--text-n3);
-      background: var(--text-n10);
-      cursor: pointer;
-      place-items: center;
-      &:hover,
-      &:focus-visible {
-        color: var(--text-n1);
-        background: var(--text-n9);
-      }
-      &:focus-visible {
-        outline: 2px solid var(--primary-8);
-        outline-offset: -2px;
-      }
-    }
-    @media (hover: hover) {
-      &:not(:hover, :focus-within) .ai-table-copy {
-        opacity: 0;
+      // 复用本地化标签，跨表格选中引用时不把操作文案带入正文。
+      &::after {
+        content: attr(aria-label);
       }
     }
     table {
@@ -248,20 +355,21 @@
       margin: 0;
       width: max-content;
       min-width: 100%;
-      border: 0;
+      font-size: 13px;
       border-collapse: collapse;
       white-space: normal;
       font-variant-numeric: tabular-nums;
+      @media (pointer: coarse) {
+        font-size: 14px;
+      }
     }
     th,
     td {
-      padding: 9px 12px;
+      padding: 8px var(--ai-cell-padding, 12px);
       max-width: 300px;
-      height: auto;
-      border: 0;
       border-bottom: 1px solid var(--text-n8);
       text-align: left;
-      line-height: 1.55;
+      line-height: 1.6;
       overflow-wrap: anywhere;
       white-space: normal;
       vertical-align: middle;
@@ -273,43 +381,124 @@
       }
     }
     th {
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--text-n2);
-      background: var(--text-n10);
+      font-weight: 600;
+      border-bottom-color: var(--text-n7);
     }
-    // 桌面三列表让长文本在列内换行，窄屏和更多列保留横向滚动。
-    @container (min-width: 481px) {
-      .ai-table-copy + table:has(th:nth-child(3):last-child) {
+    // 两三列对比表优先在一屏内换行，避免长行名独占整个手机屏幕。
+    table:not(:has(th:nth-child(4))) {
+      width: 100%;
+    }
+    @container (min-width: 640px) {
+      table:not(:has(th:nth-child(7))) {
         width: 100%;
+      }
+      table:has(th:nth-child(5)):not(:has(th:nth-child(7))) {
+        // 给日期和短阶段名留足一行，避免折行后只剩一两个字符。
+        th,
+        td {
+          min-width: 7.5em;
+          vertical-align: top;
+        }
+        td:has(.ai-source-name) {
+          min-width: 10em;
+        }
+      }
+    }
+    @container (max-width: 639px) {
+      // 区域、阶段等普通行名也要随横滑保留。短名称按内容收窄，给数值留出空间。
+      table:not(.ai-snapshot):has(th:nth-child(2)) {
+        --ai-name-width: min(34cqi, 144px);
+        th,
+        td {
+          max-width: var(--ai-metric-width, min(300px, calc(100cqi - var(--ai-name-width))));
+          overflow-wrap: anywhere;
+        }
+        th:first-child,
+        td:first-child {
+          position: sticky;
+          left: 0;
+          z-index: 1;
+          max-width: var(--ai-metric-width, var(--ai-name-width));
+          background-color: var(--text-n10);
+          box-shadow: 1px 0 var(--text-n8);
+        }
+        // 多列业务明细保留可点击的名称，让末列的长建议能完整滑入剩余区域。
+        &:not(.ai-metrics, .ai-wide-metrics):has(th:nth-child(4)):has(td:first-child > .ai-source-name) {
+          --ai-name-width: min(38cqi, 180px);
+          th:first-child,
+          td:first-child {
+            min-width: var(--ai-name-width);
+          }
+          th:last-child,
+          td:last-child {
+            min-width: calc(min(100cqi, 420px) - var(--ai-name-width));
+          }
+        }
+      }
+    }
+    @container (max-width: 480px) {
+      table:not(.ai-snapshot) {
+        --ai-cell-padding: 8px;
+
+        font-size: 14px;
+        th {
+          text-wrap: balance;
+        }
+        &:not(:has(th:nth-child(4))) th {
+          min-width: 5.5em;
+        }
+      }
+      // 固定行名外每屏展示两到三列，横滑停下后不让前一列的数字只露出尾数。
+      &:has(> .ai-metrics) {
+        scroll-snap-type: x mandatory;
+        th:not(:first-child) {
+          scroll-snap-align: end;
+        }
+      }
+      table.ai-metrics {
+        --ai-metric-width: calc(100cqi / 3);
+        --ai-cell-padding: 6px;
+        th,
+        td {
+          min-width: var(--ai-metric-width);
+        }
+        @container (min-width: 336px) {
+          --ai-metric-width: 25cqi;
+        }
+      }
+      // 四列汇总表中，先压缩表头和列间距，给长金额保留完整的一行。
+      table.ai-wide-metrics:not(:has(th:nth-child(5))) {
+        --ai-cell-padding: 4px;
+
+        width: 100%;
+        font-size: 13px;
+        th {
+          min-width: calc(2em + 4px);
+        }
         td.ai-amount {
           overflow-wrap: normal;
-          word-break: normal;
         }
       }
     }
     .ai-total td {
       font-weight: 600;
     }
-    @media (min-width: 641px) and (pointer: fine) {
-      th,
-      td {
-        padding-block: 7px;
-      }
-      td {
-        font-size: 13px;
-      }
-    }
     tbody tr:hover td {
       background-color: var(--text-n9);
     }
     .ai-amount {
       text-align: right;
+      overflow-wrap: normal;
+      word-break: normal;
     }
     .ai-snapshot {
       width: 100%;
       th {
         padding: 12px 16px 2px;
+        font-size: 13px;
+        font-weight: 400;
+        border: 0;
+        color: var(--text-n2);
         background: var(--text-n9);
       }
       td {
@@ -325,6 +514,7 @@
   @container (max-width: 480px) {
     .ai-snapshot-value {
       min-width: 0;
+      overflow-wrap: anywhere;
     }
     .ai-table-wrapper .ai-snapshot {
       thead {

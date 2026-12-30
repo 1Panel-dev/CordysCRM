@@ -503,6 +503,9 @@
 <style scoped lang="less">
   .ai-mobile-composer {
     padding-bottom: max(12px, env(safe-area-inset-bottom));
+    :deep(textarea::placeholder) {
+      font-size: 14px;
+    }
   }
   .ai-mobile-composer__button {
     flex: none;

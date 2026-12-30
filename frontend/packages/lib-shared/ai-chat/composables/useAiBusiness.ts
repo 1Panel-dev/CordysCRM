@@ -5,6 +5,37 @@ import type { AiBusinessContext } from '../../models/ai';
 import type { AiChatRuntime } from '../runtime/types';
 import { useAiChatRuntime } from '../runtime/useAiChatRuntime';
 
+// 卡片按提问类型匹配图标，长指令只在卡片上简写，点击仍填入原文。
+const promptCards: Record<string, { icon: string; caption?: string }> = {
+  pending: { icon: 'iconicon_check_rectangle' },
+  priority: { icon: 'iconicon_flag' },
+  talk: { icon: 'iconicon_user_talk' },
+  nextSteps: { icon: 'iconicon_time' },
+  plan: { icon: 'iconicon_calendar' },
+  record: { icon: 'iconicon_edit' },
+  connections: { icon: 'iconicon_link' },
+  contacts: { icon: 'iconicon_usergroup' },
+  compare: { icon: 'iconicon_order_adjustment_column' },
+  summarizeProgress: { icon: 'iconicon_timeline' },
+  customerProgress: { icon: 'iconicon_timeline', caption: 'aiChat.card.customerProgress' },
+  payments: { icon: 'iconicon_money_circle' },
+  terms: { icon: 'iconicon_contract' },
+  due: { icon: 'iconicon_calendar' },
+  reminder: { icon: 'iconicon_chat' },
+  pipeline: { icon: 'iconicon_chart_pie', caption: 'aiChat.card.pipeline' },
+  closingSoon: { icon: 'iconicon_calendar', caption: 'aiChat.card.closingSoon' },
+  risks: { icon: 'iconicon_error_circle' },
+  stage: { icon: 'iconicon_target' },
+  reportSummary: { icon: 'iconicon_dashboard', caption: 'aiChat.card.reportSummary' },
+  stalledDeals: { icon: 'iconicon_time', caption: 'aiChat.card.stalledDeals' },
+  regionCoverage: { icon: 'iconicon_map', caption: 'aiChat.card.regionCoverage' },
+  reportTrend: { icon: 'iconicon_data', caption: 'aiChat.card.reportTrend' },
+  emptyCustomerLookup: { icon: 'iconicon_search', caption: 'aiChat.card.emptyCustomerLookup' },
+  emptySalesBrief: { icon: 'iconicon_file', caption: 'aiChat.card.emptySalesBrief' },
+  emptyReceivablesSummary: { icon: 'iconicon_money_circle', caption: 'aiChat.card.emptyReceivablesSummary' },
+  emptyOpportunityStats: { icon: 'iconicon_chart_pie' },
+};
+
 export function describeListScope(query: Pick<AiBusinessContext, 'viewId' | 'keyword'>, viewName?: string) {
   const { t } = useI18n();
   const { viewId, keyword } = query;
@@ -49,13 +80,6 @@ export default function useAiBusiness(runtime: AiChatRuntime = useAiChatRuntime(
       .join('\n');
   }
 
-  const focusLabel = computed(() => {
-    const data = context.value;
-    const refs = data?.references;
-    if (refs?.length) return refs.length === 1 ? refs[0].name : t('aiChat.scopeCount', { count: refs.length });
-    return describePage(data);
-  });
-
   const promptGroup = ref('sales');
   const canSwitchGroup = computed(() => !context.value && !selectedMcps.value.length);
   const managementPrompts = ['reportSummary', 'stalledDeals', 'regionCoverage', 'reportTrend'];
@@ -86,6 +110,15 @@ export default function useAiBusiness(runtime: AiChatRuntime = useAiChatRuntime(
     return [scoped ? 'summarizeProgress' : 'priority', entity === 'contact' ? 'contacts' : 'pending', 'talk', 'plan'];
   });
 
+  const suggestionCards = computed(() =>
+    suggestions.value.map((key) => ({
+      key,
+      icon: promptCards[key]?.icon ?? 'iconicon_chat',
+      title: t(`aiChat.short.${key}`),
+      caption: t(promptCards[key]?.caption ?? `aiChat.${key}`),
+    }))
+  );
+
   const showQuickPrompts = computed(() =>
     Boolean(
       context.value && runtime.state.messages.value.length && !runtime.state.loading.value && !runtime.state.input.value
@@ -115,10 +148,10 @@ export default function useAiBusiness(runtime: AiChatRuntime = useAiChatRuntime(
     references,
     pageContext,
     omitPage,
-    focusLabel,
     promptGroup,
     canSwitchGroup,
     suggestions,
+    suggestionCards,
     usePrompt,
     removeReference,
     showQuickPrompts,
