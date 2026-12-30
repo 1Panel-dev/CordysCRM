@@ -204,7 +204,6 @@
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
-  import useTableAggregate from '@/hooks/useTableAggregate';
   import useUpdateReviewChange from '@/hooks/useUpdateReviewChange';
   import useViewChartParams, { STORAGE_VIEW_CHART_KEY, ViewChartResult } from '@/hooks/useViewChartParams';
   import { useUserStore } from '@/store';
@@ -676,7 +675,7 @@
 
   await initApprovalPermission(true);
 
-  const { useTableRes, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
+  const { useTableRes, useListAggregate, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
     formKey: props.tableFormKey,
     tableKey: props.tableKey,
     detailTabResourceId: props.detailTabResourceId,
@@ -760,8 +759,7 @@
     enableApproval,
     showApprovalStatus,
   });
-  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
-    useTableRes;
+  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter } = useTableRes;
   const advancedOriginalForm = ref<FilterForm | undefined>();
   useAiListContext(
     'lead',
@@ -775,15 +773,8 @@
     }
   );
 
-  const canAggregate = computed(() => props.tableFormKey === FormDesignKeyEnum.LEAD && !props.detailTabResourceId);
-  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
-    if (!canAggregate.value || !tableQueryParams.value.current) return undefined;
-    return getLeadStatistic({ ...listConditions.value, aggregateFields });
-  });
-
-  watch(tableQueryParams, ({ current }) => {
-    if (current === 1) getStatistic();
-  });
+  const canAggregate = computed(() => props.tableFormKey === FormDesignKeyEnum.LEAD);
+  const { aggregateValues, getStatistic, setAggregateFields } = useListAggregate(getLeadStatistic, canAggregate);
 
   const exportParams = computed(() => {
     return {

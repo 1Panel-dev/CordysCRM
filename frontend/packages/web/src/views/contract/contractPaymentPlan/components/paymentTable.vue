@@ -7,7 +7,7 @@
     :class="`crm-contract-payment-table-${props.formKey}`"
     :not-show-table-filter="isAdvancedSearchMode"
     :action-config="props.readonly ? undefined : actionConfig"
-    :aggregate-values="canAggregate ? aggregateValues : undefined"
+    :aggregate-values="aggregateValues"
     @aggregate-fields-change="setAggregateFields"
     @page-change="propsEvent.pageChange"
     @page-size-change="propsEvent.pageSizeChange"
@@ -146,20 +146,13 @@
   import ContractStatus from './contractPaymentStatus.vue';
   import DetailDrawer from './detail.vue';
 
-  import {
-    batchDeletePaymentPlan,
-    deletePaymentPlan,
-    getFormDetailTabStatistic,
-    getPaymentPlanStatistic,
-    updatePaymentPlan,
-  } from '@/api/modules';
+  import { batchDeletePaymentPlan, deletePaymentPlan, getPaymentPlanStatistic, updatePaymentPlan } from '@/api/modules';
   import { contractPaymentPlanStatusOptions } from '@/config/contract';
   import { getModuleFilterConfigList } from '@/config/messageFilterConfig';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
-  import useTableAggregate from '@/hooks/useTableAggregate';
   // import useViewChartParams, { STORAGE_VIEW_CHART_KEY, ViewChartResult } from '@/hooks/useViewChartParams';
   import { getExportColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';
@@ -388,7 +381,7 @@
     }
   }
 
-  const { useTableRes, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
+  const { useTableRes, useListAggregate, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
     formKey: props.formKey,
     readonly: props.readonly,
     tableKey: props.tableKey,
@@ -435,28 +428,9 @@
     permission: ['CONTRACT_PAYMENT_PLAN:EXPORT'],
     containerClass: `.crm-contract-payment-table-${props.formKey}`,
   });
-  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
-    useTableRes;
+  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter } = useTableRes;
 
-  const canAggregate = computed(
-    () => !props.detailTabResourceId || props.detailTabPageFormId === FormDesignKeyEnum.CONTRACT
-  );
-  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
-    if (!canAggregate.value || !tableQueryParams.value.current) return undefined;
-    const query = { ...listConditions.value, aggregateFields };
-    if (props.detailTabResourceId) {
-      if (!props.detailTabPageFormId || !props.detailTabQuery) return undefined;
-      return getFormDetailTabStatistic(props.detailTabPageFormId, props.detailTabResourceId, {
-        ...query,
-        ...props.detailTabQuery,
-      });
-    }
-    return getPaymentPlanStatistic(query);
-  });
-
-  watch(tableQueryParams, ({ current }) => {
-    if (current === 1) getStatistic();
-  });
+  const { aggregateValues, getStatistic, setAggregateFields } = useListAggregate(getPaymentPlanStatistic);
 
   const exportColumns = computed<ExportTableColumnItem[]>(() =>
     getExportColumns(propsRes.value.columns, customFieldsFilterConfig.value as FilterFormItem[], fieldList.value, true)

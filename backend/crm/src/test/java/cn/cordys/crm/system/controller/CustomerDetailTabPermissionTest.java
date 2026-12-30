@@ -27,6 +27,8 @@ import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.dto.request.CustomerCollaborationAddRequest;
 import cn.cordys.crm.customer.dto.request.CustomerCollaborationUpdateRequest;
 import cn.cordys.crm.customer.service.CustomerCollaborationService;
+import cn.cordys.crm.customer.service.CustomerContactService;
+import cn.cordys.crm.customer.service.CustomerService;
 import cn.cordys.crm.customer.service.CustomerRelationService;
 import cn.cordys.crm.customer.service.CustomerResourceAccessContextProvider;
 import cn.cordys.crm.contract.dto.request.ContractPageRequest;
@@ -38,9 +40,12 @@ import cn.cordys.crm.contract.service.ContractPaymentPlanService;
 import cn.cordys.crm.contract.service.ContractPaymentRecordService;
 import cn.cordys.crm.contract.service.ContractService;
 import cn.cordys.crm.form.dto.request.CustomFormDataPageRequest;
+import cn.cordys.crm.form.dto.request.CustomFormDataStatisticRequest;
 import cn.cordys.crm.form.service.CustomFormDataService;
+import cn.cordys.crm.follow.dto.request.PlanHomeStatisticRequest;
 import cn.cordys.crm.follow.service.FollowUpPlanService;
 import cn.cordys.crm.follow.service.FollowUpRecordService;
+import cn.cordys.crm.lead.service.LeadService;
 import cn.cordys.crm.opportunity.dto.request.OpportunityPageRequest;
 import cn.cordys.crm.opportunity.dto.request.OpportunityQuotationPageRequest;
 import cn.cordys.crm.opportunity.dto.request.OpportunitySearchStatisticRequest;
@@ -50,6 +55,9 @@ import cn.cordys.crm.opportunity.service.OpportunityService;
 import cn.cordys.crm.opportunity.service.OpportunityQuotationService;
 import cn.cordys.crm.order.dto.response.OrderStatisticResponse;
 import cn.cordys.crm.order.service.OrderService;
+import cn.cordys.crm.product.dto.request.ProductStatisticRequest;
+import cn.cordys.crm.product.service.ProductPriceService;
+import cn.cordys.crm.product.service.ProductService;
 import cn.cordys.crm.system.domain.ModuleField;
 import cn.cordys.crm.system.dto.field.DatasourceField;
 import cn.cordys.crm.system.dto.field.InputField;
@@ -384,6 +392,12 @@ class CustomerDetailTabPermissionTest {
         assertTrue(scope.getValue().getAll());
         assertEquals(false, scope.getValue().getSelf());
         assertFixedRelation(query.getValue());
+
+        tabController.customerStatistic(CUSTOMER, statisticRequest("quotation"));
+        var statistic = ArgumentCaptor.forClass(ListStatisticRequest.class);
+        verify(quotations).statistic(statistic.capture(), eq(USER), eq(ORG), scope.capture());
+        assertTrue(scope.getValue().getAll());
+        assertStatistic(statistic.getValue());
     }
 
     @ParameterizedTest
@@ -413,11 +427,58 @@ class CustomerDetailTabPermissionTest {
         doReturn(relatedScope).when(dataScope).getDeptDataPermission(USER, ORG, "ALL", permission);
         FormDetailTab tab = forms.getConfig(FormKeyConstants.CUSTOMER, ORG).getFormProp().getDetailTabs().getFirst();
         standard.page(new DetailTabQueryContext(formKey, CUSTOMER, tab, pageRequest(relatedForm), USER, ORG));
+        standard.statistic(new DetailTabQueryContext(formKey, CUSTOMER, tab, statisticRequest(relatedForm), USER, ORG));
+        var query = ArgumentCaptor.forClass(ListStatisticRequest.class);
         if ("record".equals(relatedForm)) {
             verify(followRecords).totalList(any(), eq(USER), eq(ORG), same(relatedScope));
+            verify(followRecords).searchStatistic(query.capture(), eq(USER), eq(ORG), same(relatedScope));
         } else {
             verify(followPlans).totalList(any(), eq(USER), eq(ORG), same(relatedScope));
+            verify(followPlans).searchStatistic((PlanHomeStatisticRequest) query.capture(), eq(USER), eq(ORG),
+                    same(relatedScope));
         }
+        assertStatistic(query.getValue());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "clue," + PermissionConstants.LEAD_MANAGEMENT_READ,
+            "customer," + PermissionConstants.CUSTOMER_MANAGEMENT_READ,
+            "contact," + PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_READ,
+            "product," + PermissionConstants.PRODUCT_MANAGEMENT_READ,
+            "price," + PermissionConstants.PRICE_READ })
+    void 标准自定义标签汇总保留关联条件和角色权限(String relatedForm, String permission) {
+        customer.setOwner(USER);
+        savedTab(relatedForm);
+        if (!READ.equals(permission)) {
+            assertForbidden(() -> tabController.customerStatistic(CUSTOMER, statisticRequest(relatedForm)));
+            granted.add(permission);
+        }
+        doReturn(relatedScope).when(dataScope).getDeptDataPermission(USER, ORG, "ALL", permission);
+        var leads = mock(LeadService.class);
+        var customerService = mock(CustomerService.class);
+        var contacts = mock(CustomerContactService.class);
+        var products = mock(ProductService.class);
+        var prices = mock(ProductPriceService.class);
+        ReflectionTestUtils.setField(standard, "leadService", leads);
+        ReflectionTestUtils.setField(standard, "customerService", customerService);
+        ReflectionTestUtils.setField(standard, "customerContactService", contacts);
+        ReflectionTestUtils.setField(standard, "productService", products);
+        ReflectionTestUtils.setField(standard, "productPriceService", prices);
+
+        tabController.customerStatistic(CUSTOMER, statisticRequest(relatedForm));
+        var query = ArgumentCaptor.forClass(ListStatisticRequest.class);
+        switch (relatedForm) {
+        case FormKeyConstants.LEAD ->
+            verify(leads).searchStatistic(query.capture(), eq(USER), eq(ORG), same(relatedScope));
+        case FormKeyConstants.CUSTOMER ->
+            verify(customerService).searchStatistic(query.capture(), eq(USER), eq(ORG), same(relatedScope));
+        case FormKeyConstants.CONTACT ->
+            verify(contacts).searchStatistic(query.capture(), eq(USER), eq(ORG), same(relatedScope));
+        case FormKeyConstants.PRODUCT ->
+            verify(products).statistic((ProductStatisticRequest) query.capture(), eq(USER), eq(ORG));
+        case FormKeyConstants.PRICE -> verify(prices).statistic(query.capture(), eq(USER), eq(ORG));
+        }
+        assertStatistic(query.getValue());
     }
 
     @Test
@@ -564,10 +625,26 @@ class CustomerDetailTabPermissionTest {
     }
 
     @Test
-    void 未配置金额统计的关联表单拒绝统计() {
+    void 自定义表单详情汇总按本条记录和目标表单角色过滤() {
         savedTab(CUSTOM_FORM);
-        assertThrows(GenericException.class,
-                () -> tabController.customerStatistic(CUSTOMER, statisticRequest(CUSTOM_FORM)));
+        var config = forms.getConfig(FormKeyConstants.CUSTOMER, ORG);
+        when(forms.getConfig("agreement", ORG)).thenReturn(config);
+        tabController.customFormStatistic("agreement", CUSTOMER, statisticRequest(CUSTOM_FORM));
+
+        var query = ArgumentCaptor.forClass(CustomFormDataStatisticRequest.class);
+        verify(customData).searchStatistic(query.capture(), eq(USER), eq(ORG), eq(false));
+        assertEquals(CUSTOM_FORM, query.getValue().getCustomFormId());
+        assertNull(query.getValue().getViewId());
+        assertEquals(AGGREGATES, query.getValue().getAggregateFields());
+        assertFixedRelation(query.getValue());
+    }
+
+    @Test
+    void 自定义表单汇总拒绝未配置的关联字段() {
+        savedTab(CUSTOM_FORM);
+        DetailTabStatisticRequest request = statisticRequest(CUSTOM_FORM);
+        request.setRelatedFieldId("other-link");
+        assertThrows(GenericException.class, () -> tabController.customerStatistic(CUSTOMER, request));
         verifyNoInteractions(customData);
     }
 
@@ -581,6 +658,7 @@ class CustomerDetailTabPermissionTest {
         savedTab(relatedForm);
         granted.remove(CUSTOM_FORM.equals(relatedForm) ? PermissionConstants.CUSTOM_FORM_READ : RELATED_READ);
         assertForbidden(() -> tabController.customerPage(CUSTOMER, pageRequest(relatedForm)));
+        assertForbidden(() -> tabController.customerStatistic(CUSTOMER, statisticRequest(relatedForm)));
         verifyNoInteractions(customData, opportunities);
     }
 
@@ -617,13 +695,21 @@ class CustomerDetailTabPermissionTest {
         when(relatedPermissions.getIsolatedOwnerIds(CUSTOMER, USER, ORG)).thenReturn(Set.of("private-owner"));
         tabController.customerPage(CUSTOMER, pageRequest(CUSTOM_FORM));
         ArgumentCaptor<CustomFormDataPageRequest> query = ArgumentCaptor.forClass(CustomFormDataPageRequest.class);
+        tabController.customerStatistic(CUSTOMER, statisticRequest(CUSTOM_FORM));
+        var statistic = ArgumentCaptor.forClass(CustomFormDataStatisticRequest.class);
+        verify(customData).searchStatistic(statistic.capture(), eq(USER), eq(ORG), eq(!owner));
         if (owner) {
+            assertFixedRelation(statistic.getValue());
             verify(customData).page(query.capture(), eq(USER), eq(ORG), eq(false));
             assertFixedRelation(query.getValue());
             return;
         }
         verify(customData).page(query.capture(), eq(USER), eq(ORG), eq(false), eq(true));
         FilterCondition isolation = query.getValue().getFilters().getLast();
+        FilterCondition statisticIsolation = statistic.getValue().getFilters().getLast();
+        assertEquals("owner", statisticIsolation.getName());
+        assertEquals(isolation.getOperator(), statisticIsolation.getOperator());
+        assertEquals(isolation.getValue(), statisticIsolation.getValue());
         assertEquals("owner", isolation.getName());
         if ("COLLABORATION".equals(access)) {
             assertEquals("EQUALS", isolation.getOperator());

@@ -3,7 +3,7 @@
     ref="crmTableRef"
     v-model:checked-row-keys="checkedRowKeys"
     v-bind="propsRes"
-    :aggregate-values="props.detailTabResourceId ? undefined : aggregateValues"
+    :aggregate-values="aggregateValues"
     class="crm-customForm-table"
     :not-show-table-filter="isAdvancedSearchMode"
     :action-config="props.readonly ? undefined : actionConfig"
@@ -150,7 +150,6 @@
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
-  import useTableAggregate from '@/hooks/useTableAggregate';
   import { getExportColumns } from '@/utils/export';
 
   import type { InternalRowData } from 'naive-ui/es/data-table/src/interface';
@@ -355,7 +354,7 @@
     };
   });
 
-  const { useTableRes, customFieldsFilterConfig, initFormConfig, columns, fieldList } = await useFormCreateTable({
+  const formTable = await useFormCreateTable({
     formKey: FormDesignKeyEnum.CUSTOM_FORM,
     readonly: props.readonly,
     tableKey: props.tableKey,
@@ -412,15 +411,11 @@
     showApprovalStatus,
   });
 
-  const { propsRes, propsEvent, loadList, setLoadListParams, tableQueryParams, setAdvanceFilter, listConditions } =
-    useTableRes;
-  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
-    if (props.detailTabResourceId || !tableQueryParams.value.current) return undefined;
-    return getCustomFormDataStatistic({ ...listConditions.value, customFormId: customFormId.value, aggregateFields });
-  });
-  watch(tableQueryParams, ({ current }) => {
-    if (current === 1) getStatistic();
-  });
+  const { useTableRes, customFieldsFilterConfig, initFormConfig, columns, fieldList } = formTable;
+  const { propsRes, propsEvent, loadList, setLoadListParams, tableQueryParams, setAdvanceFilter } = useTableRes;
+  const { aggregateValues, getStatistic, setAggregateFields } = formTable.useListAggregate((query) =>
+    getCustomFormDataStatistic({ ...query, customFormId: customFormId.value })
+  );
   const formColumns = computed(() => columns.value);
   const customFormFilterConfigList = computed<FilterFormItem[]>(() => [
     ...(showApprovalStatus.value
