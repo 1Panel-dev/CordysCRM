@@ -3,6 +3,7 @@ package cn.cordys.crm.search.service;
 import cn.cordys.common.constants.InternalUser;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.BasePageRequest;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.condition.CombineSearch;
 import cn.cordys.common.dto.condition.FilterCondition;
@@ -366,7 +367,7 @@ public abstract class BaseSearchService<T extends BasePageRequest, R> {
         Map<String, Object> fieldValueMap = baseModuleFieldValues.stream()
                 .collect(Collectors.toMap(BaseModuleFieldValue::getFieldId, BaseModuleFieldValue::getFieldValue));
         //获取自定义字段选项，用于补充数据源的值
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(moduleFormConfigDTO,
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(moduleFormConfigDTO,
                 baseModuleFieldValues);
         List<BaseField> fields = moduleFormConfigDTO.getFields();
         Map<String, String> fieldTypeMap = fields.stream()
@@ -381,7 +382,7 @@ public abstract class BaseSearchService<T extends BasePageRequest, R> {
                 if (fieldValue instanceof String stringValue) {
                     //数据源类型的字段，进行值的转换
                     if (Strings.CI.equals(fieldTypeMap.get(fieldId), FieldType.DATA_SOURCE.toString())) {
-                        List<OptionDTO> options = optionMap.get(fieldId);
+                        List<FormOptionDTO> options = optionMap.get(fieldId);
                         if (CollectionUtils.isEmpty(options)) {
                             continue;
                         }
@@ -403,7 +404,7 @@ public abstract class BaseSearchService<T extends BasePageRequest, R> {
                     List<String> fieldValueList = new ArrayList<>();
                     for (Object element : values) {
                         String s = element == null ? null : element.toString();
-                        List<OptionDTO> optionDTOs = optionMap.get(fieldId);
+                        List<FormOptionDTO> optionDTOs = optionMap.get(fieldId);
                         if (CollectionUtils.isEmpty(optionDTOs)) {
                             continue;
                         }

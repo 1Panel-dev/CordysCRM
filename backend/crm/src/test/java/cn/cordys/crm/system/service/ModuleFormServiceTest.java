@@ -4,6 +4,7 @@ import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.ExportHeadDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.response.handler.ResultResponseBodyAdvice;
@@ -12,12 +13,17 @@ import cn.cordys.common.service.FieldSourceServiceProvider;
 import cn.cordys.common.uid.SerialNumGenerator;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
+import cn.cordys.crm.customer.dto.CustomerOptionSource;
+import cn.cordys.crm.customer.dto.response.CustomerContactListResponse;
 import cn.cordys.crm.follow.dto.response.FollowUpPlanListResponse;
+import cn.cordys.crm.system.constants.FieldSourceType;
 import cn.cordys.crm.system.controller.ModuleFormController;
 import cn.cordys.crm.system.domain.ModuleField;
 import cn.cordys.crm.system.domain.ModuleFieldBlob;
 import cn.cordys.crm.system.domain.ModuleForm;
 import cn.cordys.crm.system.domain.ModuleFormBlob;
+import cn.cordys.crm.system.dto.field.DatasourceField;
+import cn.cordys.crm.system.dto.field.DatasourceMultipleField;
 import cn.cordys.crm.system.dto.field.InputField;
 import cn.cordys.crm.system.dto.field.SelectField;
 import cn.cordys.crm.system.dto.field.SerialNumberField;
@@ -31,6 +37,8 @@ import cn.cordys.crm.system.dto.response.RelatedFormDTO;
 import cn.cordys.crm.system.mapper.ExtModuleFieldMapper;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
+import java.util.Set;
+import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,6 +71,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
@@ -102,6 +111,101 @@ class ModuleFormServiceTest {
         LocaleContextHolder.setLocaleContext(previousLocaleContext);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = { "customer", "clue", "customer_contact", "sys_user" })
+    void poolColumnsAreSelectedOnlyForCustomersAndLeads(String table) {
+        Configuration config = new Configuration();
+        config.addMapper(ExtModuleFieldMapper.class);
+        var statement = config.getMappedStatement(ExtModuleFieldMapper.class.getName() + ".getSourceOptionsByIds");
+        String sql = statement.getBoundSql(Map.of("tableName", table, "ids", List.of("id"))).getSql();
+        boolean poolSource = Set.of("customer", "clue").contains(table);
+        assertEquals(poolSource, sql.contains("in_shared_pool"));
+        assertEquals(poolSource, sql.contains("pool_id"));
+        assertEquals(FormOptionDTO.class, statement.getResultMaps().getFirst().getType());
+    }
+
+    @Test
+    void customerAndLeadOptionsAreBatchedAndAssignedToTheirOwnFields() {
+        ModuleFormService service = new ModuleFormService();
+        var mapper = mock(ExtModuleFieldMapper.class);
+        ReflectionTestUtils.setField(service, "extModuleFieldMapper", mapper);
+        var customer = new DatasourceField();
+        customer.setId("customer-field");
+        customer.setBusinessKey("customerId");
+        customer.setType("DATA_SOURCE");
+        customer.setDataSourceType("CUSTOMER");
+        var related = new DatasourceMultipleField();
+        related.setId("related");
+        related.setType("DATA_SOURCE_MULTIPLE");
+        related.setDataSourceType("CUSTOMER");
+        var lead = new DatasourceField();
+        lead.setId("lead");
+        lead.setType("DATA_SOURCE");
+        lead.setDataSourceType("CLUE");
+        var sub = new SubField();
+        sub.setId("lines");
+        sub.setSubFields(List.of(lead));
+        var config = new ModuleFormConfigDTO();
+        config.setFields(List.of(customer, related, sub));
+
+        var pooled = new FormOptionDTO("one", "公海客户", true, "customers");
+        var privateCustomer = new FormOptionDTO("two", "客户", false, null);
+        var pooledLead = new FormOptionDTO("one", "线索", true, "leads");
+        when(mapper.getSourceOptionsByIds(eq("customer"), any())).thenReturn(List.of(pooled, privateCustomer));
+        when(mapper.getSourceOptionsByIds("clue", List.of("one"))).thenReturn(List.of(pooledLead));
+
+        var options = service.getOptionMap(config, List.of(
+                new BaseModuleFieldValue("customerId", "one"),
+                new BaseModuleFieldValue("related", List.of("one", "two", "one")),
+                new BaseModuleFieldValue("lines", List.of(Map.of("lead", "one")))));
+
+        assertEquals(List.of(pooled), options.get("customerId"));
+        assertEquals(List.of(pooled, privateCustomer), options.get("related"));
+        assertEquals(List.of(pooledLead), options.get("lead"));
+        verify(mapper).getSourceOptionsByIds(eq("customer"), argThat(ids -> ids.size() == 2
+                && ids.containsAll(List.of("one", "two"))));
+    }
+
+    @Test
+    void businessOptionsKeepMaskedNamesAndDeletedReferences() {
+        var service = new ModuleFormService();
+        var mapper = mock(ExtModuleFieldMapper.class);
+        ReflectionTestUtils.setField(service, "extModuleFieldMapper", mapper);
+        var row = new CustomerContactListResponse();
+        row.setCustomerId("c");
+        row.setCustomerName("***");
+        row.setInCustomerPool(true);
+        row.setPoolId("pool");
+        assertEquals(List.of(new FormOptionDTO("c", "***", true, "pool")),
+                service.getBusinessFieldOption(List.of(row, row), CustomerOptionSource::toCustomerOption));
+        verifyNoInteractions(mapper);
+
+        var missing = service.getSourceOptionMap(FieldSourceType.CLUE, List.of("gone", "gone", ""));
+        assertEquals(Map.of("gone", new FormOptionDTO("gone", "")), missing);
+        verify(mapper).getSourceOptionsByIds("clue", List.of("gone"));
+    }
+
+    @Test
+    void snapshotKeepsHistoricalNamesAndRefreshesPoolMembership() {
+        var service = new ModuleFormService();
+        var mapper = mock(ExtModuleFieldMapper.class);
+        ReflectionTestUtils.setField(service, "extModuleFieldMapper", mapper);
+        when(mapper.getSourceOptionsByIds("customer", List.of("c")))
+                .thenReturn(List.of(new FormOptionDTO("c", "客户新名", true, "new")));
+        when(mapper.getSourceOptionsByIds("clue", List.of("l")))
+                .thenReturn(List.of(new FormOptionDTO("l", "线索新名", false, null)));
+        var customer = new FormOptionDTO("c", "客户旧名");
+        var lead = new FormOptionDTO("l", "线索旧名", true, "old");
+        var other = new FormOptionDTO("c", "成员");
+        service.refreshSnapshotPoolOptions("""
+                {"fields":[{"id":"lead","type":"DATA_SOURCE_MULTIPLE","dataSourceType":"CLUE"}]}
+                """, Map.of("customerId", List.of(customer), "lines.lead", List.of(lead), "owner", List.of(other)));
+
+        assertEquals(new FormOptionDTO("c", "客户旧名", true, "new"), customer);
+        assertEquals(new FormOptionDTO("l", "线索旧名", false, null), lead);
+        assertNull(other.getInSharedPool());
+    }
+
     @Test
     void followPlanOptionsKeepUnresolvedOwnerIdsWithoutNullLabels() {
         ModuleFormService service = new ModuleFormService();
@@ -112,11 +216,11 @@ class ModuleFormServiceTest {
         former.setOwner("former");
         FollowUpPlanListResponse unassigned = new FollowUpPlanListResponse();
 
-        List<OptionDTO> options = service.getBusinessFieldOption(List.of(active, former, former, unassigned),
+        List<FormOptionDTO> options = service.getBusinessFieldOption(List.of(active, former, former, unassigned),
                 FollowUpPlanListResponse::getOwner, FollowUpPlanListResponse::getOwnerName);
 
-        assertEquals(List.of(new OptionDTO("active", "张三"), new OptionDTO("former", "")), options);
-        assertEquals(List.of(new OptionDTO("former", "")), service.getBusinessFieldOption(List.of(former),
+        assertEquals(List.of(new FormOptionDTO("active", "张三"), new FormOptionDTO("former", "")), options);
+        assertEquals(List.of(new FormOptionDTO("former", "")), service.getBusinessFieldOption(List.of(former),
                 FollowUpPlanListResponse::getOwner, FollowUpPlanListResponse::getOwnerName));
         assertEquals("former", former.getOwner());
         assertNull(former.getOwnerName());

@@ -1,5 +1,6 @@
 package cn.cordys.crm.approval.dto.response;
 
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.crm.approval.dto.StatusPermissionDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -99,5 +100,5 @@ public class ApprovalFlowDetailResponse {
     private ApprovalFlowNodeConfigResponse deleteNodeConfig;
 
     @Schema(description = "条件节点字段选项映射")
-    private Map<String, List<OptionDTO>> optionMap;
+    private Map<String, List<FormOptionDTO>> optionMap;
 }

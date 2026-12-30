@@ -5,7 +5,7 @@ import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.ModuleKey;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.pager.PageUtils;
@@ -13,6 +13,7 @@ import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.utils.ConditionFilterUtils;
+import cn.cordys.crm.customer.dto.CustomerOptionSource;
 import cn.cordys.crm.opportunity.constants.OpportunityStageType;
 import cn.cordys.crm.opportunity.domain.OpportunityRule;
 import cn.cordys.crm.opportunity.dto.request.OpportunityPageRequest;
@@ -95,7 +96,7 @@ public class AdvancedOpportunitySearchService
             return PageUtils.setPageInfoWithOption(page, List.of(), Map.of());
         }
         List<AdvancedOpportunityResponse> buildList = buildListData(list, orgId, userId);
-        Map<String, List<OptionDTO>> optionMap = buildOptionMap(orgId, list, buildList);
+        Map<String, List<FormOptionDTO>> optionMap = buildOptionMap(orgId, list, buildList);
         return PageUtils.setPageInfoWithOption(page, buildList, optionMap);
     }
 
@@ -188,7 +189,7 @@ public class AdvancedOpportunitySearchService
         return baseService.setCreateAndUpdateUserName(list);
     }
 
-    public Map<String, List<OptionDTO>> buildOptionMap(String orgId, List<AdvancedOpportunityResponse> list,
+    public Map<String, List<FormOptionDTO>> buildOptionMap(String orgId, List<AdvancedOpportunityResponse> list,
             List<AdvancedOpportunityResponse> buildList) {
         // 处理自定义字段选项数据
         ModuleFormConfigDTO customerFormConfig = moduleFormCacheService
@@ -197,19 +198,21 @@ public class AdvancedOpportunitySearchService
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(list,
                 OpportunityListResponse::getModuleFields);
         // 获取选项值对应的 option
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
+        var optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
 
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
                 OpportunityListResponse::getOwner, OpportunityListResponse::getOwnerName);
         optionMap.put(BusinessModuleField.OPPORTUNITY_OWNER.getBusinessKey(), ownerFieldOption);
+        optionMap.put(BusinessModuleField.OPPORTUNITY_CUSTOMER_NAME.getBusinessKey(),
+                moduleFormService.getBusinessFieldOption(buildList, CustomerOptionSource::toCustomerOption));
 
         // 联系人
-        List<OptionDTO> contactFieldOption = moduleFormService.getBusinessFieldOption(buildList,
+        List<FormOptionDTO> contactFieldOption = moduleFormService.getBusinessFieldOption(buildList,
                 OpportunityListResponse::getContactId, OpportunityListResponse::getContactName);
         optionMap.put(BusinessModuleField.OPPORTUNITY_CONTACT.getBusinessKey(), contactFieldOption);
 
-        List<OptionDTO> productOption = extProductMapper.getOptions(orgId);
+        List<FormOptionDTO> productOption = FormOptionDTO.fromOptions(extProductMapper.getOptions(orgId));
         optionMap.put(BusinessModuleField.OPPORTUNITY_PRODUCTS.getBusinessKey(), productOption);
 
         return optionMap;

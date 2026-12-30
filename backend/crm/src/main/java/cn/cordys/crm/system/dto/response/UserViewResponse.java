@@ -1,6 +1,6 @@
 package cn.cordys.crm.system.dto.response;
 
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.condition.FilterCondition;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -36,5 +36,5 @@ public class UserViewResponse {
     private List<FilterCondition> conditions;
 
     @Schema(description = "用于回显的optionMap")
-    private Map<String, List<OptionDTO>> optionMap;
+    private Map<String, List<FormOptionDTO>> optionMap;
 }

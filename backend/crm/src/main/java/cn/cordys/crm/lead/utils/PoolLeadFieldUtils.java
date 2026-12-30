@@ -1,6 +1,6 @@
 package cn.cordys.crm.lead.utils;
 
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.crm.lead.dto.response.LeadListResponse;
 
 import java.util.LinkedHashMap;
@@ -11,7 +11,7 @@ import java.util.Map;
 public class PoolLeadFieldUtils {
 
     public static LinkedHashMap<String, Object> getSystemFieldMap(LeadListResponse data,
-            Map<String, List<OptionDTO>> optionMap, Locale locale) {
+            Map<String, List<FormOptionDTO>> optionMap, Locale locale) {
         LinkedHashMap<String, Object> systemFieldMap = LeadFieldUtils.getSystemFieldMap(data, optionMap, locale);
         systemFieldMap.put("id", data.getId());
         systemFieldMap.put("reasonId", data.getReasonName());

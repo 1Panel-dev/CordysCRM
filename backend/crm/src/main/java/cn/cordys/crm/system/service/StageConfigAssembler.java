@@ -1,7 +1,7 @@
 package cn.cordys.crm.system.service;
 
 import cn.cordys.aspectj.dto.LogContextInfo;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.condition.FilterCondition;
 import cn.cordys.common.dto.stage.CirculationFieldValue;
 import cn.cordys.common.dto.stage.CirculationSetting;
@@ -37,7 +37,7 @@ public final class StageConfigAssembler {
      */
     public static StageConfigsResponse buildList(List<? extends StageConfigResponse> stages,
             List<StageAdvancedConfig> advancedConfigs, ToIntFunction<String> countByStage,
-            Function<List<FilterCondition>, Map<String, List<OptionDTO>>> loadOptions) {
+            Function<List<FilterCondition>, Map<String, List<FormOptionDTO>>> loadOptions) {
         StageConfigsResponse response = new StageConfigsResponse();
         response.setStageConfigList(stages);
         if (CollectionUtils.isNotEmpty(stages)) {

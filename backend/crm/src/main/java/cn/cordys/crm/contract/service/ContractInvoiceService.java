@@ -13,7 +13,7 @@ import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.RolePermissionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
@@ -163,7 +163,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         List<ContractInvoiceListResponse> list = extContractInvoiceMapper.list(request, orgId, userId,
                 deptDataPermission);
         List<ContractInvoiceListResponse> results = buildList(list, orgId);
-        Map<String, List<OptionDTO>> optionMap = buildOptionMap(list, results, orgId);
+        Map<String, List<FormOptionDTO>> optionMap = buildOptionMap(list, results, orgId);
 
         return PageUtils.setPageInfoWithOption(page, results, optionMap);
     }
@@ -174,20 +174,20 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
                 deptDataPermission, extContractInvoiceMapper, new ListStatisticResponse());
     }
 
-    private Map<String, List<OptionDTO>> buildOptionMap(List<ContractInvoiceListResponse> list,
+    private Map<String, List<FormOptionDTO>> buildOptionMap(List<ContractInvoiceListResponse> list,
             List<ContractInvoiceListResponse> buildList, String orgId) {
         ModuleFormConfigDTO formConfig = getFormConfig(orgId);
         // 获取所有模块字段的值
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(list,
                 ContractInvoiceListResponse::getModuleFields);
         // 获取选项值对应的 option
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(formConfig, moduleFieldValues);
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(formConfig, moduleFieldValues);
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
                 ContractInvoiceListResponse::getOwner, ContractInvoiceListResponse::getOwnerName);
         optionMap.put(BusinessModuleField.INVOICE_OWNER.getBusinessKey(), ownerFieldOption);
         // 补充工商抬头选项
-        List<OptionDTO> businessTitleFieldOption = moduleFormService.getBusinessFieldOption(buildList,
+        List<FormOptionDTO> businessTitleFieldOption = moduleFormService.getBusinessFieldOption(buildList,
                 ContractInvoiceListResponse::getBusinessTitleId, ContractInvoiceListResponse::getBusinessTitleName);
         optionMap.put(BusinessModuleField.INVOICE_BUSINESS_TITLE_ID.getBusinessKey(), businessTitleFieldOption);
         return optionMap;
@@ -423,11 +423,11 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
                 moduleFormService.getFlattenFormFields(FormKey.INVOICE.getKey(), contractInvoice.getOrganizationId()),
                 new HashMap<>(Map.of(contractInvoice.getId(), contractInvoiceFields))).get(contractInvoice.getId());
 
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(contractInvoiceFormConfig,
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(contractInvoiceFormConfig,
                 contractInvoiceFields);
 
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(contractInvoiceGetResponse,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(contractInvoiceGetResponse,
                 ContractInvoiceGetResponse::getOwner, ContractInvoiceGetResponse::getOwnerName);
         optionMap.put(BusinessModuleField.INVOICE_OWNER.getBusinessKey(), ownerFieldOption);
 
@@ -435,7 +435,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         if (businessTitle != null) {
             contractInvoiceGetResponse.setBusinessTitleName(businessTitle.getName());
             optionMap.put(BusinessModuleField.INVOICE_BUSINESS_TITLE_ID.getBusinessKey(),
-                    Collections.singletonList(new OptionDTO(businessTitle.getId(), businessTitle.getName())));
+                    Collections.singletonList(new FormOptionDTO(businessTitle.getId(), businessTitle.getName())));
         }
 
         contractInvoiceGetResponse.setOptionMap(optionMap);
@@ -493,7 +493,7 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         ContractInvoiceSnapshot snapshot = snapshotBaseMapper.selectListByLambda(wrapper).stream().findFirst()
                 .orElse(null);
         if (snapshot != null) {
-            ContractInvoiceGetResponse getResponse = InvoiceSnapshotReader.detail(snapshot);
+            ContractInvoiceGetResponse getResponse = readSnapshot(snapshot);
             if (Strings.CI.equals(getResponse.getApprovalStatus(), ApprovalStatus.APPROVING.name())) {
                 Map<String, Boolean> firstNodeApproved = baseService
                         .getApprovingResourceFirstNodeApproved(List.of(getResponse.getId()), orgId);
@@ -642,9 +642,15 @@ public class ContractInvoiceService implements ApprovalResourceHandler {
         ContractInvoiceSnapshot snapshot = snapshotBaseMapper.selectListByLambda(wrapper).stream().findFirst()
                 .orElse(null);
         if (snapshot != null) {
-            return InvoiceSnapshotReader.detail(snapshot);
+            return readSnapshot(snapshot);
         }
         return null;
+    }
+
+    private ContractInvoiceGetResponse readSnapshot(ContractInvoiceSnapshot snapshot) {
+        var response = InvoiceSnapshotReader.detail(snapshot);
+        moduleFormService.refreshSnapshotPoolOptions(snapshot.getInvoiceProp(), response.getOptionMap());
+        return response;
     }
 
     public ResourceTabEnableDTO getTabEnableConfig(String userId, String orgId) {

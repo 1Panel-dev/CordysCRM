@@ -8,6 +8,7 @@ import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.request.PosRequest;
 import cn.cordys.common.exception.GenericException;
@@ -117,7 +118,7 @@ public class ProductService {
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(list,
                 ProductListResponse::getModuleFields);
         // 获取选项值对应的 option
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(productFormConfig, moduleFieldValues);
+        var optionMap = moduleFormService.getOptionMap(productFormConfig, moduleFieldValues);
         return PageUtils.setPageInfoWithOption(page, buildList, optionMap);
     }
 
@@ -161,7 +162,7 @@ public class ProductService {
         productGetResponse.setModuleFields(productFields);
         ModuleFormConfigDTO productFormConfig = moduleFormCacheService.getBusinessFormConfig(FormKey.PRODUCT.getKey(),
                 product.getOrganizationId());
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(productFormConfig, productFields);
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(productFormConfig, productFields);
         productGetResponse.setOptionMap(optionMap);
         // 附件信息
         productGetResponse.setAttachmentMap(moduleFormService.getAttachmentMap(productFormConfig, productFields));

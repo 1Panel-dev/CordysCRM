@@ -16,7 +16,7 @@ import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.dto.ChartAnalysisDbRequest;
 import cn.cordys.common.dto.ChartAnalysisRequest;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.RolePermissionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
@@ -47,6 +47,7 @@ import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.domain.CustomerContact;
 import cn.cordys.crm.customer.domain.CustomerContactField;
 import cn.cordys.crm.customer.domain.CustomerContactFieldBlob;
+import cn.cordys.crm.customer.dto.CustomerOptionSource;
 import cn.cordys.crm.customer.dto.request.ContactUniqueRequest;
 import cn.cordys.crm.customer.dto.request.CustomerContactAddRequest;
 import cn.cordys.crm.customer.dto.request.CustomerContactDisableRequest;
@@ -56,8 +57,8 @@ import cn.cordys.crm.customer.dto.response.CustomerContactGetResponse;
 import cn.cordys.crm.customer.dto.response.CustomerContactListAllResponse;
 import cn.cordys.crm.customer.dto.response.CustomerContactListResponse;
 import cn.cordys.crm.customer.mapper.ExtCustomerContactMapper;
-import cn.cordys.crm.customer.mapper.ExtCustomerMapper;
 import cn.cordys.crm.opportunity.domain.Opportunity;
+import cn.cordys.crm.system.constants.FieldSourceType;
 import cn.cordys.crm.system.constants.ImportType;
 import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.domain.ModuleField;
@@ -122,8 +123,6 @@ public class CustomerContactService {
     @Resource
     private StatisticFieldService statisticFieldService;
     @Resource
-    private ExtCustomerMapper extCustomerMapper;
-    @Resource
     private ExtCustomerContactMapper extCustomerContactMapper;
     @Resource
     private ListStatisticService listStatisticService;
@@ -173,7 +172,7 @@ public class CustomerContactService {
                 deptDataPermission);
         list = buildListData(list, orgId);
 
-        Map<String, List<OptionDTO>> optionMap = getListOptionMap(orgId, list);
+        Map<String, List<FormOptionDTO>> optionMap = getListOptionMap(orgId, list);
 
         return PageUtils.setPageInfoWithOption(page, list, optionMap);
     }
@@ -184,23 +183,22 @@ public class CustomerContactService {
                 extCustomerContactMapper, new ListStatisticResponse());
     }
 
-    public Map<String, List<OptionDTO>> getListOptionMap(String orgId, List<CustomerContactListResponse> list) {
+    public Map<String, List<FormOptionDTO>> getListOptionMap(String orgId, List<CustomerContactListResponse> list) {
         ModuleFormConfigDTO customerFormConfig = getFormConfig(orgId);
         // 获取所有模块字段的值
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(list,
                 CustomerContactListResponse::getModuleFields);
         // 获取选项值对应的 option
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
+        var optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
 
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(list,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(list,
                 CustomerContactListResponse::getOwner, CustomerContactListResponse::getOwnerName);
         optionMap.put(BusinessModuleField.CUSTOMER_CONTACT_OWNER.getBusinessKey(), ownerFieldOption);
 
         // 补充客户选项
-        List<OptionDTO> customerFieldOption = moduleFormService.getBusinessFieldOption(list,
-                CustomerContactListResponse::getCustomerId, CustomerContactListResponse::getCustomerName);
-        optionMap.put(BusinessModuleField.CUSTOMER_CONTACT_CUSTOMER.getBusinessKey(), customerFieldOption);
+        optionMap.put(BusinessModuleField.CUSTOMER_CONTACT_CUSTOMER.getBusinessKey(),
+                moduleFormService.getBusinessFieldOption(list, CustomerOptionSource::toCustomerOption));
         return optionMap;
     }
 
@@ -226,9 +224,7 @@ public class CustomerContactService {
         Map<String, List<BaseModuleFieldValue>> fieldValueMap = customerContactFieldService.setBusinessRefFieldValue(
                 list, moduleFormService.getFlattenFormFields(FormKey.CONTACT.getKey(), orgId), caseCustomFiledMap);
 
-        Map<String, String> customNameMap = extCustomerMapper.selectOptionByIds(customerIds)
-                .stream()
-                .collect(Collectors.toMap(OptionDTO::getIdAsString, OptionDTO::getName));
+        var customers = moduleFormService.getSourceOptionMap(FieldSourceType.CUSTOMER, customerIds);
 
         List<String> ownerIds = list.stream()
                 .map(CustomerContactListResponse::getOwner)
@@ -248,7 +244,12 @@ public class CustomerContactService {
                 customerListResponse.setDepartmentName(userDeptDTO.getDeptName());
             }
 
-            customerListResponse.setCustomerName(customNameMap.get(customerListResponse.getCustomerId()));
+            FormOptionDTO customer = customers.get(customerListResponse.getCustomerId());
+            if (customer != null) {
+                customerListResponse.setCustomerName(customer.getName());
+                customerListResponse.setInCustomerPool(customer.getInSharedPool());
+                customerListResponse.setPoolId(customer.getPoolId());
+            }
         });
 
         return baseService.setCreateUpdateOwnerUserName(list);
@@ -321,18 +322,21 @@ public class CustomerContactService {
                 .get(id);
         ModuleFormConfigDTO customerContactFormConfig = getFormConfig(customerContact.getOrganizationId());
 
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(customerContactFormConfig,
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(customerContactFormConfig,
                 customerContactFields);
 
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(customerContactGetResponse,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(customerContactGetResponse,
                 CustomerContactGetResponse::getOwner, CustomerContactGetResponse::getOwnerName);
         optionMap.put(BusinessModuleField.CUSTOMER_CONTACT_OWNER.getBusinessKey(), ownerFieldOption);
 
         // 补充客户选项
-        List<OptionDTO> customerFieldOption = moduleFormService.getBusinessFieldOption(customerContactGetResponse,
-                CustomerContactGetResponse::getCustomerId, CustomerContactGetResponse::getCustomerName);
-        optionMap.put(BusinessModuleField.CUSTOMER_CONTACT_CUSTOMER.getBusinessKey(), customerFieldOption);
+        optionMap.put(BusinessModuleField.CUSTOMER_CONTACT_CUSTOMER.getBusinessKey(),
+                customer == null
+                        ? moduleFormService.getBusinessFieldOption(customerContactGetResponse,
+                                CustomerContactGetResponse::getCustomerId, CustomerContactGetResponse::getCustomerName)
+                        : List.of(new FormOptionDTO(customer.getId(), customer.getName(), customer.getInSharedPool(),
+                                customer.getPoolId())));
 
         customerContactGetResponse.setOptionMap(optionMap);
         customerContactGetResponse.setModuleFields(customerContactFields);
@@ -680,7 +684,7 @@ public class CustomerContactService {
                                 userId, orgId))
                 .toList();
         list = buildListData(list, orgId);
-        Map<String, List<OptionDTO>> optionMap = getListOptionMap(orgId, list);
+        Map<String, List<FormOptionDTO>> optionMap = getListOptionMap(orgId, list);
         response.setList(list);
         response.setOptionMap(optionMap);
         return response;

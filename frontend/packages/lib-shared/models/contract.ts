@@ -1,4 +1,4 @@
-import type { ModuleField, TableQueryParams } from './common';
+import type { FormOptionMap, ModuleField, TableQueryParams } from './common';
 import type { FormDesignConfigDetailParams } from './system/module';
 import { AttachmentInfo } from '@cordys/web/src/components/business/crm-form-create/types';
 import { ContractBusinessTitleStatusEnum } from '@lib/shared/enums/contractEnum';
@@ -32,7 +32,7 @@ export interface ContractItem {
 
 // 合同详情
 export interface ContractDetail extends ContractItem {
-  optionMap?: Record<string, any[]>;
+  optionMap?: FormOptionMap;
   attachmentMap?: Record<string, AttachmentInfo[]>; // 附件信息映射
 }
 
@@ -80,7 +80,7 @@ export interface PaymentPlanItem {
 
 // 回款计划详情
 export interface PaymentPlanDetail extends PaymentPlanItem {
-  optionMap?: Record<string, any[]>;
+  optionMap?: FormOptionMap;
 }
 
 // 添加回款计划参数
@@ -124,7 +124,7 @@ export interface PaymentRecordItem {
 
 // 回款记录详情
 export interface PaymentRecordDetail extends PaymentRecordItem {
-  optionMap?: Record<string, any[]>;
+  optionMap?: FormOptionMap;
 }
 
 // 添加回款记录参数
@@ -251,6 +251,6 @@ export interface UpdateContractInvoiceParams extends SaveContractInvoiceParams {
 }
 
 export interface ContractInvoiceDetail extends ContractInvoiceItem {
-  optionMap?: Record<string, any[]>;
+  optionMap?: FormOptionMap;
   attachmentMap?: Record<string, AttachmentInfo[]>; // 附件信息映射
 }

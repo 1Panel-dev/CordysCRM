@@ -2,7 +2,7 @@ package cn.cordys.crm.lead.service;
 
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.dto.ExportDTO;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.service.BaseExportService;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
 import cn.cordys.crm.lead.dto.request.LeadPageRequest;
@@ -46,7 +46,7 @@ public class LeadExportService extends BaseExportService {
         // 构建自定义字段数据
         var dataList = leadService.buildListData(exportList, exportParam.getOrgId());
         // 构建选项数据
-        Map<String, List<OptionDTO>> optionMap = leadService.buildOptionMap(exportParam.getOrgId(), exportList,
+        Map<String, List<FormOptionDTO>> optionMap = leadService.buildOptionMap(exportParam.getOrgId(), exportList,
                 dataList);
         var result = buildExportMergeResult(taskId, exportParam, dataList, LeadListResponse::getModuleFields,
                 (detail, fieldParam, metas, cache) -> buildDataWithSub(detail.getModuleFields(), fieldParam, metas,

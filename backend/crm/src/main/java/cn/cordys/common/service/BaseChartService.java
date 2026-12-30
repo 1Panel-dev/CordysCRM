@@ -2,6 +2,7 @@ package cn.cordys.common.service;
 
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.ChartAnalysisDbRequest;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.chart.ChartCategoryAxisDbParam;
 import cn.cordys.common.dto.chart.ChartResult;
@@ -52,7 +53,7 @@ public class BaseChartService {
             subCategoryAxisField = getBaseField(formConfig.getFields(), subCategoryAxisParam.getFieldId());
         }
 
-        Map<String, List<OptionDTO>> optionMap = getChartOptionMap(formConfig, chartResults, categoryAxisParam,
+        Map<String, List<FormOptionDTO>> optionMap = getChartOptionMap(formConfig, chartResults, categoryAxisParam,
                 subCategoryAxisParam);
 
         Map<String, String> categoryOptionMap = Optional.ofNullable(optionMap.get(categoryAxisParam.getFieldId()))
@@ -155,7 +156,7 @@ public class BaseChartService {
         return new ArrayList<>(mergedResults.values());
     }
 
-    private Map<String, List<OptionDTO>> getChartOptionMap(
+    private Map<String, List<FormOptionDTO>> getChartOptionMap(
             ModuleFormConfigDTO formConfig,
             List<ChartResult> chartResults,
             ChartCategoryAxisDbParam categoryAxisParam,

@@ -1,6 +1,7 @@
 package cn.cordys.crm.opportunity.dto.response;
 
 import cn.cordys.common.domain.BaseModuleFieldValue;
+import cn.cordys.crm.customer.dto.CustomerOptionSource;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -8,7 +9,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 @Data
-public class OpportunityListResponse {
+public class OpportunityListResponse implements CustomerOptionSource {
 
     @Schema(description = "ID")
     private String id;

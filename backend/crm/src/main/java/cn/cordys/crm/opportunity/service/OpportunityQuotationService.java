@@ -12,7 +12,7 @@ import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.RolePermissionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
@@ -283,9 +283,9 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
                 new HashMap<>(Map.of(response.getId(), moduleFields))).get(response.getId());
         response.setModuleFields(fvs);
         Opportunity opportunity = opportunityBaseMapper.selectByPrimaryKey(response.getOpportunityId());
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(moduleFormConfigDTO, fvs);
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(moduleFormConfigDTO, fvs);
         if (opportunity != null) {
-            optionMap.put("opportunityId", List.of(new OptionDTO(opportunity.getId(), opportunity.getName())));
+            optionMap.put("opportunityId", List.of(new FormOptionDTO(opportunity.getId(), opportunity.getName())));
             response.setOpportunityName(opportunity.getName());
         }
         response.setOptionMap(optionMap);
@@ -315,6 +315,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
                 .orElse(null);
         if (snapshot != null) {
             response = JSON.parseObject(snapshot.getQuotationValue(), OpportunityQuotationGetResponse.class);
+            moduleFormService.refreshSnapshotPoolOptions(snapshot.getQuotationProp(), response.getOptionMap());
         }
         if (Strings.CI.equals(response.getApprovalStatus(), ApprovalStatus.APPROVING.name())) {
             Map<String, Boolean> firstNodeApproved = baseService
@@ -355,10 +356,10 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
                         opportunityQuotation.getOrganizationId()),
                 new HashMap<>(Map.of(response.getId(), resolveFieldValues))).get(response.getId());
         response.setModuleFields(fvs);
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(moduleFormConfigDTO, fvs);
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(moduleFormConfigDTO, fvs);
         Opportunity opportunity = opportunityBaseMapper.selectByPrimaryKey(response.getOpportunityId());
         if (opportunity != null) {
-            optionMap.put("opportunityId", List.of(new OptionDTO(opportunity.getId(), opportunity.getName())));
+            optionMap.put("opportunityId", List.of(new FormOptionDTO(opportunity.getId(), opportunity.getName())));
             response.setOpportunityName(opportunity.getName());
         }
         response.setOptionMap(optionMap);
@@ -423,6 +424,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
                 .orElse(null);
         if (snapshot != null) {
             response = JSON.parseObject(snapshot.getQuotationValue(), OpportunityQuotationGetResponse.class);
+            moduleFormService.refreshSnapshotPoolOptions(snapshot.getQuotationProp(), response.getOptionMap());
         }
         return response;
     }
@@ -851,7 +853,7 @@ public class OpportunityQuotationService implements ApprovalResourceHandler {
                 .getBusinessFormConfig(FormKey.QUOTATION.getKey(), organizationId);
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(results,
                 OpportunityQuotationListResponse::getModuleFields);
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(moduleFormConfigDTO, moduleFieldValues);
+        var optionMap = moduleFormService.getOptionMap(moduleFormConfigDTO, moduleFieldValues);
         return PageUtils.setPageInfoWithOption(page, results, optionMap);
     }
 

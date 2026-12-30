@@ -1,5 +1,6 @@
 package cn.cordys.crm.system.mapper;
 
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.crm.system.domain.ModuleFieldBlob;
 import org.apache.ibatis.annotations.Param;
@@ -22,9 +23,9 @@ public interface ExtModuleFieldMapper {
      */
     void deletePropByIds(@Param("ids") List<String> ids);
 
-    List<OptionDTO> getSourceOptionsByIds(@Param("tableName") String table, @Param("ids") List<String> ids);
+    List<FormOptionDTO> getSourceOptionsByIds(@Param("tableName") String table, @Param("ids") List<String> ids);
 
-    List<OptionDTO> getCustomFormOptionsByIds(@Param("ids") List<String> ids);
+    List<FormOptionDTO> getCustomFormOptionsByIds(@Param("ids") List<String> ids);
 
     List<OptionDTO> getSourceOptionsByName(@Param("tableName") String table, @Param("keyword") String keyword,
             @Param("orgId") String orgId);

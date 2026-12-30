@@ -1,8 +1,8 @@
-import type { ModuleField, TableQueryParams } from './common';
-import type { FormDesignConfigDetailParams } from '@lib/shared/models/system/module';
-import { ProcessStatusEnum } from '@lib/shared/enums/process';
-import type { CirculationTypeEnum, CirculationValueTypeEnum } from '@lib/shared/enums/opportunityEnum';
+import type { FormOptionMap, ModuleField, TableQueryParams } from './common';
 import type { FormCreateField } from '@cordys/web/src/components/business/crm-form-create/types';
+import type { CirculationTypeEnum, CirculationValueTypeEnum } from '@lib/shared/enums/opportunityEnum';
+import { ProcessStatusEnum } from '@lib/shared/enums/process';
+import type { FormDesignConfigDetailParams } from '@lib/shared/models/system/module';
 
 export interface OpportunityItem {
   id: string; // 商机ID
@@ -136,7 +136,7 @@ export interface OpportunityStageConfig {
   stageHasData: boolean;
   circulationType: CirculationTypeEnum;
   advancedConfigs: CirculationSetting[];
-  optionMap?: Record<string, any[]>;
+  optionMap?: FormOptionMap;
 }
 
 export interface QuotationQueryParams extends TableQueryParams {

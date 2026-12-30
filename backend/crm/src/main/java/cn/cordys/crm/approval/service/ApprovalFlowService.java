@@ -9,6 +9,7 @@ import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.InternalRole;
 import cn.cordys.common.constants.InternalUser;
 import cn.cordys.common.domain.BaseModuleFieldValue;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.condition.CombineSearch;
 import cn.cordys.common.dto.condition.FilterCondition;
@@ -904,7 +905,7 @@ public class ApprovalFlowService {
                             .findFirst().orElse("");
                 }));
 
-        Map<String, List<OptionDTO>> optionMap = buildConditionOptionMap(allNodes, response.getFormType(),
+        Map<String, List<FormOptionDTO>> optionMap = buildConditionOptionMap(allNodes, response.getFormType(),
                 organizationId);
         response.setOptionMap(optionMap);
 
@@ -988,7 +989,7 @@ public class ApprovalFlowService {
     /**
      * 构建条件节点字段选项映射
      */
-    private Map<String, List<OptionDTO>> buildConditionOptionMap(List<ApprovalNodeResponse> nodes, String formType,
+    private Map<String, List<FormOptionDTO>> buildConditionOptionMap(List<ApprovalNodeResponse> nodes, String formType,
             String organizationId) {
         // 收集所有条件节点的条件配置
         List<FilterCondition> allConditions = nodes.stream()

@@ -12,7 +12,7 @@ import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.RolePermissionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
@@ -152,7 +152,7 @@ public class ContractPaymentRecordService {
                 deptDataPermission);
         List<ContractPaymentRecordResponse> buildList = buildListExtra(list, currentOrg);
         // 处理自定义字段选项
-        Map<String, List<OptionDTO>> optionMap = buildOptionMap(buildList, currentOrg);
+        Map<String, List<FormOptionDTO>> optionMap = buildOptionMap(buildList, currentOrg);
         return PageUtils.setPageInfoWithOption(page, buildList, optionMap);
     }
 
@@ -355,7 +355,7 @@ public class ContractPaymentRecordService {
                 new HashMap<>(Map.of(id, fvs))).get(id);
         ModuleFormConfigDTO recordFormConf = moduleFormCacheService
                 .getBusinessFormConfig(FormKey.CONTRACT_PAYMENT_RECORD.getKey(), paymentRecord.getOrganizationId());
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(recordFormConf, fvs);
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(recordFormConf, fvs);
         optionMap.put(BusinessModuleField.CONTRACT_PAYMENT_RECORD_OWNER.getBusinessKey(),
                 moduleFormService.getBusinessFieldOption(List.of(recordDetail),
                         ContractPaymentRecordGetResponse::getOwner, ContractPaymentRecordGetResponse::getOwnerName));
@@ -649,11 +649,12 @@ public class ContractPaymentRecordService {
      * @param currentOrg 当前组织
      * @return 选项数据
      */
-    private Map<String, List<OptionDTO>> buildOptionMap(List<ContractPaymentRecordResponse> list, String currentOrg) {
+    private Map<String, List<FormOptionDTO>> buildOptionMap(List<ContractPaymentRecordResponse> list,
+            String currentOrg) {
         // 处理自定义字段选项数据
         ModuleFormConfigDTO formConfig = moduleFormCacheService
                 .getBusinessFormConfig(FormKey.CONTRACT_PAYMENT_RECORD.getKey(), currentOrg);
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(formConfig,
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(formConfig,
                 moduleFormService.getBaseModuleFieldValues(list, ContractPaymentRecordResponse::getModuleFields));
 
         // 补充业务字段选项数据 {负责人, 回款计划}

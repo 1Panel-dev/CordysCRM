@@ -1,9 +1,8 @@
 import type { FormDesignKeyEnum, FormLinkScenarioEnum } from '../../enums/formDesignEnum';
-import type { ModuleField, TableQueryParams } from '../common';
+import type { FormOptionMap, ModuleField, TableQueryParams } from '../common';
+import type { OptionDTO } from './business';
 import type { FormCreateField } from '@cordys/web/src/components/business/crm-form-create/types';
 import { MemberSelectTypeEnum, ReasonTypeEnum } from '@lib/shared/enums/moduleEnum';
-
-import type { OptionDTO } from './business';
 
 export interface ModuleNavCommon {
   id?: string;
@@ -307,6 +306,6 @@ export interface GetRefDataSourceFieldParams {
 export interface RefDataSourceFieldItem {
   id: string;
   moduleFields: ModuleField[];
-  optionMap?: Record<string, any[]>;
+  optionMap?: FormOptionMap;
   [key: string]: any;
 }

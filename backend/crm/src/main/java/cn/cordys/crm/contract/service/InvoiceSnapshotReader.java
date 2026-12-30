@@ -1,7 +1,7 @@
 package cn.cordys.crm.contract.service;
 
 import cn.cordys.common.domain.BaseModuleFieldValue;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.util.JSON;
 import cn.cordys.crm.contract.domain.ContractInvoiceSnapshot;
 import cn.cordys.crm.contract.dto.request.ContractInvoiceUpdateRequest;
@@ -51,9 +51,9 @@ final class InvoiceSnapshotReader {
                 if (response.getOptionMap() == null) {
                     response.setOptionMap(new HashMap<>());
                 }
-                List<OptionDTO> options = response.getOptionMap().remove("contractId");
+                List<FormOptionDTO> options = response.getOptionMap().remove("contractId");
                 if (options == null && legacy.contractId() != null && response.getContractName() != null) {
-                    options = List.of(new OptionDTO(legacy.contractId(), response.getContractName()));
+                    options = List.of(new FormOptionDTO(legacy.contractId(), response.getContractName()));
                 }
                 if (options != null) {
                     response.getOptionMap().putIfAbsent(ids.contract(), options);

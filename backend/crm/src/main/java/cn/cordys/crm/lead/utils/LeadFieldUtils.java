@@ -1,6 +1,7 @@
 package cn.cordys.crm.lead.utils;
 
 import cn.cordys.common.constants.BusinessModuleField;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.util.TimeUtils;
 import cn.cordys.common.util.Translator;
@@ -18,7 +19,7 @@ import java.util.stream.Collectors;
 public class LeadFieldUtils {
 
     public static LinkedHashMap<String, Object> getSystemFieldMap(LeadListResponse data,
-            Map<String, List<OptionDTO>> optionMap, Locale locale) {
+            Map<String, List<FormOptionDTO>> optionMap, Locale locale) {
         LinkedHashMap<String, Object> systemFieldMap = new LinkedHashMap<>();
         systemFieldMap.put("name", data.getName());
         systemFieldMap.put("owner", data.getOwnerName());
@@ -42,7 +43,7 @@ public class LeadFieldUtils {
         return systemFieldMap;
     }
 
-    public static Object getProducts(Map<String, List<OptionDTO>> optionMap, List<String> products) {
+    public static Object getProducts(Map<String, List<FormOptionDTO>> optionMap, List<String> products) {
         List<String> productNames = new ArrayList<>();
         if (optionMap != null && optionMap.containsKey(BusinessModuleField.CLUE_PRODUCTS.getBusinessKey())
                 && CollectionUtils.isNotEmpty(products)) {

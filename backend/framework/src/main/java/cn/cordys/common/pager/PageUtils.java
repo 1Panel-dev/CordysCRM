@@ -1,6 +1,6 @@
 package cn.cordys.common.pager;
 
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import com.github.pagehelper.Page;
 
 import java.util.List;
@@ -49,7 +49,7 @@ public class PageUtils {
      * @return 包含分页信息的自定义分页对象
      */
     public static <T> PagerWithOption<T> setPageInfoWithOption(Page<?> page, T list,
-            Map<String, List<OptionDTO>> optionMap) {
+            Map<String, List<FormOptionDTO>> optionMap) {
         try {
             PagerWithOption<T> pager = new PagerWithOption<>();
             pager.setList(list);

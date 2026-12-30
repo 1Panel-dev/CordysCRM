@@ -13,7 +13,7 @@ import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.dto.BaseTreeNode;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.common.exception.GenericException;
@@ -271,7 +271,7 @@ public class CustomFormDataService implements ApprovalResourceHandler {
 
             CustomFormRoleKey manageDataScope = getPageManageDataScope(formId, userId, orgId, relatedOwner);
             list = buildList(list, formId, orgId);
-            Map<String, List<OptionDTO>> optionMap = buildOptionMap(formId, orgId, list);
+            Map<String, List<FormOptionDTO>> optionMap = buildOptionMap(formId, orgId, list);
             list.forEach(item -> {
                 item.setIsAdmin(isAdminUser(manageDataScope, userId, item.getOwner()));
                 item.setFirstApproved(firstNodeApprovedMap.get(item.getId()));
@@ -434,7 +434,7 @@ public class CustomFormDataService implements ApprovalResourceHandler {
         return baseService.setCreateUpdateOwnerUserName(list);
     }
 
-    private Map<String, List<OptionDTO>> buildOptionMap(String formId, String orgId,
+    private Map<String, List<FormOptionDTO>> buildOptionMap(String formId, String orgId,
             List<CustomFormDataListResponse> list) {
         ModuleForm moduleForm = moduleFormMapper.selectByPrimaryKey(formId);
         if (moduleForm == null || CollectionUtils.isEmpty(list)) {
@@ -444,9 +444,9 @@ public class CustomFormDataService implements ApprovalResourceHandler {
         ModuleFormConfigDTO formConfig = moduleFormService.getBusinessFormConfig(moduleForm.getFormKey(), orgId);
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(list,
                 CustomFormDataListResponse::getModuleFields);
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(formConfig, moduleFieldValues);
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(formConfig, moduleFieldValues);
 
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(list,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(list,
                 CustomFormDataListResponse::getOwner, CustomFormDataListResponse::getOwnerName);
         optionMap.put(BusinessModuleField.CUSTOM_FORM_DATA_OWNER.getBusinessKey(), ownerFieldOption);
 
@@ -552,7 +552,7 @@ public class CustomFormDataService implements ApprovalResourceHandler {
             ModuleFormConfigDTO formConfig = moduleFormCacheService.getBusinessFormConfig(data.getCustomFormId(),
                     orgId);
             List<BaseModuleFieldValue> moduleFields = customFormDataFieldService.getModuleFieldValuesByResourceId(id);
-            Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(formConfig, moduleFields);
+            Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(formConfig, moduleFields);
             optionMap.put(BusinessModuleField.CUSTOM_FORM_DATA_OWNER.getBusinessKey(),
                     moduleFormService.getBusinessFieldOption(List.of(resp),
                             CustomFormDataGetResponse::getOwner, CustomFormDataGetResponse::getOwnerName));

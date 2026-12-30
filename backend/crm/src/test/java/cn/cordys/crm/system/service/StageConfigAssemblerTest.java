@@ -1,7 +1,7 @@
 package cn.cordys.crm.system.service;
 
 import cn.cordys.aspectj.dto.LogContextInfo;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.condition.FilterCondition;
 import cn.cordys.common.dto.stage.CirculationSetting;
 import cn.cordys.common.dto.stage.StageConfigResponse;
@@ -47,7 +47,7 @@ class StageConfigAssemblerTest {
                         [{"fieldId":"region","fieldValue":"east"}]
                         """));
         List<FilterCondition> conditions = new ArrayList<>();
-        var options = Map.of("owner", List.of(new OptionDTO("user", "用户")));
+        var options = Map.of("owner", List.of(new FormOptionDTO("user", "用户")));
         StageConfigsResponse result = StageConfigAssembler.buildList(List.of(first, second), rules,
                 id -> "A".equals(id) ? 2 : 0, fields -> {
                     conditions.addAll(fields);

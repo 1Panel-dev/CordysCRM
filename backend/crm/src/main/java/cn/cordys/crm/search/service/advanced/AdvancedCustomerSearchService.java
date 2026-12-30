@@ -6,6 +6,7 @@ import cn.cordys.common.constants.InternalUser;
 import cn.cordys.common.constants.ModuleKey;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.common.exception.GenericException;
@@ -108,7 +109,7 @@ public class AdvancedCustomerSearchService extends BaseSearchService<CustomerPag
                     page, List.of(), Map.of());
         }
         List<AdvancedCustomerResponse> buildList = buildCustomerList(orgId, userId, isAdmin, customers, enabledModules);
-        Map<String, List<OptionDTO>> optionMap = buildCustomerOptionMap(orgId, customers, buildList);
+        Map<String, List<FormOptionDTO>> optionMap = buildCustomerOptionMap(orgId, customers, buildList);
         return PageUtils.setPageInfoWithOption(page, buildList, optionMap);
     }
 
@@ -228,7 +229,7 @@ public class AdvancedCustomerSearchService extends BaseSearchService<CustomerPag
                 .toList();
     }
 
-    public Map<String, List<OptionDTO>> buildCustomerOptionMap(String orgId, List<AdvancedCustomerResponse> list,
+    public Map<String, List<FormOptionDTO>> buildCustomerOptionMap(String orgId, List<AdvancedCustomerResponse> list,
             List<AdvancedCustomerResponse> buildList) {
         // 处理自定义字段选项数据
         ModuleFormConfigDTO customerFormConfig = moduleFormCacheService.getBusinessFormConfig(FormKey.CUSTOMER.getKey(),
@@ -237,10 +238,10 @@ public class AdvancedCustomerSearchService extends BaseSearchService<CustomerPag
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(list,
                 AdvancedCustomerResponse::getModuleFields);
         // 获取选项值对应的 option
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
+        var optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
 
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
                 AdvancedCustomerResponse::getOwner, AdvancedCustomerResponse::getOwnerName);
         optionMap.put(BusinessModuleField.CUSTOMER_OWNER.getBusinessKey(), ownerFieldOption);
 

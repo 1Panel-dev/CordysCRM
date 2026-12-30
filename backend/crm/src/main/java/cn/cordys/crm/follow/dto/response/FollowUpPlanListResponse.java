@@ -1,6 +1,8 @@
 package cn.cordys.crm.follow.dto.response;
 
 import cn.cordys.common.domain.BaseModuleFieldValue;
+import cn.cordys.common.dto.FormOptionDTO;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -32,6 +34,12 @@ public class FollowUpPlanListResponse {
 
     @Schema(description = "线索名称")
     private String clueName;
+
+    @JsonIgnore
+    private FormOptionDTO customerOption;
+
+    @JsonIgnore
+    private FormOptionDTO clueOption;
 
     @Schema(description = "计划内容")
     private String content;

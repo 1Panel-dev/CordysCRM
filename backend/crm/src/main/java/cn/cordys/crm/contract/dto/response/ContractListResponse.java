@@ -2,13 +2,14 @@ package cn.cordys.crm.contract.dto.response;
 
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.crm.contract.domain.Contract;
+import cn.cordys.crm.customer.dto.CustomerOptionSource;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.util.List;
 
 @Data
-public class ContractListResponse extends Contract {
+public class ContractListResponse extends Contract implements CustomerOptionSource {
 
     @Schema(description = "客户名称")
     private String customerName;

@@ -1,6 +1,6 @@
 import { FieldDataSourceTypeEnum, FieldTypeEnum, FormDesignKeyEnum } from '../enums/formDesignEnum';
 import { useI18n } from '../hooks/useI18n';
-import type { CommonList, ModuleField } from '../models/common';
+import type { CommonList, FormOptionMap, ModuleField } from '../models/common';
 import type { LeadTransitionCustomerRecordRes } from '../models/lead';
 import type { RichTextFieldValue } from '../models/richText';
 import { formatTimeValue, getCityPath, getIndustryPath } from './index';
@@ -352,7 +352,7 @@ export function transformData({
 }: {
   fields: FormCreateField[];
   item: any;
-  originalData?: CommonList<any> | LeadTransitionCustomerRecordRes | { optionMap?: Record<string, any[]> };
+  originalData?: CommonList<any> | LeadTransitionCustomerRecordRes | { optionMap?: FormOptionMap };
   excludeFieldIds?: string[];
   needParseSubTable?: boolean;
 }) {
@@ -366,7 +366,7 @@ export function transformData({
   const departmentFieldIds: string[] = [];
   const timeFieldIds: string[] = [];
   const numberFieldIds: string[] = [];
-  const fieldOptionMap: Record<string, any[]> = {};
+  const fieldOptionMap: FormOptionMap = {};
 
   fields.forEach((field) => {
     const resolvedFieldId = field.resourceFieldId ? field.id : field.businessKey || field.id;
@@ -424,7 +424,7 @@ export function transformData({
     }
     if (field.businessKey && !field.resourceFieldId) {
       const fieldId = field.businessKey;
-      const options = originalData?.optionMap?.[fieldId]?.map((e: any) => ({
+      const options = originalData?.optionMap?.[fieldId]?.map((e) => ({
         ...e,
         name: e.name || t('common.optionNotExist'),
       }));

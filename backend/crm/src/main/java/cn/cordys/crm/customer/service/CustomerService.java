@@ -15,6 +15,7 @@ import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.dto.ChartAnalysisDbRequest;
 import cn.cordys.common.dto.ChartAnalysisRequest;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.RolePermissionDTO;
@@ -251,7 +252,7 @@ public class CustomerService implements ApprovalResourceHandler {
         Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
         List<CustomerListResponse> list = extCustomerMapper.list(request, orgId, userId, deptDataPermission);
         List<CustomerListResponse> buildList = buildListData(list, orgId);
-        Map<String, List<OptionDTO>> optionMap = buildOptionMap(orgId, list, buildList);
+        Map<String, List<FormOptionDTO>> optionMap = buildOptionMap(orgId, list, buildList);
         return PageUtils.setPageInfoWithOption(page, buildList, optionMap);
     }
 
@@ -275,7 +276,7 @@ public class CustomerService implements ApprovalResourceHandler {
         return list(request, userId, orgId, null);
     }
 
-    public Map<String, List<OptionDTO>> buildOptionMap(String orgId, List<CustomerListResponse> list,
+    public Map<String, List<FormOptionDTO>> buildOptionMap(String orgId, List<CustomerListResponse> list,
             List<CustomerListResponse> buildList) {
         // 处理自定义字段选项数据
         ModuleFormConfigDTO customerFormConfig = getFormConfig(orgId);
@@ -283,10 +284,10 @@ public class CustomerService implements ApprovalResourceHandler {
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(list,
                 CustomerListResponse::getModuleFields);
         // 获取选项值对应的 option
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
+        var optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
 
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
                 CustomerListResponse::getOwner, CustomerListResponse::getOwnerName);
         optionMap.put(BusinessModuleField.CUSTOMER_OWNER.getBusinessKey(), ownerFieldOption);
 
@@ -308,7 +309,7 @@ public class CustomerService implements ApprovalResourceHandler {
         List<CustomerListResponse> list = extCustomerMapper.sourceList(request, orgId, userId, deptDataPermission,
                 excludeReadOnlyCollaboration);
         List<CustomerListResponse> buildList = buildListData(list, orgId);
-        Map<String, List<OptionDTO>> optionMap = buildOptionMap(orgId, list, buildList);
+        Map<String, List<FormOptionDTO>> optionMap = buildOptionMap(orgId, list, buildList);
         return PageUtils.setPageInfoWithOption(page, buildList, optionMap);
     }
 
@@ -464,10 +465,10 @@ public class CustomerService implements ApprovalResourceHandler {
         List<BaseModuleFieldValue> customerFields = customerFieldService.getModuleFieldValuesByResourceId(id);
         ModuleFormConfigDTO customerFormConfig = getFormConfig(customer.getOrganizationId());
 
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, customerFields);
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, customerFields);
 
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(customerGetResponse,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(customerGetResponse,
                 CustomerGetResponse::getOwner, CustomerGetResponse::getOwnerName);
         optionMap.put(BusinessModuleField.CUSTOMER_OWNER.getBusinessKey(), ownerFieldOption);
 
@@ -1389,7 +1390,7 @@ public class CustomerService implements ApprovalResourceHandler {
         extContractMapper.batchMerge(request, currentUser, currentOrgId);
         extOrderMapper.batchMerge(request, currentUser, currentOrgId);
         // 详情页读的是表单快照, 只改主表的话快照里挂的仍是已被删除的旧客户, 客户字段会显示为空
-        syncMergeCustomerSnapshot(mergeContracts, mergeOrders, request.getToMergeId(), oldCustomer.getName());
+        syncMergeCustomerSnapshot(mergeContracts, mergeOrders, oldCustomer);
         extFollowUpRecordMapper.batchMerge(request, currentUser, currentOrgId);
         extFollowUpPlanMapper.batchMerge(request, currentUser, currentOrgId);
 
@@ -1661,11 +1662,11 @@ public class CustomerService implements ApprovalResourceHandler {
      *
      * @param contracts    被合并客户名下的合同(合并前查询, 此时仍按旧 customer_id 定位)
      * @param orders       被合并客户名下的订单(合并前查询)
-     * @param customerId   合并后的客户ID
-     * @param customerName 合并后的客户名称
+     * @param customer  合并后的客户
      */
-    private void syncMergeCustomerSnapshot(List<Contract> contracts, List<Order> orders,
-            String customerId, String customerName) {
+    private void syncMergeCustomerSnapshot(List<Contract> contracts, List<Order> orders, Customer customer) {
+        String customerId = customer.getId();
+        String customerName = customer.getName();
         if (CollectionUtils.isNotEmpty(contracts)) {
             List<String> contractIds = contracts.stream().map(Contract::getId).toList();
             var contractWrapper = new LambdaQueryWrapper<ContractSnapshot>();
@@ -1679,7 +1680,7 @@ public class CustomerService implements ApprovalResourceHandler {
                 response.setCustomerId(customerId);
                 response.setCustomerName(customerName);
                 updateSnapshotCustomerOption(response.getOptionMap(),
-                        BusinessModuleField.CONTRACT_CUSTOMER_NAME.getBusinessKey(), customerId, customerName);
+                        BusinessModuleField.CONTRACT_CUSTOMER_NAME.getBusinessKey(), customer);
                 snapshot.setContractValue(JSON.toJSONString(response));
                 contractSnapshotMapper.update(snapshot);
             });
@@ -1696,7 +1697,7 @@ public class CustomerService implements ApprovalResourceHandler {
                 response.setCustomerId(customerId);
                 response.setCustomerName(customerName);
                 updateSnapshotCustomerOption(response.getOptionMap(),
-                        BusinessModuleField.ORDER_CUSTOMER.getBusinessKey(), customerId, customerName);
+                        BusinessModuleField.ORDER_CUSTOMER.getBusinessKey(), customer);
                 snapshot.setOrderValue(JSON.toJSONString(response));
                 orderSnapshotMapper.update(snapshot);
             });
@@ -1706,12 +1707,13 @@ public class CustomerService implements ApprovalResourceHandler {
     /**
      * 覆盖快照中客户字段的选项: 前端读取业务键对应的选项来展示客户名称
      */
-    private void updateSnapshotCustomerOption(Map<String, List<OptionDTO>> optionMap, String businessKey,
-            String customerId, String customerName) {
+    private void updateSnapshotCustomerOption(Map<String, List<FormOptionDTO>> optionMap, String businessKey,
+            Customer customer) {
         if (optionMap == null) {
             return;
         }
-        optionMap.put(businessKey, List.of(new OptionDTO(customerId, customerName)));
+        optionMap.put(businessKey, List.of(new FormOptionDTO(customer.getId(), customer.getName(),
+                customer.getInSharedPool(), customer.getPoolId())));
     }
 
     @Override
