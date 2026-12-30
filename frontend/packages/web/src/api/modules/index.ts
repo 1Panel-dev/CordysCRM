@@ -701,6 +701,7 @@ export const {
   cancelCenterExport,
   getExportCenterList,
   getThirdPartyConfig,
+  getLoginPlatform,
   getThirdConfigByType,
   exportCenterDownload,
   getThirdPartyResource,

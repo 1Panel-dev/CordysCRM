@@ -32,6 +32,7 @@ import {
   GetDEOrgListUrl,
   GetDETokenUrl,
   GetExportCenterListUrl,
+  GetLoginPlatformUrl,
   GetPageConfigUrl,
   GetPersonalAiModelDetailUrl,
   GetPersonalAiModelListUrl,
@@ -145,6 +146,11 @@ export default function useProductApi(CDR: CordysAxios) {
   // 更新同步组织设置
   function updateConfigSynchronization(data: ThirdPartyResourceConfig) {
     return CDR.post({ url: UpdateConfigSynchronizationUrl, data }, { isReturnNativeResponse: true });
+  }
+
+  // 登录页只读取启用的扫码平台，未配置时返回空字符串
+  function getLoginPlatform() {
+    return CDR.get<CompanyTypeEnum | ''>({ url: GetLoginPlatformUrl }, { noErrorTip: true });
   }
 
   // 根据类型获取开启的三方扫码设置
@@ -498,6 +504,7 @@ export default function useProductApi(CDR: CordysAxios) {
     testConfigSynchronization,
     getConfigSynchronization,
     updateConfigSynchronization,
+    getLoginPlatform,
     getThirdConfigByType,
     getThirdTypeList,
     getAuthList,
