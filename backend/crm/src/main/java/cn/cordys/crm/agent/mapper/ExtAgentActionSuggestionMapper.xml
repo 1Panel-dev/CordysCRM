@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="cn.cordys.crm.agent.mapper.ExtAgentActionSuggestionMapper">
+    <select id="list" resultType="cn.cordys.crm.agent.dto.AgentActionSuggestionResponse">
+        select
+        id,
+        priority,
+        topic,
+        summary,
+        actions
+        from agent_action_suggestion
+        where organization_id = #{orgId}
+        and user_id = #{currentUser}
+        and (status is null or status = #{status})
+        <if test="request.keyword != null and request.keyword != ''">
+            and (topic like concat('%', #{request.keyword}, '%') or summary like concat('%', #{request.keyword}, '%'))
+        </if>
+        <if test="request.userId != null and request.userId != ''">
+            and user_id = #{request.userId}
+        </if>
+        order by priority asc, create_time desc
+    </select>
+</mapper>

@@ -426,7 +426,6 @@ export const {
   getExportCenterList,
   cancelCenterExport,
   getConfigSynchronization,
-  getAiModelList,
 } = businessApi;
 
 export const { isLogin, signout, getKey, login, getThirdOauthCallback, getThirdCallback, getOauthState } = loginApi;
@@ -448,7 +447,6 @@ export const {
   regenerateSmartAiSummary,
   getAgentActionSuggestionPage,
   ignoreAgentActionSuggestion,
-  submitAgentActionSuggestion,
   getAgentActionApprovePage,
   ignoreAgentActionApprove,
   confirmAgentActionApprove,

@@ -15,6 +15,7 @@ import org.apache.shiro.authz.UnauthorizedException;
 import org.apache.shiro.lang.ShiroException;
 import org.eclipse.jetty.io.EofException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
@@ -186,10 +187,14 @@ public class RestControllerExceptionHandler {
         return ResponseEntity.internalServerError().body(serverError(e));
     }
 
-    @ExceptionHandler({ NoResourceFoundException.class, UnavailableSecurityManagerException.class })
+    /**
+     * 缺失资源保留 HTTP 404。图片等请求也返回统一错误体，避免序列化含请求路径的异常详情。
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ResultHolder> handleNoResourceFoundException(NoResourceFoundException e) {
-        log.error("No static resource");
-        return null;
+        var code = CrmHttpResultCode.NOT_FOUND;
+        return ResponseEntity.status(e.getStatusCode()).contentType(MediaType.APPLICATION_JSON)
+                .body(ResultHolder.error(code.getCode(), code.getMessage()));
     }
 
     /**
@@ -223,7 +228,10 @@ public class RestControllerExceptionHandler {
     public ResultHolder exceptionHandler(HttpServletRequest request, HttpServletResponse response,
             Exception exception) {
         response.setStatus(HttpStatus.UNAUTHORIZED.value());
-        return ResultHolder.error(HttpStatus.UNAUTHORIZED.value(), exception.getMessage());
+        // 安全管理器异常可能包含内部上下文信息，沿用 Shiro 的 401 响应格式。
+        String message = exception instanceof UnavailableSecurityManagerException
+                ? CrmHttpResultCode.UNAUTHORIZED.getMessage() : exception.getMessage();
+        return ResultHolder.error(HttpStatus.UNAUTHORIZED.value(), message);
     }
 
     /**

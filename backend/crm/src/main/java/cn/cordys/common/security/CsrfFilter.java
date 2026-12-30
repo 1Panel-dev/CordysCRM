@@ -53,8 +53,8 @@ public class CsrfFilter extends AnonymousFilter {
             return true;
         }
 
-        // API 请求无需 CSRF 校验
-        if (ApiKeyHandler.isApiKeyCall(httpServletRequest)) {
+        // 只有本次已验证且归属匹配的 API 请求才免除 CSRF 校验。
+        if (ApiKeyFilter.isVerified(httpServletRequest)) {
             return true;
         }
 

@@ -7,44 +7,21 @@ import { getAiChatMessageText } from '../utils/message';
 import createAgentChatTransport, { isUnconfirmedStreamError } from './createAgentChatTransport';
 import createAiChatRuntime from './createAiChatRuntime';
 import type { AiChatRuntime } from './types';
-import type {
-  AgentChatConfirmData,
-  AgentChatConfirmRequest,
-  AgentChatReconnectParams,
-  AgentChatStreamEvent,
-  AgentChatStreamParams,
-  AgentConversationDetail,
-  AgentConversationItem,
-  AgentConversationPageResult,
-} from '@lib/shared/models/ai';
+import type useAiApi from '@lib/shared/api/modules/ai';
+import type { AgentChatConfirmData, AgentChatStreamEvent, AgentConversationItem } from '@lib/shared/models/ai';
 
-interface AgentChatWorkbenchApis {
-  streamAgentChat: (
-    data: AgentChatStreamParams,
-    options: {
-      signal?: AbortSignal;
-      onSession: (sessionId: string, conversationId?: string) => void;
-    }
-  ) => AsyncIterable<AgentChatStreamEvent>;
-  reconnectAgentChat: (
-    data: AgentChatReconnectParams,
-    options: {
-      signal?: AbortSignal;
-      onSession?: (sessionId: string, conversationId?: string) => void;
-    }
-  ) => AsyncIterable<AgentChatStreamEvent>;
-  getAgentChatStatus: (data: { requestIds: string[] }) => Promise<Record<string, boolean>>;
-  cancelAgentChat: (data: { conversationId?: string; sessionId?: string; requestId: string }) => Promise<unknown>;
-  confirmAgentChat: (dialogId: string, request: AgentChatConfirmRequest) => Promise<unknown>;
-  getAgentConversationPage: (data: {
-    current: number;
-    pageSize: number;
-    keyword?: string;
-  }) => Promise<AgentConversationPageResult>;
-  getAgentConversationDetail: (conversationId: string) => Promise<AgentConversationDetail>;
-  deleteAgentConversation: (conversationId: string) => Promise<unknown>;
-  renameAgentConversation: (conversationId: string, data: { title: string }) => Promise<unknown>;
-}
+type AgentChatWorkbenchApis = Pick<
+  ReturnType<typeof useAiApi>,
+  | 'streamAgentChat'
+  | 'reconnectAgentChat'
+  | 'getAgentChatStatus'
+  | 'cancelAgentChat'
+  | 'confirmAgentChat'
+  | 'getAgentConversationPage'
+  | 'getAgentConversationDetail'
+  | 'deleteAgentConversation'
+  | 'renameAgentConversation'
+>;
 
 interface UseAgentChatWorkbenchOptions {
   historyPageSize?: number;
@@ -72,7 +49,7 @@ interface ConversationRuntimeEntry {
   // key 用来标识一次前端会话实例。新会话还没有 conversationId 时，也需要一个稳定 key
   key: string;
   conversationId: string;
-  sessionId: string;
+  runId: string;
   streamSession: ConversationStreamSession;
   runtime: AiChatRuntime;
 }
@@ -199,8 +176,8 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
 
   function getDisconnectedRunningEntries(): ConversationRuntimeEntry[] {
     return getUniqueRuntimeEntries().filter(
-      ({ sessionId, conversationId, streamSession }) =>
-        conversationId && (sessionId || streamSession.accepted) && streamSession.status === 'disconnected'
+      ({ runId, conversationId, streamSession }) =>
+        conversationId && (runId || streamSession.accepted) && streamSession.status === 'disconnected'
     );
   }
 
@@ -218,7 +195,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
     abortEntryReconnect(entry);
 
     // 切走时等本轮 accepted 再释放连接，旧服务端则等 run。重新打开只查原请求。
-    if (!entry.sessionId && !entry.streamSession.accepted && entry.streamSession.status === 'streaming') {
+    if (!entry.runId && !entry.streamSession.accepted && entry.streamSession.status === 'streaming') {
       entry.streamSession.pendingDisconnect = true;
       entry.streamSession.reconnectVersion += 1;
       return;
@@ -421,10 +398,10 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
   function resumeOnOpen(entry: ConversationRuntimeEntry): boolean {
     const { streamSession, runtime: target } = entry;
     // 后台轮询可能先发现已归档。仍须按请求号找回 runId，再用本轮消息核对详情。
-    if (streamSession.status === 'done' && streamSession.accepted && !entry.sessionId) {
+    if (streamSession.status === 'done' && streamSession.accepted && !entry.runId) {
       streamSession.status = 'disconnected';
     }
-    if (streamSession.status === 'error' && streamSession.requestId && !entry.sessionId) {
+    if (streamSession.status === 'error' && streamSession.requestId && !entry.runId) {
       const messages = target.state.messages.value;
       const last = messages.at(-1);
       if (last?.role === 'assistant' && last.metadata?.finishReason === 'interrupted' && last.metadata.retryUnsafe) {
@@ -442,14 +419,14 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
     isCurrent?: () => boolean
   ): Promise<'restored' | 'pending' | 'stale'> {
     const { requestId, reconnectVersion } = entry.streamSession;
-    const { conversationId, sessionId } = entry;
-    if (!conversationId || (requestId && !sessionId)) return 'stale';
+    const { conversationId, runId } = entry;
+    if (!conversationId || (requestId && !runId)) return 'stale';
     const detail = await options.apis.getAgentConversationDetail(conversationId);
     // 请求详情期间可能已开始新一轮或重新订阅，迟到的结果不能重置新流。
     if (
       entry.streamSession.requestId !== requestId ||
       entry.streamSession.reconnectVersion !== reconnectVersion ||
-      entry.sessionId !== sessionId ||
+      entry.runId !== runId ||
       entry.conversationId !== conversationId ||
       runtimeEntries.get(entry.key) !== entry ||
       runtimeEntries.get(conversationId) !== entry ||
@@ -461,7 +438,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
       return 'stale';
     }
     // 会话可能已创建，但本轮消息还在异步保存。保留本地回答和断点，直到详情包含本轮回答。
-    if (sessionId && !detail.messages.some((message) => message.role === 'ASSISTANT' && message.runId === sessionId)) {
+    if (runId && !detail.messages.some((message) => message.role === 'ASSISTANT' && message.runId === runId)) {
       // 非当前会话的状态轮询只核对了保存标记，还没有读到回答。切回来时仍需核对详情。
       if (entry.streamSession.status === 'done' && !entry.runtime.state.messages.value.at(-1)?.metadata?.finishReason) {
         entry.streamSession.status = 'disconnected';
@@ -504,7 +481,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
       scheduleHistoryRefresh();
       // 当前会话重连仍失败时，轮询确认入库后直接恢复结果，不要求用户来回切换。
       if (current && finished.includes(current)) {
-        if (current.sessionId) await loadHistoryConversationIntoEntry(current);
+        if (current.runId) await loadHistoryConversationIntoEntry(current);
         else reconnectRuntimeEntry(current);
       }
     } catch (error) {
@@ -535,20 +512,20 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
       }
     }
 
-    function bindRun(sessionId: string, conversationId?: string): void {
+    function bindRun(runId: string, conversationId?: string): void {
       if (
-        typeof sessionId !== 'string' ||
-        !sessionId.trim() ||
+        typeof runId !== 'string' ||
+        !runId.trim() ||
         typeof conversationId !== 'string' ||
         !conversationId.trim() ||
-        (entry.sessionId && entry.sessionId !== sessionId) ||
+        (entry.runId && entry.runId !== runId) ||
         (entry.conversationId && entry.conversationId !== conversationId)
       ) {
         throw new TypeError(useI18n().t('common.operationFailed'));
       }
       // 按 requestId 恢复时会先收到无序号的 run，回放可能再次包含同一运行的首帧。
-      if (entry.sessionId === sessionId) return;
-      entry.sessionId = sessionId;
+      if (entry.runId === runId) return;
+      entry.runId = runId;
       rememberConversation(conversationId);
     }
 
@@ -584,7 +561,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
             ) {
               throw new TypeError(useI18n().t('common.operationFailed'));
             }
-            if (runtimeEntries.get(entry.key) !== entry || streamSession.accepted || entry.sessionId) return;
+            if (runtimeEntries.get(entry.key) !== entry || streamSession.accepted || entry.runId) return;
             streamSession.accepted = true;
             rememberConversation(conversationId);
             return;
@@ -592,13 +569,14 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
           // 原始订阅断开后先核对原请求。连接错误不能替用户结束待确认的操作。
           if (isUnconfirmedStreamError(event)) {
             const lostStream =
-              streamSession.status === 'streaming' && (entry.sessionId || streamSession.accepted || event.interrupted);
+              ['streaming', 'cancelled'].includes(streamSession.status) &&
+              (entry.runId || streamSession.accepted || event.interrupted);
             if (lostStream || streamSession.pendingInteraction) return false;
           }
           // 临时正文只允许在当前已绑定的运行中显示，交互、取消和切换会话后忽略迟到快照。
           if (
             event.type === 'preview' &&
-            (!entry.sessionId ||
+            (!entry.runId ||
               activeEntry.value !== entry ||
               streamSession.pendingInteraction ||
               !['streaming', 'reconnecting'].includes(streamSession.status))
@@ -633,7 +611,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
         },
         send(context) {
           // 每一轮发送分配唯一 requestId，作为未产生 runId 前的取消锚点与保存兜底
-          entry.sessionId = '';
+          entry.runId = '';
           const requestId = createChatRequestId();
           entry.streamSession.requestId = requestId;
           entry.streamSession.accepted = false;
@@ -659,9 +637,9 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
             },
             {
               signal: context.signal,
-              onSession(sessionId, conversationId) {
+              onRun(runId, conversationId) {
                 if (context.signal?.aborted || entry.streamSession.requestId !== requestId) return;
-                if (runtimeEntries.get(entry.key) === entry) bindRun(sessionId, conversationId);
+                if (runtimeEntries.get(entry.key) === entry) bindRun(runId, conversationId);
               },
             }
           );
@@ -671,26 +649,26 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
 
           // accepted 还没有运行号，继续按 requestId 从零续接，由服务端补齐 run 帧。
           const params = {
-            conversationId: entry.sessionId ? entry.conversationId : undefined,
+            conversationId: entry.runId ? entry.conversationId : undefined,
             requestId,
-            lastSequence: entry.sessionId ? pendingInteraction?.before ?? lastSequence : 0,
+            lastSequence: entry.runId ? pendingInteraction?.before ?? lastSequence : 0,
             answerPreview: true,
           };
           const open = () =>
             options.apis.reconnectAgentChat(params, {
               signal: context.signal,
-              onSession(sessionId, conversationId) {
+              onRun(runId, conversationId) {
                 if (context.signal?.aborted || context.isActive?.() === false) return;
-                bindRun(sessionId, conversationId);
+                bindRun(runId, conversationId);
               },
             });
-          if (entry.sessionId) return open();
+          if (entry.runId) return open();
           const isCurrent = () =>
-            !entry.sessionId && context.isActive?.() !== false && entry.streamSession.status === 'reconnecting';
+            !entry.runId && context.isActive?.() !== false && entry.streamSession.status === 'reconnecting';
           return lookupOriginalRun(open, isCurrent, context.signal);
         },
         getReconnectContext() {
-          const { conversationId, sessionId } = entry;
+          const { conversationId, runId } = entry;
           const { requestId, activeReconnectVersion: reconnectVersion, reconnectAbortController } = entry.streamSession;
           const signal = reconnectAbortController?.signal;
           const isActive = () =>
@@ -699,7 +677,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
             entry.streamSession.reconnectVersion === reconnectVersion &&
             entry.streamSession.requestId === requestId &&
             (!conversationId || entry.conversationId === conversationId) &&
-            (!sessionId || entry.sessionId === sessionId) &&
+            (!runId || entry.runId === runId) &&
             runtimeEntries.get(entry.key) === entry &&
             (!entry.conversationId || runtimeEntries.get(entry.conversationId) === entry) &&
             activeEntry.value === entry;
@@ -714,7 +692,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
             async handleReconnectFailure() {
               // 只有已绑定本轮 runId 才能核对历史。
               const isCurrent = () => isActive() && entry.streamSession.status === 'reconnecting';
-              if (!entry.conversationId || !entry.sessionId || !requestId || !isCurrent()) return false;
+              if (!entry.conversationId || !entry.runId || !requestId || !isCurrent()) return false;
               // 等待用户回复期间尚无本轮历史。保留卡片，回复成功后再从原断点续接。
               if (entry.streamSession.pendingInteraction) {
                 entry.streamSession.status = 'disconnected';
@@ -765,7 +743,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
           touchRuntimeEntries();
           await options.apis.cancelAgentChat({
             conversationId: entry.conversationId || undefined,
-            sessionId: entry.sessionId || undefined,
+            runId: entry.runId || undefined,
             requestId: entry.streamSession.requestId,
           });
           return true;
@@ -800,14 +778,16 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
           return;
         }
 
-        const { conversationId, sessionId, streamSession } = entry;
+        const { conversationId, runId, streamSession } = entry;
 
         // SDK 在断流时也触发 onFinish。未收到终态时只自动续接一次，已有草稿由终态正文替换。
         // 点击停止后若未收到服务端终态，仍需核对实际结果，避免把本地断开误报为取消成功。
         if (['streaming', 'reconnecting', 'cancelled'].includes(streamSession.status)) {
           const latest = entry.runtime.state.messages.value.at(-1);
           const recover = streamSession.status === 'streaming' && !event?.isAbort && !latest?.metadata?.finishReason;
-          streamSession.status = recover || (conversationId && sessionId) ? 'disconnected' : 'error';
+          // 停止时可能只收到 accepted。保留原请求号供轮询，确认归档后再按该请求查找运行。
+          const pendingStop = streamSession.status === 'cancelled' && streamSession.accepted;
+          streamSession.status = recover || (conversationId && (runId || pendingStop)) ? 'disconnected' : 'error';
           if (recover && !streamSession.pendingDisconnect && activeEntry.value === entry) {
             await reconnectRuntimeEntry(entry);
           } else {
@@ -832,7 +812,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
       // 新会话还没有后端 id，用前端临时 key 区分多次新建。
       key: `__new__${newConversationIndex}`,
       conversationId: '',
-      sessionId: '',
+      runId: '',
       streamSession: createStreamSession('idle'),
       runtime: undefined as unknown as AiChatRuntime,
     });
@@ -883,7 +863,7 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
       const entry = shallowReactive<ConversationRuntimeEntry>({
         key: conversationId,
         conversationId,
-        sessionId: '',
+        runId: '',
         streamSession: createStreamSession('done'),
         runtime: undefined as unknown as AiChatRuntime,
       });
@@ -928,13 +908,14 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
     }
   }
 
-  async function renameHistoryConversation(conversationId: string, title: string): Promise<void> {
+  async function renameHistoryConversation(conversationId: string, title: string): Promise<boolean> {
     try {
       await options.apis.renameAgentConversation(conversationId, { title });
       historyItems.value = historyItems.value.map((item) => (item.id === conversationId ? { ...item, title } : item));
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.log(error);
+      return true;
+    } catch {
+      // 请求层已提示错误。保留本次编辑内容，允许用户重试。
+      return false;
     }
   }
 

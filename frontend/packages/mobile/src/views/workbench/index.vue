@@ -16,16 +16,7 @@
     </div>
     <div class="flex flex-1 flex-col overflow-auto">
       <div>
-        <!-- <CrmSegmentTabs
-          :model-value="activeWorkbenchTab"
-          :options="workbenchTabOptions"
-          @update:model-value="handleWorkbenchTabChange"
-        /> -->
-        <van-cell-group
-          v-if="activeWorkbenchTab === WorkbenchHomeTabEnum.DASHBOARD"
-          class="px-[20px] py-[16px]"
-          :border="false"
-        >
+        <van-cell-group class="px-[20px] py-[16px]" :border="false">
           <van-cell :border="false" class="!py-0">
             <template #title>
               <div class="font-semibold text-[var(--text-n1)]">{{ t('workbench.task') }}</div>
@@ -79,28 +70,26 @@
         </van-cell-group>
       </div>
 
-      <template v-if="activeWorkbenchTab === WorkbenchHomeTabEnum.DASHBOARD">
-        <van-cell-group class="my-[16px] px-[20px] py-[16px]">
-          <van-cell :border="false" class="!py-0">
-            <template #title>
-              <div class="font-semibold text-[var(--text-n1)]">{{ t('workbench.quickEntry') }}</div>
-            </template>
-          </van-cell>
-          <div class="flex flex-wrap">
-            <div
-              v-for="card of entryCardList"
-              :key="card.name"
-              v-permission="card.permission"
-              class="quick-entry-card"
-              @click="goCardRoute(card.name)"
-            >
-              <CrmIcon :name="card.icon" width="30px" height="30px" />
-              <div class="text-[12px] text-[var(--text-n1)]">{{ card.label }}</div>
-            </div>
+      <van-cell-group class="my-[16px] px-[20px] py-[16px]">
+        <van-cell :border="false" class="!py-0">
+          <template #title>
+            <div class="font-semibold text-[var(--text-n1)]">{{ t('workbench.quickEntry') }}</div>
+          </template>
+        </van-cell>
+        <div class="flex flex-wrap">
+          <div
+            v-for="card of entryCardList"
+            :key="card.name"
+            v-permission="card.permission"
+            class="quick-entry-card"
+            @click="goCardRoute(card.name)"
+          >
+            <CrmIcon :name="card.icon" width="30px" height="30px" />
+            <div class="text-[12px] text-[var(--text-n1)]">{{ card.label }}</div>
           </div>
-        </van-cell-group>
-      </template>
-      <div v-if="activeWorkbenchTab === WorkbenchHomeTabEnum.DASHBOARD" class="bg-[var(--text-n10)] py-[16px]">
+        </div>
+      </van-cell-group>
+      <div class="bg-[var(--text-n10)] py-[16px]">
         <van-cell-group class="flex-1 px-[8px]" :border="false">
           <div class="filter-buttons mb-[8px] flex flex-nowrap gap-[4px]">
             <van-button
@@ -126,12 +115,7 @@
           <followPlanList v-if="activeNameFollowType === 'followPlan'" />
         </van-cell-group>
       </div>
-
-      <!-- <SmartWorkbench v-else-if="activeWorkbenchTab === WorkbenchHomeTabEnum.SMART" /> -->
     </div>
-    <!-- <AiChatProvider v-if="showAiEntryComposer" :runtime="smartComposerRuntime">
-      <AiMobileComposer submit-mode="emit" @submit="goAiChat" />
-    </AiChatProvider> -->
   </div>
 </template>
 
@@ -152,10 +136,8 @@
 
   import { getTodoStatistic } from '@/api/modules';
   import useAppStore from '@/store/modules/app';
-  // import useLicenseStore from '@/store/modules/setting/license';
   import { hasAnyPermission } from '@/utils/permission';
 
-  // import showNoLicenseDialog from '@/utils/license';
   import { CommonRouteEnum, MineRouteEnum, WorkbenchRouteEnum } from '@/enums/routeEnum';
 
   import { lastScopedOptions } from './duplicateCheck/config';
@@ -165,7 +147,6 @@
   });
 
   const appStore = useAppStore();
-  // const licenseStore = useLicenseStore();
   const { t } = useI18n();
   const router = useRouter();
 
@@ -194,43 +175,6 @@
     },
     { immediate: true }
   );
-
-  enum WorkbenchHomeTabEnum {
-    SMART = 'smart',
-    DASHBOARD = 'dashboard',
-  }
-
-  function getDefaultWorkbenchTab(): WorkbenchHomeTabEnum {
-    // return licenseStore.hasLicense() ? WorkbenchHomeTabEnum.SMART : WorkbenchHomeTabEnum.DASHBOARD;
-    return WorkbenchHomeTabEnum.DASHBOARD;
-  }
-
-  const activeWorkbenchTab = ref(getDefaultWorkbenchTab());
-  // const workbenchTabOptions = computed(() => [
-  //   {
-  //     label: t('workbench.smartWorkbench'),
-  //     value: WorkbenchHomeTabEnum.SMART,
-  //   },
-  //   {
-  //     label: t('workbench.myDashboard'),
-  //     value: WorkbenchHomeTabEnum.DASHBOARD,
-  //   },
-  // ]);
-
-  // function handleWorkbenchTabChange(value: string | number | undefined): void {
-  //   if (!Object.values(WorkbenchHomeTabEnum).includes(value as WorkbenchHomeTabEnum)) {
-  //     return;
-  //   }
-
-  //   const selectedTab = value as WorkbenchHomeTabEnum;
-
-  //   if (selectedTab === WorkbenchHomeTabEnum.SMART && !licenseStore.hasLicense()) {
-  //     showNoLicenseDialog(t);
-  //     return;
-  //   }
-
-  //   activeWorkbenchTab.value = selectedTab;
-  // }
 
   const keyword = ref('');
   const entryCardList = [
@@ -278,33 +222,6 @@
     router.push({ name: MineRouteEnum.MINE_MESSAGE });
   }
 
-  // const showAiEntryComposer = computed(() => activeWorkbenchTab.value === WorkbenchHomeTabEnum.SMART);
-  // const smartComposerRuntime = createAiChatRuntime();
-
-  // function goAiChat(payload?: AiComposerSubmitPayload) {
-  //   const prompt = payload?.content?.trim() ?? '';
-  //   const attachments = payload?.attachments ?? [];
-  //
-  //   if (attachments.length) {
-  //     setAiMobileChatInitialPayload({
-  //       content: prompt,
-  //       attachments,
-  //     });
-  //   }
-  //
-  //   smartComposerRuntime.clear();
-  //
-  //   router.push({
-  //     name: WorkbenchRouteEnum.WORKBENCH_AI_CHAT,
-  //     query:
-  //       prompt && !attachments.length
-  //         ? {
-  //             prompt,
-  //           }
-  //         : undefined,
-  //   });
-  // }
-
   function goDuplicateCheck() {
     router.push({ name: WorkbenchRouteEnum.WORKBENCH_DUPLICATE_CHECK });
   }
@@ -346,10 +263,6 @@
     appStore.connectSystemMessageSSE();
     appStore.initStageConfig();
     initTodoStatistic();
-  });
-
-  onActivated(() => {
-    activeWorkbenchTab.value = getDefaultWorkbenchTab();
   });
 </script>
 

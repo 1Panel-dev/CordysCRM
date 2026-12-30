@@ -25,8 +25,7 @@ public class CombineSearch {
     private String searchMode = SearchMode.AND.name();
 
     @Schema(description = "筛选条件列表，用于定义多个搜索条件")
-    @Valid
-    private List<FilterCondition> conditions;
+    private List<@Valid FilterCondition> conditions;
 
     public List<FilterCondition> getConditions() {
         if (CollectionUtils.isEmpty(conditions)) {

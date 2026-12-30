@@ -26,11 +26,6 @@ export const pathMap: PathMapItem[] = [
     locale: 'menu.workbench',
     route: AppRouteEnum.WORKBENCH_BOARD,
     children: [
-      // {
-      //   key: 'WORKBENCH_SMART',
-      //   locale: 'menu.workbench.smart',
-      //   route: AppRouteEnum.WORKBENCH_SMART,
-      // },
       {
         key: 'WORKBENCH_BOARD',
         locale: 'menu.workbench.board',

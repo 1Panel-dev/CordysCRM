@@ -69,10 +69,7 @@
   const tabList = ref([...initTabList]);
 
   function handleBeforeLeave(newVal: string | number) {
-    if (
-      ['pageSettings', 'modelSettings', 'termSettings', 'globalTask'].includes(String(newVal)) &&
-      !licenseStore.hasLicense()
-    ) {
+    if (newVal === 'pageSettings' && !licenseStore.hasLicense()) {
       openModal(licenseStore.getNoLicenseModalConfig());
       return false;
     }

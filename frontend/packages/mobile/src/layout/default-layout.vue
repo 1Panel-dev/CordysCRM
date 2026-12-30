@@ -71,11 +71,9 @@
   import { listenerRouteChange } from '@lib/shared/method/route-listener';
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
-  import { setAiMobileChatInitialPayload, useAiMobilePage } from '@/components/business/ai-chat/utils/initialPayload';
+  import { setAiMobilePageContext, useAiMobilePage } from '@/components/business/ai-chat/utils/initialPayload';
 
   import useAppStore from '@/store/modules/app';
-  import useLicenseStore from '@/store/modules/setting/license';
-  import showNoLicenseDialog from '@/utils/license';
   import { hasAnyPermission, hasPermission } from '@/utils/permission';
 
   import { AppRouteEnum, WorkbenchRouteEnum } from '@/enums/routeEnum';
@@ -83,7 +81,6 @@
   const { t } = useI18n();
   const router = useRouter();
   const appStore = useAppStore();
-  const licenseStore = useLicenseStore();
   const getAiMobilePage = useAiMobilePage();
 
   function isIOS(): boolean {
@@ -187,14 +184,9 @@
   const showAiFloatingBubble = computed(() => router.currentRoute.value.name !== WorkbenchRouteEnum.WORKBENCH_AI_CHAT);
 
   function handleAiFloatingClick() {
-    if (!licenseStore.hasLicense()) {
-      showNoLicenseDialog(t);
-      return;
-    }
-
     const page = getAiMobilePage(router.currentRoute.value);
     const pageContext = page && canReference(page.page, hasPermission, appStore.moduleConfigList) ? page : undefined;
-    setAiMobileChatInitialPayload({ content: '', pageContext });
+    setAiMobilePageContext(pageContext);
     router.push({ name: WorkbenchRouteEnum.WORKBENCH_AI_CHAT });
   }
 

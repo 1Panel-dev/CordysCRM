@@ -1,6 +1,5 @@
 import { useTabStatus } from 'vant';
 
-import type { AiChatAttachment } from '@lib/shared/ai-chat';
 import { describeListScope } from '@lib/shared/ai-chat/composables/useAiBusiness';
 import { toAiReference } from '@lib/shared/ai-chat/composables/useAiReferenceSearch';
 import type { AiEntityType, AiPageContext } from '@lib/shared/models/ai';
@@ -89,22 +88,14 @@ export function useAiMobilePage() {
   return (route: RouteLocationNormalizedLoaded) => Array.from(sources, (read) => read(route)).find(Boolean);
 }
 
-export interface AiMobileChatInitialPayload {
-  pageContext?: AiPageContext;
-  content: string;
-  attachments?: AiChatAttachment[];
+let initialPageContext: AiPageContext | undefined;
+
+export function setAiMobilePageContext(context?: AiPageContext): void {
+  initialPageContext = context;
 }
 
-let initialPayload: AiMobileChatInitialPayload | undefined;
-
-export function setAiMobileChatInitialPayload(payload: AiMobileChatInitialPayload): void {
-  initialPayload = payload;
-}
-
-export function consumeAiMobileChatInitialPayload(): AiMobileChatInitialPayload | undefined {
-  const payload = initialPayload;
-
-  initialPayload = undefined;
-
-  return payload;
+export function consumeAiMobilePageContext(): AiPageContext | undefined {
+  const context = initialPageContext;
+  initialPageContext = undefined;
+  return context;
 }

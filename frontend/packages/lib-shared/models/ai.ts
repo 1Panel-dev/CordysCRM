@@ -74,6 +74,11 @@ export interface AgentChatStatusParams {
 
 export type AgentChatStatusResult = Record<string, boolean>;
 
+export interface AgentStatusParams {
+  id: string;
+  enable: boolean;
+}
+
 export interface AgentModelOption {
   id: string;
   name: string;
@@ -87,12 +92,12 @@ export interface SmartFocusParams {
 
 export interface AgentChatStreamOptions {
   signal?: AbortSignal; // 浏览器侧中断连接
-  onSession?: (sessionId: string, conversationId?: string) => void;
+  onRun?: (runId: string, conversationId?: string) => void;
 }
 
 export interface AgentChatCancelParams {
   conversationId?: string;
-  sessionId?: string;
+  runId?: string;
   /** 请求级幂等键（本轮唯一）。runId 未产生时用于按 requestId 取消。 */
   requestId: string;
 }
@@ -121,7 +126,6 @@ export interface AgentChatConfirmData {
   expiresAt?: number;
   conversationId?: string;
   orgId?: string;
-  sessionId?: string;
   userId?: string;
   confirmation?: boolean;
   module?: string;
@@ -135,6 +139,13 @@ export interface AgentChatConfirmRequest {
   answers: Record<string, string | string[]>;
   writeId?: string;
   previewVersion?: number;
+}
+
+export interface AgentChatConfirmResponse {
+  dialogId: string;
+  success: boolean;
+  expired?: boolean;
+  errorMessage?: string;
 }
 
 export interface AgentChatConfirmItem {
@@ -192,7 +203,7 @@ export interface AgentChatStreamEvent {
   sequence?: number;
   content?: string;
   conversationId?: string;
-  sessionId?: string;
+  runId?: string;
   accepted?: AgentChatAcceptedData;
   reset?: AgentChatResetData;
   reconnect?: AgentChatReconnectData;

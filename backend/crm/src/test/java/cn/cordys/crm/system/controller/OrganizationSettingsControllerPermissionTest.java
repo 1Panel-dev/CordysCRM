@@ -1,6 +1,7 @@
 package cn.cordys.crm.system.controller;
 
 import cn.cordys.common.context.OrganizationContextWebFilter;
+import cn.cordys.common.security.ApiKeyHandler;
 import cn.cordys.config.ShiroConfig;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.integration.common.dto.ThirdConfigBaseDTO;
@@ -100,7 +101,7 @@ class OrganizationSettingsControllerPermissionTest {
     }
 
     private MockMvc createMvc() throws Exception {
-        Filter shiro = (Filter) new ShiroConfig().shiroFilterFactoryBean(manager).getObject();
+        Filter shiro = (Filter) new ShiroConfig().shiroFilterFactoryBean(manager, mock(ApiKeyHandler.class)).getObject();
         return MockMvcBuilders.standaloneSetup(controller)
                 .addFilters(new OrganizationContextWebFilter(), shiro).build();
     }

@@ -1,22 +1,22 @@
 import { defineStore } from 'pinia';
+import { omit } from 'lodash-es';
 
 import { useI18n } from '@lib/shared/hooks/useI18n';
 import { getGenerateId } from '@lib/shared/method';
 import { clearToken, setToken } from '@lib/shared/method/auth';
 import { removeRouteListener } from '@lib/shared/method/route-listener';
-import type { ApiKeyItem } from '@lib/shared/models/system/business';
 import type { LoginParams } from '@lib/shared/models/system/login';
 import type { UserInfo } from '@lib/shared/models/user';
 
 import NotifyContent from '@/views/system/message/components/notifyContent.vue';
 
-import { getApiKeyList, isLogin, login, signout } from '@/api/modules';
+import { isLogin, login, signout } from '@/api/modules';
 import useDiscreteApi from '@/hooks/useDiscreteApi';
 import useUser from '@/hooks/useUser';
 import router from '@/router';
 import useAppStore from '@/store/modules/app/index';
 import useLicenseStore from '@/store/modules/setting/license';
-import { getFirstRouteNameByPermission, hasAnyPermission } from '@/utils/permission';
+import { getFirstRouteNameByPermission } from '@/utils/permission';
 
 import type { NotificationOptions, NotificationReactive } from 'naive-ui';
 import type { RouteLocationRaw } from 'vue-router';
@@ -28,11 +28,17 @@ export interface UserState {
   userInfo: UserInfo;
   clientIdRandomId: string; // 客户端随机id
   notify: NotificationReactive | null;
-  apiKeyList: ApiKeyItem[];
 }
 
 const useUserStore = defineStore('user', {
-  persist: true,
+  persist: {
+    // 升级时仅剔除旧版持久化的密钥列表，保留其余登录状态。
+    serializer: {
+      serialize: JSON.stringify,
+      deserialize: (value) => omit(JSON.parse(value), 'apiKeyList'),
+    },
+    afterRestore: ({ store }) => store.$persist(),
+  },
   state: (): UserState => ({
     loginType: [],
     userInfo: {
@@ -62,7 +68,6 @@ const useUserStore = defineStore('user', {
     },
     clientIdRandomId: '',
     notify: null,
-    apiKeyList: [],
   }),
 
   getters: {
@@ -218,21 +223,6 @@ const useUserStore = defineStore('user', {
     destroySystemNotify() {
       if (typeof this.notify?.destroy === 'function') {
         this.notify?.destroy();
-      }
-    },
-    async initApiKeyList() {
-      if (!hasAnyPermission(['PERSONAL_API_KEY:READ'])) return;
-      try {
-        const res = await getApiKeyList();
-        this.apiKeyList = res.map((item) => ({
-          ...item,
-          isExpire: item.forever ? false : item.expireTime < Date.now(),
-          desensitization: true,
-          showDescInput: false,
-        }));
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.log(error);
       }
     },
   },

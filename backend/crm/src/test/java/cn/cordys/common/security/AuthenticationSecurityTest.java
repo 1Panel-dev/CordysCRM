@@ -11,8 +11,11 @@ import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.system.controller.LoginController;
 import cn.cordys.crm.system.controller.PersonalCenterController;
 import cn.cordys.crm.system.domain.User;
+import cn.cordys.crm.system.domain.UserKey;
 import cn.cordys.crm.system.mapper.ExtUserMapper;
+import cn.cordys.crm.system.service.ApiKeyUsageService;
 import cn.cordys.crm.system.service.PersonalCenterService;
+import cn.cordys.crm.system.service.UserKeyService;
 import cn.cordys.crm.system.service.UserLoginService;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.security.SessionConstants;
@@ -20,8 +23,6 @@ import cn.cordys.security.SessionUser;
 import cn.cordys.security.UserDTO;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletRequestWrapper;
-import jakarta.servlet.http.HttpServletResponse;
 import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.authc.AuthenticationToken;
 import org.apache.shiro.authc.IncorrectCredentialsException;
@@ -51,6 +52,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 
@@ -80,8 +82,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 使用真实 Shiro 过滤链和 Realm，只替换用户存储与外部 API Key 验证。 */
+/** 使用真实 Shiro 过滤链、Realm 和密钥校验，仅模拟用户存储和用量统计。 */
 class AuthenticationSecurityTest {
+    private static final String ACCESS_KEY = "synthetic-key";
+    private static final String SECRET_KEY = CodingUtils.generateSecretKey();
+    private UserKeyService keys;
+    private ApiKeyUsageService usage;
     private UserLoginService users;
     private PersonalCenterService personalCenterService;
     private DefaultWebSecurityManager manager;
@@ -96,7 +102,8 @@ class AuthenticationSecurityTest {
         SessionUser.secret = "synthetic-secret";
         beans = mockStatic(CommonBeanFactory.class);
         beans.when(() -> CommonBeanFactory.getBean(Environment.class)).thenReturn(new MockEnvironment());
-        beans.when(() -> CommonBeanFactory.verifyApiKey(anyString(), anyString())).thenCallRealMethod();
+        keys = mock(UserKeyService.class);
+        usage = mock(ApiKeyUsageService.class);
         translator = mockStatic(Translator.class, invocation -> invocation.getArgument(0));
         users = mock(UserLoginService.class);
         personalCenterService = new PersonalCenterService();
@@ -116,7 +123,7 @@ class AuthenticationSecurityTest {
 
     private MockMvc createMvc() throws Exception {
         ShiroConfig config = new ShiroConfig();
-        Filter shiro = (Filter) config.shiroFilterFactoryBean(manager).getObject();
+        Filter shiro = (Filter) config.shiroFilterFactoryBean(manager, new ApiKeyHandler(keys, usage)).getObject();
         LoginController controller = new LoginController();
         ReflectionTestUtils.setField(controller, "userLoginService", users);
         PersonalCenterController personalCenter = new PersonalCenterController();
@@ -318,14 +325,8 @@ class AuthenticationSecurityTest {
         verifyNoInteractions(users);
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = { false, true })
-    void documentationIsPublicWithoutGrantingAnIdentity(boolean withXpack) throws Exception {
-        if (withXpack) {
-            Filter preApiKey = (request, response, chain) -> chain.doFilter(request, response);
-            beans.when(CommonBeanFactory::getFilter).thenReturn(preApiKey);
-            mvc = createMvc();
-        }
+    @Test
+    void documentationIsPublicWithoutGrantingAnIdentity() throws Exception {
         MockHttpSession session = new MockHttpSession();
 
         for (String path : new String[] { "/swagger-ui.html", "/swagger-ui/index.html", "/swagger-ui/swagger-ui.css",
@@ -345,26 +346,24 @@ class AuthenticationSecurityTest {
 
     @Test
     void verifiedApiKeyWorksEvenAfterAFailedLocalLoginAndDoesNotPersistTheSession() throws Exception {
-        LegacyLicenseService service = installLegacyLicenseService();
-        when(service.getUser("synthetic-key", "synthetic-signature")).thenReturn("admin");
+        when(keys.getUserKey(ACCESS_KEY)).thenReturn(activeKey("admin"));
         MockHttpSession session = new MockHttpSession();
         session.setAttribute("authenticate", "LOCAL");
 
-        mvc.perform(get("/language").session(session).header("Authorization", "synthetic-key:synthetic-signature"))
+        mvc.perform(get("/language").session(session).header("Authorization", signature(System.currentTimeMillis())))
                 .andExpect(status().isOk()).andExpect(content().string("admin"));
 
         verify(users).authenticateUser("admin");
         verify(users, never()).checkUserPassword(anyString(), anyString());
-        verify(service).getUser("synthetic-key", "synthetic-signature");
-        verify(service, never()).getUser(any(HttpServletRequest.class));
+        verify(keys).getUserKey(ACCESS_KEY);
+        verify(usage).record("admin", "API");
         assertTrue(session.isInvalid());
     }
 
     @Test
     void agentIdentityChecksLiveMembershipAndRevocationWithoutSessionOrPermissions() throws Exception {
-        var license = installLegacyLicenseService();
-        when(license.getUser("key", "signature")).thenReturn("employee", "employee", null);
-        ExtUserMapper accounts = installIdentityChain("employee");
+        when(keys.getUserKey(ACCESS_KEY)).thenReturn(activeKey("employee"), activeKey("employee"), null);
+        ExtUserMapper accounts = installIdentityChain();
         when(accounts.selectAgentMemberships("employee", false)).thenReturn(
                 List.of(new ExtUserMapper.AgentMembership("employee", "org", "org")),
                 List.of(new ExtUserMapper.AgentMembership("employee", null, "next")));
@@ -381,15 +380,14 @@ class AuthenticationSecurityTest {
         verify(users, never()).checkMobileAuthConfig(any());
         mvc.perform(identityRequest()).andExpect(status().isUnauthorized());
         verify(accounts, times(2)).selectAgentMemberships("employee", false);
-        verify(license, times(3)).getUser("key", "signature");
+        verify(keys, times(3)).getUserKey(ACCESS_KEY);
         verify(users, never()).authenticateUser(anyString());
     }
 
     @Test
     void agentIdentityRejectsMissingUsersDisabledMembershipAndUnrelatedOrganizations() throws Exception {
-        var license = installLegacyLicenseService();
-        when(license.getUser("key", "signature")).thenReturn("employee");
-        ExtUserMapper accounts = installIdentityChain("employee");
+        when(keys.getUserKey(ACCESS_KEY)).thenReturn(activeKey("employee"));
+        ExtUserMapper accounts = installIdentityChain();
         when(accounts.selectAgentMemberships("employee", false))
                 .thenReturn(List.of())
                 .thenReturn(List.of(new ExtUserMapper.AgentMembership("Employee", "org", "org")))
@@ -405,9 +403,8 @@ class AuthenticationSecurityTest {
 
     @Test
     void agentIdentityKeepsAllExistingAdministratorOrganizationsButRejectsUnknownSelection() throws Exception {
-        var license = installLegacyLicenseService();
-        when(license.getUser("key", "signature")).thenReturn("admin");
-        ExtUserMapper accounts = installIdentityChain("admin");
+        when(keys.getUserKey(ACCESS_KEY)).thenReturn(activeKey("admin"));
+        ExtUserMapper accounts = installIdentityChain();
         when(accounts.selectAgentMemberships("admin", true)).thenReturn(List.of(
                 new ExtUserMapper.AgentMembership("admin", "previous", "org"),
                 new ExtUserMapper.AgentMembership("admin", "previous", "second")));
@@ -422,9 +419,8 @@ class AuthenticationSecurityTest {
     void agentIdentityCannotReplaceBusinessAuthenticationOrMixAnExistingSession() throws Exception {
         var session = createSession(new VerifiedUserToken("admin"));
         clearInvocations(users);
-        var license = installLegacyLicenseService();
-        when(license.getUser("key", "signature")).thenReturn("employee");
-        installIdentityChain("other");
+        when(keys.getUserKey(ACCESS_KEY)).thenReturn(activeKey("employee"));
+        installIdentityChain();
         mvc.perform(identityRequest().session(session)).andExpect(status().isUnauthorized());
         assertEquals("admin", ((SessionUser) session.getAttribute(SessionConstants.ATTR_USER)).getId());
         mvc.perform(identityRequest().header("Authorization", "key:signature")).andExpect(status().isUnauthorized());
@@ -434,51 +430,58 @@ class AuthenticationSecurityTest {
         mvc.perform(get(AgentIdentityFilter.PATH).header("X-Access-Key", "key")).andExpect(status().isUnauthorized());
         mvc.perform(post(AgentIdentityFilter.PATH).header("X-Access-Key", "key").header("X-Secret-Key", "secret"))
                 .andExpect(status().isUnauthorized());
-        verifyNoInteractions(license);
-        // 扩展签名归属与二次验签不一致，不能读取任何一个用户的信息。
-        mvc.perform(identityRequest()).andExpect(status().isUnauthorized());
-        verify(license).getUser("key", "signature");
-        verifyNoInteractions(users);
+        verifyNoInteractions(keys, usage);
+        mvc.perform(get("/department/tree").session(session)
+                        .header("Authorization", signature(System.currentTimeMillis())))
+                .andExpect(status().isUnauthorized());
+        verify(keys).getUserKey(ACCESS_KEY);
+        verifyNoInteractions(users, usage);
+        assertEquals("admin", ((SessionUser) session.getAttribute(SessionConstants.ATTR_USER)).getId());
     }
 
     @Test
-    void identityRequiresTheExtensionAndRespectsItsQuotaDenial() throws Exception {
-        var license = installLegacyLicenseService();
-        mvc.perform(identityRequest()).andExpect(status().isUnauthorized());
-        Filter quota = (request, response, chain) ->
-                ((HttpServletResponse) response).setStatus(429);
-        beans.when(CommonBeanFactory::getFilter).thenReturn(quota);
-        mvc = createMvc();
-        mvc.perform(identityRequest()).andExpect(status().isTooManyRequests());
-        verifyNoInteractions(license, users);
+    void validRequestsKeepWorkingBeyondOneThousandWithoutALicense() throws Exception {
+        when(keys.getUserKey(ACCESS_KEY)).thenReturn(activeKey("admin"));
+        for (int i = 0; i < 1001; i++) {
+            mvc.perform(get("/department/tree").header("X-Access-Key", ACCESS_KEY)
+                            .header("X-Secret-Key", SECRET_KEY).header("X-MCP", "1")
+                            .header("X-Request-Source", " mCp "))
+                    .andExpect(status().isOk()).andExpect(content().string("admin"));
+        }
+        verify(keys, times(1001)).getUserKey(ACCESS_KEY);
+        verify(usage, times(1001)).record("admin", "MCP");
+        beans.verify(() -> CommonBeanFactory.getBean("extLicenseService"), never());
+    }
+
+    private static UserKey activeKey(String owner) {
+        UserKey key = new UserKey();
+        key.setAccessKey(ACCESS_KEY);
+        key.setSecretKey(SECRET_KEY);
+        key.setEnable(true);
+        key.setForever(true);
+        key.setCreateUser(owner);
+        return key;
+    }
+
+    private static String signature(long time) {
+        return ACCESS_KEY + ":" + CodingUtils.aesEncrypt(ACCESS_KEY + "|nonce|" + time,
+                SECRET_KEY, ACCESS_KEY.getBytes(StandardCharsets.UTF_8));
     }
 
     private MockHttpServletRequestBuilder identityRequest() {
-        return get(AgentIdentityFilter.PATH).header("X-Access-Key", "key").header("X-Secret-Key", "secret");
+        return get(AgentIdentityFilter.PATH).header("X-Access-Key", ACCESS_KEY).header("X-Secret-Key", SECRET_KEY);
     }
 
-    private ExtUserMapper installIdentityChain(String owner) throws Exception {
-        Filter signer = (request, response, chain) -> {
-            request.setAttribute("cn.cordys.xpack.crm.license.ExtLicenseService.apiKeyUserId", owner);
-            chain.doFilter(new HttpServletRequestWrapper((HttpServletRequest) request) {
-                @Override
-                public String getHeader(String name) {
-                    return "Authorization".equals(name) ? "key:signature" : super.getHeader(name);
-                }
-            }, response);
-        };
-        beans.when(CommonBeanFactory::getFilter).thenReturn(signer);
+    private ExtUserMapper installIdentityChain() {
         var accounts = mock(ExtUserMapper.class);
         ReflectionTestUtils.setField(users, "extUserMapper", accounts);
         doCallRealMethod().when(users).agentIdentity(anyString(), nullable(String.class));
-        mvc = createMvc();
         return accounts;
     }
 
     @Test
     void getAuthLoadsPermissionsOncePerRequestAndChecksTheKeyAgainAfterRevocation() throws Exception {
-        LegacyLicenseService service = installLegacyLicenseService();
-        when(service.getUser("synthetic-key", "synthetic-signature")).thenReturn("employee", "employee", null);
+        when(keys.getUserKey(ACCESS_KEY)).thenReturn(activeKey("employee"), activeKey("employee"), null);
         UserDTO account = new UserDTO();
         account.setId("employee");
         account.setLastOrganizationId("org");
@@ -488,24 +491,23 @@ class AuthenticationSecurityTest {
         for (String permission : new String[] { "old", "new" }) {
             account.setPermissionIds(Set.of(permission));
             mvc.perform(get("/get-auth").header("User-Agent", "iPhone")
-                    .header("Authorization", "synthetic-key:synthetic-signature"))
+                    .header("Authorization", signature(System.currentTimeMillis())))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("employee"))
                     .andExpect(jsonPath("$.organizationIds[0]").value("org"))
                     .andExpect(jsonPath("$.permissionIds[0]").value(permission));
         }
-        mvc.perform(get("/get-auth").header("Authorization", "synthetic-key:synthetic-signature"))
+        mvc.perform(get("/get-auth").header("Authorization", signature(System.currentTimeMillis())))
                 .andExpect(status().isUnauthorized());
 
         verify(users, times(2)).authenticateUser("employee");
         verify(users, times(2)).checkMobileAuthConfig("org");
-        verify(service, times(3)).getUser("synthetic-key", "synthetic-signature");
+        verify(keys, times(3)).getUserKey(ACCESS_KEY);
     }
 
     @ParameterizedTest
     @ValueSource(booleans = { true, false })
     void getAuthChecksMembershipAndReloadsForADifferentOrganization(boolean allowed) throws Exception {
-        LegacyLicenseService service = installLegacyLicenseService();
-        when(service.getUser("synthetic-key", "synthetic-signature")).thenReturn("employee");
+        when(keys.getUserKey(ACCESS_KEY)).thenReturn(activeKey("employee"));
         UserDTO original = new UserDTO();
         original.setId("employee");
         original.setLastOrganizationId("original");
@@ -519,7 +521,7 @@ class AuthenticationSecurityTest {
         OrganizationContext.setOrganizationId("selected");
         try {
             var result = mvc.perform(get("/get-auth").header("User-Agent", "iPhone")
-                    .header("Authorization", "synthetic-key:synthetic-signature"));
+                    .header("Authorization", signature(System.currentTimeMillis())));
             if (allowed) {
                 result.andExpect(status().isOk()).andExpect(jsonPath("$.lastOrganizationId").value("selected"))
                         .andExpect(jsonPath("$.permissionIds[0]").value("selected-permission"));
@@ -535,30 +537,28 @@ class AuthenticationSecurityTest {
 
     @Test
     void getAuthUsesTheCurrentApiLoginOnlyOnceAndRejectsARevokedKeyOnTheNextRequest() throws Exception {
-        LegacyLicenseService service = installLegacyLicenseService();
-        when(service.getUser("synthetic-key", "synthetic-signature")).thenReturn("admin").thenReturn(null);
+        when(keys.getUserKey(ACCESS_KEY)).thenReturn(activeKey("admin")).thenReturn(null);
         UserDTO account = new UserDTO();
         account.setId("admin");
         account.setLastOrganizationId("org");
         account.setOrganizationIds(Set.of("org"));
         when(users.authenticateUser("admin")).thenReturn(account);
 
-        mvc.perform(get("/get-auth").header("Authorization", "synthetic-key:synthetic-signature"))
+        mvc.perform(get("/get-auth").header("Authorization", signature(System.currentTimeMillis())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("admin"))
                 .andExpect(jsonPath("$.organizationIds[0]").value("org"));
-        mvc.perform(get("/get-auth").header("Authorization", "synthetic-key:synthetic-signature"))
+        mvc.perform(get("/get-auth").header("Authorization", signature(System.currentTimeMillis())))
                 .andExpect(status().isUnauthorized());
 
         verify(users).authenticateUser("admin");
         verify(users, never()).checkMobileAuthConfig(any());
-        verify(service, times(2)).getUser("synthetic-key", "synthetic-signature");
+        verify(keys, times(2)).getUserKey(ACCESS_KEY);
         beans.verify(CommonBeanFactory::packageExists, never());
     }
 
     @Test
     void apiLoginRefreshesIfTheCurrentOrganizationDiffers() throws Exception {
-        LegacyLicenseService service = installLegacyLicenseService();
-        when(service.getUser("synthetic-key", "synthetic-signature")).thenReturn("admin");
+        when(keys.getUserKey(ACCESS_KEY)).thenReturn(activeKey("admin"));
         UserDTO account = new UserDTO();
         account.setId("admin");
         account.setOrganizationIds(Set.of("original", "selected"));
@@ -569,7 +569,7 @@ class AuthenticationSecurityTest {
         when(users.authenticateUser("admin")).thenReturn(account, selected);
         OrganizationContext.setOrganizationId("selected");
         try {
-            mvc.perform(get("/get-auth").header("User-Agent", "Mobile").header("Authorization", "synthetic-key:synthetic-signature"))
+            mvc.perform(get("/get-auth").header("User-Agent", "Mobile").header("Authorization", signature(System.currentTimeMillis())))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.lastOrganizationId").value("selected"));
         } finally {
             OrganizationContext.clear();
@@ -580,6 +580,7 @@ class AuthenticationSecurityTest {
 
     @Test
     void existingVerifiedSessionStillRefreshesIdentityEvenWithAnApiHeader() throws Exception {
+        when(keys.getUserKey(ACCESS_KEY)).thenReturn(activeKey("admin"));
         MockHttpSession session = createSession(new VerifiedUserToken("admin"));
         SessionUser existing = (SessionUser) session.getAttribute(SessionConstants.ATTR_USER);
         existing.setOrganizationIds(Set.of("org"));
@@ -591,7 +592,7 @@ class AuthenticationSecurityTest {
         clearInvocations(users);
 
         mvc.perform(get("/get-auth").session(session).header("User-Agent", "iPhone")
-                .header("Authorization", "synthetic-key:synthetic-signature"))
+                .header("Authorization", signature(System.currentTimeMillis())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Updated identity"));
 
         verify(users).authenticateUser("admin");
@@ -606,36 +607,65 @@ class AuthenticationSecurityTest {
 
         assertNull(session.getAttribute(SessionConstants.ATTR_USER));
         verifyNoInteractions(users);
-        beans.verify(() -> CommonBeanFactory.verifyApiKey("synthetic-key", "invalid-signature"));
+        verify(keys).getUserKey(ACCESS_KEY);
     }
 
     @Test
-    void legacyRequestIdentityCannotOverrideFailedSignatureVerification() throws Exception {
-        LegacyLicenseService service = installLegacyLicenseService();
-        when(service.getUser(any(HttpServletRequest.class))).thenReturn("admin");
-        when(service.getUser("synthetic-key", "invalid-signature")).thenThrow(new IllegalArgumentException());
-        MockHttpSession session = new MockHttpSession();
-
-        mvc.perform(get("/language").session(session).header("Authorization", "synthetic-key:invalid-signature"))
+    void invalidCredentialsAndMcpMarkerCannotEstablishIdentityOrConsumeUsage() throws Exception {
+        UserKey key = activeKey("admin");
+        when(keys.getUserKey(ACCESS_KEY)).thenReturn(key);
+        String path = "/department/tree";
+        String valid = signature(System.currentTimeMillis());
+        mvc.perform(get(path).header("X-MCP", "1")).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("X-Access-Key", ACCESS_KEY)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", "synthetic-key:invalid-signature").header("X-MCP", "1"))
                 .andExpect(status().isUnauthorized());
-
-        verify(service).getUser("synthetic-key", "invalid-signature");
-        verify(service, never()).getUser(any(HttpServletRequest.class));
-        verifyNoInteractions(users);
-        assertNull(session.getAttribute(SessionConstants.ATTR_USER));
+        mvc.perform(get(path).header("Authorization", valid, valid)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("X-Access-Key", ACCESS_KEY).header("X-Secret-Key", "wrong"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", signature(System.currentTimeMillis() - 1_900_000)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", signature(Long.MAX_VALUE)))
+                .andExpect(status().isUnauthorized());
+        key.setEnable(false);
+        mvc.perform(get(path).header("Authorization", valid)).andExpect(status().isUnauthorized());
+        mvc.perform(identityRequest()).andExpect(status().isUnauthorized());
+        key.setEnable(true);
+        key.setForever(false);
+        key.setExpireTime(1L);
+        mvc.perform(get(path).header("Authorization", valid)).andExpect(status().isUnauthorized());
+        mvc.perform(identityRequest()).andExpect(status().isUnauthorized());
+        verifyNoInteractions(users, usage);
     }
 
-    private LegacyLicenseService installLegacyLicenseService() {
-        LegacyLicenseService service = mock(LegacyLicenseService.class);
-        beans.when(() -> CommonBeanFactory.getBean("extLicenseService")).thenReturn(service);
-        return service;
+    @Test
+    void sourcesAreNormalizedAndStatisticsFailureDoesNotBlockRequests() throws Exception {
+        when(keys.getUserKey(ACCESS_KEY)).thenReturn(activeKey("admin"));
+        org.mockito.Mockito.doThrow(new IllegalStateException()).when(usage).record("admin", "SKILL");
+        for (String source : List.of(" skill ", " api ", "MCP", "WEB", "custom", " ")) {
+            String expected = switch (source) {
+                case " skill " -> "SKILL";
+                case " api ", " ", "WEB", "custom" -> "API";
+                default -> source;
+            };
+            mvc.perform(get("/source").header("Authorization", signature(System.currentTimeMillis()))
+                            .header("X-Request-Source", source))
+                    .andExpect(status().isOk()).andExpect(content().string(expected));
+        }
+        verify(usage, times(4)).record("admin", "API");
+        verify(usage).record("admin", "SKILL");
+        verify(usage).record("admin", "MCP");
     }
 
-    /** 模拟旧扩展的两个公开重载，由实际的反射调用选择验签入口。 */
-    public interface LegacyLicenseService {
-        String getUser(HttpServletRequest request);
-
-        String getUser(String accessKey, String signature);
+    @Test
+    void pageSourceDoesNotCountAndRedispatchDoesNotDoubleCount() throws Exception {
+        mvc.perform(get("/").header("X-Request-Source", "MCP")).andExpect(status().isOk());
+        verifyNoInteractions(keys, usage);
+        var request = new MockHttpServletRequest();
+        var handler = new ApiKeyHandler(keys, usage);
+        handler.recordUsage(request, "admin");
+        handler.recordUsage(request, "admin");
+        verify(usage).record("admin", "API");
     }
 
     @Test
@@ -727,6 +757,11 @@ class AuthenticationSecurityTest {
                 "/v3/api-docs", "/v3/api-docs/swagger-config", "/v3/api-docs/account", "/v3/api-docs.yaml" })
         String apiDocumentation() {
             return "synthetic API documentation";
+        }
+
+        @GetMapping("/source")
+        String source(HttpServletRequest request) {
+            return request.getHeader("X-Request-Source");
         }
 
         @GetMapping("/")

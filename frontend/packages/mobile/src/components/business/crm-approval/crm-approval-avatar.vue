@@ -3,23 +3,13 @@
     class="crm-approver-avatar-list__avatar-wrap"
     :class="{ 'crm-approver-avatar-list__avatar-wrap--active': props.approver?.id === activeApproverId }"
   >
-    <van-image
-      v-if="isShowAutoBot"
-      round
-      :width="props.size"
-      :height="props.size"
-      src="no-res"
-      class="cursor-pointer"
-      @click="emit('toggleActive')"
-    >
-      <template #error>
-        <CrmIcon name="iconicon_bot" :size="18" color="var(--text-n2)" />
-      </template>
-    </van-image>
+    <CrmAvatar v-if="isShowAutoBot" :size="props.size" class="cursor-pointer" @click="emit('toggleActive')">
+      <CrmIcon name="iconicon_bot" :size="18" color="var(--text-n2)" />
+    </CrmAvatar>
     <CrmAvatar
       v-else
       :avatar="props.approver?.avatar"
-      :word="props.approver?.name"
+      :text="props.approver?.name"
       :is-user="false"
       :size="props.size"
       class="cursor-pointer"

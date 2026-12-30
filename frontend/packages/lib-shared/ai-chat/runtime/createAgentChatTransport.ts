@@ -38,7 +38,7 @@ export interface AgentChatTransportOptions {
 
 // 创建被拒绝、派发前停止都可能没有 runId，但已是明确结果。
 export function isUnconfirmedStreamError(event: AgentChatStreamEvent): boolean {
-  return event.type === 'error' && !event.sessionId && !event.rejected && !event.stopped;
+  return event.type === 'error' && !event.runId && !event.rejected && !event.stopped;
 }
 
 // 流式文本可能把 <think> 标签切成几段，这里先保留可疑尾巴，等下一段再判断。
@@ -242,7 +242,7 @@ function createReadableAgentUiStream(
       }
 
       async function consume(): Promise<void> {
-        // XPack 把同一个终态拆为无序号的正文和紧随其后的 done。等到 done 确认格式，
+        // CRM 把同一个终态拆为无序号的正文和紧随其后的 done。等到 done 确认格式，
         // 才能在新答复的草稿、代码里保留字面标签，旧流依然交给思考标签解析器。
         let finalChunk: string | undefined;
         let showingPreview = false;
@@ -264,7 +264,7 @@ function createReadableAgentUiStream(
           const richAnswer = event.type === 'done' && event.data?.state === 'SUCCESS' && event.data.richAnswer === true;
           // accepted 仅更新工作台的登记信息，重复回执也不能提前提交终态正文。
           if (event.type !== 'accepted' && event.type !== 'preview' && finalChunk !== undefined) {
-            // XPack 的终态正文是一份完整回答。续接前已展示的增量草稿要整体替换。
+            // CRM 的终态正文是一份完整回答。续接前已展示的增量草稿要整体替换。
             if (hasDraft && event.type === 'done' && event.data?.state === 'SUCCESS') discardDraft('answer');
             if (richAnswer) enqueuePiece({ kind: 'text', content: finalChunk });
             else parser.append(finalChunk).forEach(enqueuePiece);

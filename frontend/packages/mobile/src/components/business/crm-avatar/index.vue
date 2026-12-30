@@ -1,19 +1,19 @@
 <template>
   <van-image
+    v-if="avatarSrc && !loadFailed"
     round
     :width="props.size"
     :height="props.size"
-    :src="innerAvatar || (props.isWord ? 'no-res' : userStore.userInfo?.avatar) || 'no-res'"
+    :src="avatarSrc"
+    @error="loadFailed = true"
+  />
+  <span
+    v-else
+    class="crm-avatar-placeholder inline-flex items-center justify-center overflow-hidden rounded-full"
+    :style="{ width: `${props.size}px`, height: `${props.size}px` }"
   >
-    <template #error>
-      <div
-        v-if="avatarText?.length"
-        :style="{
-          fontSize: `${fontSize}px`,
-        }"
-      >
-        {{ avatarText?.substring(0, 1) }}
-      </div>
+    <slot>
+      <span v-if="avatarText" :style="{ fontSize: `${fontSize}px` }">{{ avatarText.substring(0, 1) }}</span>
       <CrmIcon
         v-else
         name="iconicon_user"
@@ -21,8 +21,8 @@
         :height="`${defaultUserAvatarSize}px`"
         color="var(--text-n2)"
       />
-    </template>
-  </van-image>
+    </slot>
+  </span>
 </template>
 
 <script setup lang="ts">
@@ -47,11 +47,25 @@
 
   const userStore = useUserStore();
 
-  const innerAvatar = computed(() => (props.isUser ? userStore.userInfo.avatar : props.avatar));
+  const avatarSrc = computed(() => {
+    const userAvatar = userStore.userInfo?.avatar?.trim();
+    if (props.isUser) return userAvatar;
+    return props.avatar?.trim() || (props.isWord ? undefined : userAvatar);
+  });
+  const loadFailed = ref(false);
+  watch(avatarSrc, () => {
+    loadFailed.value = false;
+  });
+
   const fontSize = computed(() => Math.floor(props.size * 0.42)); // 比例调节
   const defaultUserAvatarSize = computed(() => Math.floor(props.size * 0.5)); // 比例调节
 
   const avatarText = computed(() => (props.isWord ? props.text : userStore.userInfo?.name));
 </script>
 
-<style scoped></style>
+<style scoped>
+  .crm-avatar-placeholder {
+    color: var(--van-image-placeholder-text-color);
+    background-color: var(--van-image-placeholder-background);
+  }
+</style>

@@ -181,6 +181,7 @@
   import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
   import { NButton, NEmpty, NScrollbar, NSpin, NTooltip, useMessage } from 'naive-ui';
 
+  import sanitizeWorkbenchOverview from '@lib/shared/ai-chat/utils/workbench';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import type { AgentActionApproveItem, AgentActionSuggestionItem } from '@lib/shared/models/ai';
   import type { CommonList, TableQueryParams } from '@lib/shared/models/common';
@@ -227,18 +228,6 @@
         },
       })
     );
-  }
-
-  function decodeContent(content?: string): string {
-    if (!content) {
-      return '';
-    }
-
-    try {
-      return decodeURIComponent(escape(window.atob(content)));
-    } catch {
-      return content;
-    }
   }
 
   function getSuggestionPriorityMeta(item: AgentActionSuggestionItem) {
@@ -292,7 +281,7 @@
     try {
       dataOverviewLoading.value = true;
       const res = await getSmartDataOverview();
-      dataOverviewAIRenderString.value = decodeContent(res);
+      dataOverviewAIRenderString.value = sanitizeWorkbenchOverview(res);
       syncAiSummaryFocusFromOverview(dataOverviewAIRenderString.value);
       await nextTick();
       syncAiSummaryButtonActive();
@@ -308,7 +297,7 @@
     try {
       dataOverviewLoading.value = true;
       const res = await regenerateSmartDataOverview();
-      dataOverviewAIRenderString.value = decodeContent(res);
+      dataOverviewAIRenderString.value = sanitizeWorkbenchOverview(res);
       syncAiSummaryFocusFromOverview(dataOverviewAIRenderString.value);
       await nextTick();
       syncAiSummaryButtonActive();
@@ -323,7 +312,7 @@
   async function loadAiSummary() {
     try {
       aiSummaryLoading.value = true;
-      const res = await getSmartAiSummary({ focus: aiSummaryFocus.value });
+      const res = await getSmartAiSummary();
       aiSummaryContent.value = res || '';
     } catch (error) {
       // eslint-disable-next-line no-console

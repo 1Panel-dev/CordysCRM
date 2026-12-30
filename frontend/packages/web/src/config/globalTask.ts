@@ -8,7 +8,7 @@ const { t } = useI18n();
 export const triggerTypeOptions: SelectOption[] = [
   {
     label: t('system.business.globalTask.triggerTypeEvent'),
-    value: AgentTaskTriggerTypeEnum.MANUAL,
+    value: AgentTaskTriggerTypeEnum.EVENT,
   },
   {
     label: t('system.business.globalTask.triggerTypeScheduled'),

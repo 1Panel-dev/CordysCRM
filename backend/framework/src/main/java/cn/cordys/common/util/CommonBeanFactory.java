@@ -1,6 +1,5 @@
 package cn.cordys.common.util;
 
-import jakarta.servlet.Filter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -121,45 +120,6 @@ public class CommonBeanFactory implements ApplicationContextAware {
 
     public static boolean packageExists() {
         return packageExists(BASE_X_P);
-    }
-
-    public static Filter getFilter() {
-        try {
-            if (!packageExists()) {
-                return null;
-            }
-            final Class<? extends Filter> clazz = Class.forName(BASE_X_P + ".crm.ApiKeyPreFilter")
-                    .asSubclass(Filter.class);
-            return clazz.getDeclaredConstructor().newInstance();
-        } catch (Exception ignored) {
-            return null;
-        }
-    }
-
-    /**
-     * 只调用扩展的双参数验签方法。旧版扩展的请求重载可能跳过验签，不能用作回退。
-     *
-     * @param accessKey 调用方的访问密钥
-     * @param signature 待验证的签名
-     * @return 验签通过的密钥所有者 ID，扩展不可用或验证失败时返回 null
-     */
-    public static String verifyApiKey(String accessKey, String signature) {
-        if (StringUtils.isAnyBlank(accessKey, signature)) {
-            return null;
-        }
-        // Bean 是否已注册由当前容器决定，逐请求扫描整个扩展包无法代替验签。
-        Object service = getBean("extLicenseService");
-        if (service == null) {
-            return null;
-        }
-        try {
-            Method verify = service.getClass().getMethod("getUser", String.class, String.class);
-            Object result = verify.invoke(service, accessKey, signature);
-            return result instanceof String userId ? userId : null;
-        } catch (ReflectiveOperationException e) {
-            // 验签异常可能含凭据，拒绝认证且不记录原始异常。
-            return null;
-        }
     }
 
     /**

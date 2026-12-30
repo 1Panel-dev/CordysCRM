@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="cn.cordys.crm.agent.mapper.ExtAgentConversationMapper">
+    <!-- 首轮并发重放不覆盖标题或归属，后续用行锁校验所有者，不能依赖驱动返回的受影响行数。 -->
+    <insert id="insertConversationIfAbsent">
+        insert into agent_conversation (id, title, user_id, organization_id, create_time, update_time, create_user,
+                                        update_user)
+        values (#{id}, #{title}, #{userId}, #{organizationId}, #{createTime}, #{updateTime}, #{createUser},
+                #{updateUser})
+        on duplicate key update id = id
+    </insert>
+
+    <!-- 默认排序规则忽略大小写，归属及运行标识需与传入值精确相等。 -->
+    <select id="lockConversation" resultType="string">
+        select id
+        from agent_conversation
+        where id = cast(#{conversationId} as binary)
+          and user_id = cast(#{userId} as binary)
+          and organization_id = cast(#{organizationId} as binary)
+            for
+        update
+    </select>
+
+    <select id="hasAssistantMessage" resultType="boolean">
+        select exists (select 1
+                       from agent_message
+                       where run_id = cast(#{runId} as binary)
+                         and role = 'ASSISTANT'
+                         and conversation_id = #{conversationId}
+                         and organization_id = #{organizationId}
+                         and create_user = #{userId})
+    </select>
+
+    <!-- 只按助手消息主键读取已提交的请求，不读取正文。已删除、跨用户或跨组织的会话不可恢复。 -->
+    <select id="selectSavedRequests" resultType="cn.cordys.crm.agent.domain.AgentMessage">
+        select am.id, am.conversation_id as conversationId, am.run_id as runId
+        from agent_message am
+        join agent_conversation ac on ac.id = cast(am.conversation_id as binary)
+        where am.id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        and am.role = 'ASSISTANT'
+        and am.status in ('done', 'stopped', 'failed')
+        and am.run_id != ''
+        and am.organization_id = cast(#{organizationId} as binary)
+        and am.create_user = cast(#{userId} as binary)
+        and ac.organization_id = cast(#{organizationId} as binary)
+        and ac.user_id = cast(#{userId} as binary)
+    </select>
+
+    <select id="selectConversation" resultType="cn.cordys.crm.agent.domain.AgentConversation">
+        select id,
+               title,
+               user_id,
+               organization_id,
+               create_time,
+               update_time,
+               create_user,
+               update_user
+        from agent_conversation
+        where id = cast(#{conversationId} as binary)
+          and user_id = cast(#{userId} as binary)
+          and organization_id = cast(#{organizationId} as binary)
+    </select>
+
+    <select id="selectMessages" resultType="cn.cordys.crm.agent.domain.AgentMessage">
+        select
+        id,
+        role,
+        run_id,
+        conversation_id,
+        input_tokens,
+        output_tokens,
+        total_tokens,
+        content,
+        organization_id,
+        helpful,
+        status,
+        create_time,
+        update_time,
+        create_user,
+        update_user
+        from agent_message am
+        where am.conversation_id = #{conversationId} and am.organization_id = #{organizationId}
+        <!-- 旧消息的 NULL 排在登记序号之前。同轮消息仍按原时间和主键保证用户在前。 -->
+        order by am.registration_seq asc, am.create_time asc, am.id asc
+    </select>
+
+    <delete id="deleteMessages">
+        delete
+        from agent_message
+        where conversation_id = #{conversationId}
+          and organization_id = #{organizationId}
+    </delete>
+
+    <select id="list" resultType="cn.cordys.crm.agent.domain.AgentConversation">
+        select
+        id,
+        title,
+        user_id,
+        organization_id,
+        create_time,
+        update_time,
+        create_user,
+        update_user
+        from agent_conversation ac
+        where ac.organization_id = #{orgId}
+        and ac.user_id = #{userId}
+        and exists (
+        select 1 from agent_message am
+        where am.conversation_id = ac.id and am.organization_id = ac.organization_id
+        )
+        <if test="request.keyword != null and request.keyword != ''">
+            and ac.title like concat('%', #{request.keyword}, '%')
+        </if>
+        order by ac.create_time desc
+    </select>
+
+    <update id="updateMessageHelpful">
+        update agent_message am
+        set am.helpful     = #{helpful},
+            am.update_time = unix_timestamp() * 1000
+        where am.run_id = #{runId}
+          and am.role = 'ASSISTANT'
+          and am.organization_id = #{organizationId}
+          and am.conversation_id in (select id
+                                     from agent_conversation
+                                     where user_id = #{userId}
+                                       and organization_id = #{organizationId})
+    </update>
+</mapper>

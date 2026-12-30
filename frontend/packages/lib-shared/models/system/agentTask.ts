@@ -1,5 +1,6 @@
 export enum AgentTaskTriggerTypeEnum {
   MANUAL = 'manual',
+  EVENT = 'event',
   CRON = 'cron',
 }
 

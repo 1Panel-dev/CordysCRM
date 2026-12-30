@@ -69,8 +69,8 @@
 
       <div class="mt-[16px]">
         <CrmList
-          ref="suggestionListRef"
           v-show="activeSmartActionTab === SmartActionTabEnum.SUGGESTION"
+          ref="suggestionListRef"
           v-model="suggestionList"
           class="!h-auto !overflow-visible"
           :load-list-api="getAgentActionSuggestionPage"
@@ -106,8 +106,8 @@
         </CrmList>
 
         <CrmList
-          ref="approveListRef"
           v-show="activeSmartActionTab === SmartActionTabEnum.APPROVE"
+          ref="approveListRef"
           v-model="approveList"
           class="!h-auto !overflow-visible"
           :load-list-api="getAgentActionApprovePage"
@@ -170,6 +170,7 @@
 <script setup lang="ts">
   import { closeToast, showLoadingToast, showSuccessToast } from 'vant';
 
+  import sanitizeWorkbenchOverview from '@lib/shared/ai-chat/utils/workbench';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import type { AgentActionApproveItem, AgentActionSuggestionItem } from '@lib/shared/models/ai';
 
@@ -220,18 +221,6 @@
   const aiSummaryFocus = ref('');
   const dataOverviewRef = ref<HTMLElement>();
 
-  function decodeContent(content?: string): string {
-    if (!content) {
-      return '';
-    }
-
-    try {
-      return decodeURIComponent(escape(window.atob(content)));
-    } catch {
-      return content;
-    }
-  }
-
   function syncAiSummaryFocusFromOverview(content: string): void {
     const doc = new DOMParser().parseFromString(content, 'text/html');
     const interpretButton = doc.querySelector<HTMLElement>('[data-overview-action="interpret"]');
@@ -251,7 +240,7 @@
       dataOverviewLoading.value = true;
       showLoadingToast(t('common.loading'));
       const res = await getSmartDataOverview();
-      dataOverviewAIRenderString.value = decodeContent(res);
+      dataOverviewAIRenderString.value = sanitizeWorkbenchOverview(res);
       syncAiSummaryFocusFromOverview(dataOverviewAIRenderString.value);
       await nextTick();
       syncAiSummaryButtonActive();
@@ -269,7 +258,7 @@
       dataOverviewLoading.value = true;
       showLoadingToast(t('common.loading'));
       const res = await regenerateSmartDataOverview();
-      dataOverviewAIRenderString.value = decodeContent(res);
+      dataOverviewAIRenderString.value = sanitizeWorkbenchOverview(res);
       syncAiSummaryFocusFromOverview(dataOverviewAIRenderString.value);
       await nextTick();
       syncAiSummaryButtonActive();
@@ -285,7 +274,7 @@
   async function loadAiSummary() {
     try {
       aiSummaryLoading.value = true;
-      const res = await getSmartAiSummary({ focus: aiSummaryFocus.value });
+      const res = await getSmartAiSummary();
       aiSummaryContent.value = res || '';
     } catch (error) {
       // eslint-disable-next-line no-console

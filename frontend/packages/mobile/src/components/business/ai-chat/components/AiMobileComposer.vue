@@ -169,12 +169,7 @@
   import { useEventListener } from '@vueuse/core';
   import { type FieldInstance, type PopoverAction, showFailToast } from 'vant';
 
-  import type {
-    AgentChatAttachmentValidationError,
-    AiChatAttachment,
-    AiChatModel,
-    AiComposerSubmitPayload,
-  } from '@lib/shared/ai-chat';
+  import type { AgentChatAttachmentValidationError, AiChatAttachment, AiChatModel } from '@lib/shared/ai-chat';
   import {
     agentChatAttachmentAccept,
     agentChatAttachmentLimits,
@@ -198,22 +193,7 @@
   import useAppStore from '@/store/modules/app';
   import { hasPermission } from '@/utils/permission';
 
-  const props = withDefaults(
-    defineProps<{
-      placeholder?: string;
-      submitMode?: 'runtime' | 'emit';
-      model?: AiChatModel | null;
-    }>(),
-    {
-      placeholder: '',
-      submitMode: 'runtime',
-      model: null,
-    }
-  );
-
-  const emit = defineEmits<{
-    (e: 'submit', payload: AiComposerSubmitPayload): void;
-  }>();
+  const props = defineProps<{ model?: AiChatModel | null }>();
 
   const { t } = useI18n();
   const runtime = useAiChatRuntime();
@@ -241,19 +221,13 @@
   const agentChatImageAccept = agentChatImageMimeTypes.join(',');
 
   const isEditing = computed(() => Boolean(runtime.state.editingMessageId.value));
-  const inputPlaceholder = computed(
-    () =>
-      props.placeholder || (isEditing.value ? t('aiChat.inputPlaceholder') : t('aiChat.promptPlaceholder', { at: '@' }))
+  const inputPlaceholder = computed(() =>
+    isEditing.value ? t('aiChat.inputPlaceholder') : t('aiChat.promptPlaceholder', { at: '@' })
   );
   const { suggestion, accept } = useAiPromptSuggestion(runtime);
   const composing = ref(false);
   const showSuggestion = computed(
-    () =>
-      props.submitMode === 'runtime' &&
-      !composing.value &&
-      !showPicker.value &&
-      !showAttachmentPopover.value &&
-      Boolean(suggestion.value)
+    () => !composing.value && !showPicker.value && !showAttachmentPopover.value && Boolean(suggestion.value)
   );
   const attachments = computed(() => runtime.state.attachments.value);
   const composerValue = computed({
@@ -419,20 +393,16 @@
 
   async function handleSubmit(): Promise<void> {
     if (!canSubmit.value) return;
-    const content = composerValue.value.trim();
-    const submitPayload: AiComposerSubmitPayload = {
-      content,
-      attachments: [...attachments.value],
-      options: { model: props.model ?? undefined, context: context.value },
-    };
-
+    const model = props.model ?? undefined;
     if (isEditing.value) {
-      await runtime.submitEditMessage({ model: props.model ?? undefined });
-    } else if (props.submitMode === 'emit') {
-      emit('submit', submitPayload);
-    } else {
-      await runtime.submit(submitPayload);
+      await runtime.submitEditMessage({ model });
+      return;
     }
+    await runtime.submit({
+      content: composerValue.value.trim(),
+      attachments: [...attachments.value],
+      options: { model, context: context.value },
+    });
   }
 
   function handleEnter(event: KeyboardEvent) {

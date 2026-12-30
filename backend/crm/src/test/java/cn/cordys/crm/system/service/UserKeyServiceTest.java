@@ -1,18 +1,25 @@
 package cn.cordys.crm.system.service;
 
+import cn.cordys.aspectj.context.OperationLogContext;
+import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.response.result.CrmHttpResultCode;
+import cn.cordys.common.uid.IDGenerator;
+import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.Translator;
+import cn.cordys.crm.base.TestUidGenerators;
 import cn.cordys.crm.system.domain.UserKey;
 import cn.cordys.crm.system.dto.request.UserKeyUpdateRequest;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.security.SessionUtils;
+import cn.cordys.security.UserDTO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -24,6 +31,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,6 +43,7 @@ import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -63,6 +72,62 @@ class UserKeyServiceTest {
     @AfterEach
     void tearDown() {
         session.close();
+    }
+
+    @Test
+    void userCanCreateMoreThanFiveKeysWithoutExposingCredentialsInLogs() {
+        var login = mock(UserLoginService.class);
+        var logs = mock(LogService.class);
+        ReflectionTestUtils.setField(service, "userLoginService", login);
+        ReflectionTestUtils.setField(service, "logService", logs);
+        when(login.authenticateUser("owner")).thenReturn(new UserDTO());
+        List<UserKey> keys = new ArrayList<>();
+        when(mapper.select(any(UserKey.class))).thenReturn(keys);
+        when(mapper.insert(any(UserKey.class))).thenAnswer(call -> {
+            keys.add(call.getArgument(0));
+            return 1;
+        });
+
+        OperationLogContext.putEmptySpan();
+        try (var beans = mockStatic(CommonBeanFactory.class); var ids = TestUidGenerators.mockIds(beans)) {
+            ids.when(IDGenerator::nextStr).thenAnswer(call -> "key-" + keys.size());
+            for (int i = 0; i < 6; i++) {
+                service.addUserKey("owner");
+            }
+            assertNull(OperationLogContext.getContext());
+        } finally {
+            OperationLogContext.clear();
+        }
+
+        assertEquals(6, keys.size());
+        assertTrue(keys.stream().allMatch(item -> "owner".equals(item.getCreateUser())
+                && UserKeyService.isUsable(item, System.currentTimeMillis())));
+        assertEquals(6, keys.stream().map(UserKey::getAccessKey).distinct().count());
+        var entries = ArgumentCaptor.forClass(LogDTO.class);
+        verify(logs, times(6)).add(entries.capture());
+        for (int i = 0; i < keys.size(); i++) {
+            LogDTO entry = entries.getAllValues().get(i);
+            assertEquals(keys.get(i).getId(), entry.getResourceId());
+            assertEquals(keys.get(i).getId(), entry.getResourceName());
+            assertNull(entry.getModifiedValue());
+        }
+    }
+
+    @Test
+    void keyMustBeEnabledCompleteAndUnexpired() {
+        key.setAccessKey("access");
+        key.setSecretKey("secret");
+        key.setExpireTime(100L);
+        assertFalse(UserKeyService.isUsable(key, 99));
+        key.setEnable(true);
+        assertTrue(UserKeyService.isUsable(key, 99));
+        assertFalse(UserKeyService.isUsable(key, 100));
+        key.setForever(null);
+        assertFalse(UserKeyService.isUsable(key, 99));
+        key.setForever(true);
+        assertTrue(UserKeyService.isUsable(key, 101));
+        key.setSecretKey(" ");
+        assertFalse(UserKeyService.isUsable(key, 101));
     }
 
     @Test
@@ -107,22 +172,83 @@ class UserKeyServiceTest {
 
     @ParameterizedTest
     @EnumSource(Operation.class)
-    void ownerCanManageTheirOwnKey(Operation operation) {
+    void ownerCanManageTheirOwnKeyWithoutWritingUnrelatedFields(Operation operation) {
+        key.setEnable(operation != Operation.ENABLE);
+        key.setDescription("original");
+        key.setAccessKey("access");
+        key.setSecretKey("secret");
+        key.setCreateTime(10L);
         operate(operation);
 
         verify(mapper).selectByPrimaryKey("key-id");
         if (operation == Operation.DELETE) {
             verify(mapper).deleteByPrimaryKey("key-id");
         } else {
-            verify(mapper).updateById(key);
+            UserKey expected = new UserKey();
+            expected.setId("key-id");
             if (operation == Operation.UPDATE) {
-                assertTrue(key.getForever());
-                assertEquals(null, key.getExpireTime());
-                assertEquals("updated", key.getDescription());
+                expected.setForever(true);
+                expected.setDescription("updated");
             } else {
-                assertEquals(operation == Operation.ENABLE, key.getEnable());
+                expected.setEnable(operation == Operation.ENABLE);
             }
+            verify(mapper).updateById(expected);
         }
+        verifyNoMoreInteractions(mapper);
+    }
+
+    @Test
+    void clearingDescriptionDoesNotChangeStatusOrValidity() {
+        key.setEnable(true);
+        key.setDescription("original");
+        UserKeyUpdateRequest request = new UserKeyUpdateRequest();
+        request.setId("key-id");
+        request.setDescription("");
+        service.updateUserKey(request);
+
+        UserKey expected = new UserKey();
+        expected.setId("key-id");
+        expected.setDescription("");
+        verify(mapper).updateById(expected);
+    }
+
+    @Test
+    void settingExpiryOnlyUpdatesValidity() {
+        key.setForever(true);
+        key.setDescription("original");
+        UserKeyUpdateRequest request = new UserKeyUpdateRequest();
+        request.setId("key-id");
+        request.setForever(false);
+        request.setExpireTime(200L);
+        service.updateUserKey(request);
+
+        UserKey expected = new UserKey();
+        expected.setId("key-id");
+        expected.setForever(false);
+        expected.setExpireTime(200L);
+        verify(mapper).updateById(expected);
+    }
+
+    @Test
+    void temporaryKeyRequiresExpiryEvenIfOneIsAlreadyStored() {
+        UserKeyUpdateRequest request = new UserKeyUpdateRequest();
+        request.setId("key-id");
+        request.setForever(false);
+        try (var translations = mockStatic(Translator.class)) {
+            translations.when(() -> Translator.get("expire_time_not_null")).thenReturn("Expiry required");
+            GenericException exception = assertThrows(GenericException.class, () -> service.updateUserKey(request));
+            assertEquals("Expiry required", exception.getMessage());
+        }
+        verify(mapper).selectByPrimaryKey("key-id");
+        verifyNoMoreInteractions(mapper);
+    }
+
+    @Test
+    void emptyEditChecksOwnershipWithoutIssuingAnEmptyUpdate() {
+        UserKeyUpdateRequest request = new UserKeyUpdateRequest();
+        request.setId("key-id");
+        service.updateUserKey(request);
+        verify(mapper).selectByPrimaryKey("key-id");
         verifyNoMoreInteractions(mapper);
     }
 

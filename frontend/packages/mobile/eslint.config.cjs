@@ -155,6 +155,11 @@ module.exports = defineConfig([
     },
   },
   {
+    files: ['**/*.vue'],
+    // Vue 模板引用的是模块顶层绑定，不能使用 Node 脚本的隐式函数作用域。
+    languageOptions: { parserOptions: { ecmaFeatures: { globalReturn: false } } },
+  },
+  {
     files: ['src/enums/**/*.ts'],
 
     rules: {

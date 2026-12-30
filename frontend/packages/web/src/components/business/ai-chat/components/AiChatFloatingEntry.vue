@@ -71,8 +71,6 @@
     renameAgentConversation,
     streamAgentChat,
   } from '@/api/modules';
-  import useModal from '@/hooks/useModal';
-  import useLicenseStore from '@/store/modules/setting/license';
 
   import useAiModelOptions from '../composables/useAiModelOptions';
 
@@ -95,8 +93,6 @@
   const DRAG_THRESHOLD = 4;
   const STORAGE_KEY = 'crm_ai_chat_floating_entry_position';
 
-  const licenseStore = useLicenseStore();
-  const { openModal } = useModal();
   const showChatDrawer = ref(false);
   const drawerWidth = ref(Math.min(window.innerWidth, 1200));
   const { t } = useI18n();
@@ -184,20 +180,7 @@
     return createConversation();
   }
 
-  function ensureLicense(): boolean {
-    if (licenseStore.hasLicense()) {
-      return true;
-    }
-
-    openModal(licenseStore.getNoLicenseModalConfig());
-    return false;
-  }
-
   function openChatDrawer(): void {
-    if (!ensureLicense()) {
-      return;
-    }
-
     if (!chatRuntime.value) {
       createChatSession();
     }
@@ -210,10 +193,6 @@
   }
 
   async function openWithPayload(payload: AiChatFloatingOpenPayload): Promise<void> {
-    if (!ensureLicense()) {
-      return;
-    }
-
     const selectedMcps = payload.mcps ?? [];
     const runtime = createChatSession();
 
@@ -305,8 +284,8 @@
 
   async function handleHistoryRename(conversationId: string, title: string): Promise<void> {
     try {
-      await renameHistoryConversation(conversationId, title);
-      aiChatRef.value?.finishHistoryRename(conversationId);
+      const saved = await renameHistoryConversation(conversationId, title);
+      if (saved) aiChatRef.value?.finishHistoryRename(conversationId);
     } finally {
       aiChatRef.value?.resetHistoryRenameLoading(conversationId);
     }

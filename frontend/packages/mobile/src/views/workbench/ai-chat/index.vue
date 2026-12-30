@@ -62,7 +62,7 @@
   import AiMobileModelSelector from '@/components/business/ai-chat/components/AiMobileModelSelector.vue';
   import AiMobileThread from '@/components/business/ai-chat/components/AiMobileThread.vue';
   import useAiModelOptions from '@/components/business/ai-chat/composables/useAiModelOptions';
-  import { consumeAiMobileChatInitialPayload } from '@/components/business/ai-chat/utils/initialPayload';
+  import { consumeAiMobilePageContext } from '@/components/business/ai-chat/utils/initialPayload';
 
   import {
     cancelAgentChat,
@@ -132,46 +132,32 @@
     showHistory.value = false;
   }
 
-  function handleHistoryRename(conversationId: string, title: string, done: () => void): void {
-    renameHistoryConversation(conversationId, title).finally(done);
+  async function handleHistoryRename(conversationId: string, title: string, done: (saved: boolean) => void) {
+    done(await renameHistoryConversation(conversationId, title));
   }
 
-  const initialPayload = consumeAiMobileChatInitialPayload();
+  const initialPageContext = consumeAiMobilePageContext();
   watch(
     runtime,
     (active) => {
-      if (active && !activeHistoryId.value) active.state.pageContext.value = initialPayload?.pageContext;
+      if (active && !activeHistoryId.value) active.state.pageContext.value = initialPageContext;
     },
     { flush: 'sync' }
   );
-
-  let initialPromptSubmitted = false;
-  async function submitInitialPrompt() {
-    if (initialPromptSubmitted) {
-      return;
-    }
-
-    const prompt = String(route.query.prompt ?? '').trim(); // 从 URL 里取 prompt
-
-    if (!initialPayload?.content && !initialPayload?.attachments?.length && !prompt) {
-      return;
-    }
-
-    initialPromptSubmitted = true;
-    const chatRuntime = runtime.value ?? createConversation();
-
-    await chatRuntime.submit({
-      content: initialPayload?.content || prompt,
-      attachments: initialPayload?.attachments,
-      options: { model: selectedModel.value ?? undefined, context: initialPayload?.pageContext },
-    });
-  }
 
   onMounted(async () => {
     createConversation();
     await loadModelOptions();
     await loadHistory({ reset: true });
-    await submitInitialPrompt();
+
+    const prompt = String(route.query.prompt ?? '').trim();
+    if (prompt) {
+      const chatRuntime = runtime.value ?? createConversation();
+      await chatRuntime.submit({
+        content: prompt,
+        options: { model: selectedModel.value ?? undefined, context: initialPageContext },
+      });
+    }
   });
 
   onBeforeUnmount(() => {

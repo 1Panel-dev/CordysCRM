@@ -59,7 +59,8 @@ function nextPrompt(question: string, reply: AiChatMessage, page?: string) {
     return 'targets';
   if (/同期|\bsame period\b/.test(topic) && /实收|回款|\bpayments?\b/.test(topic)) return 'nextSteps';
   if (/最该跟进|优先级|优先跟进|\bprioriti[sz]e\b/.test(topic)) return 'outreach';
-  if (/回款|逾期|应收|\b(?:payments?|receivables?|overdue)\b/.test(topic)) return 'overdue';
+  // 逾期也适用于跟进计划和审批，仅在明确涉及款项时建议催收。
+  if (/回款|应收|欠款|款项|\b(?:payments?|receivables?)\b/.test(topic)) return 'overdue';
   if (/审批|\bapprovals?\b/.test(topic)) {
     return /数量|总数|多少|汇总|统计|不查.*明细|\b(?:count|total|how many|summary)\b/.test(topic)
       ? 'approvalShare'

@@ -69,7 +69,6 @@ export default {
   'aiChat.questionTitle': 'Complete record details',
   'aiChat.questionWarning': 'Review all fields before continuing. Older servers may create the record immediately.',
   'aiChat.knownFields': 'Existing details',
-  'aiChat.answerAndContinue': 'Confirm and continue',
   'aiChat.completeFields': 'Complete all required fields',
   'aiChat.like': 'Helpful',
   'aiChat.dislike': 'Not helpful',

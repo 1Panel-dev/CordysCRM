@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="cn.cordys.crm.agent.mapper.ExtAgentTermDiscoveryMapper">
+    <select id="list" resultType="cn.cordys.crm.agent.domain.AgentTermDiscovery">
+        select
+        id,
+        free_term,
+        source,
+        reference,
+        create_time
+        from agent_term_discovery
+        where organization_id = #{orgId}
+        <if test="request.keyword != null and request.keyword != ''">
+            and free_term like concat('%', #{request.keyword}, '%')
+        </if>
+        <include refid="cn.cordys.common.mapper.CommonMapper.sort">
+            <property name="sort" value="request.sort"/>
+            <property name="prefix" value=""/>
+            <property name="defaultSort" value="create_time desc, id desc"/>
+        </include>
+    </select>
+
+    <select id="lockFreeTerm" resultType="java.lang.String">
+        select free_term
+        from agent_term_discovery
+        where id = #{id}
+          and organization_id = #{orgId}
+            for
+        update
+    </select>
+
+    <delete id="delete">
+        delete
+        from agent_term_discovery
+        where id = #{id}
+          and organization_id = #{orgId}
+    </delete>
+</mapper>

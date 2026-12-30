@@ -147,7 +147,7 @@
     (e: 'reachBottom'): void;
     (e: 'click', id: string): void;
     (e: 'delete', id: string): void;
-    (e: 'rename', id: string, title: string, done: () => void): void;
+    (e: 'rename', id: string, title: string, done: (saved: boolean) => void): void;
     (e: 'new'): void;
   }>();
 
@@ -206,14 +206,14 @@
   function handleRenameConfirm(): void {
     const title = renameTitle.value.trim();
 
-    if (!renameId.value || !title) {
+    if (renameSaving.value || !renameId.value || !title) {
       return;
     }
 
     renameSaving.value = true;
-    emit('rename', renameId.value, title, () => {
+    emit('rename', renameId.value, title, (saved) => {
       renameSaving.value = false;
-      showRename.value = false;
+      if (saved) showRename.value = false;
     });
   }
 

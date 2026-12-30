@@ -63,11 +63,10 @@
           mcp: matchedMcp.mcp,
         });
         index += matchedMcp.length;
-        continue;
+      } else {
+        currentText += props.part.text[index];
+        index += 1;
       }
-
-      currentText += props.part.text[index];
-      index += 1;
     }
 
     if (currentText) {

@@ -92,8 +92,3 @@ export interface AiChatRuntime {
   reset: (messages?: AiChatMessage[], options?: { keepDraft?: boolean }) => void;
   clear: () => void;
 }
-
-/**
- * provide/inject 使用的 key 类型。
- */
-export type AiChatRuntimeKey = symbol;

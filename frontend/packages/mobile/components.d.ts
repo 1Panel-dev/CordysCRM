@@ -9,7 +9,6 @@ declare module 'vue' {
     AiMobileAttachmentList: typeof import('./src/components/business/ai-chat/components/AiMobileAttachmentList.vue')['default'];
     AiMobileComposer: typeof import('./src/components/business/ai-chat/components/AiMobileComposer.vue')['default'];
     AiMobileConfirmDialog: typeof import('./src/components/business/ai-chat/components/AiMobileConfirmDialog.vue')['default'];
-    AiMobileEntryComposer: typeof import('./src/components/business/ai-chat/components/AiMobileEntryComposer.vue')['default'];
     AiMobileHistoryDrawer: typeof import('./src/components/business/ai-chat/components/AiMobileHistoryDrawer.vue')['default'];
     AiMobileMarkdownBlock: typeof import('./src/components/business/ai-chat/blocks/AiMobileMarkdownBlock.vue')['default'];
     AiMobileMessage: typeof import('./src/components/business/ai-chat/components/AiMobileMessage.vue')['default'];
@@ -77,6 +76,7 @@ declare module 'vue' {
     Pick: typeof import('./src/components/business/crm-form-create/components/basic/pick.vue')['default'];
     Radio: typeof import('./src/components/business/crm-form-create/components/basic/radio.vue')['default'];
     RichText: typeof import('./src/components/business/crm-form-create/components/advanced/richText.vue')['default'];
+    RichTextEditor: typeof import('./src/components/business/crm-form-create/components/richText/richTextEditor.vue')['default'];
     RichTextImage: typeof import('./src/components/pure/crm-rich-text/richTextImage.vue')['default'];
     RouterLink: typeof import('vue-router')['RouterLink'];
     RouterView: typeof import('vue-router')['RouterView'];

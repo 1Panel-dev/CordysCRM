@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.cordys.crm.agent.mapper.ExtAgentWriteActionMapper">
+    <!-- 只有持有本轮凭据的执行端可以在创建应答前绑定首个运行，取消、删除、归档均撤销授权。 -->
+    <select id="lockDispatch" resultType="long">
+        select registration_seq
+        from agent_chat_request
+        where organization_id = #{key.organizationId}
+          and user_id = #{key.userId}
+          and request_id = #{key.requestId}
+          and conversation_id = #{input.conversationId}
+          and dispatch_version = #{input.dispatchVersion}
+          and dispatch_token_hash = #{tokenHash}
+          and archive_status = 'PENDING'
+          and cancel_requested = 0
+          and ((dispatch_state = 'DISPATCHING' and run_id is null)
+            or (dispatch_state = 'BOUND' and run_id = #{input.runId}))
+            for
+        update
+    </select>
+    <sql id="active">
+        r.dispatch_state = 'BOUND' and r.archive_status = 'PENDING' and r.cancel_requested = 0
+        and a.dispatch_version = r.dispatch_version
+    </sql>
+    <sql id="selection">
+        select a.write_id, a.interaction_id, a.proposal_digest, a.preview_version, a.expires_at, a.decision,
+        a.delivered_at, r.organization_id, r.user_id, r.request_id, r.conversation_id, r.run_id,
+        a.dispatch_version, (<include refid="active"/>) as active
+        from agent_chat_action a join agent_chat_request r on r.registration_seq = a.registration_seq
+    </sql>
+    <select id="proposal" resultType="cn.cordys.crm.agent.domain.AgentWriteAction">
+        <include refid="selection"/>
+        where a.registration_seq = #{seq} and a.proposal_id = #{proposalId} for update
+    </select>
+    <select id="find" resultType="cn.cordys.crm.agent.domain.AgentWriteAction">
+        <include refid="selection"/>
+        where a.interaction_id = #{dialog} and r.user_id = #{user} and r.organization_id = #{org}
+    </select>
+    <!-- 只在展示确认时读取原始预览，避免把被篡改的事件当成已登记内容。 -->
+    <select id="preview" resultType="string">
+        select a.preview from agent_chat_action a join agent_chat_request r on r.registration_seq = a.registration_seq
+        where a.interaction_id = #{dialog} and r.user_id = #{user} and r.organization_id = #{org}
+        and r.run_id = #{runId} and a.write_id = #{id} and a.preview_version = #{version}
+        and a.expires_at = #{expires} and a.expires_at &gt; #{now} and a.decision is null and
+        <include refid="active"/>
+    </select>
+    <insert id="register">
+        insert into agent_chat_action
+        (write_id, registration_seq, dispatch_version, proposal_id, interaction_id, proposal_digest,
+         preview, expires_at, create_time)
+        values (#{id}, #{seq}, #{input.dispatchVersion}, #{input.proposalId}, #{input.interactionId},
+                #{digest}, #{input.preview}, #{expires}, #{now})
+    </insert>
+    <insert id="insertItems">
+        insert into agent_chat_action_item
+        (write_id, item_no, tool, module_key, proof_hash, arguments_json, target_versions)
+        values
+        <foreach collection="items" item="i" separator=",">
+            (#{id}, #{i.index}, #{i.tool}, #{i.module}, #{i.proofHash}, #{i.arguments}, #{i.versions})
+        </foreach>
+    </insert>
+    <!-- 决定先持久化，和取消竞争请求行，任何通知失败都不允许第二次决定。 -->
+    <update id="decide">
+        update agent_chat_request r join agent_chat_action a on r.registration_seq = a.registration_seq
+        set a.decision = #{decision}, a.decided_at = #{now}, a.delivery_due_at = #{now}
+        where a.write_id = #{action.writeId} and a.interaction_id = #{action.interactionId}
+        and a.preview_version = #{action.previewVersion} and a.expires_at &gt; #{now} and a.decision is null
+        and r.organization_id = #{action.organizationId} and r.user_id = #{action.userId}
+        and r.run_id = #{action.runId} and
+        <include refid="active"/>
+    </update>
+    <select id="due" resultType="cn.cordys.crm.agent.domain.AgentWriteAction" timeout="3">
+        <include refid="selection"/>
+        where a.delivery_due_at between #{now} - 300000 and #{now}
+        and a.expires_at &gt; #{now} and
+        <include refid="active"/>
+        order by a.delivery_due_at limit 8
+    </select>
+    <update id="claimDelivery" timeout="3">
+        update agent_chat_action a join agent_chat_request r on r.registration_seq = a.registration_seq
+        set a.delivery_due_at = #{now} + 15000
+        where a.write_id = #{id} and a.delivery_due_at &lt;= #{now} and a.expires_at &gt; #{now}
+        and a.delivered_at is null and a.decision is not null and
+        <include refid="active"/>
+    </update>
+    <update id="delivered">
+        update agent_chat_action
+        set delivered_at    = #{now},
+            delivery_due_at = null
+        where write_id = #{id}
+          and delivered_at is null
+    </update>
+    <select id="receipts" resultType="cn.cordys.crm.agent.mapper.ExtAgentWriteActionMapper$Receipt">
+        select w.item_no, w.target_id, w.record_id, w.submitted_at
+        from agent_chat_write_receipt w
+                 join agent_chat_action a on a.write_id = w.write_id
+                 join agent_chat_request r on r.registration_seq = a.registration_seq
+        where w.write_id = #{id}
+          and r.organization_id = #{org}
+          and r.user_id = #{user}
+          and r.dispatch_state = 'BOUND'
+        order by w.item_no, w.target_id
+    </select>
+</mapper>

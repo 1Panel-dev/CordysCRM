@@ -42,12 +42,12 @@ export const DeleteApiKeyUrl = '/user/api/key/delete'; // 删除 ApiKey
 export const AddApiKeyUrl = '/user/api/key/add'; // 新增 ApiKey
 
 // 个人中心模型
-export const GetPersonalAiModelListUrl = '/user-model/page'; // 个人中心模型-列表查询
-export const GetPersonalAiModelDetailUrl = '/user-model/get'; // 个人中心模型-获取模型详情
-export const AddPersonalAiModelUrl = '/user-model/add'; // 个人中心模型-添加模型
-export const UpdatePersonalAiModelUrl = '/user-model/update'; // 个人中心模型-更新模型
-export const DeletePersonalAiModelUrl = '/user-model/delete'; // 个人中心模型-删除模型
-export const UpdatePersonalAiModelStatusUrl = '/user-model/switch'; // 个人中心模型-更新模型状态
+export const GetPersonalAiModelListUrl = '/agent-personal-model/page'; // 个人中心模型-列表查询
+export const GetPersonalAiModelDetailUrl = '/agent-personal-model/get'; // 个人中心模型-获取模型详情
+export const AddPersonalAiModelUrl = '/agent-personal-model/add'; // 个人中心模型-添加模型
+export const UpdatePersonalAiModelUrl = '/agent-personal-model/update'; // 个人中心模型-更新模型
+export const DeletePersonalAiModelUrl = '/agent-personal-model/delete'; // 个人中心模型-删除模型
+export const UpdatePersonalAiModelStatusUrl = '/agent-personal-model/status'; // 个人中心模型-更新模型状态
 
 // 界面设置
 export const SavePageConfigUrl = '/ui/display/save'; // 保存界面配置
@@ -64,15 +64,15 @@ export const GetAiModelOptionsUrl = '/agent-model/options'; // 模型设置-查�
 export const AddAiModelUrl = '/agent-model/add'; // 模型设置-添加模型
 export const UpdateAiModelUrl = '/agent-model/update'; // 模型设置-更新模型
 export const DeleteAiModelUrl = '/agent-model/delete'; // 模型设置-删除模型
-export const UpdateAiModelStatusUrl = '/agent-model/switch'; // 模型设置-更新模型状态
+export const UpdateAiModelStatusUrl = '/agent-model/status'; // 模型设置-更新模型状态
 export const GetAiModelRouteStrategyUrl = '/agent-model-strategy/get'; // 模型设置-获取路由策略
-export const UpdateAiModelRouteStrategyUrl = '/agent-model-strategy/config'; // 模型设置-更新路由策略
+export const UpdateAiModelRouteStrategyUrl = '/agent-model-strategy/update'; // 模型设置-更新路由策略
 
 // 全局任务
 export const AddAgentTaskUrl = '/agent-task/add'; // 全局任务-添加任务
 export const UpdateAgentTaskUrl = '/agent-task/update'; // 全局任务-修改任务
 export const GetAgentTaskListUrl = '/agent-task/page'; // 全局任务-分页查询任务列表
-export const SwitchAgentTaskUrl = '/agent-task/switch'; // 全局任务-启用/禁用任务
+export const UpdateAgentTaskStatusUrl = '/agent-task/status'; // 全局任务-启用/禁用任务
 export const GetAgentTaskDetailUrl = '/agent-task/get'; // 全局任务-获取任务详情
 export const DeleteAgentTaskUrl = '/agent-task/delete'; // 全局任务-删除任务
 export const GetAgentTaskExecutionRecordListUrl = '/agent-task/execution-record/page'; // 全局任务-分页查询执行记录
@@ -89,7 +89,7 @@ export const AddTermUrl = '/agent-term/add'; // 术语设置-新增术语
 export const UpdateTermUrl = '/agent-term/update'; // 术语设置-更新术语
 export const GetTermDetailUrl = '/agent-term/get'; // 术语设置-术语详情
 export const DeleteTermUrl = '/agent-term/delete'; // 术语设置-删除术语
-export const SwitchTermUrl = '/agent-term/switch'; // 术语设置-启用/禁用术语
+export const UpdateTermStatusUrl = '/agent-term/status'; // 术语设置-启用/禁用术语
 export const DownloadTermTemplateUrl = '/agent-term/template/download'; // 术语设置-下载导入模板
 export const ImportTermUrl = '/agent-term/import'; // 术语设置-批量导入术语
 export const PreCheckImportTermUrl = '/agent-term/import/pre-check'; // 术语设置-导入预检查

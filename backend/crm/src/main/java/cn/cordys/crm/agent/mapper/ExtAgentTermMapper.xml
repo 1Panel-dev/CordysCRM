@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="cn.cordys.crm.agent.mapper.ExtAgentTermMapper">
+    <select id="list" resultType="cn.cordys.crm.agent.domain.AgentTerm">
+        select
+        id,
+        catalog_id,
+        standard_term,
+        also_called,
+        avoid_these,
+        use_case,
+        system_reference,
+        enable,
+        organization_id,
+        create_user,
+        create_time,
+        update_user,
+        update_time
+        from agent_term
+        where organization_id = #{orgId}
+        <if test="request.catalogId != null and request.catalogId != ''">
+            and catalog_id = #{request.catalogId}
+        </if>
+        <if test="request.keyword != null and request.keyword != ''">
+            and standard_term like concat('%', #{request.keyword}, '%')
+        </if>
+        <include refid="filters">
+            <property name="filters" value="request.filters"/>
+        </include>
+        <include refid="cn.cordys.common.mapper.CommonMapper.sort">
+            <property name="sort" value="request.sort"/>
+            <property name="prefix" value=""/>
+            <property name="defaultSort" value="create_time desc"/>
+        </include>
+    </select>
+
+    <sql id="filters">
+        <if test="${filters} != null and ${filters}.size() > 0">
+            <trim prefix="and">
+                <foreach collection="${filters}" item="condition" open="(" close=")" separator="and">
+                    <include refid="condition"/>
+                </foreach>
+            </trim>
+        </if>
+    </sql>
+
+    <sql id="condition">
+        <choose>
+            <when test="condition.name == 'enable'">
+                <include refid="cn.cordys.common.mapper.CommonMapper.condition">
+                    <property name="condition" value="condition"/>
+                    <property name="column" value="enable"/>
+                </include>
+            </when>
+        </choose>
+    </sql>
+
+    <update id="updateEnabled">
+        update agent_term
+        set enable      = #{enable},
+            update_user = #{userId},
+            update_time = #{updateTime}
+        where id = #{id}
+          and organization_id = #{orgId}
+          and enable != #{enable}
+    </update>
+</mapper>

@@ -8,7 +8,7 @@ RUN npm install -g pnpm@10.4.1 && \
     NODE_OPTIONS=--max-old-space-size=4096 CORDYS_SKIP_GZIP=true pnpm run build
 
 
-FROM node:24-alpine AS cockpit-runtime
+FROM node:26.13.1-alpine AS cockpit-runtime
 
 
 FROM eclipse-temurin:21-jdk AS build

@@ -19,11 +19,13 @@ import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.MockedStatic;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.sql.PreparedStatement;
+import java.util.List;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -39,6 +41,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -111,6 +114,8 @@ class AnalyticsAccessServiceTest {
                 }
                 var access = service.resolve(formKey, view, null, "viewer", "org-a");
                 assertFalse(access.empty());
+                assertTrue(access.boundSql().getParameterMappings().stream()
+                        .noneMatch(mapping -> "request.keyword".equals(mapping.getProperty())));
                 assertFalse(access.boundSql().getSql().contains("${"));
                 assertFalse(access.boundSql().getSql().toLowerCase().contains(" limit "));
                 PreparedStatement statement = mock(PreparedStatement.class);
@@ -120,6 +125,51 @@ class AnalyticsAccessServiceTest {
                 // 从实体发现字段存储能力应覆盖全部模块，不允许首次请求时才发现缺类。
                 assertDoesNotThrow(access.source()::hasSubtableFields);
             }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "customer, c.name,",
+            "contact, cc.name, cc.phone",
+            "clue, c.name, c.phone",
+            "opportunity, o.name, c.name",
+            "contract, ct.name, c.name",
+            "record, c.name, cu.name",
+            "plan, c.name, cu.name"
+    })
+    void keywordBindsOnlyToTheOriginalListColumns(String form, String first, String second) throws Exception {
+        try (var permission = permitted()) {
+            String keyword = "华东 O'Reilly";
+            var access = service.resolve(form, View.SELF, null, keyword, "viewer", "org-a");
+            var bound = access.boundSql();
+            String sql = bound.getSql();
+            assertFalse(sql.contains(keyword));
+            assertTrue(sql.contains(first + " like concat("));
+            if (second != null) {
+                assertTrue(sql.contains(second + " like concat("));
+            }
+            var statement = mock(PreparedStatement.class);
+            new DefaultParameterHandler(access.statement(), bound.getParameterObject(), bound).setParameters(statement);
+            verify(statement, times(second == null ? 1 : 2)).setString(anyInt(), eq(keyword));
+            verify(statement, atLeastOnce()).setString(anyInt(), eq("org-a"));
+            verify(statement, atLeastOnce()).setString(anyInt(), eq("viewer"));
+        }
+    }
+
+    @Test
+    void keywordCannotSilentlyExpandToOtherListsOrPools() {
+        try (var permission = permitted()) {
+            for (String form : List.of("quotation", "invoice", "contractPaymentPlan", "contractPaymentRecord",
+                    "order", "product", "price", "custom-a")) {
+                assertThrows(GenericException.class,
+                        () -> service.resolve(form, View.ALL, null, "华东", "viewer", "org-a"), form);
+            }
+            for (String form : List.of("clue", "customer")) {
+                assertThrows(GenericException.class,
+                        () -> service.resolve(form, View.ALL, "pool-a", "华东", "viewer", "org-a"), form);
+            }
+            verifyNoInteractions(forms, scopes, customerPools, leadPools);
         }
     }
 
@@ -158,6 +208,8 @@ class AnalyticsAccessServiceTest {
             assertThrows(GenericException.class, () -> service.resolve("customer", View.ALL, null, "viewer", "org-a"));
             assertThrows(GenericException.class,
                     () -> service.resolve("customer", View.VISIBLE, null, "viewer", "org-a"));
+            assertThrows(GenericException.class,
+                    () -> service.resolve("customer", View.ALL, null, "华东", "viewer", "org-a"));
             verifyNoInteractions(scopes);
         }
     }
