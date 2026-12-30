@@ -223,6 +223,27 @@ class AgentActionServiceTest {
         assertThrows(GenericException.class, () -> AgentActionProposal.prepare(invalid, "secret", ID));
     }
 
+    @Test
+    void conversionBindsOnlyTheSourcePlanVersion() {
+        String args = "{\"module\":\"follow-record\",\"sourcePlanId\":\"plan\"}";
+        var versions = Map.of("plan", 123L);
+        var item = AgentActionProposal.prepare(createRequest(args, versions), "secret", ID).getFirst();
+        assertEquals("FOLLOW_RECORD", item.module());
+        assertEquals(JSON.toJSONString(versions), item.versions());
+        assertThrows(GenericException.class, () ->
+                AgentActionProposal.prepare(createRequest(args, Map.of()), "secret", ID));
+        assertThrows(GenericException.class, () ->
+                AgentActionProposal.prepare(createRequest(args, Map.of("other", 123L)), "secret", ID));
+        assertThrows(GenericException.class, () -> AgentActionProposal.prepare(
+                createRequest(args.replace("follow-record", "account"), versions), "secret", ID));
+    }
+
+    private AgentActionRequest createRequest(String args, Map<String, Long> versions) {
+        var item = new AgentActionRequest.Item("crm_record_create", args, versions);
+        return new AgentActionRequest("request", "conversation", "run", 1, "proposal", "dialog",
+                item.tool(), "preview", List.of(item));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"[]", "[\"a\",\"a\"]", "[\"a\",\"c\"]", "\"a\"", "null"})
     void batchTargetsMustMatchAllFrozenVersionsExactly(String ids) {

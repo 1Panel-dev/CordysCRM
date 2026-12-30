@@ -6,6 +6,7 @@ import cn.cordys.common.mapper.ExtAgentWriteReceiptMapper;
 import cn.cordys.common.mapper.WriteReceiptMapper.Module;
 import cn.cordys.common.response.handler.WriteReceipt.Action;
 import cn.cordys.common.util.JSON;
+import cn.cordys.crm.follow.dto.request.FollowUpRecordAddRequest;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -47,16 +48,20 @@ public class AgentWriteGuard {
         }
         Map<String, Long> versions = JSON.parseObject(bound.targetVersions(), new TypeReference<>() {
         });
-        if (versions == null || !matches(action, targets, versions)) {
+        // 转记录按真实入参锁定来源计划，仍用新记录生成创建回执。漏传或替换计划 ID 都不能消费授权。
+        String sourcePlanId = action == Action.CREATE && module == Module.FOLLOW_RECORD
+                ? ((FollowUpRecordAddRequest) call.getArgs()[0]).getSourcePlanId() : null;
+        List<String> versionTargets = sourcePlanId == null ? targets : List.of(sourcePlanId);
+        if (versions == null || !matches(sourcePlanId == null ? action : Action.UPDATE, versionTargets, versions)) {
             throw invalid();
         }
         List<String> keys = action == Action.CREATE ? List.of("") : targets;
         if (mapper.consumed(id, item, keys) != 0) {
             throw new GenericException("写入已提交，请查询原回执");
         }
-        if (action != Action.CREATE) {
-            var rows = mapper.lockTargets(module, org, targets);
-            if (rows.size() != targets.size() || rows.stream().anyMatch(row ->
+        if (!versionTargets.isEmpty()) {
+            var rows = mapper.lockTargets(sourcePlanId == null ? module : Module.FOLLOW_PLAN, org, versionTargets);
+            if (rows.size() != versionTargets.size() || rows.stream().anyMatch(row ->
                     row.updateTime() == null || !row.updateTime().equals(versions.get(row.id())))) {
                 throw new GenericException("目标记录已变化，请重新核对并确认");
             }

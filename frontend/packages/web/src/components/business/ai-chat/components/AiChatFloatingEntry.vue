@@ -52,6 +52,7 @@
 
   import type { AiChatMcp } from '@lib/shared/ai-chat';
   import { useAgentChatWorkbench } from '@lib/shared/ai-chat';
+  import { FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
 
   import CrmDrawer from '@/components/pure/crm-drawer/index.vue';
@@ -70,6 +71,7 @@
     renameAgentConversation,
     streamAgentChat,
   } from '@/api/modules';
+  import { notifyRelatedDataChanged } from '@/hooks/useRelatedDataRefresh';
 
   import useAiModelOptions from '../composables/useAiModelOptions';
 
@@ -123,6 +125,10 @@
     clear,
   } = useAgentChatWorkbench({
     historyPageSize: 50,
+    onWriteFinished() {
+      notifyRelatedDataChanged(FormDesignKeyEnum.FOLLOW_PLAN, '');
+      notifyRelatedDataChanged(FormDesignKeyEnum.FOLLOW_RECORD, '');
+    },
     apis: {
       streamAgentChat,
       reconnectAgentChat,

@@ -122,7 +122,7 @@
   import FollowRecord from './followRecord.vue';
 
   import useFormCreateApi from '@/hooks/useFormCreateApi';
-  import { notifyRelatedDataChanged } from '@/hooks/useRelatedDataRefresh';
+  import { notifyRelatedDataChanged, useRelatedDataListener } from '@/hooks/useRelatedDataRefresh';
   import { hasAnyPermission } from '@/utils/permission';
 
   import { descriptionList, statusTabList } from './config';
@@ -214,7 +214,22 @@
     },
   });
 
+  useRelatedDataListener((formId) => {
+    if (formId !== detailFormKey.value) return;
+    loadFollowList(true);
+    if (showDetailDrawer.value) refreshDetailKey.value += 1;
+  });
+
   function handleDetailInit(detail?: Record<string, any>) {
+    if (
+      activeItem.value &&
+      'converted' in activeItem.value &&
+      typeof detail?.converted === 'boolean' &&
+      detail.id === activeItem.value.id
+    ) {
+      activeItem.value.status = detail.status;
+      activeItem.value.converted = detail.converted;
+    }
     const commentCount = detail?.commentCount;
     if (!activeItem.value || typeof commentCount !== 'number') {
       return;

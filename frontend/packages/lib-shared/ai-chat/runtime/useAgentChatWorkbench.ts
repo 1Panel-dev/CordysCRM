@@ -26,6 +26,7 @@ type AgentChatWorkbenchApis = Pick<
 interface UseAgentChatWorkbenchOptions {
   historyPageSize?: number;
   apis: AgentChatWorkbenchApis;
+  onWriteFinished?: () => void;
   onError?: (error: Error) => void;
 }
 
@@ -38,6 +39,7 @@ interface ConversationStreamSession {
   accepted: boolean;
   lastSequence: number;
   pendingInteraction?: { dialogId: string; before: number };
+  confirmedWrite?: boolean;
   status: ConversationStreamStatus;
   pendingDisconnect: boolean;
   reconnectVersion: number;
@@ -182,9 +184,17 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
   }
 
   function touchRuntimeEntries(): void {
-    runningHistoryIds.value = getUniqueRuntimeEntries()
+    const entries = getUniqueRuntimeEntries();
+    runningHistoryIds.value = entries
       .filter((entry) => entry.conversationId && isEntryRunning(entry))
       .map((entry) => entry.conversationId);
+    // 确认响应只表示接受决定。等运行结束（含断线后的归档恢复）再读取业务数据。
+    entries.forEach(({ streamSession }) => {
+      if (streamSession.confirmedWrite && ['done', 'error'].includes(streamSession.status)) {
+        streamSession.confirmedWrite = false;
+        options.onWriteFinished?.();
+      }
+    });
   }
 
   async function disconnectEntryStream(entry?: ConversationRuntimeEntry): Promise<void> {
@@ -763,6 +773,10 @@ export default function useAgentChatWorkbench(options: UseAgentChatWorkbenchOpti
           const { requestId } = entry.streamSession;
           await options.apis.confirmAgentChat(data.dialogId, request);
           if (requestId !== entry.streamSession.requestId) return;
+          if (request.writeId && request.outcome === 'CONFIRMED') {
+            entry.streamSession.confirmedWrite = true;
+            touchRuntimeEntries();
+          }
           if (entry.streamSession.pendingInteraction?.dialogId === data.dialogId) {
             entry.streamSession.pendingInteraction = undefined;
           }

@@ -56,7 +56,7 @@ final class AgentActionProposal {
     }
 
     /**
-     * 创建不依赖快照，其他写操作的目标必须与预读版本一一对应。
+     * 普通创建不依赖快照。计划转记录同时修改来源计划，必须绑定该计划的预读版本。
      */
     private static void requireMatchingVersions(AgentActionRequest.Item item, Map<String, Object> args) {
         var ids = targetIds(item.tool(), args);
@@ -67,7 +67,16 @@ final class AgentActionProposal {
 
     private static List<?> targetIds(String tool, Map<String, Object> args) {
         return switch (tool) {
-            case "crm_record_create" -> List.of();
+            case "crm_record_create" -> {
+                if (!args.containsKey("sourcePlanId")) {
+                    yield List.of();
+                }
+                if (!"follow-record".equals(args.get("module")) || !(args.get("sourcePlanId") instanceof String id)
+                        || StringUtils.isBlank(id) || id.length() > 32 || StringUtils.containsWhitespace(id)) {
+                    throw invalid();
+                }
+                yield List.of(id);
+            }
             case "crm_record_update" -> {
                 if (!(args.get("id") instanceof String id)) {
                     throw invalid();
