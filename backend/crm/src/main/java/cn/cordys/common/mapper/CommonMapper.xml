@@ -556,11 +556,11 @@
                         ${mainTableAlias}.${field.column}
                     </when>
                     <otherwise>
-                        <!-- 只取主记录的数值，避免空串和非数值被数据库隐式转换为零。 -->
-                        (SELECT CASE WHEN TRIM(f.field_value) REGEXP '^[+-]?[0-9]+([.][0-9]+)?([eE][+-]?[0-9]+)?$'
-                                     THEN CAST(f.field_value AS DECIMAL(65, 20)) END
+                        <!-- 同一主记录的同一字段只取最大有效数值，先校验千分位再移除逗号。 -->
+                        (SELECT MAX(CAST(REPLACE(TRIM(f.field_value), ',', '') AS DECIMAL(65, 20)))
                          FROM ${valueFieldTable} f
                          WHERE f.resource_id = ${mainTableAlias}.id AND f.field_id = #{field.fieldId}
+                           AND TRIM(f.field_value) REGEXP '^[+-]?(([0-9]+|[0-9]{1,3}(,[0-9]{3})+)([.][0-9]+)?|[.][0-9]+)([eE][+-]?[0-9]+)?$'
                          <if test="${hasSubTable}">
                            AND (f.ref_sub_id IS NULL OR f.ref_sub_id = '')
                            AND (f.row_id IS NULL OR f.row_id = '')

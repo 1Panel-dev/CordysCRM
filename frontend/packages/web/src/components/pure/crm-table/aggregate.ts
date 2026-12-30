@@ -22,6 +22,21 @@ function parseDecimal(raw: unknown): DecimalValue | undefined {
   return { units: scale < 0 ? units * 10n ** BigInt(-scale) : units, scale: Math.max(0, scale) };
 }
 
+function scaledUnits(value: DecimalValue, scale: number) {
+  return value.units * 10n ** BigInt(scale - value.scale);
+}
+
+// 同一行的字段重复时，与全量汇总一样只取最大有效数值，保留原始精度。
+export function maxAggregateSourceValue<T>(current: T | undefined, next: T): T {
+  if (current === undefined) return next;
+  const a = parseDecimal(current);
+  const b = parseDecimal(next);
+  if (!a) return next;
+  if (!b) return current;
+  const scale = Math.max(a.scale, b.scale);
+  return scaledUnits(a, scale) > scaledUnits(b, scale) ? current : next;
+}
+
 export function formatAggregateValue(raw: number | string | DecimalValue | null | undefined) {
   // 未返回结果时保留占位符，字段全空时显示为 0。
   if (raw === undefined) return '—';
@@ -47,7 +62,7 @@ export function aggregateSelectedValues(rawValues: unknown[], methods: Aggregate
 
   // 按原始数据的最大小数位对齐，用整数累加和比较。
   const scale = values.reduce((max, value) => Math.max(max, value.scale), 0);
-  const units = values.map((value) => value.units * 10n ** BigInt(scale - value.scale));
+  const units = values.map((value) => scaledUnits(value, scale));
   const result: SelectedValues = {};
   if (methods.includes('SUM') || methods.includes('AVG')) {
     const sum = units.reduce((total, value) => total + value, 0n);
