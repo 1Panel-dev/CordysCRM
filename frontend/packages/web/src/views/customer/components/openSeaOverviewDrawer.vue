@@ -310,7 +310,7 @@
       enable: true,
     },
   ];
-  const settingTabList = ref<TabContentItem[]>(settingTabOptions);
+  const settingTabList = shallowRef<TabContentItem[]>(settingTabOptions);
   const tabList = computed<TabContentItem[]>(() => settingTabList.value);
 
   function initTabList(list: TabContentItem[]) {

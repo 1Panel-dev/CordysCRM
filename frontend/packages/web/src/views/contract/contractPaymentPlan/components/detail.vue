@@ -51,7 +51,6 @@
             tooltip-position="top-start"
             :readonly="props.readonly || !hasAnyPermission(['CONTRACT_PAYMENT_PLAN:UPDATE'])"
             @init="handleInit"
-            @open-contract-detail="emit('openContractDrawer', $event)"
             @refresh="emit('refresh')"
           />
         </div>
@@ -116,7 +115,6 @@
   const emit = defineEmits<{
     (e: 'refresh'): void;
     (e: 'delete'): void;
-    (e: 'openContractDrawer', params: { id: string }): void;
   }>();
 
   const visible = defineModel<boolean>('visible', {

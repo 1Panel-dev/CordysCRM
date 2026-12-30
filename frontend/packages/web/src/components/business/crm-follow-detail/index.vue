@@ -121,6 +121,7 @@
   import CrmFormCreateDrawer from '@/components/business/crm-form-create-drawer/index.vue';
   import FollowRecord from './followRecord.vue';
 
+  import { useTabDetail } from '@/hooks/useDataSourceDetail';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import { notifyRelatedDataChanged, useRelatedDataListener } from '@/hooks/useRelatedDataRefresh';
   import { hasAnyPermission } from '@/utils/permission';
@@ -172,6 +173,7 @@
   const sourceId = ref('');
   const sourceName = ref('');
   const showDetailDrawer = ref(false);
+  const returnToDetail = useTabDetail(detailFormKey, showDetailDrawer, () => sourceId.value);
   const activeItem = ref<FollowDetailItem>();
   function notifyParentDataChanged() {
     if (props.parentFormKey && props.sourceId) {
@@ -179,6 +181,7 @@
     }
   }
   function handleDetail(row: FollowDetailItem) {
+    if (returnToDetail(row.id)) return;
     sourceId.value = row.id;
     realFormKey.value =
       props.activeType === 'followRecord' ? FormDesignKeyEnum.FOLLOW_RECORD : FormDesignKeyEnum.FOLLOW_PLAN;

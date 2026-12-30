@@ -34,6 +34,7 @@ import { richTextFieldLimits } from '@lib/shared/models/richText';
 import type { FormConfig, FormDesignConfigDetailParams } from '@lib/shared/models/system/module';
 
 import type { Description } from '@/components/pure/crm-description/index.vue';
+import { resolveSourceItems } from '@/components/business/crm-data-source-link/values';
 import {
   createFormApi,
   getFormConfigApiMap,
@@ -44,7 +45,7 @@ import {
 import type { FormCreateField, FormCreateFieldRule, FormDetail } from '@/components/business/crm-form-create/types';
 import { formatFormulaResultValue } from '@/components/business/crm-formula/utils';
 
-import { checkRepeat, getDatasourceFieldConfig } from '@/api/modules';
+import { checkRepeat, getCustomFormDetail, getDatasourceFieldConfig } from '@/api/modules';
 import useUserStore from '@/store/modules/user';
 import { hasAnyPermission } from '@/utils/permission';
 
@@ -57,7 +58,8 @@ export interface FormCreateApiProps {
   linkFormInfo?: Ref<Record<string, any> | undefined>; // 关联表单信息
   linkFormKey?: Ref<FormDesignKeyEnum | undefined>; // 关联表单key
   linkScenario?: Ref<FormLinkScenarioEnum | undefined>; // 关联表单场景
-  isContractTableDetail?: boolean;
+  disableDataSourceLinks?: boolean;
+  linkedDetail?: boolean;
   hiddenFieldIds?: string[]; // 需要隐藏的字段id列表
   editableFieldIds?: string[]; // 可编辑的字段id列表
   customFormId?: Ref<string | undefined>; // 自定义表单id
@@ -468,92 +470,16 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
         },
         tooltipPosition: 'top-end',
       });
-    } else if (
-      item.type === FieldTypeEnum.DATA_SOURCE &&
-      item.dataSourceType === FieldDataSourceTypeEnum.CUSTOMER &&
-      [
-        FormDesignKeyEnum.LEAD,
-        FormDesignKeyEnum.BUSINESS,
-        FormDesignKeyEnum.CONTRACT_SNAPSHOT,
-        FormDesignKeyEnum.INVOICE_SNAPSHOT,
-        FormDesignKeyEnum.ORDER_SNAPSHOT,
-      ].includes(props.formKey.value) &&
-      !item.resourceFieldId
-    ) {
-      // 客户字段
+    } else if (dataSourceTypes.includes(item.type) && !props.disableDataSourceLinks) {
+      const businessKey = !item.resourceFieldId && item.businessKey;
+      const key = businessKey || item.id;
+      const value = businessKey ? form[key] : form.moduleFields?.find((entry) => entry.fieldId === key)?.fieldValue;
       descriptions.value.push({
         label: item.name,
         value: parseFormDetailValue(item, form),
+        sourceItems: resolveSourceItems(item, value, form.optionMap?.[key], form),
         slotName: 'dataSource',
         fieldInfo: item,
-        tooltipPosition: 'top-end',
-      });
-    } else if (
-      item.type === FieldTypeEnum.DATA_SOURCE &&
-      item.dataSourceType === FieldDataSourceTypeEnum.BUSINESS_TITLE &&
-      !item.resourceFieldId
-    ) {
-      // 工商抬头字段
-      descriptions.value.push({
-        label: item.name,
-        value: parseFormDetailValue(item, form),
-        slotName: 'dataSource',
-        fieldInfo: item,
-        tooltipPosition: 'top-end',
-      });
-    } else if (
-      item.type === FieldTypeEnum.DATA_SOURCE &&
-      item.dataSourceType === FieldDataSourceTypeEnum.CONTRACT &&
-      [
-        FormDesignKeyEnum.CONTRACT_PAYMENT,
-        FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD,
-        FormDesignKeyEnum.INVOICE_SNAPSHOT,
-        FormDesignKeyEnum.ORDER_SNAPSHOT,
-      ].includes(props.formKey.value) &&
-      !item.resourceFieldId
-    ) {
-      // 合同
-      descriptions.value.push({
-        label: item.name,
-        value: parseFormDetailValue(item, form),
-        slotName: 'dataSource',
-        fieldInfo: item,
-        tooltipPosition: 'top-end',
-      });
-    } else if (
-      props.isContractTableDetail &&
-      [FieldTypeEnum.DATA_SOURCE].includes(item.type) &&
-      props.formKey.value === FormDesignKeyEnum.CONTRACT_SNAPSHOT &&
-      [FieldDataSourceTypeEnum.BUSINESS, FieldDataSourceTypeEnum.QUOTATION].includes(
-        item.dataSourceType as FieldDataSourceTypeEnum
-      ) &&
-      !item.resourceFieldId
-    ) {
-      descriptions.value.push({
-        label: item.name,
-        value: parseFormDetailValue(item, form),
-        slotName: 'dataSource',
-        fieldInfo: item,
-        tooltipPosition: 'top-end',
-      });
-    } else if (
-      props.isContractTableDetail &&
-      item.type === FieldTypeEnum.DATA_SOURCE_MULTIPLE &&
-      props.formKey.value === FormDesignKeyEnum.CONTRACT_SNAPSHOT &&
-      [
-        FieldDataSourceTypeEnum.BUSINESS,
-        FieldDataSourceTypeEnum.CUSTOMER,
-        FieldDataSourceTypeEnum.BUSINESS_TITLE,
-        FieldDataSourceTypeEnum.QUOTATION,
-      ].includes(item.dataSourceType as FieldDataSourceTypeEnum) &&
-      !item.resourceFieldId
-    ) {
-      descriptions.value.push({
-        label: item.name,
-        value: parseFormDetailValue(item, form),
-        slotName: 'dataSourceMultiple',
-        fieldInfo: item,
-        tooltipPosition: 'top-end',
       });
     } else if (
       [
@@ -1077,6 +1003,7 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
     } catch (error) {
       // eslint-disable-next-line no-console
       console.log(error);
+      return false;
     } finally {
       loading.value = false;
     }
@@ -1332,11 +1259,15 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
           ? getDatasourceFieldConfig
           : getFormConfigApiMap[props.formKey.value];
       if (props.formKey.value === FormDesignKeyEnum.CUSTOM_FORM) {
-        const res = await api(
-          props.customFormId?.value ?? '',
-          props.otherSaveParams?.value?.approvalTaskId,
-          props.otherSaveParams?.value?.commentMentionId
-        );
+        const formId = props.customFormId?.value ?? '';
+        // 关联只读授权按记录校验，不能复用按表单 ID 缓存的设计配置。
+        const res = props.linkedDetail
+          ? await getCustomFormDetail(formId, undefined, props.sourceId?.value)
+          : await api(
+              formId,
+              props.otherSaveParams?.value?.approvalTaskId,
+              props.otherSaveParams?.value?.commentMentionId
+            );
         moduleFormConfig.value = cloneDeep(res);
         initFormFieldConfig(res.fields);
         formConfig.value = res.formProp;
@@ -1358,6 +1289,7 @@ export default function useFormCreateApi(props: FormCreateApiProps) {
     } catch (error) {
       // eslint-disable-next-line no-console
       console.log(error);
+      return false;
     } finally {
       loading.value = false;
     }

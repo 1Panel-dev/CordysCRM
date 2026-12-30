@@ -5,15 +5,18 @@ import { PreviewPictureUrl } from '@lib/shared/api/requrls/system/module';
 import { FieldTypeEnum, FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
 import { SpecialColumnEnum, TableKeyEnum } from '@lib/shared/enums/tableEnum';
 import { useI18n } from '@lib/shared/hooks/useI18n';
-import { formatNumberValueToString, transformData } from '@lib/shared/method/formCreate';
+import { dataSourceTypes, formatNumberValueToString, transformData } from '@lib/shared/method/formCreate';
 import type { ModuleField, TableStatisticQuery, TableStatisticResponse } from '@lib/shared/models/common';
 import type { CustomFormDetail } from '@lib/shared/models/customForm';
 import type { StageConfigItem } from '@lib/shared/models/opportunity';
 import type { FormDesignConfigDetailParams, FormDetailTabPageQuery } from '@lib/shared/models/system/module';
 
+import CrmNameTooltip from '@/components/pure/crm-name-tooltip/index.vue';
 import { maxAggregateSourceValue } from '@/components/pure/crm-table/aggregate';
 import type { AggregateFieldConfig, CrmDataTableColumn } from '@/components/pure/crm-table/type';
 import useTable from '@/components/pure/crm-table/useTable';
+import CrmDataSourceLink from '@/components/business/crm-data-source-link/index.vue';
+import { type DataSourceItem, resolveSourceItems } from '@/components/business/crm-data-source-link/values';
 import {
   getFormConfigApiMap,
   getFormListApiMap,
@@ -24,6 +27,7 @@ import { formatFormulaResultValue } from '@/components/business/crm-formula/util
 
 import { getFormDetailTabPage, getFormDetailTabStatistic } from '@/api/modules';
 import { followPlanStatus } from '@/config/follow';
+import { parentDetailKey } from '@/hooks/useDataSourceDetail';
 import useFormCreateAdvanceFilter from '@/hooks/useFormCreateAdvanceFilter';
 import { useRelatedDataListener } from '@/hooks/useRelatedDataRefresh';
 import useUserStore from '@/store/modules/user';
@@ -89,12 +93,14 @@ export interface FormCreateTableProps {
   customFormId?: Ref<string | undefined>; // 自定义表单id
   tableKey?: TableKeyEnum | string; // 覆盖默认列缓存 key，用于隔离嵌入式表格的列配置
   hideOperationColumn?: boolean; // 不生成操作列，不影响 readonly 在既有列表中的行为
+  disableCustomerLink?: boolean; // 客户详情的合同页签只展示内置客户名称
   detailTabResourceId?: string; // 详情关联标签所在详情记录的 ID，传入后改用专用分页接口。
   detailTabPageFormId?: string; // 当前详情表单 ID，用于确定详情标签分页接口路径。
   detailTabQuery?: FormDetailTabPageQuery; // 详情关联标签的关联表单、关联字段查询条件。
 }
 
 export default async function useFormCreateTable(props: FormCreateTableProps) {
+  const parentKey = inject(parentDetailKey, undefined);
   const { t } = useI18n();
   const userStore = useUserStore();
   const { getFilterListConfig, customFieldsFilterConfig } = useFormCreateAdvanceFilter();
@@ -177,22 +183,58 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
   const industryFieldIds = ref<string[]>([]);
   // 业务字段集合
   const businessFieldIds = ref<string[]>([]);
-  // 数据源字段集合
-  const dataSourceFieldIds = ref<string[]>([]);
+  // 保留原始关联 ID，独立于列展示值和导出字段。
+  const sourceItemsKey = Symbol('sourceItems');
+  // 排除线索转客户的选择列表和高级搜索相关列表
+  const enableSourceLinks =
+    props.formKey !== FormDesignKeyEnum.LEAD_TRANSITION_CUSTOMER && !props.formKey.startsWith('searchAdvanced');
+  const sourceFields = computed(() =>
+    fieldList.value.filter((field) => field.readable && dataSourceTypes.includes(field.type))
+  );
+  const aggregateSourceFields = computed(() =>
+    fieldList.value.filter(
+      (field) =>
+        field.readable &&
+        [FieldTypeEnum.INPUT_NUMBER, FieldTypeEnum.STATISTIC, FieldTypeEnum.FORMULA].includes(field.type)
+    )
+  );
+  const aggregateFieldIds = computed(() => new Set(aggregateSourceFields.value.map((field) => field.id)));
+
+  // 列表只提供所属详情的标识，返回时不主动刷新列表。
+  const listOrigin = {
+    get key() {
+      return parentKey?.();
+    },
+  };
+
+  function renderSource(row: any, key: string, multiple = false) {
+    const items = row[sourceItemsKey]?.[key] as DataSourceItem[] | undefined;
+    if (!items) return '-';
+    return h(CrmDataSourceLink, {
+      items,
+      multiple,
+      disabled: props.disableCustomerLink && key === 'customerId',
+      origin: listOrigin,
+    });
+  }
 
   const remoteFilterBusinessKey = ['products'];
 
   function getFollowColumn(fields: FormCreateField[]): CrmDataTableColumn[] {
     if (props.formKey === FormDesignKeyEnum.FOLLOW_PLAN || props.formKey === FormDesignKeyEnum.FOLLOW_RECORD) {
-      const customerField = fields.find((item) => item.businessKey === 'customerId');
-      const leadField = fields.find((item) => item.businessKey === 'clueId');
+      const customerField = fields.find((item) => !item.resourceFieldId && item.businessKey === 'customerId');
+      const leadField = fields.find((item) => !item.resourceFieldId && item.businessKey === 'clueId');
 
       const baseColumns: CrmDataTableColumn[] = [
         {
           title: `${customerField?.name}/${leadField?.name}`,
           width: 200,
           key: 'name',
-          render: props.specialRender?.name,
+          render: (row: any) => {
+            const field = row.resourceType === 'CLUE' ? leadField : customerField;
+            if (!field?.readable || !field.businessKey) return '-';
+            return renderSource(row, field.businessKey);
+          },
           fixed: 'left',
           sortOrder: false,
           sorter: true,
@@ -247,7 +289,7 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
               [FormDesignKeyEnum.LEAD_POOL, FormDesignKeyEnum.CUSTOMER_OPEN_SEA].includes(props.formKey)
             ) &&
             e.readable &&
-            !(isFollowModule && ['clueId', 'customerId'].includes(e.businessKey as string))
+            !(isFollowModule && !e.resourceFieldId && ['clueId', 'customerId'].includes(e.businessKey as string))
         )
         .map((field) => {
           let key = field.businessKey || field.id;
@@ -293,11 +335,6 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
             addressFieldIds.value.push(field.businessKey || field.id);
           } else if (field.type === FieldTypeEnum.INDUSTRY) {
             industryFieldIds.value.push(field.businessKey || field.id);
-          } else if (
-            [FieldTypeEnum.DATA_SOURCE, FieldTypeEnum.DATA_SOURCE_MULTIPLE].includes(field.type) &&
-            !props.excludeFieldIds?.includes(field.businessKey || field.id)
-          ) {
-            dataSourceFieldIds.value.push(field.businessKey || field.id);
           }
           if (field.businessKey && !props.excludeFieldIds?.includes(field.businessKey)) {
             businessFieldIds.value.push(field.businessKey);
@@ -347,22 +384,10 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
               resourceFieldId: field.resourceFieldId,
             };
           }
-          if (field.businessKey === 'businessTitleId' && !field.resourceFieldId) {
-            return {
-              title: field.name,
-              width: 200,
-              key,
-              fieldId: field.id,
-              sortOrder: false,
-              sorter: sorter && !field.resourceFieldId,
-              filedType: field.type,
-              render: props.specialRender?.[field.businessKey],
-              resourceFieldId: field.resourceFieldId,
-            };
-          }
           if (
             !field.resourceFieldId &&
-            (field.businessKey === 'customerId' ||
+            (field.businessKey === 'businessTitleId' ||
+              field.businessKey === 'customerId' ||
               ([
                 FormDesignKeyEnum.INVOICE,
                 FormDesignKeyEnum.CONTRACT_INVOICE,
@@ -373,6 +398,12 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
                 field.businessKey === 'contractId') ||
               field.businessKey === 'paymentPlanId')
           ) {
+            // 商机和联系人高级搜索只展示客户名称，普通列表由数据源链接统一渲染。
+            const showCustomerName =
+              field.businessKey === 'customerId' &&
+              [FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY, FormDesignKeyEnum.SEARCH_ADVANCED_CONTACT].includes(
+                props.formKey
+              );
             return {
               title: field.name,
               width: 200,
@@ -381,30 +412,13 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
               sortOrder: false,
               sorter: sorter && !field.resourceFieldId,
               filedType: field.type,
-              render: props.specialRender?.[field.businessKey],
-              resourceFieldId: field.resourceFieldId,
-            };
-          }
-
-          if (isFollowModule && field.businessKey === 'opportunityId') {
-            return {
-              title: field.name,
-              width: 200,
-              key,
-              fieldId: field.id,
-              sortOrder: false,
-              sorter: sorter && !field.resourceFieldId,
-              filedType: field.type,
-              ellipsis: {
-                tooltip: true,
-              },
-              render: props.specialRender?.[field.businessKey] ?? ((row: any) => row.opportunityName ?? '-'),
+              render: showCustomerName ? (row: any) => h(CrmNameTooltip, { text: row.customerName }) : undefined,
               resourceFieldId: field.resourceFieldId,
             };
           }
 
           if (
-            [FormDesignKeyEnum.OPPORTUNITY_QUOTATION].includes(props.formKey) &&
+            (isFollowModule || props.formKey === FormDesignKeyEnum.OPPORTUNITY_QUOTATION) &&
             field.businessKey === 'opportunityId'
           ) {
             return {
@@ -418,7 +432,6 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
               ellipsis: {
                 tooltip: true,
               },
-              render: props.specialRender?.[field.businessKey],
               resourceFieldId: field.resourceFieldId,
             };
           }
@@ -573,6 +586,18 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
           };
         });
 
+      // 只接管数据源的展示，沿用各业务列已有的排序、远程筛选、固定列和宽度配置。
+      if (enableSourceLinks) {
+        columns.value.forEach((column) => {
+          const { key, filedType } = column;
+          if (typeof key !== 'string' || !filedType || !dataSourceTypes.includes(filedType)) return;
+          // CrmTable 的默认标签渲染会覆盖列的 render，多选标签和省略提示统一交给链接组件处理。
+          column.isTag = false;
+          if ('ellipsis' in column) column.ellipsis = false;
+          column.render = (row) => renderSource(row, key, filedType === FieldTypeEnum.DATA_SOURCE_MULTIPLE);
+        });
+      }
+
       // 处理跟进记录和跟进计划的 content
       const contentFieldName = isFollowModule
         ? res.fields.find((field) => field.businessKey === 'content')?.name
@@ -641,6 +666,49 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
     return (data: any) => getFormDetailTabPage(detailTabPageFormId, detailTabResourceId, data);
   })();
 
+  function transformTableRow(
+    item: Record<string, any>,
+    originalData?: Parameters<typeof transformData>[0]['originalData']
+  ) {
+    const moduleFields: ModuleField[] = item.moduleFields ?? [];
+    const moduleValues = new Map<string, ModuleField['fieldValue']>();
+    moduleFields.forEach(({ fieldId, fieldValue }) => {
+      // 仅汇总字段取最大有效值，数据源字段保留原始关联 ID。
+      const value = aggregateFieldIds.value.has(fieldId)
+        ? maxAggregateSourceValue(moduleValues.get(fieldId), fieldValue)
+        : fieldValue;
+      moduleValues.set(fieldId, value);
+    });
+    const sourceItems: Record<string, DataSourceItem[]> = {};
+    if (enableSourceLinks) {
+      sourceFields.value.forEach((field) => {
+        // 引用字段可能沿用原字段的 businessKey，必须按自身 ID 取值，避免跳到当前行的同名业务字段。
+        const businessKey = !field.resourceFieldId && field.businessKey;
+        const key = businessKey || field.id;
+        const value = businessKey ? item[key] : moduleValues.get(key);
+        sourceItems[key] = resolveSourceItems(field, value, originalData?.optionMap?.[key], item);
+      });
+    }
+    // 保留格式化前的数值，避免按已选行汇总时使用展示精度。
+    const aggregateSourceValues = Object.fromEntries(
+      aggregateSourceFields.value.map((field) => {
+        const key = field.resourceFieldId ? field.id : field.businessKey || field.id;
+        const value = field.businessKey && !field.resourceFieldId ? item[key] : moduleValues.get(key) ?? item[key];
+        return [key, value];
+      })
+    );
+    return {
+      ...transformData({
+        item,
+        originalData,
+        fields: fieldList.value,
+        excludeFieldIds: props.excludeFieldIds,
+      }),
+      aggregateSourceValues,
+      [sourceItemsKey]: sourceItems,
+    };
+  }
+
   const useTableRes = useTable(
     listApi,
     {
@@ -662,36 +730,7 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
       contextQueryParams: props.detailTabQuery,
       keepLatestQuery: props.keepLatestQuery,
     },
-    (item, originalData) => {
-      const moduleFields: ModuleField[] = item.moduleFields ?? [];
-      const moduleValues = new Map<string, ModuleField['fieldValue']>();
-      moduleFields.forEach(({ fieldId, fieldValue }) => {
-        moduleValues.set(fieldId, maxAggregateSourceValue(moduleValues.get(fieldId), fieldValue));
-      });
-      // 保留格式化前的数值，避免按已选行汇总时使用展示精度。
-      const aggregateSourceValues = Object.fromEntries(
-        fieldList.value
-          .filter(
-            (field) =>
-              field.readable &&
-              [FieldTypeEnum.INPUT_NUMBER, FieldTypeEnum.STATISTIC, FieldTypeEnum.FORMULA].includes(field.type)
-          )
-          .map((field) => {
-            const key = field.resourceFieldId ? field.id : field.businessKey || field.id;
-            const value = field.businessKey && !field.resourceFieldId ? item[key] : moduleValues.get(key) ?? item[key];
-            return [key, value];
-          })
-      );
-      return {
-        ...transformData({
-          item,
-          originalData,
-          fields: fieldList.value,
-          excludeFieldIds: props.excludeFieldIds,
-        }),
-        aggregateSourceValues,
-      };
-    }
+    transformTableRow
   );
 
   function useListAggregate(
@@ -743,6 +782,7 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
     reasonOptions,
     fieldList,
     initFormConfig,
+    transformTableRow,
     columns,
   };
 }

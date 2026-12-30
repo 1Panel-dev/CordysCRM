@@ -3,6 +3,7 @@
     <div class="detail-container">
       <div id="detail">
         <CrmFormDescription
+          disable-data-source-links
           :form-key="FormDesignKeyEnum.ORDER_SNAPSHOT"
           readonly
           :source-id="sourceId"

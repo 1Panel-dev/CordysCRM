@@ -92,8 +92,6 @@
                 :set-editing="setEditing"
                 :readonly="!canUpdateStage"
                 @init="handleInit"
-                @open-contract-detail="handleOpenContractDrawer"
-                @open-customer-detail="handleOpenCustomerDrawer"
                 @refresh="emit('refresh')"
                 @saved="handleSaved"
               />
@@ -128,19 +126,6 @@
       @saved="handleFormCreateSaved"
       @review="handleFormReview"
     />
-    <ContractDetailDrawer
-      v-model:visible="showContractDetailDrawer"
-      :sourceId="activeSourceId"
-      :readonly="props.readonly"
-      @show-customer-drawer="handleOpenCustomerDrawer"
-    />
-    <customerOverviewDrawer v-model:show="showCustomerOverviewDrawer" :source-id="activeCustomerSourceId" />
-    <openSeaOverviewDrawer
-      v-model:show="showCustomerOpenseaOverviewDrawer"
-      :source-id="activeCustomerSourceId"
-      :pool-id="poolId"
-      :hidden-columns="hiddenColumns"
-    />
   </CrmDrawer>
 </template>
 
@@ -155,7 +140,7 @@
   import { CollaborationType } from '@lib/shared/models/customer';
   import { OpportunityStageConfig } from '@lib/shared/models/opportunity';
   import { OrderItem } from '@lib/shared/models/order';
-  import { type FormConfig, type FormViewSize, LeadPoolItem } from '@lib/shared/models/system/module';
+  import { type FormConfig, type FormViewSize } from '@lib/shared/models/system/module';
 
   import CrmCard from '@/components/pure/crm-card/index.vue';
   import CrmDrawer from '@/components/pure/crm-drawer/index.vue';
@@ -171,14 +156,10 @@
   import CrmTabSetting from '@/components/business/crm-tab-setting/index.vue';
   import type { TabContentItem } from '@/components/business/crm-tab-setting/type';
   import CrmWorkflowCard from '@/components/business/crm-workflow-card/index.vue';
-  import ContractDetailDrawer from '@/views/contract/contract/components/detail.vue';
-  import customerOverviewDrawer from '@/views/customer/components/customerOverviewDrawer.vue';
-  import openSeaOverviewDrawer from '@/views/customer/components/openSeaOverviewDrawer.vue';
 
   import {
     deleteOrder,
     getChangeLogList,
-    getOpenSeaOptions,
     getOrderFormConfig,
     getOrderStatusConfig,
     updateOrderStage,
@@ -191,13 +172,11 @@
   import useModal from '@/hooks/useModal';
   import { useRelatedDetailRefresh } from '@/hooks/useRelatedDataRefresh';
   import useUpdateReviewChange from '@/hooks/useUpdateReviewChange';
-  import { hasAnyPermission } from '@/utils/permission';
 
   import useOrderDownload from './useOrderDownload';
 
   const props = defineProps<{
     sourceId: string;
-    currentCustomerId?: string;
     readonly?: boolean;
     approvalTaskId?: string;
     commentMentionId?: string;
@@ -285,7 +264,7 @@
       return table ? [{ tab, table }] : [];
     })
   );
-  const settingTabList = ref<TabContentItem[]>([]);
+  const settingTabList = shallowRef<TabContentItem[]>([]);
   const tabList = computed<TabContentItem[]>(() =>
     settingTabList.value.length ? settingTabList.value : enabledDetailTabList.value
   );
@@ -470,45 +449,6 @@
     }
   }
 
-  const showContractDetailDrawer = ref(false);
-  const activeSourceId = ref<string>('');
-  function handleOpenContractDrawer(params: { id: string }) {
-    activeSourceId.value = params.id;
-    showContractDetailDrawer.value = true;
-  }
-
-  const showCustomerOverviewDrawer = ref(false);
-  const showCustomerOpenseaOverviewDrawer = ref(false);
-  const poolId = ref<string>('');
-  const activeCustomerSourceId = ref<string>('');
-  function handleOpenCustomerDrawer(params: { customerId: string; inCustomerPool: boolean; poolId: string }) {
-    if (props.currentCustomerId && params.customerId === props.currentCustomerId) {
-      visible.value = false;
-      return;
-    }
-    activeCustomerSourceId.value = params.customerId;
-    if (params.inCustomerPool) {
-      showCustomerOpenseaOverviewDrawer.value = true;
-      poolId.value = params.poolId;
-    } else {
-      showCustomerOverviewDrawer.value = true;
-    }
-  }
-
-  const openSeaOptions = ref<LeadPoolItem[]>([]);
-
-  async function initOpenSeaOptions() {
-    if (hasAnyPermission(['CUSTOMER_MANAGEMENT_POOL:READ'])) {
-      const res = await getOpenSeaOptions();
-      openSeaOptions.value = res;
-    }
-  }
-
-  const hiddenColumns = computed<string[]>(() => {
-    const openSeaSetting = openSeaOptions.value.find((item) => item.id === poolId.value);
-    return openSeaSetting?.fieldConfigs.filter((item) => !item.enable).map((item) => item.fieldId) || [];
-  });
-
   const formDescriptionRef = ref<InstanceType<typeof ApprovalFieldEditor>>();
 
   async function handleSaveApproval(callback: () => Promise<any>, _hasFieldPermission: boolean) {
@@ -522,10 +462,6 @@
     visible.value = false;
     emit('refresh');
   }
-
-  onBeforeMount(() => {
-    initOpenSeaOptions();
-  });
 
   watch(
     () => visible.value,

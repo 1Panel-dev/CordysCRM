@@ -32,15 +32,11 @@
         value-align="start"
         tooltip-position="top-start"
         :readonly="props.readonly"
-        :is-contract-table-detail="props.isContractTableDetail"
         :disable-customer-link="props.disableCustomerLink"
         :other-save-params="otherSaveParams"
         :custom-form-id="props.customFormId"
         @init="handleDescriptionInit"
-        @open-customer-detail="emit('openCustomerDetail', $event)"
-        @open-contract-detail="emit('openContractDetail', $event)"
-        @open-opportunity-detail="emit('openOpportunityDetail', $event)"
-        @open-quotation-detail="emit('openQuotationDetail', $event)"
+        @load-error="props.setLoading(false)"
         @refresh="emit('refresh', $event)"
       />
     </div>
@@ -86,7 +82,6 @@
       refreshFormConfig?: boolean;
       column?: number;
       readonly?: boolean;
-      isContractTableDetail?: boolean;
       disableCustomerLink?: boolean;
       customFormId?: string;
       approvalTaskId?: string;
@@ -99,7 +94,6 @@
       refreshFormConfig: false,
       column: 2,
       readonly: false,
-      isContractTableDetail: false,
     }
   );
 
@@ -113,10 +107,6 @@
     ): void;
     (e: 'refresh', params?: { id: string }): void;
     (e: 'saved'): void;
-    (e: 'openCustomerDetail', params: { customerId: string; inCustomerPool: boolean; poolId: string }): void;
-    (e: 'openContractDetail', params: { id: string }): void;
-    (e: 'openOpportunityDetail', params: { id: string }): void;
-    (e: 'openQuotationDetail', params: { id: string }): void;
   }>();
 
   const { t } = useI18n();

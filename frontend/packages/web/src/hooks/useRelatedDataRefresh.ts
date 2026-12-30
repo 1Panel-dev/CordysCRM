@@ -1,3 +1,5 @@
+import { detailKey, parentDetailKey } from './useDataSourceDetail';
+
 type RelatedDataListener = (formId: string, resourceId: string) => void;
 
 const listeners = new Set<RelatedDataListener>();
@@ -38,6 +40,8 @@ export function useRelatedDetailRefresh(options: {
   active: () => boolean;
   refresh: () => unknown;
 }) {
+  // 基本信息和关联页签是兄弟组件，在所属详情上提供统一的记录标识。
+  provide(parentDetailKey, () => detailKey(options.formId(), options.resourceId()));
   const dirty = ref(false);
   useRelatedDataListener((formId, resourceId) => {
     if (formId === options.formId() && resourceId === options.resourceId()) dirty.value = true;

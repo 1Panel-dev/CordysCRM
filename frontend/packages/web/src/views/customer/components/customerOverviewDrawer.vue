@@ -289,7 +289,6 @@
                 :readonly="detailReadonly"
                 :hide-create="collaborationReadonly"
                 hideBoard
-                @open-business-title-drawer="handleOpenBusinessTitleDrawer"
               />
             </Suspense>
           </div>
@@ -308,7 +307,6 @@
         :sourceId="activeSourceId"
         @showCustomerDrawer="handleOpenCustomerDrawer"
       />
-      <businessTitleDrawer v-model:visible="showBusinessTitleDetailDrawer" :source-id="activeBusinessTitleSourceId" />
       <CustomerOverviewDrawer
         v-if="showRelatedCustomerDrawer"
         v-model:show="showRelatedCustomerDrawer"
@@ -359,7 +357,6 @@
   import TransferForm from '@/components/business/crm-transfer-modal/transferForm.vue';
   import collaborator from './collaborator.vue';
   import customerRelation from './customerRelation.vue';
-  import businessTitleDrawer from '@/views/contract/businessTitle/components/detail.vue';
   import ContractTable from '@/views/contract/contract/components/contractTable.vue';
   import ContractDetailDrawer from '@/views/contract/contract/components/detail.vue';
   import opportunityTable from '@/views/opportunity/components/opportunityTable.vue';
@@ -812,13 +809,6 @@
   function handleOpenContractDrawer(params: { id: string }) {
     activeSourceId.value = params.id;
     showContractDetailDrawer.value = true;
-  }
-
-  const showBusinessTitleDetailDrawer = ref(false);
-  const activeBusinessTitleSourceId = ref<string>('');
-  function handleOpenBusinessTitleDrawer(params: { id: string }) {
-    activeBusinessTitleSourceId.value = params.id;
-    showBusinessTitleDetailDrawer.value = true;
   }
 
   const showRelatedCustomerDrawer = ref(false);

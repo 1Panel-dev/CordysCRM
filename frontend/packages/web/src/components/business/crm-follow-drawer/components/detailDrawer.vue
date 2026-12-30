@@ -99,6 +99,7 @@
   import StatusTagSelect from '@/components/business/crm-follow-detail/statusTagSelect.vue';
   import CrmFormDescription from '@/components/business/crm-form-description/index.vue';
 
+  import { detailKey, parentDetailKey } from '@/hooks/useDataSourceDetail';
   import { hasAnyPermission } from '@/utils/permission';
 
   const props = defineProps<{
@@ -114,6 +115,7 @@
   const showDrawer = defineModel<boolean>('show', {
     required: true,
   });
+  provide(parentDetailKey, () => detailKey(props.formKey, props.sourceId));
 
   const emit = defineEmits<{
     (e: 'delete'): void;

@@ -104,8 +104,6 @@
     @approval-success="() => initApprovalPermission(true)"
     @refresh="searchData(undefined, activeSourceId)"
     @delete="removeItemFromList(activeSourceId)"
-    @open-contract-drawer="showContractDrawer"
-    @open-customer-drawer="showCustomerDrawer"
   />
 </template>
 
@@ -144,6 +142,7 @@
   import { processStatusOptions } from '@/config/process';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
   import useApprovalResourceAction from '@/hooks/useApprovalResourceAction';
+  import { useTabDetail } from '@/hooks/useDataSourceDetail';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
@@ -166,11 +165,6 @@
     detailTabPageFormId?: string;
     tableKey?: string;
     hideOperationColumn?: boolean;
-  }>();
-  const emit = defineEmits<{
-    (e: 'openBusinessTitleDrawer', params: { id: string }): void;
-    (e: 'openContractDrawer', params: { id: string }): void;
-    (e: 'openCustomerDrawer', params: { customerId: string; inCustomerPool: boolean; poolId: string }): void;
   }>();
 
   const { t } = useI18n();
@@ -307,6 +301,7 @@
   }
 
   const showDetailDrawer = ref(false);
+  const returnToDetail = useTabDetail(FormDesignKeyEnum.INVOICE, showDetailDrawer, () => activeSourceId.value);
 
   function handleDelete(row: ContractInvoiceItem, approvalEnable: boolean) {
     openModal({
@@ -386,34 +381,6 @@
     }
   }
 
-  function showContractDrawer(params: { id: string }) {
-    if (props.detailTabPageFormId === FormDesignKeyEnum.CONTRACT && params.id === props.detailTabResourceId) {
-      showDetailDrawer.value = false;
-    } else {
-      emit('openContractDrawer', {
-        id: params.id,
-      });
-    }
-  }
-
-  function showCustomerDrawer(params: { customerId: string; inCustomerPool: boolean; poolId: string }) {
-    if (props.detailTabPageFormId === FormDesignKeyEnum.CUSTOMER && params.customerId === props.detailTabResourceId) {
-      showDetailDrawer.value = false;
-      return;
-    }
-    emit('openCustomerDrawer', {
-      customerId: params.customerId,
-      inCustomerPool: params.inCustomerPool,
-      poolId: params.poolId,
-    });
-  }
-
-  function showBusinessTitleDetail(businessTitleId: string) {
-    emit('openBusinessTitleDrawer', {
-      id: businessTitleId,
-    });
-  }
-
   await initApprovalPermission();
 
   const { useTableRes, useListAggregate, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
@@ -446,6 +413,7 @@
               CrmTableButton,
               {
                 onClick: () => {
+                  if (returnToDetail(row.id)) return;
                   showDetail(row);
                 },
               },
@@ -464,24 +432,6 @@
             showDetail(row);
           },
         }),
-      businessTitleId: (row: ContractInvoiceItem) =>
-        hasAnyPermission(['CONTRACT_BUSINESS_TITLE:READ'])
-          ? h(
-              CrmTableButton,
-              {
-                onClick: () => {
-                  showBusinessTitleDetail(row.businessTitleId);
-                },
-              },
-              { default: () => row.businessTitleName, trigger: () => row.businessTitleName }
-            )
-          : h(
-              CrmNameTooltip,
-              { text: row.businessTitleName },
-              {
-                default: () => row.businessTitleName,
-              }
-            ),
     },
     permission: ['CONTRACT_INVOICE:EXPORT', 'CONTRACT_INVOICE:DELETE'],
     containerClass: `.crm-contract-payment-table-${FormDesignKeyEnum.INVOICE}`,

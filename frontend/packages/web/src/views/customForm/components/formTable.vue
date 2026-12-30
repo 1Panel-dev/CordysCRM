@@ -147,6 +147,7 @@
   import { processStatusOptions } from '@/config/process';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
   import useApprovalResourceAction from '@/hooks/useApprovalResourceAction';
+  import { useTabDetail } from '@/hooks/useDataSourceDetail';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
@@ -319,6 +320,7 @@
   }
 
   const showOverviewDrawer = ref(false);
+  const returnToDetail = useTabDetail(customFormId, showOverviewDrawer, () => activeSourceId.value);
   watch(
     () => [route.query.resourceId ?? route.query.id, route.query.customFormId ?? route.query.templateId, props.formKey],
     ([resourceId, queryTemplateId, formKey]) => {
@@ -379,6 +381,7 @@
               CrmTableButton,
               {
                 onClick: () => {
+                  if (returnToDetail(row.id)) return;
                   activeSourceId.value = row.id;
                   showOverviewDrawer.value = true;
                 },

@@ -3,6 +3,7 @@
     <div class="quotation-detail-container">
       <div id="quotation-detail">
         <CrmFormDescription
+          disable-data-source-links
           :form-key="FormDesignKeyEnum.OPPORTUNITY_QUOTATION_SNAPSHOT"
           :source-id="sourceId"
           :loadingDescription="t('opportunity.quotation.exportingPdf')"

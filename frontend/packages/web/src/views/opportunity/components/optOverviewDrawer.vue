@@ -102,7 +102,6 @@
                   props.readonly || !hasApprovalScopedPermission(detailInfo, ['OPPORTUNITY_MANAGEMENT:UPDATE'])
                 "
                 @init="handleDescriptionInit"
-                @open-customer-detail="emit('openCustomerDrawer', $event)"
                 @refresh="emit('refresh')"
                 @saved="refreshList"
               />
@@ -239,7 +238,6 @@
     (e: 'approvalSuccess'): void;
     (e: 'refresh'): void;
     (e: 'remove'): void;
-    (e: 'openCustomerDrawer', params: { customerId: string; inCustomerPool: boolean; poolId: string }): void;
   }>();
 
   const showOptOverviewDrawer = defineModel<boolean>('show', {

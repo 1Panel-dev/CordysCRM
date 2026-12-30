@@ -41,11 +41,10 @@ export default function useApprovalResourceAction(options: UseApprovalResourceAc
     try {
       reviewPendingResourceIds.add(resourceId);
       reviewLoading.value = true;
-      await reviewResource({
-        resourceId,
-        formKey: unref(options.formKey),
-      });
-      clearApprovalConfigCache(unref(options.formKey));
+      // 请求期间编辑抽屉可能关闭，清理缓存时沿用提审时的表单标识。
+      const formKey = unref(options.formKey);
+      await reviewResource({ resourceId, formKey });
+      clearApprovalConfigCache(formKey);
       Message.success(t('common.reviewSuccess'));
       await callback?.onSuccess?.(resourceId);
     } catch (error) {

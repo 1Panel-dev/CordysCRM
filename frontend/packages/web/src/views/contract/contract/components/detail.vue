@@ -83,14 +83,10 @@
                 :set-loading="setLoading"
                 :set-editing="setEditing"
                 :readonly="!canUpdateStage"
-                :is-contract-table-detail="props.isContractTableDetail"
                 :disable-customer-link="props.disableCustomerLink"
                 :approval-task-id="props.approvalTaskId"
                 :comment-mention-id="props.commentMentionId"
                 @init="handleInit"
-                @open-customer-detail="emit('showCustomerDrawer', $event)"
-                @open-opportunity-detail="openOpportunityDetail"
-                @open-quotation-detail="openQuotationDetail"
                 @refresh="emit('refresh')"
                 @saved="handleApprovalFieldsSaved"
               />
@@ -125,13 +121,7 @@
         <template v-for="item in customDetailTabTableList" :key="String(item.tab.name)">
           <div v-if="activeTab === item.tab.name" class="h-full px-[24px] pt-[24px]">
             <Suspense>
-              <component
-                :is="item.table.component"
-                v-bind="item.table.props"
-                :readonly="props.readonly"
-                hideBoard
-                @open-business-title-drawer="showBusinessTitleDetail"
-              />
+              <component :is="item.table.component" v-bind="item.table.props" :readonly="props.readonly" hideBoard />
             </Suspense>
           </div>
         </template>
@@ -147,19 +137,6 @@
       :link-form-info="linkFormInfo"
       @saved="handleFormCreateSaved"
       @review="handleFormReview"
-    />
-    <QuotationDetailDrawer
-      v-model:visible="showQuotationDetailDrawer"
-      :source-id="activeQuotationSourceId"
-      @edit="handleEditQuotation"
-      @refresh="handleSaved()"
-    />
-    <OptOverviewDrawer
-      v-model:show="showOptOverviewDrawer"
-      :detail="activeOpportunity"
-      :readonly="props.readonly"
-      @refresh="handleSaved()"
-      @open-customer-drawer="emit('showCustomerDrawer', $event)"
     />
   </CrmDrawer>
 </template>
@@ -193,8 +170,6 @@
   import CrmTabSetting from '@/components/business/crm-tab-setting/index.vue';
   import type { TabContentItem } from '@/components/business/crm-tab-setting/type';
   import CrmWorkflowCard from '@/components/business/crm-workflow-card/index.vue';
-  import OptOverviewDrawer from '@/views/opportunity/components/optOverviewDrawer.vue';
-  import QuotationDetailDrawer from '@/views/opportunity/components/quotation/detail.vue';
   import OrderTable from '@/views/order/order/components/orderTable.vue';
 
   import {
@@ -217,7 +192,6 @@
   const props = defineProps<{
     sourceId: string;
     readonly?: boolean;
-    isContractTableDetail?: boolean;
     disableCustomerLink?: boolean;
     approvalTaskId?: string;
     commentMentionId?: string;
@@ -227,7 +201,6 @@
     (e: 'refresh'): void;
     (e: 'delete'): void;
     (e: 'showCustomerDrawer', params: { customerId: string; inCustomerPool: boolean; poolId: string }): void;
-    (e: 'openBusinessTitleDrawer', params: { id: string }): void;
   }>();
 
   const visible = defineModel<boolean>('visible', {
@@ -285,7 +258,7 @@
       return table ? [{ tab, table }] : [];
     })
   );
-  const settingTabList = ref<TabContentItem[]>([]);
+  const settingTabList = shallowRef<TabContentItem[]>([]);
   const tabList = computed<TabContentItem[]>(() =>
     settingTabList.value.length ? settingTabList.value : enabledDetailTabList.value
   );
@@ -509,30 +482,6 @@
     formCreateDrawerVisible.value = true;
   }
 
-  const showQuotationDetailDrawer = ref(false);
-  const activeQuotationSourceId = ref('');
-  function openQuotationDetail(params: { id: string }) {
-    showQuotationDetailDrawer.value = true;
-    activeQuotationSourceId.value = params.id;
-  }
-
-  function handleEditQuotation(id: string) {
-    activeFormKey.value = FormDesignKeyEnum.OPPORTUNITY_QUOTATION;
-    activeSourceId.value = id;
-    needInitDetail.value = true;
-    linkFormInfo.value = undefined;
-    formCreateDrawerVisible.value = true;
-  }
-
-  const showOptOverviewDrawer = ref<boolean>(false);
-  const activeOpportunity = ref();
-  function openOpportunityDetail(params: { id: string }) {
-    showOptOverviewDrawer.value = true;
-    activeOpportunity.value = {
-      id: params.id,
-    };
-  }
-
   async function handleButtonClick(actionKey: string) {
     switch (actionKey) {
       case 'edit':
@@ -608,9 +557,6 @@
     { immediate: true }
   );
 
-  function showBusinessTitleDetail(params: { id: string }) {
-    emit('openBusinessTitleDrawer', params);
-  }
   useRelatedDetailRefresh({
     formId: () => FormDesignKeyEnum.CONTRACT,
     resourceId: () => props.sourceId || '',

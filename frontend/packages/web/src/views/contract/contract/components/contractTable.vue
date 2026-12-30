@@ -131,12 +131,10 @@
     :sourceId="activeSourceId"
     :readonly="props.readonly"
     :disable-customer-link="props.disableCustomerLink"
-    isContractTableDetail
     @approval-success="() => initApprovalPermission(true)"
     @refresh="searchData(undefined, activeSourceId)"
     @delete="removeItemFromList(activeSourceId)"
     @showCustomerDrawer="showCustomerDrawer"
-    @open-business-title-drawer="handleOpenBusinessTitleDrawer"
   />
 
   <ApprovalModal
@@ -148,7 +146,6 @@
 
   <batchOperationResultModal v-model:visible="resultVisible" :result="batchResult" :name="batchOperationName" />
 
-  <businessTitleDrawer v-model:visible="showBusinessTitleDetailDrawer" :source-id="activeBusinessTitleSourceId" />
   <CrmBatchEditModal
     v-model:visible="showEditModal"
     v-model:field-list="editFieldList"
@@ -210,7 +207,6 @@
   import CrmStatusFlowModal from '@/components/business/crm-status-flow-modal/index.vue';
   import CrmTableExportModal from '@/components/business/crm-table-export-modal/index.vue';
   import CrmViewSelect from '@/components/business/crm-view-select/index.vue';
-  import businessTitleDrawer from '../../businessTitle/components/detail.vue';
   import billboard from './billboard/index.vue';
   import DetailDrawer from './detail.vue';
   import VoidReasonModal from './voidReasonModal.vue';
@@ -231,6 +227,7 @@
   import { processStatusOptions } from '@/config/process';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
   import useApprovalResourceAction from '@/hooks/useApprovalResourceAction';
+  import { useTabDetail } from '@/hooks/useDataSourceDetail';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useLocalForage from '@/hooks/useLocalForage';
@@ -338,6 +335,7 @@
   }
 
   const showDetailDrawer = ref(false);
+  const returnToDetail = useTabDetail(FormDesignKeyEnum.CONTRACT, showDetailDrawer, () => activeSourceId.value);
 
   function handleEdit(id: string) {
     activeFormKey.value = FormDesignKeyEnum.CONTRACT;
@@ -648,6 +646,7 @@
     formKey: FormDesignKeyEnum.CONTRACT,
     listApi: props.customerId ? getAccountContract : undefined,
     readonly: props.readonly,
+    disableCustomerLink: props.disableCustomerLink,
     tableKey: props.tableKey,
     detailTabResourceId: props.detailTabResourceId,
     detailTabPageFormId: props.detailTabPageFormId,
@@ -675,6 +674,7 @@
               CrmTableButton,
               {
                 onClick: () => {
+                  if (returnToDetail(row.id)) return;
                   activeSourceId.value = row.id;
                   showDetailDrawer.value = true;
                 },
@@ -682,28 +682,6 @@
               { default: () => row.name, trigger: () => row.name }
             )
           : h(CrmNameTooltip, { text: row.name });
-      },
-      customerId: (row: ContractItem) => {
-        return props.disableCustomerLink ||
-          !row.customerName ||
-          (!row.inCustomerPool && !hasAnyPermission(['CUSTOMER_MANAGEMENT:READ'])) ||
-          (row.inCustomerPool && !hasAnyPermission(['CUSTOMER_MANAGEMENT_POOL:READ']))
-          ? h(
-              CrmNameTooltip,
-              { text: row.customerName },
-              {
-                default: () => row.customerName,
-              }
-            )
-          : h(
-              CrmTableButton,
-              {
-                onClick: () => {
-                  showCustomerDrawer(row);
-                },
-              },
-              { default: () => row.customerName, trigger: () => row.customerName }
-            );
       },
       stage: (row: ContractItem) => {
         const canEditStage = !props.readonly && hasApprovalScopedPermission(row, ['CONTRACT:UPDATE']);
@@ -899,13 +877,6 @@
       searchData();
     }
   );
-
-  const showBusinessTitleDetailDrawer = ref(false);
-  const activeBusinessTitleSourceId = ref<string>('');
-  function handleOpenBusinessTitleDrawer(params: { id: string }) {
-    activeBusinessTitleSourceId.value = params.id;
-    showBusinessTitleDetailDrawer.value = true;
-  }
 
   const notifyRelatedDataChange = useRelatedTableChanges(props, [
     () => tableRefreshId.value,

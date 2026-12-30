@@ -80,26 +80,6 @@
     :show-approval-tip="batchEditApprovalTip"
     @refresh="handleRefresh"
   />
-
-  <OptOverviewDrawer
-    v-model:show="showOverviewDrawer"
-    :detail="activeOpportunity"
-    @refresh="handleRefresh"
-    @open-customer-drawer="handleShowCustomerDrawer"
-  />
-
-  <customerOverviewDrawer
-    v-model:show="showCustomerOverviewDrawer"
-    :source-id="activeSourceCustomerId"
-    :readonly="isCustomerReadonly"
-  />
-  <openSeaOverviewDrawer
-    v-model:show="showCustomerOpenseaOverviewDrawer"
-    :source-id="activeSourceCustomerId"
-    :readonly="isCustomerReadonly"
-    :pool-id="poolId"
-    :hidden-columns="hiddenColumns"
-  />
 </template>
 
 <script setup lang="ts">
@@ -112,7 +92,7 @@
   import useLocale from '@lib/shared/locale/useLocale';
   import { characterLimit } from '@lib/shared/method';
   import { BatchOperationResult, QuotationItem } from '@lib/shared/models/opportunity';
-  import { FormDetailTabQuery, LeadPoolItem } from '@lib/shared/models/system/module';
+  import { FormDetailTabQuery } from '@lib/shared/models/system/module';
 
   import CrmAdvanceFilter from '@/components/pure/crm-advance-filter/index.vue';
   import { FilterForm, FilterFormItem, FilterResult } from '@/components/pure/crm-advance-filter/type';
@@ -127,18 +107,16 @@
   import CrmFormCreateDrawer from '@/components/business/crm-form-create-drawer/index.vue';
   import CrmOperationButton from '@/components/business/crm-operation-button/index.vue';
   import CrmViewSelect from '@/components/business/crm-view-select/index.vue';
-  import OptOverviewDrawer from '../optOverviewDrawer.vue';
   import approvalModal from './approvalModal.vue';
   import detailDrawer from './detail.vue';
-  import customerOverviewDrawer from '@/views/customer/components/customerOverviewDrawer.vue';
-  import openSeaOverviewDrawer from '@/views/customer/components/openSeaOverviewDrawer.vue';
 
-  import { batchVoided, deleteQuotation, getOpenSeaOptions, getQuotationStatistic, voidQuotation } from '@/api/modules';
+  import { batchVoided, deleteQuotation, getQuotationStatistic, voidQuotation } from '@/api/modules';
   import { getModuleFilterConfigList } from '@/config/messageFilterConfig';
   import { quotationDataActionMap } from '@/config/opportunity';
   import { processStatusOptions } from '@/config/process';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
   import useApprovalResourceAction from '@/hooks/useApprovalResourceAction';
+  import { useTabDetail } from '@/hooks/useDataSourceDetail';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
@@ -326,6 +304,11 @@
   }
 
   const showDetailDrawer = ref(false);
+  const returnToDetail = useTabDetail(
+    FormDesignKeyEnum.OPPORTUNITY_QUOTATION,
+    showDetailDrawer,
+    () => activeSourceId.value
+  );
   function handleDownload(id: string) {
     openNewPage(FullPageEnum.FULL_PAGE_EXPORT_QUOTATION, { id });
   }
@@ -448,60 +431,6 @@
     }
   }
 
-  const showOverviewDrawer = ref<boolean>(false);
-  const activeOpportunity = ref();
-  function showOpportunityDrawer(row: QuotationItem) {
-    showOverviewDrawer.value = true;
-    activeOpportunity.value = {
-      id: row.opportunityId,
-      name: row.opportunityName,
-    };
-  }
-  const showCustomerOverviewDrawer = ref(false);
-  const showCustomerOpenseaOverviewDrawer = ref(false);
-  const poolId = ref<string>('');
-  const activeSourceCustomerId = ref<string>('');
-  const isCustomerReadonly = ref(false);
-
-  const openSeaOptions = ref<LeadPoolItem[]>([]);
-  function handleOpenCustomerDrawer(
-    params: { customerId: string; inCustomerPool: boolean; poolId: string },
-    readonly = false
-  ) {
-    activeSourceCustomerId.value = params.customerId;
-    if (params.inCustomerPool) {
-      if (hasAnyPermission(['CUSTOMER_MANAGEMENT_POOL:READ'])) {
-        showCustomerOpenseaOverviewDrawer.value = true;
-        poolId.value = params.poolId;
-      } else {
-        Message.warning(t('opportunity.noOpenSeaPermission'));
-      }
-    } else {
-      showCustomerOverviewDrawer.value = true;
-    }
-    isCustomerReadonly.value = readonly;
-  }
-
-  function handleShowCustomerDrawer(params: { customerId: string; inCustomerPool: boolean; poolId: string }) {
-    handleOpenCustomerDrawer(params, true);
-  }
-
-  async function initOpenSeaOptions() {
-    if (hasAnyPermission(['CUSTOMER_MANAGEMENT_POOL:READ'])) {
-      const res = await getOpenSeaOptions();
-      openSeaOptions.value = res;
-    }
-  }
-
-  const hiddenColumns = computed<string[]>(() => {
-    const openSeaSetting = openSeaOptions.value.find((item) => item.id === poolId.value);
-    return openSeaSetting?.fieldConfigs.filter((item) => !item.enable).map((item) => item.fieldId) || [];
-  });
-
-  onBeforeMount(() => {
-    initOpenSeaOptions();
-  });
-
   await initApprovalPermission();
 
   const { useTableRes, useListAggregate, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
@@ -537,6 +466,7 @@
             CrmTableButton,
             {
               onClick: () => {
+                if (returnToDetail(row.id)) return;
                 activeSourceId.value = row.id;
                 showDetailDrawer.value = true;
               },
@@ -544,19 +474,6 @@
             { default: () => row.name, trigger: () => row.name }
           );
         return canOpenDetail ? createNameButton() : h(CrmNameTooltip, { text: row.name });
-      },
-      opportunityId: (row: QuotationItem) => {
-        return hasAnyPermission(['OPPORTUNITY_MANAGEMENT:READ']) && row.opportunityName
-          ? h(
-              CrmTableButton,
-              {
-                onClick: () => {
-                  showOpportunityDrawer(row);
-                },
-              },
-              { default: () => row.opportunityName, trigger: () => row.opportunityName }
-            )
-          : h(CrmNameTooltip, { text: row.opportunityName });
       },
       invalid: (row: QuotationItem) => {
         return h(
