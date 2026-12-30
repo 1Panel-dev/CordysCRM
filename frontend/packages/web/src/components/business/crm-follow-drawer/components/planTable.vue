@@ -8,7 +8,7 @@
       :not-show-table="activeShowType === 'timeline'"
       :hiddenBackToTop="activeShowType === 'timeline'"
       :action-config="actionConfig"
-      :aggregate-values="props.detailTabResourceId ? undefined : aggregateValues"
+      :aggregate-values="aggregateValues"
       @aggregate-fields-change="setAggregateFields"
       @page-change="propsEvent.pageChange"
       @page-size-change="propsEvent.pageSizeChange"
@@ -263,7 +263,6 @@
   import useLocalForage from '@/hooks/useLocalForage';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
-  import useTableAggregate from '@/hooks/useTableAggregate';
   import { getExportColumns, splitFollowResourceNameColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';
 
@@ -584,6 +583,7 @@
 
   const {
     useTableRes,
+    useListAggregate,
     customFieldsFilterConfig,
     fieldList: tableFieldList,
   } = await useFormCreateTable({
@@ -643,17 +643,9 @@
       },
     },
   });
-  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
-    useTableRes;
+  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter } = useTableRes;
 
-  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
-    if (props.detailTabResourceId || !tableQueryParams.value.current) return undefined;
-    return getFollowPlanStatistic({ ...listConditions.value, aggregateFields });
-  });
-
-  watch(tableQueryParams, (params) => {
-    if (params.current === 1) getStatistic();
-  });
+  const { aggregateValues, setAggregateFields } = useListAggregate(getFollowPlanStatistic);
 
   const showExportModal = ref(false);
 

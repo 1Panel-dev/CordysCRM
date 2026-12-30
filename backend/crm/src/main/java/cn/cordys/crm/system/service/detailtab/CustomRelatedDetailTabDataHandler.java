@@ -3,6 +3,7 @@ package cn.cordys.crm.system.service.detailtab;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
+import cn.cordys.common.dto.condition.BaseCondition;
 import cn.cordys.common.dto.condition.FilterCondition;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.pager.PagerWithOption;
@@ -12,6 +13,7 @@ import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.Translator;
 import cn.cordys.common.utils.ConditionFilterUtils;
 import cn.cordys.crm.form.dto.request.CustomFormDataPageRequest;
+import cn.cordys.crm.form.dto.request.CustomFormDataStatisticRequest;
 import cn.cordys.crm.form.service.CustomFormDataService;
 import cn.cordys.crm.system.domain.ModuleField;
 import cn.cordys.mybatis.BaseMapper;
@@ -24,7 +26,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 客户、商机详情下自定义关联表单的数据查询。
+ * 详情标签中自定义关联表单的分页和汇总查询。
  * <p>
  * 关联条件由已保存的标签配置生成并追加到用户搜索条件中。即使客户端伪造或删除筛选条件，
  * 查询仍然只能返回指向当前详情资源的数据。
@@ -59,6 +61,26 @@ public class CustomRelatedDetailTabDataHandler implements DetailTabDataHandler {
 
     @Override
     public PagerWithOption<?> page(DetailTabQueryContext context) {
+        var request = BeanUtils.copyBean(new CustomFormDataPageRequest(), context.request());
+        request.setCustomFormId(context.tab().getRelatedForm().getIdAsString());
+        if (prepare(context, request, request.getCustomFormId())) {
+            return customFormDataService.page(request, context.userId(), context.organizationId(), false, true);
+        }
+        return customFormDataService.page(request, context.userId(), context.organizationId(), false);
+    }
+
+    @Override
+    public Object statistic(DetailTabQueryContext context) {
+        var request = BeanUtils.copyBean(new CustomFormDataStatisticRequest(), context.request());
+        request.setCustomFormId(context.tab().getRelatedForm().getIdAsString());
+        boolean relatedOwner = prepare(context, request, request.getCustomFormId());
+        return customFormDataService.searchStatistic(request, context.userId(), context.organizationId(), relatedOwner);
+    }
+
+    /**
+     * 为分页和汇总固定相同的关联条件与协作范围，返回是否按宿主关系授予只读访问。
+     */
+    private boolean prepare(DetailTabQueryContext context, BaseCondition request, String relatedFormId) {
         boolean customerTab = FormKey.CUSTOMER.getKey().equals(context.formKey());
         boolean owner = relatedResourcePermissionService.isOwner(context.formKey(), context.resourceId(),
                 context.userId(), context.organizationId());
@@ -71,17 +93,14 @@ public class CustomRelatedDetailTabDataHandler implements DetailTabDataHandler {
             resourcePermissionService.checkPermission(PermissionConstants.CUSTOM_FORM_READ);
         }
 
-        String relatedFormId = context.tab().getRelatedForm().getIdAsString();
         String relatedFieldId = context.tab().getRelatedField().getIdAsString();
         ModuleField moduleField = moduleFieldBaseMapper.selectByPrimaryKey(relatedFieldId);
         if (moduleField == null) {
             throw new GenericException(Translator.get("module.tab.not_exist"));
         }
-        CustomFormDataPageRequest request = BeanUtils.copyBean(new CustomFormDataPageRequest(), context.request());
-        request.setCustomFormId(relatedFormId);
         // 详情页不接受客户端视图条件，避免视图配置改变固定关联查询的语义。
         request.setViewId(null);
-        List<FilterCondition> filters = context.request().getFilters();
+        List<FilterCondition> filters = request.getFilters();
         filters.add(buildRelationFilter(relatedFieldId, context.resourceId()));
         if (customerScope != null && !customFormDataService.hasFullTabReadPermission(relatedFormId,
                 context.userId(), context.organizationId())) {
@@ -106,11 +125,7 @@ public class CustomRelatedDetailTabDataHandler implements DetailTabDataHandler {
         request.setFilters(filters);
         ConditionFilterUtils.parseCondition(request, relatedFormId);
 
-        // 关联只读范围由宿主关系决定，功能权限仍在上方校验。
-        if (relatedOwner || customerScope != null) {
-            return customFormDataService.page(request, context.userId(), context.organizationId(), false, true);
-        }
-        return customFormDataService.page(request, context.userId(), context.organizationId(), false);
+        return relatedOwner || customerScope != null;
     }
 
     private FilterCondition buildRelationFilter(String relatedFieldId, String resourceId) {

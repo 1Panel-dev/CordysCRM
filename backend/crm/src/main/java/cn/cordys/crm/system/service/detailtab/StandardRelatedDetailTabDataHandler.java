@@ -30,6 +30,7 @@ import cn.cordys.crm.customer.dto.request.CustomerPageRequest;
 import cn.cordys.crm.customer.service.CustomerContactService;
 import cn.cordys.crm.customer.service.CustomerService;
 import cn.cordys.crm.follow.dto.request.PlanHomePageRequest;
+import cn.cordys.crm.follow.dto.request.PlanHomeStatisticRequest;
 import cn.cordys.crm.follow.dto.request.RecordHomePageRequest;
 import cn.cordys.crm.follow.service.FollowUpPlanService;
 import cn.cordys.crm.follow.service.FollowUpRecordService;
@@ -44,6 +45,7 @@ import cn.cordys.crm.order.dto.request.OrderPageRequest;
 import cn.cordys.crm.order.service.OrderService;
 import cn.cordys.crm.product.dto.request.ProductPageRequest;
 import cn.cordys.crm.product.dto.request.ProductPricePageRequest;
+import cn.cordys.crm.product.dto.request.ProductStatisticRequest;
 import cn.cordys.crm.product.service.ProductPriceService;
 import cn.cordys.crm.product.service.ProductService;
 import cn.cordys.crm.system.domain.ModuleField;
@@ -124,128 +126,111 @@ public class StandardRelatedDetailTabDataHandler implements DetailTabDataHandler
     public PagerWithOption<?> page(DetailTabQueryContext context) {
         FormKey relatedForm = FormKey.ofKey(context.tab().getRelatedForm().getIdAsString());
         return switch (relatedForm) {
-        case CLUE -> relatedPage(context, relatedForm, PermissionConstants.LEAD_MANAGEMENT_READ,
+        case CLUE -> relatedQuery(context, relatedForm, PermissionConstants.LEAD_MANAGEMENT_READ,
                 new LeadPageRequest(), (request, scope) -> leadService.list(request, context.userId(),
                         context.organizationId(), scope, false));
-        case CUSTOMER -> relatedPage(context, relatedForm, PermissionConstants.CUSTOMER_MANAGEMENT_READ,
+        case CUSTOMER -> relatedQuery(context, relatedForm, PermissionConstants.CUSTOMER_MANAGEMENT_READ,
                 new CustomerPageRequest(), (request, scope) -> customerService.list(request, context.userId(),
                         context.organizationId(), scope));
-        case CONTACT -> relatedPage(context, relatedForm, PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_READ,
+        case CONTACT -> relatedQuery(context, relatedForm, PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_READ,
                 new CustomerContactPageRequest(), (request, scope) -> customerContactService.list(request,
                         context.userId(), context.organizationId(), scope));
-        case OPPORTUNITY -> relatedPage(context, relatedForm, PermissionConstants.OPPORTUNITY_MANAGEMENT_READ,
+        case OPPORTUNITY -> relatedQuery(context, relatedForm, PermissionConstants.OPPORTUNITY_MANAGEMENT_READ,
                 new OpportunityPageRequest(), (request, scope) -> opportunityService.list(request, context.userId(),
                         context.organizationId(), scope, false));
-        case PRODUCT -> products(context);
-        case PRICE -> prices(context);
-        case QUOTATION -> quotations(context);
-        case CONTRACT -> relatedPage(context, relatedForm, PermissionConstants.CONTRACT_READ,
+        case PRODUCT -> relatedQuery(context, relatedForm, PermissionConstants.PRODUCT_MANAGEMENT_READ,
+                new ProductPageRequest(), (request, scope) -> productService.list(request, context.organizationId()));
+        case PRICE -> relatedQuery(context, relatedForm, PermissionConstants.PRICE_READ,
+                new ProductPricePageRequest(), (request, scope) -> productPriceService.list(request,
+                        context.organizationId()));
+        case QUOTATION -> relatedQuery(context, relatedForm, PermissionConstants.OPPORTUNITY_QUOTATION_READ,
+                new OpportunityQuotationPageRequest(), (request, scope) -> opportunityQuotationService.list(request,
+                        context.organizationId(), context.userId(), scope, false));
+        case CONTRACT -> relatedQuery(context, relatedForm, PermissionConstants.CONTRACT_READ,
                 new ContractPageRequest(), (request, scope) -> contractService.list(request, context.userId(),
                         context.organizationId(), scope, false));
-        case INVOICE -> relatedPage(context, relatedForm, PermissionConstants.CONTRACT_INVOICE_READ,
+        case INVOICE -> relatedQuery(context, relatedForm, PermissionConstants.CONTRACT_INVOICE_READ,
                 new ContractInvoicePageRequest(), (request, scope) -> contractInvoiceService.list(request,
                         context.userId(), context.organizationId(), scope));
-        case CONTRACT_PAYMENT_PLAN -> relatedPage(context, relatedForm, PermissionConstants.CONTRACT_PAYMENT_PLAN_READ,
+        case CONTRACT_PAYMENT_PLAN -> relatedQuery(context, relatedForm, PermissionConstants.CONTRACT_PAYMENT_PLAN_READ,
                 new ContractPaymentPlanPageRequest(), (request, scope) -> contractPaymentPlanService.list(request,
                         context.userId(), context.organizationId(), scope));
-        case CONTRACT_PAYMENT_RECORD -> relatedPage(context, relatedForm,
+        case CONTRACT_PAYMENT_RECORD -> relatedQuery(context, relatedForm,
                 PermissionConstants.CONTRACT_PAYMENT_RECORD_READ, new ContractPaymentRecordPageRequest(),
                 (request, scope) -> contractPaymentRecordService.list(request, context.userId(),
                         context.organizationId(), scope));
-        case ORDER -> relatedPage(context, relatedForm, PermissionConstants.ORDER_READ,
+        case ORDER -> relatedQuery(context, relatedForm, PermissionConstants.ORDER_READ,
                 new OrderPageRequest(), (request, scope) -> orderService.list(request, context.userId(),
                         context.organizationId(), scope, false));
-        case FOLLOW_RECORD -> relatedPage(context, relatedForm, PermissionConstants.FOLLOW_RECORD_READ,
+        case FOLLOW_RECORD -> relatedQuery(context, relatedForm, PermissionConstants.FOLLOW_RECORD_READ,
                 new RecordHomePageRequest(), (request, scope) -> followUpRecordService.totalList(request,
                         context.userId(), context.organizationId(), scope));
-        case FOLLOW_PLAN -> relatedPage(context, relatedForm, PermissionConstants.FOLLOW_PLAN_READ,
+        case FOLLOW_PLAN -> relatedQuery(context, relatedForm, PermissionConstants.FOLLOW_PLAN_READ,
                 new PlanHomePageRequest(), (request, scope) -> followUpPlanService.totalList(request,
                         context.userId(), context.organizationId(), scope));
         };
     }
 
-    private <T extends BaseCondition, R> PagerWithOption<List<R>> relatedPage(
-            DetailTabQueryContext context, FormKey relatedForm, String permission, T target,
-            BiFunction<T, DeptDataPermissionDTO, PagerWithOption<List<R>>> query) {
+    /**
+     * 分页和汇总共用关联条件及权限。跟进沿用角色范围，产品和价格表不按部门过滤。
+     */
+    private <T extends BaseCondition, R> R relatedQuery(DetailTabQueryContext context, FormKey relatedForm,
+            String permission, T target, BiFunction<T, DeptDataPermissionDTO, R> query) {
         if (relatedForm != FormKey.FOLLOW_RECORD && relatedForm != FormKey.FOLLOW_PLAN) {
             checkPermission(context, permission);
         }
-        DeptDataPermissionDTO scope = dataPermission(context, permission);
+        DeptDataPermissionDTO scope = relatedForm == FormKey.PRODUCT || relatedForm == FormKey.PRICE
+                ? null : dataPermission(context, permission);
         return query.apply(prepare(target, relatedForm, context, scope), scope);
     }
 
     @Override
     public Object statistic(DetailTabQueryContext context) {
         FormKey relatedForm = FormKey.ofKey(context.tab().getRelatedForm().getIdAsString());
+        String userId = context.userId();
+        String orgId = context.organizationId();
         return switch (relatedForm) {
-        case OPPORTUNITY -> opportunityStatistic(context);
-        case CONTRACT -> contractStatistic(context);
-        case ORDER -> orderStatistic(context);
-        case CONTRACT_PAYMENT_PLAN -> paymentPlanStatistic(context);
-        case CONTRACT_PAYMENT_RECORD -> paymentRecordStatistic(context);
-        case INVOICE -> invoiceStatistic(context);
-        default -> throw new GenericException(Translator.get("module.tab.statistic.not_support"));
+        case CLUE -> relatedQuery(context, relatedForm, PermissionConstants.LEAD_MANAGEMENT_READ,
+                new ListStatisticRequest(),
+                (request, scope) -> leadService.searchStatistic(request, userId, orgId, scope));
+        case CUSTOMER -> relatedQuery(context, relatedForm, PermissionConstants.CUSTOMER_MANAGEMENT_READ,
+                new ListStatisticRequest(),
+                (request, scope) -> customerService.searchStatistic(request, userId, orgId, scope));
+        case CONTACT -> relatedQuery(context, relatedForm, PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_READ,
+                new ListStatisticRequest(),
+                (request, scope) -> customerContactService.searchStatistic(request, userId, orgId, scope));
+        case OPPORTUNITY -> relatedQuery(context, relatedForm, PermissionConstants.OPPORTUNITY_MANAGEMENT_READ,
+                new OpportunitySearchStatisticRequest(),
+                (request, scope) -> opportunityService.searchStatistic(request, userId, orgId, scope));
+        case PRODUCT -> relatedQuery(context, relatedForm, PermissionConstants.PRODUCT_MANAGEMENT_READ,
+                new ProductStatisticRequest(), (request, scope) -> productService.statistic(request, userId, orgId));
+        case PRICE -> relatedQuery(context, relatedForm, PermissionConstants.PRICE_READ,
+                new ListStatisticRequest(), (request, scope) -> productPriceService.statistic(request, userId, orgId));
+        case QUOTATION -> relatedQuery(context, relatedForm, PermissionConstants.OPPORTUNITY_QUOTATION_READ,
+                new ListStatisticRequest(),
+                (request, scope) -> opportunityQuotationService.statistic(request, userId, orgId, scope));
+        case CONTRACT -> relatedQuery(context, relatedForm, PermissionConstants.CONTRACT_READ,
+                new ListStatisticRequest(),
+                (request, scope) -> contractService.searchStatistic(request, userId, orgId, scope));
+        case INVOICE -> relatedQuery(context, relatedForm, PermissionConstants.CONTRACT_INVOICE_READ,
+                new ListStatisticRequest(),
+                (request, scope) -> contractInvoiceService.searchStatistic(request, userId, orgId, scope));
+        case CONTRACT_PAYMENT_PLAN -> relatedQuery(context, relatedForm, PermissionConstants.CONTRACT_PAYMENT_PLAN_READ,
+                new ListStatisticRequest(),
+                (request, scope) -> contractPaymentPlanService.searchStatistic(request, userId, orgId, scope));
+        case CONTRACT_PAYMENT_RECORD -> relatedQuery(context, relatedForm,
+                PermissionConstants.CONTRACT_PAYMENT_RECORD_READ, new ContractPaymentRecordStatisticRequest(),
+                (request, scope) -> contractPaymentRecordService.searchStatistic(request, userId, orgId, scope));
+        case ORDER -> relatedQuery(context, relatedForm, PermissionConstants.ORDER_READ,
+                new ListStatisticRequest(),
+                (request, scope) -> orderService.searchStatistic(request, userId, orgId, scope));
+        case FOLLOW_RECORD -> relatedQuery(context, relatedForm, PermissionConstants.FOLLOW_RECORD_READ,
+                new ListStatisticRequest(),
+                (request, scope) -> followUpRecordService.searchStatistic(request, userId, orgId, scope));
+        case FOLLOW_PLAN -> relatedQuery(context, relatedForm, PermissionConstants.FOLLOW_PLAN_READ,
+                new PlanHomeStatisticRequest(),
+                (request, scope) -> followUpPlanService.searchStatistic(request, userId, orgId, scope));
         };
-    }
-
-    /**
-     * 商机金额统计，口径与商机主列表 /opportunity/statistic 一致。
-     */
-    private Object opportunityStatistic(DetailTabQueryContext context) {
-        checkPermission(context, PermissionConstants.OPPORTUNITY_MANAGEMENT_READ);
-        DeptDataPermissionDTO scope = dataPermission(context, PermissionConstants.OPPORTUNITY_MANAGEMENT_READ);
-        OpportunitySearchStatisticRequest request = prepare(new OpportunitySearchStatisticRequest(), FormKey.OPPORTUNITY,
-                context, scope);
-        return opportunityService.searchStatistic(request, context.userId(), context.organizationId(),
-                scope);
-    }
-
-    /**
-     * 合同金额统计，口径与合同主列表 /contract/statistic 一致。
-     */
-    private Object contractStatistic(DetailTabQueryContext context) {
-        checkPermission(context, PermissionConstants.CONTRACT_READ);
-        DeptDataPermissionDTO scope = dataPermission(context, PermissionConstants.CONTRACT_READ);
-        ListStatisticRequest request = prepare(new ListStatisticRequest(), FormKey.CONTRACT, context, scope);
-        return contractService.searchStatistic(request, context.userId(), context.organizationId(),
-                scope);
-    }
-
-    /**
-     * 订单金额统计，口径与订单主列表 /order/statistic 一致。
-     */
-    private Object orderStatistic(DetailTabQueryContext context) {
-        checkPermission(context, PermissionConstants.ORDER_READ);
-        DeptDataPermissionDTO scope = dataPermission(context, PermissionConstants.ORDER_READ);
-        ListStatisticRequest request = prepare(new ListStatisticRequest(), FormKey.ORDER, context, scope);
-        return orderService.searchStatistic(request, context.userId(), context.organizationId(),
-                scope);
-    }
-
-    private Object paymentPlanStatistic(DetailTabQueryContext context) {
-        checkPermission(context, PermissionConstants.CONTRACT_PAYMENT_PLAN_READ);
-        DeptDataPermissionDTO scope = dataPermission(context, PermissionConstants.CONTRACT_PAYMENT_PLAN_READ);
-        ListStatisticRequest request = prepare(new ListStatisticRequest(), FormKey.CONTRACT_PAYMENT_PLAN, context, scope);
-        return contractPaymentPlanService.searchStatistic(request, context.userId(), context.organizationId(), scope);
-    }
-
-    private Object invoiceStatistic(DetailTabQueryContext context) {
-        checkPermission(context, PermissionConstants.CONTRACT_INVOICE_READ);
-        DeptDataPermissionDTO scope = dataPermission(context, PermissionConstants.CONTRACT_INVOICE_READ);
-        ListStatisticRequest request = prepare(new ListStatisticRequest(), FormKey.INVOICE, context, scope);
-        return contractInvoiceService.searchStatistic(request, context.userId(), context.organizationId(), scope);
-    }
-
-    /**
-     * 回款记录金额统计，口径与回款记录主列表 /contract/payment-record/statistic 一致。
-     */
-    private Object paymentRecordStatistic(DetailTabQueryContext context) {
-        checkPermission(context, PermissionConstants.CONTRACT_PAYMENT_RECORD_READ);
-        DeptDataPermissionDTO scope = dataPermission(context, PermissionConstants.CONTRACT_PAYMENT_RECORD_READ);
-        ContractPaymentRecordStatisticRequest request = prepare(new ContractPaymentRecordStatisticRequest(),
-                FormKey.CONTRACT_PAYMENT_RECORD, context, scope);
-        return contractPaymentRecordService.searchStatistic(request, context.userId(), context.organizationId(),
-                scope);
     }
 
     /**
@@ -259,27 +244,6 @@ public class StandardRelatedDetailTabDataHandler implements DetailTabDataHandler
         }
         BusinessModuleField business = BusinessModuleField.ofKey(moduleField.getInternalKey());
         return business == null ? fieldId : StringUtils.defaultIfBlank(business.getBusinessKey(), fieldId);
-    }
-
-    private PagerWithOption<?> products(DetailTabQueryContext context) {
-        checkPermission(context, PermissionConstants.PRODUCT_MANAGEMENT_READ);
-        ProductPageRequest request = prepare(new ProductPageRequest(), FormKey.PRODUCT, context, null);
-        return productService.list(request, context.organizationId());
-    }
-
-    private PagerWithOption<?> prices(DetailTabQueryContext context) {
-        checkPermission(context, PermissionConstants.PRICE_READ);
-        ProductPricePageRequest request = prepare(new ProductPricePageRequest(), FormKey.PRICE, context, null);
-        return productPriceService.list(request, context.organizationId());
-    }
-
-    private PagerWithOption<?> quotations(DetailTabQueryContext context) {
-        checkPermission(context, PermissionConstants.OPPORTUNITY_QUOTATION_READ);
-        DeptDataPermissionDTO scope = dataPermission(context, PermissionConstants.OPPORTUNITY_QUOTATION_READ);
-        OpportunityQuotationPageRequest request = prepare(new OpportunityQuotationPageRequest(), FormKey.QUOTATION,
-                context, scope);
-        return opportunityQuotationService.list(request, context.organizationId(), context.userId(),
-                scope, false);
     }
 
     private <T extends BaseCondition> T prepare(T target, FormKey relatedForm, DetailTabQueryContext context,

@@ -6,7 +6,7 @@ import { FieldTypeEnum, FormDesignKeyEnum } from '@lib/shared/enums/formDesignEn
 import { SpecialColumnEnum, TableKeyEnum } from '@lib/shared/enums/tableEnum';
 import { useI18n } from '@lib/shared/hooks/useI18n';
 import { formatNumberValueToString, transformData } from '@lib/shared/method/formCreate';
-import type { ModuleField } from '@lib/shared/models/common';
+import type { ModuleField, TableStatisticQuery, TableStatisticResponse } from '@lib/shared/models/common';
 import type { CustomFormDetail } from '@lib/shared/models/customForm';
 import type { StageConfigItem } from '@lib/shared/models/opportunity';
 import type { FormDesignConfigDetailParams, FormDetailTabPageQuery } from '@lib/shared/models/system/module';
@@ -21,13 +21,14 @@ import {
 import type { FormCreateField } from '@/components/business/crm-form-create/types';
 import { formatFormulaResultValue } from '@/components/business/crm-formula/utils';
 
-import { getFormDetailTabPage } from '@/api/modules';
+import { getFormDetailTabPage, getFormDetailTabStatistic } from '@/api/modules';
 import { followPlanStatus } from '@/config/follow';
 import useFormCreateAdvanceFilter from '@/hooks/useFormCreateAdvanceFilter';
 import { useRelatedDataListener } from '@/hooks/useRelatedDataRefresh';
 import useUserStore from '@/store/modules/user';
 
 import useFormCreateSystemColumns from './useFormCreateSystemColumns';
+import useTableAggregate from './useTableAggregate';
 import useTableStore from './useTableStore';
 
 export type FormKey =
@@ -689,6 +690,25 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
     }
   );
 
+  function useListAggregate(
+    fetchListStatistic: (query: TableStatisticQuery) => Promise<TableStatisticResponse>,
+    canAggregate?: Ref<boolean>,
+    amountFieldId = ''
+  ) {
+    const { tableQueryParams, listConditions } = useTableRes;
+    const aggregate = useTableAggregate(amountFieldId, async (aggregateFields) => {
+      if (canAggregate?.value === false || !tableQueryParams.value.current) return undefined;
+      const query = { ...listConditions.value, aggregateFields };
+      if (!detailTabResourceId) return fetchListStatistic(query);
+      if (!detailTabPageFormId || !props.detailTabQuery) return undefined;
+      return getFormDetailTabStatistic(detailTabPageFormId, detailTabResourceId, { ...query, ...props.detailTabQuery });
+    });
+    watch(tableQueryParams, ({ current }) => {
+      if (current === 1) aggregate.getStatistic();
+    });
+    return aggregate;
+  }
+
   // 让汇总设置能用最新的字段名和类型来判断哪些字段可选
   watch(fieldList, (fields) => {
     useTableRes.propsRes.value.aggregateFields = fields;
@@ -714,6 +734,7 @@ export default async function useFormCreateTable(props: FormCreateTableProps) {
   return {
     loading,
     useTableRes,
+    useListAggregate,
     customFieldsFilterConfig,
     reasonOptions,
     fieldList,

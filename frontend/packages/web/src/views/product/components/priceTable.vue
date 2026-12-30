@@ -4,7 +4,7 @@
       ref="crmTableRef"
       v-model:checked-row-keys="checkedRowKeys"
       v-bind="propsRes"
-      :aggregate-values="props.detailTabResourceId ? undefined : aggregateValues"
+      :aggregate-values="aggregateValues"
       :action-config="props.readonly ? undefined : actionConfig"
       :fullscreen-target-ref="priceCardRef"
       :draggable="!props.readonly && hasAnyPermission(['PRICE:UPDATE'])"
@@ -113,7 +113,6 @@
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
-  import useTableAggregate from '@/hooks/useTableAggregate';
   import { getExportColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';
 
@@ -223,7 +222,7 @@
 
   const showPriceDetailDrawer = ref(false);
 
-  const { useTableRes, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
+  const { useTableRes, useListAggregate, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
     formKey: FormDesignKeyEnum.PRICE,
     readonly: props.readonly,
     tableKey: props.tableKey,
@@ -275,17 +274,9 @@
     },
     permission: ['PRICE:UPDATE', 'PRICE:DELETE'],
   });
-  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter, listConditions } =
-    useTableRes;
+  const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter } = useTableRes;
 
-  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
-    if (props.detailTabResourceId || !tableQueryParams.value.current) return undefined;
-    return getProductPriceStatistic({ ...listConditions.value, aggregateFields });
-  });
-
-  watch(tableQueryParams, ({ current }) => {
-    if (current === 1) getStatistic();
-  });
+  const { aggregateValues, setAggregateFields } = useListAggregate(getProductPriceStatistic);
 
   function filterChange(val: any) {
     propsEvent.value.filterChange(val);
