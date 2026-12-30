@@ -19,16 +19,3 @@ export interface AiModelItem extends AiModelSaveParams {
   createTime: number;
   updateTime: number;
 }
-
-export interface AiModelOption {
-  id: string;
-  name: string;
-  idAsString: string;
-}
-
-export interface AiModelRouteStrategy {
-  id?: string;
-  chatModels: string[];
-  taskModels: string[];
-  fallback: boolean;
-}

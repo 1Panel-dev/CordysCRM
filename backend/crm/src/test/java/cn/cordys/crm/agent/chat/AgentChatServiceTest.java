@@ -950,7 +950,7 @@ class AgentChatServiceTest {
         fields.setPropertyValue("dispatches", new AgentChatDispatchService(mapper, history, attachments));
         fields.setPropertyValue("history", new AgentChatHistory(history, executor, null, null));
         fields.setPropertyValue("agentChatAttachmentService", attachments);
-        var selector = new AgentModelSelector(null, null) {
+        var selector = new AgentModelSelector(null) {
             @Override
             public AgentModel selectForChat(String user, String org, String modelId) {
                 var model = new AgentModel();

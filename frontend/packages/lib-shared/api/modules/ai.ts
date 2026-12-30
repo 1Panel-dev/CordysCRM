@@ -3,8 +3,6 @@ import { useI18n } from '../../hooks/useI18n';
 import { getToken } from '../../method/auth';
 import { getLocalStorage } from '../../method/local-storage';
 import type {
-  AgentActionApproveItem,
-  AgentActionSuggestionItem,
   AgentChatAcceptedData,
   AgentChatCancelParams,
   AgentChatConfirmData,
@@ -26,17 +24,9 @@ import type {
   AgentConversationQueryRequest,
   AgentMcpConfigItem,
   AgentModelOption,
-  SmartFocusParams,
 } from '../../models/ai';
-import type { CommonList, TableQueryParams } from '../../models/common';
 import type { CordysAxios } from '../http/Axios';
 import {
-  AgentActionApproveConfirmUrl,
-  AgentActionApproveIgnoreUrl,
-  AgentActionApprovePageUrl,
-  AgentActionSuggestionIgnoreUrl,
-  AgentActionSuggestionPageUrl,
-  AgentActionSuggestionSubmitUrl,
   AgentChatAttachmentsUrl,
   AgentChatBaseUrl,
   AgentChatCancelUrl,
@@ -52,10 +42,6 @@ import {
   AgentMcpConfigImportUrl,
   AgentMcpConfigListUrl,
   AgentModelOptionsUrl,
-  SmartAiSummaryRegenerateUrl,
-  SmartAiSummaryUrl,
-  SmartDataOverviewRegenerateUrl,
-  SmartDataOverviewUrl,
 } from '../requrls/ai';
 
 interface SseBlock {
@@ -446,46 +432,6 @@ export default function useAiApi(CDR: CordysAxios) {
     return CDR.delete<void>({ url: `${AgentMcpConfigDeleteUrl}/${id}` });
   }
 
-  function getSmartDataOverview() {
-    return CDR.post<string>({ url: SmartDataOverviewUrl });
-  }
-
-  function regenerateSmartDataOverview() {
-    return CDR.post<string>({ url: SmartDataOverviewRegenerateUrl, data: {} });
-  }
-
-  function getSmartAiSummary() {
-    return CDR.post<string>({ url: SmartAiSummaryUrl });
-  }
-
-  function regenerateSmartAiSummary(data: SmartFocusParams) {
-    return CDR.post<string>({ url: SmartAiSummaryRegenerateUrl, data });
-  }
-
-  function getAgentActionSuggestionPage(data: TableQueryParams) {
-    return CDR.post<CommonList<AgentActionSuggestionItem>>({ url: AgentActionSuggestionPageUrl, data });
-  }
-
-  function ignoreAgentActionSuggestion(id: string) {
-    return CDR.post<void>({ url: `${AgentActionSuggestionIgnoreUrl}/${id}` });
-  }
-
-  function submitAgentActionSuggestion(id: string, label: string) {
-    return CDR.post<void>({ url: `${AgentActionSuggestionSubmitUrl}/${id}`, data: { label } });
-  }
-
-  function getAgentActionApprovePage(data: TableQueryParams) {
-    return CDR.post<CommonList<AgentActionApproveItem>>({ url: AgentActionApprovePageUrl, data });
-  }
-
-  function ignoreAgentActionApprove(id: string) {
-    return CDR.post<void>({ url: `${AgentActionApproveIgnoreUrl}/${id}` });
-  }
-
-  function confirmAgentActionApprove(id: string) {
-    return CDR.post<void>({ url: `${AgentActionApproveConfirmUrl}/${id}` });
-  }
-
   return {
     streamAgentChat,
     reconnectAgentChat,
@@ -504,15 +450,5 @@ export default function useAiApi(CDR: CordysAxios) {
     getAgentMcpConfigList,
     importAgentMcpConfig,
     deleteAgentMcpConfig,
-    getSmartDataOverview,
-    regenerateSmartDataOverview,
-    getSmartAiSummary,
-    regenerateSmartAiSummary,
-    getAgentActionSuggestionPage,
-    ignoreAgentActionSuggestion,
-    submitAgentActionSuggestion,
-    getAgentActionApprovePage,
-    ignoreAgentActionApprove,
-    confirmAgentActionApprove,
   };
 }

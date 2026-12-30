@@ -60,30 +60,16 @@ export const GetTitleImgUrl = `${
 // 模型设置
 export const GetAiModelListUrl = '/agent-model/page'; // 模型设置-列表查询
 export const GetAiModelDetailUrl = '/agent-model/get'; // 模型设置-获取模型详情
-export const GetAiModelOptionsUrl = '/agent-model/options'; // 模型设置-查询可用模型选项
 export const AddAiModelUrl = '/agent-model/add'; // 模型设置-添加模型
 export const UpdateAiModelUrl = '/agent-model/update'; // 模型设置-更新模型
 export const DeleteAiModelUrl = '/agent-model/delete'; // 模型设置-删除模型
 export const UpdateAiModelStatusUrl = '/agent-model/status'; // 模型设置-更新模型状态
-export const GetAiModelRouteStrategyUrl = '/agent-model-strategy/get'; // 模型设置-获取路由策略
-export const UpdateAiModelRouteStrategyUrl = '/agent-model-strategy/update'; // 模型设置-更新路由策略
 
 // AI 设置 - 用户反馈
 export const GetAgentFeedbackListUrl = '/agent-feedback/page';
 export const GetAgentFeedbackStatsUrl = '/agent-feedback/stats';
 export const GetAgentFeedbackDetailUrl = '/agent-feedback/detail';
 export const ExportAgentFeedbackUrl = '/agent-feedback/export';
-
-// 全局任务
-export const AddAgentTaskUrl = '/agent-task/add'; // 全局任务-添加任务
-export const UpdateAgentTaskUrl = '/agent-task/update'; // 全局任务-修改任务
-export const GetAgentTaskListUrl = '/agent-task/page'; // 全局任务-分页查询任务列表
-export const UpdateAgentTaskStatusUrl = '/agent-task/status'; // 全局任务-启用/禁用任务
-export const GetAgentTaskDetailUrl = '/agent-task/get'; // 全局任务-获取任务详情
-export const DeleteAgentTaskUrl = '/agent-task/delete'; // 全局任务-删除任务
-export const GetAgentTaskExecutionRecordListUrl = '/agent-task/execution-record/page'; // 全局任务-分页查询执行记录
-export const StopAgentTaskExecutionRecordUrl = '/agent-task/execution-record/stop'; // 全局任务-停止执行记录
-export const DeleteAgentTaskExecutionRecordUrl = '/agent-task/execution-record/delete'; // 全局任务-删除执行记录
 
 // 术语设置
 export const GetTermCategoryListUrl = '/agent-term-catalog/list'; // 术语设置-分类列表

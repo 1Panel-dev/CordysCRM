@@ -1,15 +1,15 @@
 <template>
   <n-scrollbar
-    :class="`business ${activeTab === 'syncOrganization' && licenseStore.expiredDuring ? '!h-[calc(100%-64px)]' : ''} 
-    ${['aiSettings', 'globalTask'].includes(activeTab) ? '!h-full' : ''}`"
-    :content-class="`${
+    class="business"
+    :class="{
+      '!h-[calc(100%-64px)]': activeTab === 'syncOrganization' && licenseStore.expiredDuring,
+      '!h-full': activeTab === 'aiSettings',
+    }"
+    :content-class="
       ['pageSettings', 'syncOrganization'].includes(activeTab) ? 'overflow-auto' : 'h-full overflow-hidden'
-    }`"
+    "
   >
-    <div
-      class="business-container"
-      :class="`${['aiSettings', 'globalTask'].includes(activeTab) ? 'flex h-full flex-col' : ''}`"
-    >
+    <div class="business-container" :class="{ 'flex h-full flex-col': activeTab === 'aiSettings' }">
       <CrmCard no-content-padding hide-footer auto-height class="mb-[16px]">
         <CrmTab
           v-model:active-tab="activeTab"
@@ -22,7 +22,6 @@
       <PageSettings v-if="activeTab === 'pageSettings'" />
       <MailSettings v-if="activeTab === 'mailSettings'" />
       <AiSettings v-if="activeTab === 'aiSettings'" v-model:active-tab="activeAiTab" />
-      <!-- 全局任务先不上 <GlobalTask v-if="activeTab === 'globalTask'" /> -->
       <!-- TODO license 先放开 <IntegrationList v-if="activeTab === 'syncOrganization' && xPack" /> -->
       <IntegrationList v-if="activeTab === 'syncOrganization'" />
     </div>
@@ -45,7 +44,6 @@
   const PageSettings = defineAsyncComponent(() => import('./components/pageSettings.vue'));
   const MailSettings = defineAsyncComponent(() => import('./components/mailSettings.vue'));
   const AiSettings = defineAsyncComponent(() => import('./components/aiSettings.vue'));
-  // const GlobalTask = defineAsyncComponent(() => import('./components/globalTask/index.vue'));
   const { t } = useI18n();
   const { openModal } = useModal();
 
@@ -75,7 +73,6 @@
     { name: 'syncOrganization', tab: t('system.business.tab.third') },
     { name: 'mailSettings', tab: t('system.business.tab.mailSettings') },
     { name: 'aiSettings', tab: t('system.business.tab.aiSettings') },
-    // { name: 'globalTask', tab: t('system.business.tab.globalTask') },
   ];
 
   const tabList = ref([...initTabList]);

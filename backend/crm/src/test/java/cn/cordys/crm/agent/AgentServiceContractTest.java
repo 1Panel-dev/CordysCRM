@@ -4,10 +4,8 @@ import cn.cordys.aspectj.annotation.OperationLog;
 import cn.cordys.aspectj.aop.OperationLogAopAdvisor;
 import cn.cordys.aspectj.aop.OperationLogSource;
 import cn.cordys.crm.agent.service.AgentModelService;
-import cn.cordys.crm.agent.service.AgentModelStrategyService;
 import cn.cordys.crm.agent.service.AgentTermCatalogService;
 import cn.cordys.crm.agent.service.AgentTermService;
-import cn.cordys.crm.agent.task.service.AgentTaskService;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
@@ -38,7 +36,7 @@ class AgentServiceContractTest {
                 }
             }
         }
-        assertTrue(logged.containsAll(Set.of(AgentModelService.class, AgentModelStrategyService.class,
-                AgentTaskService.class, AgentTermCatalogService.class, AgentTermService.class)));
+        assertTrue(logged.containsAll(Set.of(AgentModelService.class, AgentTermCatalogService.class,
+                AgentTermService.class)));
     }
 }

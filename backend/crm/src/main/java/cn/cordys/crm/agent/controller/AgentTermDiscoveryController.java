@@ -45,7 +45,7 @@ public class AgentTermDiscoveryController {
     @Operation(
             operationId = "agentTermDiscoverySave",
             summary = "terminology_candidate_upsert：批量保存对话中发现的新术语",
-            description = "对话或任务执行中发现系统未收录的术语时调用；一次可提交多条，服务端在当前组织内按 freeTerm 去重并跳过已存在记录。",
+            description = "对话中发现系统未收录的术语时调用；一次可提交多条，服务端在当前组织内按 freeTerm 去重并跳过已存在记录。",
             extensions = @Extension(
                     name = "x-mcp",
                     properties = {

@@ -5,7 +5,7 @@ import cn.cordys.common.dto.condition.FilterCondition;
 import cn.cordys.common.util.JSON;
 import cn.cordys.crm.agent.dto.AgentChatCancelRequest;
 import cn.cordys.crm.agent.dto.AgentStatusRequest;
-import cn.cordys.crm.agent.dto.AgentTaskQueryRequest;
+import cn.cordys.crm.agent.dto.AgentModelPageRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
@@ -46,12 +46,12 @@ class AgentApiContractTest {
                 }
             }
         }
-        assertTrue(ids.containsAll(Set.of("agentAskApproval", "agentNotifyUser", "agentTermDiscoverySave")));
+        assertTrue(ids.containsAll(Set.of("agentChat", "agentListChatModels", "agentTermDiscoverySave")));
     }
 
     @Test
     void agentPageValidatesEachSimpleAndCombinedFilter() {
-        var request = new AgentTaskQueryRequest();
+        var request = new AgentModelPageRequest();
         request.setCurrent(1);
         request.setPageSize(10);
         request.setFilters(List.of(new FilterCondition()));

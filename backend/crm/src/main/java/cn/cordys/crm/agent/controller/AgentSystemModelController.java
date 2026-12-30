@@ -1,7 +1,6 @@
 package cn.cordys.crm.agent.controller;
 
 import cn.cordys.common.constants.PermissionConstants;
-import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.groups.Updated;
 import cn.cordys.common.pager.Pager;
 import cn.cordys.context.OrganizationContext;
@@ -44,13 +43,6 @@ public class AgentSystemModelController {
     public Pager<List<AgentModelResponse>> page(@Validated @RequestBody AgentModelPageRequest request) {
         return agentModelService.page(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId(),
                 AgentModelScopeConstants.SYSTEM);
-    }
-
-    @GetMapping("/options")
-    @Operation(operationId = "agentListSystemModelOptions", summary = "查询可用系统模型选项")
-    @RequiresPermissions(PermissionConstants.SYSTEM_SETTING_READ)
-    public List<OptionDTO> options() {
-        return agentModelService.listEnabledModels(OrganizationContext.getOrganizationId());
     }
 
     @GetMapping("/get/{id}")

@@ -23,17 +23,12 @@ import static java.util.Objects.requireNonNullElse;
 @Component
 public class AgentUsageRecorder {
 
-    /**
-     * 全局任务和系统级模型调用统一归入系统用户。
-     */
-    public static final String SYSTEM_USER = "SYSTEM";
-
     // DataAccessConfig 根据注入字段的泛型确定持久化实体。
     @Resource
     private BaseMapper<AgentModelUsage> modelUsageMapper;
 
     /**
-     * 已按组织和用户选定的模型 ID 直接计量。成功写入或已计量返回 true，其他情况保留后台恢复记录。
+     * 已按组织和用户选定的模型 ID 直接计量。成功写入或已计量返回 true。
      */
     public boolean recordByModelId(String runId, String userId, String orgId, String modelId,
             boolean successful, ModelTokenUsage tokenUsage) {
@@ -54,7 +49,7 @@ public class AgentUsageRecorder {
     }
 
     /**
-     * 归档与后台调用共用计量口径。仅缺失的计数沿用旧版默认值，保留服务端上报的零次调用。
+     * 归档与同步对话共用计量口径。仅缺失的计数沿用旧版默认值，保留服务端上报的零次调用。
      * 此处只构造记录，对话消息与用量必须由归档事务一起提交。
      */
     public static AgentModelUsage buildUsage(String runId, String userId, String orgId, String modelId,

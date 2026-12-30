@@ -4,8 +4,6 @@ export enum TableKeyEnum {
   SYSTEM_ORG_TABLE = 'systemOrgTable',
   SYSTEM_MODEL_SETTINGS = 'systemModelSettings',
   SYSTEM_AGENT_FEEDBACK = 'systemAgentFeedback',
-  SYSTEM_GLOBAL_TASK = 'systemGlobalTask',
-  SYSTEM_GLOBAL_TASK_EXECUTION_RECORD = 'systemGlobalTaskExecutionRecord',
   SYSTEM_TERM = 'systemTerm',
   SYSTEM_TERM_DISCOVERY = 'systemTermDiscovery',
   SYSTEM_MESSAGE_TABLE = 'systemMessageTable',

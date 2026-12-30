@@ -11,30 +11,9 @@
       @refresh="searchData"
     >
       <template #tableTop>
-        <div class="flex gap-[12px]">
-          <n-button v-permission="['SYSTEM_SETTING:ADD']" type="primary" @click="openAddDrawer">
-            {{ t('system.business.modelSettings.addModel') }}
-          </n-button>
-          <n-tooltip trigger="hover" :disabled="!isRouteStrategyDisabled">
-            <template #trigger>
-              <span>
-                <n-button
-                  class="n-btn-outline-primary"
-                  type="primary"
-                  ghost
-                  :disabled="isRouteStrategyDisabled"
-                  @click="openRouteModal"
-                >
-                  <template #icon>
-                    <CrmIcon type="iconicon_set_up" :size="16" />
-                  </template>
-                  {{ t('system.business.modelSettings.routeStrategy') }}
-                </n-button>
-              </span>
-            </template>
-            {{ t('system.business.modelSettings.addModelBeforeRoute') }}
-          </n-tooltip>
-        </div>
+        <n-button v-permission="['SYSTEM_SETTING:ADD']" type="primary" @click="openAddDrawer">
+          {{ t('system.business.modelSettings.addModel') }}
+        </n-button>
       </template>
       <template #actionRight>
         <CrmSearchInput v-model:value="keyword" :placeholder="t('common.searchByName')" @search="searchData" />
@@ -43,13 +22,11 @@
   </div>
 
   <ModelSettingsDrawer v-model:show="drawerVisible" :model="editingModel" @saved="handleModelSaved" />
-
-  <RouteStrategyModal v-model:show="routeModalVisible" :readonly="!canUpdateModelSettings" />
 </template>
 
 <script setup lang="ts">
-  import { computed, h, onMounted, ref, watch } from 'vue';
-  import { NButton, NSwitch, NTooltip, useMessage } from 'naive-ui';
+  import { h, onMounted, ref, watch } from 'vue';
+  import { NButton, NSwitch, useMessage } from 'naive-ui';
 
   import { SpecialColumnEnum, TableKeyEnum } from '@lib/shared/enums/tableEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
@@ -57,7 +34,6 @@
   import { characterLimit, formatThousands } from '@lib/shared/method';
   import type { AiModelItem } from '@lib/shared/models/system/aiModel';
 
-  import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import CrmNameTooltip from '@/components/pure/crm-name-tooltip/index.vue';
   import CrmSearchInput from '@/components/pure/crm-search-input/index.vue';
   import CrmTable from '@/components/pure/crm-table/index.vue';
@@ -65,7 +41,6 @@
   import useTable from '@/components/pure/crm-table/useTable';
   import CrmOperationButton from '@/components/business/crm-operation-button/index.vue';
   import ModelSettingsDrawer from './modelSettingsDrawer.vue';
-  import RouteStrategyModal from './routeStrategyModal.vue';
 
   import { deleteAiModel, getAiModelDetail, getAiModelList, updateAiModelStatus } from '@/api/modules';
   import useModal from '@/hooks/useModal';
@@ -79,7 +54,6 @@
   const keyword = ref('');
   const crmTableRef = ref<InstanceType<typeof CrmTable>>();
   const tableRefreshId = ref(0);
-  const canUpdateModelSettings = computed(() => hasAnyPermission(['SYSTEM_SETTING:UPDATE']));
 
   function formatGlobalDailyLimit(value: number | null | undefined): string {
     return value === null || value === undefined ? t('common.unlimited') : formatThousands(value);
@@ -94,11 +68,6 @@
       // eslint-disable-next-line no-console
       console.log(error);
     }
-  }
-
-  const routeModalVisible = ref(false);
-  function openRouteModal() {
-    routeModalVisible.value = true;
   }
 
   const tableRemoveRefreshId = ref('');
@@ -294,7 +263,6 @@
     showSetting: true,
     containerClass: '.model-settings-table',
   });
-  const isRouteStrategyDisabled = computed(() => (propsRes.value.crmPagination?.itemCount ?? 0) === 0);
 
   function searchData(val?: string, refreshId?: string) {
     setLoadListParams({ keyword: val ?? keyword.value });

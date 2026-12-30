@@ -1,9 +1,7 @@
 package cn.cordys.crm.agent.service;
 
 import cn.cordys.crm.agent.config.AgentModelApiKeyConfig;
-import cn.cordys.crm.agent.constants.AgentExecutionScene;
 import cn.cordys.crm.agent.dto.AgentModelChatCandidate;
-import cn.cordys.crm.agent.dto.AgentModelStrategyResponse;
 import cn.cordys.crm.agent.mapper.ExtAgentModelMapper;
 import cn.cordys.mybatis.interceptor.MybatisInterceptor;
 import org.apache.ibatis.executor.Executor;
@@ -12,8 +10,6 @@ import org.apache.ibatis.plugin.Invocation;
 import org.apache.ibatis.session.ResultHandler;
 import org.apache.ibatis.session.RowBounds;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
@@ -34,8 +30,7 @@ import static org.mockito.Mockito.when;
 class AgentModelSelectorTest {
 
     private final ExtAgentModelMapper models = mock(ExtAgentModelMapper.class);
-    private final AgentModelStrategyService strategies = mock(AgentModelStrategyService.class);
-    private final AgentModelSelector selector = new AgentModelSelector(models, strategies);
+    private final AgentModelSelector selector = new AgentModelSelector(models);
 
     private static AgentModelChatCandidate candidate(String id, String owner) {
         var model = new AgentModelChatCandidate();
@@ -69,7 +64,6 @@ class AgentModelSelectorTest {
         verify(models).selectChatModel("org", "user", null);
         verify(models).selectChatModel("org", "user", "missing");
         verifyNoMoreInteractions(models);
-        verifyNoInteractions(strategies);
     }
 
     @Test
@@ -86,45 +80,27 @@ class AgentModelSelectorTest {
             when(models.selectChatModel("org", "user", rejected.getId())).thenReturn(rejected);
             assertNull(selector.selectForChat("user", "org", rejected.getId()));
         }
-        verifyNoInteractions(strategies);
     }
 
     @Test
-    void noPreferenceUsesTheChatStrategyAndNeverFallsBackToAnUnselectedPersonalModel() {
-        strategy();
+    void noPreferenceAllowsOnlyAnAvailableSystemModelInTheSameOrganization() {
         var system = candidate("primary", null);
-        when(models.selectSystemModel("org", List.of("primary", "secondary"))).thenReturn(system);
+        var foreign = candidate("other-org", null);
+        foreign.setOrganizationId("other");
+        when(models.selectChatModel("org", "user", null)).thenReturn(system);
         assertSame(system, selector.selectForChat("user", "org", null));
-        verify(models).selectChatModel("org", "user", null);
-
-        when(models.selectSystemModel("org", List.of("primary", "secondary"))).thenReturn(candidate("private", "user"));
-        assertNull(selector.selectForChat("user", "org", null));
+        for (var rejected : List.of(candidate("private", "user"), foreign)) {
+            when(models.selectChatModel("org", "user", null)).thenReturn(rejected);
+            assertNull(selector.selectForChat("user", "org", null), rejected.getId());
+        }
     }
 
-    @ParameterizedTest
-    @EnumSource(AgentExecutionScene.class)
-    void systemSelectionUsesTaskOverrideThenConfiguredOrderAndRequiresOrganization(AgentExecutionScene scene) {
-        assertNull(selector.selectSystemModel(scene, null, null));
-        assertNull(selector.selectSystemModel(scene, " ", null));
+    @Test
+    void chatRequiresBothUserAndOrganization() {
+        assertNull(selector.selectForChat("user", null, null));
+        assertNull(selector.selectForChat("user", " ", null));
         assertNull(selector.selectForChat(" ", "org", "choice"));
-        verifyNoInteractions(models, strategies);
-        strategy();
-        var selected = candidate("primary", null);
-        var priority = scene == AgentExecutionScene.GENERAL_TASK
-                ? List.of("override", "task") : List.of("override", "primary", "secondary");
-        when(models.selectSystemModel("org", priority)).thenReturn(selected);
-        assertSame(selected, selector.selectSystemModel(scene, "org", "override"));
-        verify(strategies).forSelection("org");
-        verifyNoMoreInteractions(strategies);
-        verify(models).selectSystemModel("org", priority);
-        verifyNoMoreInteractions(models);
-    }
-
-    private void strategy() {
-        var strategy = new AgentModelStrategyResponse();
-        strategy.setChatModels(List.of("", "primary", "secondary", "primary"));
-        strategy.setTaskModels(List.of("task", "override"));
-        when(strategies.forSelection("org")).thenReturn(strategy);
+        verifyNoInteractions(models);
     }
 
     @Test

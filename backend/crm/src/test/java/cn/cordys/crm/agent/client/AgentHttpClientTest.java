@@ -130,11 +130,8 @@ class AgentHttpClientTest {
     }
 
     @Test
-    void scheduledRunsAndExistingRunOperationsNeverRecreateDeletedKeys() {
+    void existingRunOperationsNeverRecreateDeletedKeys() {
         when(keys.getUserKeysInfo("owner")).thenReturn(List.of());
-        var request = AgentRunCreateRequest.builder().build();
-        IOException failure = assertThrows(IOException.class, () -> client.createBackgroundRun(request, "owner", "org"));
-        assertTrue(AgentRunFailure.isCreateRejected(failure));
         assertThrows(IOException.class, () -> client.readArchiveSnapshot("run", "request", "owner", "org"));
         assertThrows(IOException.class, () -> client.findRunByRequest("request", "owner", "org"));
         assertThrows(IOException.class, () -> client.cancelRun("run", "owner", "org"));

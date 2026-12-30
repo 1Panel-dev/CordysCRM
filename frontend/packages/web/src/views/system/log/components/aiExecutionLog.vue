@@ -15,7 +15,7 @@
         <div class="log-filter">
           <n-input
             v-model:value="keyword"
-            :placeholder="t('log.searchTask')"
+            :placeholder="t('common.searchByName')"
             clearable
             @update:value="searchLater"
             @keydown.enter="search"
@@ -138,7 +138,7 @@
 
   const columns: CrmDataTableColumn<AiExecutionLogItem>[] = [
     {
-      title: t('system.business.globalTask.taskName'),
+      title: t('common.name'),
       key: 'name',
       width: 275,
       minWidth: 215,

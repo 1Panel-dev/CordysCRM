@@ -50,14 +50,13 @@
 <script setup lang="ts">
   import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
-  import type { AiChatAttachment, AiChatMcp } from '@lib/shared/ai-chat';
+  import type { AiChatMcp } from '@lib/shared/ai-chat';
   import { useAgentChatWorkbench } from '@lib/shared/ai-chat';
   import { useI18n } from '@lib/shared/hooks/useI18n';
-  import type { AiBusinessContext } from '@lib/shared/models/ai';
 
   import CrmDrawer from '@/components/pure/crm-drawer/index.vue';
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
-  import { AiChat } from '@/components/business/ai-chat';
+  import AiChat from '@/components/business/ai-chat/index.vue';
 
   import {
     cancelAgentChat,
@@ -73,15 +72,6 @@
   } from '@/api/modules';
 
   import useAiModelOptions from '../composables/useAiModelOptions';
-
-  const AI_CHAT_FLOATING_OPEN_EVENT = 'crm-ai-chat-floating-open';
-
-  interface AiChatFloatingOpenPayload {
-    content?: string;
-    context?: AiBusinessContext;
-    attachments?: AiChatAttachment[];
-    mcps?: AiChatMcp[];
-  }
 
   interface FloatingPosition {
     right: number;
@@ -111,7 +101,7 @@
     }
   }
 
-  const { selectedModel, loadModelOptions } = useAiModelOptions();
+  const { loadModelOptions } = useAiModelOptions();
 
   const {
     runtime: chatRuntime,
@@ -176,13 +166,9 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(position.value));
   }
 
-  function createChatSession(): ReturnType<typeof createConversation> {
-    return createConversation();
-  }
-
   function openChatDrawer(): void {
     if (!chatRuntime.value) {
-      createChatSession();
+      createConversation();
     }
 
     showChatDrawer.value = true;
@@ -190,26 +176,6 @@
     loadMcpOptions();
     loadModelOptions();
     loadHistory({ reset: true }).catch(() => undefined);
-  }
-
-  async function openWithPayload(payload: AiChatFloatingOpenPayload): Promise<void> {
-    const selectedMcps = payload.mcps ?? [];
-    const runtime = createChatSession();
-
-    runtime.setSelectedMcps(selectedMcps);
-    showChatDrawer.value = true;
-    loadMcpOptions();
-    await loadModelOptions();
-
-    await runtime.submit({
-      content: payload.content ?? '',
-      attachments: payload.attachments,
-      options: {
-        context: payload.context,
-        model: selectedModel.value ?? undefined,
-        mcps: selectedMcps,
-      },
-    });
   }
 
   function handleFloatingClick(): void {
@@ -261,11 +227,6 @@
     window.addEventListener('pointerup', handlePointerUp);
   }
 
-  async function handleGlobalOpen(event: Event): Promise<void> {
-    const payload = (event as CustomEvent<AiChatFloatingOpenPayload>).detail ?? {};
-    await openWithPayload(payload);
-  }
-
   async function handleHistorySearch(keyword: string): Promise<void> {
     await searchHistory(keyword);
   }
@@ -305,12 +266,10 @@
 
   onMounted(() => {
     initPosition();
-    window.addEventListener(AI_CHAT_FLOATING_OPEN_EVENT, handleGlobalOpen);
     window.addEventListener('resize', handleResize);
   });
 
   onBeforeUnmount(() => {
-    window.removeEventListener(AI_CHAT_FLOATING_OPEN_EVENT, handleGlobalOpen);
     window.removeEventListener('resize', handleResize);
     clear();
   });

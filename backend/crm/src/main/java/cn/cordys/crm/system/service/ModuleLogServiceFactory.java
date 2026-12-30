@@ -57,7 +57,6 @@ public class ModuleLogServiceFactory {
         AgentLogService agentLogService = CommonBeanFactory.getBean(AgentLogService.class);
         logServiceMap.put(LogModule.AGENT_MODEL_CONFIG, agentLogService);
         logServiceMap.put(LogModule.AGENT_TERM_CONFIG, agentLogService);
-        logServiceMap.put(LogModule.AGENT_TASK_CONFIG, agentLogService);
     }
 
     public static BaseModuleLogService getModuleLogService(String type) {

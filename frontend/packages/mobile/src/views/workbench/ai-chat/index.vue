@@ -49,7 +49,7 @@
 
 <script setup lang="ts">
   import { onBeforeUnmount, onMounted, ref } from 'vue';
-  import { useRoute, useRouter } from 'vue-router';
+  import { useRouter } from 'vue-router';
   import { showFailToast } from 'vant';
 
   import { AiChatProvider, useAgentChatWorkbench } from '@lib/shared/ai-chat';
@@ -78,7 +78,6 @@
 
   const { t } = useI18n();
   const router = useRouter();
-  const route = useRoute();
   const { selectedModel, loadModelOptions } = useAiModelOptions();
 
   const showHistory = ref(false);
@@ -149,15 +148,6 @@
     createConversation();
     await loadModelOptions();
     await loadHistory({ reset: true });
-
-    const prompt = String(route.query.prompt ?? '').trim();
-    if (prompt) {
-      const chatRuntime = runtime.value ?? createConversation();
-      await chatRuntime.submit({
-        content: prompt,
-        options: { model: selectedModel.value ?? undefined, context: initialPageContext },
-      });
-    }
   });
 
   onBeforeUnmount(() => {
