@@ -9,6 +9,8 @@ export interface AiChatRuntimeState {
    * AI SDK UIMessage 列表。渲染层直接读取 message.parts。
    */
   messages: ComputedRef<AiChatMessage[]>;
+  /** 当前会话的临时正文快照，不进入 AI SDK 的消息或重试上下文。 */
+  answerPreview: Ref<string>;
   /**
    * Composer 草稿状态，不放进 AI SDK Chat，只有 submit 时才转成 user message。
    */
@@ -55,6 +57,7 @@ export interface CreateAiChatRuntimeOptions {
   // SDK 的 stop 不会中断由工作台单独发起的重连请求。
   onLocalStop?: () => void;
   onConfirm?: (data: AgentChatConfirmData, request: AgentChatConfirmRequest) => Promise<void> | void;
+  onConfirmExpired?: (dialogId: string) => void;
   onFinish?: (event?: { isAbort?: boolean; isDisconnect?: boolean; isError?: boolean }) => Promise<void> | void;
   onError?: (error: Error) => void;
 }

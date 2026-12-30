@@ -1,5 +1,6 @@
 package cn.cordys.config;
 
+import cn.cordys.common.security.AgentIdentityFilter;
 import cn.cordys.common.security.ApiKeyFilter;
 import cn.cordys.common.security.AuthFilter;
 import cn.cordys.common.security.CsrfFilter;
@@ -108,6 +109,9 @@ public class ShiroConfig {
             filters.put("preApikey", preApiKey);
             pattern = "preApikey, " + pattern;
         }
+        // 只有精确匹配的身份查询可使用无会话链，其他请求始终进入完整的业务认证。
+        filters.put("agentIdentity", new AgentIdentityFilter(preApiKey));
+        chain.put(AgentIdentityFilter.PATH, "noSessionCreation, agentIdentity");
         chain.put("/**", pattern);
     }
 

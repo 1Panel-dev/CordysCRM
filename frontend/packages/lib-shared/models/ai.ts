@@ -50,6 +50,7 @@ export interface AgentChatStreamParams {
   context?: AiBusinessContext;
   message: string;
   richAnswer?: boolean;
+  answerPreview?: boolean;
   conversationId?: string;
   /** 请求级幂等键（本轮唯一）。用于未产生 runId 前定位取消与保存兜底。 */
   requestId: string;
@@ -60,9 +61,11 @@ export interface AgentChatStreamParams {
 }
 
 export interface AgentChatReconnectParams {
-  conversationId: string;
+  /** 首个 run 帧未到达时省略，按原 requestId 从序号 0 只读恢复。 */
+  conversationId?: string;
   requestId: string;
   lastSequence: number;
+  answerPreview?: boolean;
 }
 
 export interface AgentChatStatusParams {
@@ -94,6 +97,16 @@ export interface AgentChatCancelParams {
   requestId: string;
 }
 
+/** 仅表示本轮请求已登记，运行号和事件游标由后续 run 帧提供。 */
+export interface AgentChatAcceptedData {
+  requestId: string;
+  conversationId: string;
+}
+
+export interface AgentChatResetData extends AgentChatAcceptedData {
+  runId: string;
+}
+
 export interface AgentChatRunData {
   conversationId: string;
   runId: string;
@@ -103,6 +116,9 @@ export interface AgentChatRunData {
 
 export interface AgentChatConfirmData {
   dialogId: string;
+  writeId?: string;
+  previewVersion?: number;
+  expiresAt?: number;
   conversationId?: string;
   orgId?: string;
   sessionId?: string;
@@ -117,6 +133,8 @@ export interface AgentChatConfirmData {
 export interface AgentChatConfirmRequest {
   outcome: 'ANSWERED' | 'CONFIRMED' | 'CANCELLED';
   answers: Record<string, string | string[]>;
+  writeId?: string;
+  previewVersion?: number;
 }
 
 export interface AgentChatConfirmItem {
@@ -170,17 +188,21 @@ export interface AgentChatReconnectData {
 }
 
 export interface AgentChatStreamEvent {
-  type: 'reconnect' | 'run' | 'progress' | 'chunk' | 'confirm' | 'error' | 'done';
+  type: 'accepted' | 'reconnect' | 'reset' | 'run' | 'progress' | 'preview' | 'chunk' | 'confirm' | 'error' | 'done';
   sequence?: number;
   content?: string;
   conversationId?: string;
   sessionId?: string;
+  accepted?: AgentChatAcceptedData;
+  reset?: AgentChatResetData;
   reconnect?: AgentChatReconnectData;
   run?: AgentChatRunData;
   progress?: AgentChatProgressData;
   confirm?: AgentChatConfirmData;
   data?: AgentChatDoneData;
   errorMessage?: string;
+  interrupted?: boolean;
+  rejected?: boolean;
   stopped?: boolean;
   raw?: unknown;
 }

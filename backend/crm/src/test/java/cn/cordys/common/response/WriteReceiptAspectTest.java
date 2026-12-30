@@ -4,6 +4,7 @@ import cn.cordys.common.domain.BaseModel;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceField;
 import cn.cordys.common.dto.BatchUpdateDbParam;
+import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.mapper.WriteReceiptMapper;
 import cn.cordys.common.mapper.WriteReceiptMapper.Module;
 import cn.cordys.common.mapper.WriteReceiptMapper.State;
@@ -70,6 +71,14 @@ class WriteReceiptAspectTest {
         RequestContextHolder.resetRequestAttributes();
         OrganizationContext.clear();
         session.close();
+    }
+
+    @Test
+    void missingAgentAuthorizationCannotFallBackToNormalBusinessSubmission() {
+        request.addHeader(WriteReceipt.HEADER, WriteReceipt.AGENT);
+        request.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/account/add");
+        assertThrows(GenericException.class, () -> aspect.collect(call));
+        verifyNoInteractions(call, mapper);
     }
 
     private void prepare(String path, Object arg) {

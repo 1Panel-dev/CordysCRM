@@ -1,13 +1,16 @@
 package cn.cordys.crm.system.controller;
 
+import cn.cordys.common.context.OrganizationContextWebFilter;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.request.LoginRequest;
+import cn.cordys.common.security.AgentIdentityFilter;
 import cn.cordys.common.security.ApiKeyFilter;
 import cn.cordys.common.util.Translator;
 import cn.cordys.common.util.rsa.RsaKey;
 import cn.cordys.common.util.rsa.RsaUtils;
 import cn.cordys.common.utils.IpUtils;
 import cn.cordys.context.OrganizationContext;
+import cn.cordys.crm.system.dto.response.AgentIdentity;
 import cn.cordys.crm.system.service.UserLoginService;
 import cn.cordys.security.FileAccessTokenUtils;
 import cn.cordys.security.SessionUser;
@@ -23,6 +26,7 @@ import org.apache.shiro.SecurityUtils;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -94,6 +98,17 @@ public class LoginController {
     @Operation(summary = "用户信息")
     public SessionUser getAutUser(HttpServletRequest request) {
         return refreshSessionUser(request);
+    }
+
+    /**
+     * 仅供执行服务通过独立过滤链核对本次密钥身份，不对外发布为 MCP 工具。
+     */
+    @GetMapping(AgentIdentityFilter.PATH)
+    @Operation(hidden = true)
+    public AgentIdentity agentIdentity(@RequestAttribute(AgentIdentityFilter.VERIFIED_USER) String userId,
+            HttpServletRequest request) {
+        String organization = request.getHeader(OrganizationContextWebFilter.ORGANIZATION_ID_HEADER);
+        return userLoginService.agentIdentity(userId, organization);
     }
 
     /**

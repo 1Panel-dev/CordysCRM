@@ -40,6 +40,7 @@
         </ol>
       </div>
     </section>
+    <div v-if="answerPreview" class="answer-preview">{{ answerPreview }}</div>
     <slot v-for="(part, index) in answers" :key="index" :part="part" :index="index" />
     <div v-if="notice" role="status" class="notice" :class="{ failed: finish === 'failed' }">{{ notice }}</div>
   </div>
@@ -67,6 +68,12 @@
     return runtime.state.pendingConfirm.value;
   });
   const live = computed(() => !finish.value && Boolean(props.generating || pending.value));
+  // 临时正文只渲染为纯文本，不进入 Markdown、图表、引用或消息复制流程。
+  const answerPreview = computed(() =>
+    live.value && !pending.value && !runtime.state.stopping.value && !answers.value.length
+      ? runtime.state.answerPreview.value
+      : ''
+  );
   const progress = computed(() => parts.value.filter((part) => part.type === 'data-progress'));
   const statuses = new Set(['RUNNING', 'SUCCESS', 'FAILED', 'CANCELLED', 'PENDING', 'UNKNOWN', 'PARTIAL', 'ENDED']);
 
@@ -114,6 +121,7 @@
     if (!live.value) return t('aiChat.execution');
     if (runtime.state.stopping.value) return t('aiChat.stopping');
     if (pending.value) return t(pending.value.confirmation ? 'aiChat.awaitingApproval' : 'aiChat.awaitingInput');
+    if (answerPreview.value) return t('aiChat.answerPreview');
     if (running.value.length > 1) return t('aiChat.parallel', { count: running.value.length });
     if (running.value.length) return running.value[0].title;
     if (answers.value.length) return t('aiChat.replying');
@@ -125,7 +133,8 @@
     return t(steps.value.length ? 'aiChat.reviewing' : 'aiChat.preparing');
   });
   const preview = computed(() => {
-    if (!live.value || pending.value || runtime.state.stopping.value || answers.value.length) return '';
+    if (!live.value || pending.value || runtime.state.stopping.value || answers.value.length || answerPreview.value)
+      return '';
     if (running.value.length > 1) return running.value.map((step) => step.title).join(' · ');
     // 并行工具按发起顺序排列，预览按实际事件序号取最新回执。
     const latest =
@@ -160,7 +169,9 @@
       return message || t(error.value ? 'common.operationFailed' : 'aiChat.startFailed');
     }
     if (finish.value === 'stopped') return error.value?.message || t('aiChat.stopped');
-    if (finish.value === 'interrupted') return t('aiChat.stopUnconfirmed');
+    if (finish.value === 'interrupted') {
+      return t(props.message?.metadata?.retryUnsafe ? 'aiChat.connectionLost' : 'aiChat.stopUnconfirmed');
+    }
     if (!finish.value) return t('aiChat.streamInterrupted');
     return answers.value.length ? '' : t('aiChat.noAnswer');
   });
@@ -192,6 +203,11 @@
     overflow-wrap: anywhere;
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
+  }
+  .answer-preview {
+    white-space: pre-wrap;
+    line-height: 1.7;
+    user-select: none;
   }
   .activity {
     font-size: 13px;

@@ -13,6 +13,23 @@ function createDefaultAiChatId(): string {
   return `ai_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+// 旧版交互不含这三个字段。带绑定信息的预览必须完整并在有效期内，不能降级为普通确认。
+function isValidConfirmation(dialog: AgentChatConfirmData): boolean {
+  const { writeId, previewVersion, expiresAt } = dialog;
+  if (writeId === undefined && previewVersion === undefined && expiresAt === undefined) return true;
+  return (
+    dialog.confirmation === true &&
+    typeof writeId === 'string' &&
+    /^[0-9a-f]{32}$/.test(writeId) &&
+    typeof previewVersion === 'number' &&
+    Number.isSafeInteger(previewVersion) &&
+    previewVersion > 0 &&
+    typeof expiresAt === 'number' &&
+    Number.isSafeInteger(expiresAt) &&
+    expiresAt > Date.now()
+  );
+}
+
 // AI SDK 的用户消息附件使用 file part；本地未上传成功、没有 URL 的附件只保留在 metadata 中展示。
 function toFileParts(attachments: AiChatAttachment[] = []): FileUIPart[] {
   return attachments
@@ -39,29 +56,71 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
   const pageContext = ref<AiPageContext>();
   const omitPage = ref(false);
   const currentConfirm = ref<AgentChatConfirmData>();
-  let expiredConfirm: AgentChatConfirmExpiredError | undefined;
+  const answerPreview = ref('');
+  const stopping = ref(false);
+  let closedDialogId: string | undefined;
   const editingMessageId = ref('');
   const editingContent = ref('');
   let chatVersion = 0;
+
+  function expireConfirmation(dialogId: string) {
+    if (currentConfirm.value?.dialogId !== dialogId) return;
+    currentConfirm.value = undefined;
+    closedDialogId = dialogId;
+    options.onConfirmExpired?.(dialogId);
+  }
+
+  watch(
+    currentConfirm,
+    (dialog, _, onCleanup) => {
+      if (!dialog) return;
+      if (!isValidConfirmation(dialog)) {
+        expireConfirmation(dialog.dialogId);
+        return;
+      }
+      if (dialog.expiresAt === undefined) return;
+      const timer = window.setTimeout(() => expireConfirmation(dialog.dialogId), dialog.expiresAt - Date.now());
+      onCleanup(() => window.clearTimeout(timer));
+    },
+    { flush: 'sync' }
+  );
 
   function createChatInstance(messages: AiChatMessage[] = []): Chat<AiChatMessage> {
     // 重连可能已经替换了 Chat 实例，旧订阅的回调不能改变新流状态。
     chatVersion += 1;
     const version = chatVersion;
-    return new Chat<AiChatMessage>({
+    const instance = new Chat<AiChatMessage>({
       id: options.id,
       messages,
       generateId: createId,
       transport: transport.value,
       onError(error) {
         if (version !== chatVersion) return;
+        answerPreview.value = '';
         options.onError?.(error);
       },
       onData(dataPart) {
         if (version !== chatVersion) return;
-        if (dataPart.type === 'data-confirm') {
+        if (dataPart.type === 'data-preview') {
+          if (!stopping.value && !currentConfirm.value && typeof dataPart.data === 'string') {
+            answerPreview.value = dataPart.data;
+          }
+          return;
+        }
+        if (dataPart.type !== 'data-progress') answerPreview.value = '';
+        if (dataPart.type === 'data-reset') {
+          if (dataPart.data === 'all') currentConfirm.value = undefined;
+          // Vue SDK 流式更新只浅拷贝外层消息。原地清理同一份 parts，后续帧仍追加到当前助手消息。
+          const last = instance.messages.at(-1);
+          if (last?.role === 'assistant' && !last.metadata?.finishReason) {
+            const keep = dataPart.data === 'answer' ? last.parts.filter((part) => part.type === 'data-progress') : [];
+            last.parts.splice(0, last.parts.length, ...keep);
+          }
+        } else if (dataPart.type === 'data-confirm') {
           const dialog = dataPart.data as AgentChatConfirmData;
-          if (currentConfirm.value?.dialogId !== dialog.dialogId && expiredConfirm?.dialogId !== dialog.dialogId) {
+          if (closedDialogId === dialog.dialogId) {
+            options.onConfirmExpired?.(dialog.dialogId);
+          } else if (currentConfirm.value?.dialogId !== dialog.dialogId) {
             currentConfirm.value = dialog;
           }
         } else if (dataPart.type === 'data-error') {
@@ -70,13 +129,15 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
       },
       async onFinish(event) {
         if (version !== chatVersion) return;
-        // 连接中断后保留待回答的弹窗和已填内容，直到交互回复或收到明确终态。
-        if (event.message.metadata?.finishReason || event.isAbort) {
+        answerPreview.value = '';
+        // 断线时仅保留普通追问已填内容。写入确认必须经原执行者核实后重新展示。
+        if (event.message.metadata?.finishReason || event.isAbort || currentConfirm.value?.confirmation) {
           currentConfirm.value = undefined;
         }
         await options.onFinish?.(event);
       },
     });
+    return instance;
   }
 
   // Chat 负责消息追加、流式合并、停止、重试和编辑后的重新请求。
@@ -89,9 +150,8 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
   const streaming = computed(() => status.value === 'streaming');
   const error = computed(() => chat.value.error);
   const canSubmit = computed(() => !loading.value && (input.value.trim().length > 0 || attachments.value.length > 0));
-  const stopping = ref(false);
   const canStop = computed(() => loading.value && !stopping.value);
-  const pendingConfirm = computed(() => currentConfirm.value);
+  const pendingConfirm = computed(() => (stopping.value ? undefined : currentConfirm.value));
   const editingMessage = computed(() => chat.value.messages.find((message) => message.id === editingMessageId.value));
   const canSubmitEdit = computed(
     () => !loading.value && Boolean(editingMessageId.value) && editingContent.value.trim().length > 0
@@ -171,6 +231,7 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
   }
 
   function reset(nextMessages: AiChatMessage[] = [], { keepDraft = false } = {}): void {
+    answerPreview.value = '';
     chat.value.stop();
     chat.value.messages = nextMessages;
     chat.value.clearError();
@@ -256,6 +317,7 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
   async function stop(): Promise<void> {
     if (!canStop.value) return;
     stopping.value = true;
+    answerPreview.value = '';
     let active = true;
     // 取消响应可能晚于本轮结束。延迟的响应和定时器都不能停止用户随后发起的请求。
     function stopLocally(): void {
@@ -272,6 +334,11 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
       loading,
       (busy) => {
         if (busy) return;
+        // 主动停止后流可能先于回执关闭，甚至尚未收到 run。已收到明确终态时保留服务端结果。
+        if (active) {
+          currentConfirm.value = undefined;
+          markStopUnconfirmed();
+        }
         active = false;
         stopping.value = false;
         window.clearTimeout(timeout);
@@ -289,6 +356,7 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
   }
 
   async function disconnectStream(): Promise<void> {
+    answerPreview.value = '';
     if (!loading.value) {
       return;
     }
@@ -297,6 +365,7 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
   }
 
   async function resumeStream(): Promise<void> {
+    answerPreview.value = '';
     if (loading.value) {
       await chat.value.stop();
       const currentMessages = [...chat.value.messages];
@@ -379,26 +448,36 @@ export default function createAiChatRuntime(options: CreateAiChatRuntimeOptions 
   }
 
   async function confirm(data: AgentChatConfirmData, request: AgentChatConfirmRequest): Promise<void> {
-    const { dialogId } = data;
-    if (!dialogId || currentConfirm.value?.dialogId !== dialogId) return;
-
-    // 失效的交互不再提交，保留弹窗供用户取消或关闭。
-    if (expiredConfirm?.dialogId !== dialogId) {
-      try {
-        await options.onConfirm?.(data, request);
-      } catch (confirmError) {
-        if (!(confirmError instanceof AgentChatConfirmExpiredError)) throw confirmError;
-        if (currentConfirm.value?.dialogId !== dialogId) return;
-        expiredConfirm = confirmError;
-      }
+    const dialog = currentConfirm.value;
+    if (stopping.value || !dialog || !data.dialogId || dialog.dialogId !== data.dialogId) return;
+    const { dialogId, writeId, previewVersion } = dialog;
+    if (!isValidConfirmation(dialog) || data.writeId !== writeId || data.previewVersion !== previewVersion) {
+      expireConfirmation(dialogId);
+      throw new AgentChatConfirmExpiredError(dialogId);
     }
-    if (expiredConfirm?.dialogId === dialogId && request.outcome !== 'CANCELLED') throw expiredConfirm;
-    if (currentConfirm.value?.dialogId === dialogId) currentConfirm.value = undefined;
+
+    // 确认与取消均只使用当前服务端预览的绑定值，忽略界面传入的其他字段。
+    try {
+      await options.onConfirm?.(dialog, {
+        outcome: request.outcome,
+        answers: request.answers,
+        ...(writeId && { writeId, previewVersion }),
+      });
+    } catch (confirmError) {
+      if (!(confirmError instanceof AgentChatConfirmExpiredError)) throw confirmError;
+      expireConfirmation(dialogId);
+      if (request.outcome !== 'CANCELLED') throw confirmError;
+    }
+    if (currentConfirm.value?.dialogId === dialogId) {
+      closedDialogId = dialogId;
+      currentConfirm.value = undefined;
+    }
   }
 
   const runtime: AiChatRuntime = {
     state: {
       messages,
+      answerPreview,
       input,
       dismissedSuggestionId: ref<string>(),
       attachments,

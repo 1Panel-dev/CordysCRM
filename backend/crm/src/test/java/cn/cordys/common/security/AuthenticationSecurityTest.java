@@ -20,6 +20,8 @@ import cn.cordys.security.SessionUser;
 import cn.cordys.security.UserDTO;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
+import jakarta.servlet.http.HttpServletResponse;
 import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.authc.AuthenticationToken;
 import org.apache.shiro.authc.IncorrectCredentialsException;
@@ -44,10 +46,12 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -57,6 +61,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyString;
 import static org.mockito.Mockito.clearInvocations;
@@ -71,6 +76,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -352,6 +358,179 @@ class AuthenticationSecurityTest {
         verify(service).getUser("synthetic-key", "synthetic-signature");
         verify(service, never()).getUser(any(HttpServletRequest.class));
         assertTrue(session.isInvalid());
+    }
+
+    @Test
+    void agentIdentityChecksLiveMembershipAndRevocationWithoutSessionOrPermissions() throws Exception {
+        var license = installLegacyLicenseService();
+        when(license.getUser("key", "signature")).thenReturn("employee", "employee", null);
+        ExtUserMapper accounts = installIdentityChain("employee");
+        when(accounts.selectAgentMemberships("employee", false)).thenReturn(
+                List.of(new ExtUserMapper.AgentMembership("employee", "org", "org")),
+                List.of(new ExtUserMapper.AgentMembership("employee", null, "next")));
+
+        for (String org : List.of("org", "next")) {
+            var result = mvc.perform(identityRequest())
+                    .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                    .andExpect(jsonPath("$.id").value("employee")).andExpect(jsonPath("$.organizationIds[0]").value(org))
+                    .andExpect(jsonPath("$.sessionId").doesNotExist()).andExpect(jsonPath("$.csrfToken").doesNotExist())
+                    .andExpect(jsonPath("$.permissionIds").doesNotExist()).andReturn();
+            assertNull(result.getRequest().getSession(false));
+            assertNull(result.getRequest().getAttribute(AgentIdentityFilter.VERIFIED_USER));
+        }
+        verify(users, never()).checkMobileAuthConfig(any());
+        mvc.perform(identityRequest()).andExpect(status().isUnauthorized());
+        verify(accounts, times(2)).selectAgentMemberships("employee", false);
+        verify(license, times(3)).getUser("key", "signature");
+        verify(users, never()).authenticateUser(anyString());
+    }
+
+    @Test
+    void agentIdentityRejectsMissingUsersDisabledMembershipAndUnrelatedOrganizations() throws Exception {
+        var license = installLegacyLicenseService();
+        when(license.getUser("key", "signature")).thenReturn("employee");
+        ExtUserMapper accounts = installIdentityChain("employee");
+        when(accounts.selectAgentMemberships("employee", false))
+                .thenReturn(List.of())
+                .thenReturn(List.of(new ExtUserMapper.AgentMembership("Employee", "org", "org")))
+                .thenReturn(List.of(new ExtUserMapper.AgentMembership("employee", "disabled", "org")))
+                .thenReturn(List.of(new ExtUserMapper.AgentMembership("employee", "org", "org")));
+        for (int index = 0; index < 3; index++) {
+            mvc.perform(identityRequest()).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(identityRequest().header("Organization-Id", "other").header("User-Agent", "iPhone"))
+                .andExpect(status().isForbidden());
+        verify(users, never()).checkMobileAuthConfig(anyString());
+    }
+
+    @Test
+    void agentIdentityKeepsAllExistingAdministratorOrganizationsButRejectsUnknownSelection() throws Exception {
+        var license = installLegacyLicenseService();
+        when(license.getUser("key", "signature")).thenReturn("admin");
+        ExtUserMapper accounts = installIdentityChain("admin");
+        when(accounts.selectAgentMemberships("admin", true)).thenReturn(List.of(
+                new ExtUserMapper.AgentMembership("admin", "previous", "org"),
+                new ExtUserMapper.AgentMembership("admin", "previous", "second")));
+        mvc.perform(identityRequest().header("Organization-Id", "second").header("User-Agent", "iPhone"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.organizationIds.length()").value(2));
+        verify(users).checkMobileAuthConfig("second");
+        mvc.perform(identityRequest().header("Organization-Id", "other")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void agentIdentityCannotReplaceBusinessAuthenticationOrMixAnExistingSession() throws Exception {
+        var session = createSession(new VerifiedUserToken("admin"));
+        clearInvocations(users);
+        var license = installLegacyLicenseService();
+        when(license.getUser("key", "signature")).thenReturn("employee");
+        installIdentityChain("other");
+        mvc.perform(identityRequest().session(session)).andExpect(status().isUnauthorized());
+        assertEquals("admin", ((SessionUser) session.getAttribute(SessionConstants.ATTR_USER)).getId());
+        mvc.perform(identityRequest().header("Authorization", "key:signature")).andExpect(status().isUnauthorized());
+        mvc.perform(identityRequest().header("X-Access-Key", "other")).andExpect(status().isUnauthorized());
+        mvc.perform(identityRequest().header(SessionConstants.HEADER_TOKEN, "session"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get(AgentIdentityFilter.PATH).header("X-Access-Key", "key")).andExpect(status().isUnauthorized());
+        mvc.perform(post(AgentIdentityFilter.PATH).header("X-Access-Key", "key").header("X-Secret-Key", "secret"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(license);
+        // 扩展签名归属与二次验签不一致，不能读取任何一个用户的信息。
+        mvc.perform(identityRequest()).andExpect(status().isUnauthorized());
+        verify(license).getUser("key", "signature");
+        verifyNoInteractions(users);
+    }
+
+    @Test
+    void identityRequiresTheExtensionAndRespectsItsQuotaDenial() throws Exception {
+        var license = installLegacyLicenseService();
+        mvc.perform(identityRequest()).andExpect(status().isUnauthorized());
+        Filter quota = (request, response, chain) ->
+                ((HttpServletResponse) response).setStatus(429);
+        beans.when(CommonBeanFactory::getFilter).thenReturn(quota);
+        mvc = createMvc();
+        mvc.perform(identityRequest()).andExpect(status().isTooManyRequests());
+        verifyNoInteractions(license, users);
+    }
+
+    private MockHttpServletRequestBuilder identityRequest() {
+        return get(AgentIdentityFilter.PATH).header("X-Access-Key", "key").header("X-Secret-Key", "secret");
+    }
+
+    private ExtUserMapper installIdentityChain(String owner) throws Exception {
+        Filter signer = (request, response, chain) -> {
+            request.setAttribute("cn.cordys.xpack.crm.license.ExtLicenseService.apiKeyUserId", owner);
+            chain.doFilter(new HttpServletRequestWrapper((HttpServletRequest) request) {
+                @Override
+                public String getHeader(String name) {
+                    return "Authorization".equals(name) ? "key:signature" : super.getHeader(name);
+                }
+            }, response);
+        };
+        beans.when(CommonBeanFactory::getFilter).thenReturn(signer);
+        var accounts = mock(ExtUserMapper.class);
+        ReflectionTestUtils.setField(users, "extUserMapper", accounts);
+        doCallRealMethod().when(users).agentIdentity(anyString(), nullable(String.class));
+        mvc = createMvc();
+        return accounts;
+    }
+
+    @Test
+    void getAuthLoadsPermissionsOncePerRequestAndChecksTheKeyAgainAfterRevocation() throws Exception {
+        LegacyLicenseService service = installLegacyLicenseService();
+        when(service.getUser("synthetic-key", "synthetic-signature")).thenReturn("employee", "employee", null);
+        UserDTO account = new UserDTO();
+        account.setId("employee");
+        account.setLastOrganizationId("org");
+        account.setOrganizationIds(Set.of("org"));
+        when(users.authenticateUser("employee")).thenReturn(account);
+
+        for (String permission : new String[] { "old", "new" }) {
+            account.setPermissionIds(Set.of(permission));
+            mvc.perform(get("/get-auth").header("User-Agent", "iPhone")
+                    .header("Authorization", "synthetic-key:synthetic-signature"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("employee"))
+                    .andExpect(jsonPath("$.organizationIds[0]").value("org"))
+                    .andExpect(jsonPath("$.permissionIds[0]").value(permission));
+        }
+        mvc.perform(get("/get-auth").header("Authorization", "synthetic-key:synthetic-signature"))
+                .andExpect(status().isUnauthorized());
+
+        verify(users, times(2)).authenticateUser("employee");
+        verify(users, times(2)).checkMobileAuthConfig("org");
+        verify(service, times(3)).getUser("synthetic-key", "synthetic-signature");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void getAuthChecksMembershipAndReloadsForADifferentOrganization(boolean allowed) throws Exception {
+        LegacyLicenseService service = installLegacyLicenseService();
+        when(service.getUser("synthetic-key", "synthetic-signature")).thenReturn("employee");
+        UserDTO original = new UserDTO();
+        original.setId("employee");
+        original.setLastOrganizationId("original");
+        original.setOrganizationIds(allowed ? Set.of("original", "selected") : Set.of("original"));
+        UserDTO selected = new UserDTO();
+        selected.setId("employee");
+        selected.setLastOrganizationId("selected");
+        selected.setPermissionIds(Set.of("selected-permission"));
+        when(users.authenticateUser("employee")).thenReturn(original, selected);
+
+        OrganizationContext.setOrganizationId("selected");
+        try {
+            var result = mvc.perform(get("/get-auth").header("User-Agent", "iPhone")
+                    .header("Authorization", "synthetic-key:synthetic-signature"));
+            if (allowed) {
+                result.andExpect(status().isOk()).andExpect(jsonPath("$.lastOrganizationId").value("selected"))
+                        .andExpect(jsonPath("$.permissionIds[0]").value("selected-permission"));
+                verify(users).checkMobileAuthConfig("selected");
+            } else {
+                result.andExpect(status().isForbidden());
+            }
+            verify(users, times(allowed ? 2 : 1)).authenticateUser("employee");
+        } finally {
+            OrganizationContext.clear();
+        }
     }
 
     @Test

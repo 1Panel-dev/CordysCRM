@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.cordys.common.mapper.ExtAgentWriteReceiptMapper">
+    <!-- 业务提交和取消必须争用原请求行。读取的是当前已批准版本，不能只凭请求头放行。 -->
+    <select id="lockItem" resultType="cn.cordys.common.mapper.ExtAgentWriteReceiptMapper$Authorization">
+        select i.tool, i.module_key, i.proof_hash, i.target_versions, a.expires_at
+        from agent_chat_action_item i
+        join agent_chat_action a on a.write_id = i.write_id
+        join agent_chat_request r on r.registration_seq = a.registration_seq
+        where i.write_id = #{id} and i.item_no = #{item} and a.decision = 'CONFIRMED'
+          and r.organization_id = #{org} and r.user_id = #{user} and r.dispatch_version = a.dispatch_version
+          and r.dispatch_state = 'BOUND' and r.cancel_requested = 0 and r.archive_status = 'PENDING'
+        for update
+    </select>
+
+    <!-- 表名仅来自 WriteReceiptMapper.Module 固定枚举。批量按主键顺序锁定后逐项核验。 -->
+    <select id="lockTargets" resultType="cn.cordys.common.mapper.ExtAgentWriteReceiptMapper$Version">
+        select id, update_time from `${module.table}`
+        where organization_id = cast(#{org} as binary) and id in
+        <foreach collection="targets" item="target" open="(" separator="," close=")">#{target}</foreach>
+        order by id for update
+    </select>
+
+    <select id="consumed" resultType="int">
+        select count(*) from agent_chat_write_receipt
+        where write_id = #{id} and item_no = #{item} and target_id in
+        <foreach collection="targets" item="target" open="(" separator="," close=")">#{target}</foreach>
+    </select>
+
+    <insert id="record">
+        insert into agent_chat_write_receipt (write_id, item_no, target_id, record_id, submitted_at) values
+        <foreach collection="targets" item="target" separator=",">
+            (#{id}, #{item}, #{target}, if(#{target} = '', #{createdId}, #{target}), #{now})
+        </foreach>
+    </insert>
+</mapper>
