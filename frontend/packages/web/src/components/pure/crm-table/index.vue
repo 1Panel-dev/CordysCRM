@@ -569,10 +569,11 @@
         row[column.key as string] === ''
           ? '-'
           : row[column.key as string];
-      // 添加上render
-      let render = props.columns.find((item) => item.key === column.key)?.render || defaultRender;
-      const disabled = props.columns.find((item) => item.key === column.key)?.disabled;
-      const selectTooltip = props.columns.find((item) => item.key === column.key)?.selectTooltip;
+      // 缓存不保存函数，渲染时从原始列配置恢复。
+      const sourceColumn = props.columns.find((item) => item.key === column.key);
+      let render = sourceColumn?.render || defaultRender;
+      const disabled = sourceColumn?.disabled;
+      const selectTooltip = sourceColumn?.selectTooltip;
 
       if (column.isTag) {
         render = (row: Record<string, any>) =>
@@ -685,6 +686,7 @@
       return {
         ...column,
         ...sorterAndFilterColumn(column),
+        title: typeof sourceColumn?.title === 'function' ? sourceColumn.title : column.title,
         titleAlign: 'left',
         resizable: column.resizable !== undefined ? column.resizable : true,
         render,

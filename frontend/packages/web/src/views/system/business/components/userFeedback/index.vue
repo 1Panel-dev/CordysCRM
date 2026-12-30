@@ -81,7 +81,7 @@
 </template>
 
 <script setup lang="ts">
-  import { NButton, NIcon, NSelect, useMessage } from 'naive-ui';
+  import { NButton, NIcon, NSelect, NTooltip, type TooltipInst, useMessage } from 'naive-ui';
   import { DownloadOutline } from '@vicons/ionicons5';
   import dayjs from 'dayjs';
 
@@ -102,6 +102,7 @@
     AgentFeedbackStats,
   } from '@lib/shared/models/system/agentFeedback';
 
+  import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import CrmSearchInput from '@/components/pure/crm-search-input/index.vue';
   import CrmTable from '@/components/pure/crm-table/index.vue';
   import type { CrmDataTableColumn } from '@/components/pure/crm-table/type';
@@ -119,6 +120,7 @@
   const { t } = useI18n();
   const message = useMessage();
   const tableRef = ref<InstanceType<typeof CrmTable>>();
+  const privacyTooltip = ref<TooltipInst>();
   const keyword = ref('');
   const days = ref(recentDays);
   const periodOptions = [
@@ -170,7 +172,27 @@
     },
     {
       key: 'description',
-      title: t('system.business.feedback.description'),
+      title: () =>
+        h('span', { class: 'flex items-center gap-[6px]' }, [
+          t('system.business.feedback.description'),
+          h(
+            NTooltip,
+            { ref: privacyTooltip, delay: 300, placement: 'top', showArrow: false },
+            {
+              trigger: () =>
+                h(CrmIcon, {
+                  'type': 'iconicon_help_circle',
+                  'size': 16,
+                  'class': 'cursor-help text-[var(--text-n4)] hover:text-[var(--primary-8)]',
+                  'tabindex': 0,
+                  'aria-label': t('aiChat.feedbackPrivacy'),
+                  'onFocus': () => privacyTooltip.value?.setShow(true),
+                  'onBlur': () => privacyTooltip.value?.setShow(false),
+                }),
+              default: () => t('aiChat.feedbackPrivacy'),
+            }
+          ),
+        ]),
       width: 208,
       minWidth: 180,
       render: (row) => (row.description ? h(FeedbackDescription, { text: row.description, key: row.id }) : '—'),
