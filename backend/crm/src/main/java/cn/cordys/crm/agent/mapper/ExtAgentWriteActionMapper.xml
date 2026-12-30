@@ -36,8 +36,13 @@
         <include refid="selection"/>
         where a.interaction_id = #{dialog} and r.user_id = #{user} and r.organization_id = #{org}
     </select>
+    <resultMap id="actionPreview" type="cn.cordys.crm.agent.mapper.ExtAgentWriteActionMapper$Preview">
+        <constructor>
+            <arg column="preview" javaType="string" typeHandler="cn.cordys.common.handler.CompressedTextHandler"/>
+        </constructor>
+    </resultMap>
     <!-- 只在展示确认时读取原始预览，避免把被篡改的事件当成已登记内容。 -->
-    <select id="preview" resultType="string">
+    <select id="preview" resultMap="actionPreview">
         select a.preview from agent_chat_action a join agent_chat_request r on r.registration_seq = a.registration_seq
         where a.interaction_id = #{dialog} and r.user_id = #{user} and r.organization_id = #{org}
         and r.run_id = #{runId} and a.write_id = #{id} and a.preview_version = #{version}
@@ -49,14 +54,17 @@
         (write_id, registration_seq, dispatch_version, proposal_id, interaction_id, proposal_digest,
          preview, expires_at, create_time)
         values (#{id}, #{seq}, #{input.dispatchVersion}, #{input.proposalId}, #{input.interactionId},
-                #{digest}, #{input.preview}, #{expires}, #{now})
+                #{digest}, #{input.preview,typeHandler=cn.cordys.common.handler.CompressedTextHandler},
+                #{expires}, #{now})
     </insert>
     <insert id="insertItems">
         insert into agent_chat_action_item
         (write_id, item_no, tool, module_key, proof_hash, arguments_json, target_versions)
         values
         <foreach collection="items" item="i" separator=",">
-            (#{id}, #{i.index}, #{i.tool}, #{i.module}, #{i.proofHash}, #{i.arguments}, #{i.versions})
+            (#{id}, #{i.index}, #{i.tool}, #{i.module}, #{i.proofHash},
+             #{i.arguments,typeHandler=cn.cordys.common.handler.CompressedTextHandler},
+             #{i.versions,typeHandler=cn.cordys.common.handler.CompressedTextHandler})
         </foreach>
     </insert>
     <!-- 决定先持久化，和取消竞争请求行，任何通知失败都不允许第二次决定。 -->

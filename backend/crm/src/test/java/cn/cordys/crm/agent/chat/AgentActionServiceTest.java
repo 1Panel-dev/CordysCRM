@@ -70,7 +70,7 @@ class AgentActionServiceTest {
             getClass().getClassLoader(), new Class<?>[]{ExtAgentWriteActionMapper.class},
             (self, method, args) -> switch (method.getName()) {
                 case "find" -> registered ? action() : null;
-                case "preview" -> "{\"title\":\"标题\",\"details\":\"预览\"}";
+                case "preview" -> new ExtAgentWriteActionMapper.Preview("{\"title\":\"标题\",\"details\":\"预览\"}");
                 case "decide" -> {
                     if (decision != null) {
                         yield 0;

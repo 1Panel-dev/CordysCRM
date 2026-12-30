@@ -90,7 +90,7 @@ public class AgentActionService {
             return false;
         }
         var preview = actions.preview(dialog, user, org, runId, writeId, version, expires, System.currentTimeMillis());
-        return preview != null && matchesContent(interaction, AgentRunResult.eventData(preview));
+        return preview != null && matchesContent(interaction, AgentRunResult.eventData(preview.content()));
     }
 
     private static boolean matchesContent(Map<?, ?> interaction, Map<String, Object> original) {

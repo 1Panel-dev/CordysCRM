@@ -1,8 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.cordys.common.mapper.ExtAgentWriteReceiptMapper">
+    <resultMap id="authorization" type="cn.cordys.common.mapper.ExtAgentWriteReceiptMapper$Authorization">
+        <constructor>
+            <arg column="tool" javaType="string"/>
+            <arg column="module_key" javaType="string"/>
+            <arg column="proof_hash" javaType="string"/>
+            <arg column="target_versions" javaType="string"
+                 typeHandler="cn.cordys.common.handler.CompressedTextHandler"/>
+            <arg column="expires_at" javaType="_long"/>
+        </constructor>
+    </resultMap>
     <!-- 业务提交和取消必须争用原请求行。读取的是当前已批准版本，不能只凭请求头放行。 -->
-    <select id="lockItem" resultType="cn.cordys.common.mapper.ExtAgentWriteReceiptMapper$Authorization">
+    <select id="lockItem" resultMap="authorization">
         select i.tool, i.module_key, i.proof_hash, i.target_versions, a.expires_at
         from agent_chat_action_item i
         join agent_chat_action a on a.write_id = i.write_id

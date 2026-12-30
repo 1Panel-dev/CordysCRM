@@ -68,7 +68,13 @@
         group by a.feedback_reasons
     </select>
 
-    <select id="detail" resultType="cn.cordys.crm.agent.mapper.ExtAgentFeedbackMapper$Turn">
+    <resultMap id="feedbackTurn" type="cn.cordys.crm.agent.mapper.ExtAgentFeedbackMapper$Turn">
+        <constructor>
+            <arg column="question" javaType="string" typeHandler="cn.cordys.common.handler.CompressedTextHandler"/>
+            <arg column="answer" javaType="string" typeHandler="cn.cordys.common.handler.CompressedTextHandler"/>
+        </constructor>
+    </resultMap>
+    <select id="detail" resultMap="feedbackTurn">
         select (select q.content
                 from agent_message q
                 where q.run_id = cast(a.run_id as binary)

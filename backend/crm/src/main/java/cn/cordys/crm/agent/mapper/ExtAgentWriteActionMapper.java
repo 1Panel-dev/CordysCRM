@@ -17,7 +17,7 @@ public interface ExtAgentWriteActionMapper {
 
     AgentWriteAction find(@Param("dialog") String dialog, @Param("user") String user, @Param("org") String org);
 
-    String preview(@Param("dialog") String dialog, @Param("user") String user, @Param("org") String org,
+    Preview preview(@Param("dialog") String dialog, @Param("user") String user, @Param("org") String org,
             @Param("runId") String runId, @Param("id") String id, @Param("version") int version,
             @Param("expires") long expires, @Param("now") long now);
 
@@ -36,6 +36,16 @@ public interface ExtAgentWriteActionMapper {
     List<AgentWriteAction> due(@Param("now") long now);
 
     List<Receipt> receipts(@Param("id") String id, @Param("user") String user, @Param("org") String org);
+
+    /**
+     * 单列也使用构造映射，避免 MyBatis 直接按标量 String 取值而跳过解压。
+     */
+    record Preview(String content) {
+        @Override
+        public String toString() {
+            return "Preview[内容已隐藏]";
+        }
+    }
 
     record Item(int index, String tool, String module, String proofHash, String arguments, String versions) {
         @Override

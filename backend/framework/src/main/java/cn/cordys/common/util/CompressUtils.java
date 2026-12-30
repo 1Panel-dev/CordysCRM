@@ -4,9 +4,12 @@ import org.apache.commons.codec.binary.Base64;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.zip.DeflaterOutputStream;
+import java.util.zip.Inflater;
+import java.util.zip.InflaterInputStream;
 import java.util.zip.InflaterOutputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -97,6 +100,28 @@ public class CompressUtils {
             return os.toString(StandardCharsets.UTF_8);
         } catch (Exception e) {
             return data;
+        }
+    }
+
+    /**
+     * 还原已明确标记为 {@link #zipString(Object)} 格式的文本。限制实际输出字节数，
+     * 格式错误或数据截断时抛出异常，避免把损坏的压缩值当作业务原文。
+     */
+    public static String unzipString(String text, int maxBytes) throws IOException {
+        byte[] packed = java.util.Base64.getDecoder().decode(text);
+        Inflater inflater = new Inflater();
+        try (var input = new InflaterInputStream(new ByteArrayInputStream(packed), inflater)) {
+            byte[] plain = input.readNBytes(maxBytes);
+            if (input.read() != -1) {
+                throw new IOException("解压后的文本超出限制");
+            }
+            // 需要外部字典、缺少校验尾或附加了第二段数据时，不能接受已解出的部分内容。
+            if (!inflater.finished() || inflater.getBytesRead() != packed.length) {
+                throw new IOException("压缩文本格式无效");
+            }
+            return new String(plain, StandardCharsets.UTF_8);
+        } finally {
+            inflater.end();
         }
     }
 }
