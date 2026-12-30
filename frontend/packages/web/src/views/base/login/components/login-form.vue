@@ -75,15 +75,15 @@
           </div>
         </div>
       </n-form>
-      <div v-if="showQrCodeTab">
-        <tab-qr-code />
+      <div v-if="showQrCodeTab && loginPlatform">
+        <tab-qr-code :active-qr-code-name="loginPlatform" />
       </div>
       <template v-if="hasMoreLoginWay">
         <n-divider orientation="center" dashed class="!m-0 !mb-2">
           <span class="text-[12px] font-normal text-[var(--text-n4)]">{{ t('login.form.modeLoginMethods') }}</span>
         </n-divider>
         <div class="mt-4 flex items-center justify-center">
-          <div v-if="isShowQRCode && !showQrCodeTab" class="loginType" @click="switchLoginType('QR_CODE')">
+          <div v-if="loginPlatform && !showQrCodeTab" class="loginType" @click="switchLoginType('QR_CODE')">
             <CrmIcon type="iconicon_scan" class="text-[var(--primary-8)]" :size="20" />
           </div>
           <div v-if="userInfo.authenticate !== 'LDAP' && isShowLDAP" class="loginType" @click="switchLoginType('LDAP')">
@@ -116,6 +116,7 @@
   import { computed, ref } from 'vue';
   import { FormInst, NButton, NDivider, NForm, NFormItem, NInput, NSpin, useMessage } from 'naive-ui';
 
+  import type { CompanyTypeEnum } from '@lib/shared/enums/commonEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { clearToken, getLoginType, isLoginExpires, setLoginExpires, setLoginType } from '@lib/shared/method/auth';
   import { encrypted } from '@lib/shared/method/index';
@@ -125,7 +126,7 @@
 
   // import { getAuthDetailByType } from '@/api/modules/setting/config';
   // import { getPlatformParamUrl } from '@/api/modules/user';
-  import { getThirdConfigByType } from '@/api/modules';
+  import { getLoginPlatform } from '@/api/modules';
   import { defaultLoginLogo } from '@/config/business';
   import useLoading from '@/hooks/useLoading';
   import useUser from '@/hooks/useUser';
@@ -175,7 +176,7 @@
   });
 
   const showQrCodeTab = ref(false);
-  const activeName = ref('');
+  const loginPlatform = ref<CompanyTypeEnum | ''>('');
 
   function switchLoginType(type: string) {
     userInfo.value.authenticate = type;
@@ -239,24 +240,18 @@
     return userStore.loginType.includes('CAS');
   });
 
-  const isShowQRCode = ref(false);
   const hasMoreLoginWay = computed(
-    () => isShowLDAP.value || isShowOIDC.value || isShowOAUTH.value || isShowCAS.value || isShowQRCode.value
+    () => isShowLDAP.value || isShowOIDC.value || isShowOAUTH.value || isShowCAS.value || !!loginPlatform.value
   );
 
-  const activePlatformType = computed<string>(() => appStore.activePlatformResource.syncResource);
-
   async function initPlatformInfo() {
-    if (!activePlatformType.value) return;
     try {
-      const res = await getThirdConfigByType(activePlatformType.value);
-      if (getLoginType() && getLoginType() !== 'LOCAL' && getLoginType() !== 'LDAP') {
+      loginPlatform.value = await getLoginPlatform();
+      const loginType = getLoginType();
+      if (loginPlatform.value && loginType && loginType !== 'LOCAL' && loginType !== 'LDAP') {
         showQrCodeTab.value = true;
-        activeName.value = getLoginType() || activePlatformType.value;
       }
-      isShowQRCode.value = res.config?.startEnable ?? false;
     } catch (error) {
-      isShowQRCode.value = false;
       // eslint-disable-next-line no-console
       console.log(error);
     }

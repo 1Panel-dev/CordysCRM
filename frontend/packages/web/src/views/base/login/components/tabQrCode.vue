@@ -37,19 +37,17 @@
 <script lang="ts" setup>
   import { useI18n } from 'vue-i18n';
 
+  import type { CompanyTypeEnum } from '@lib/shared/enums/commonEnum';
+
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import dingTalkQr from './dingTalkQrCode.vue';
   import LarkQrCode from './larkQrCode.vue';
   // import LarkSuiteQrCode from './larkSuiteQrCode.vue';
   import WecomQr from './weComQrCode.vue';
 
-  import { useAppStore } from '@/store';
-
   const { t } = useI18n();
 
-  const appStore = useAppStore();
-
-  const activeQrCodeName = computed(() => appStore.activePlatformResource.syncResource);
+  defineProps<{ activeQrCodeName: CompanyTypeEnum }>();
 </script>
 
 <style lang="less" scoped>

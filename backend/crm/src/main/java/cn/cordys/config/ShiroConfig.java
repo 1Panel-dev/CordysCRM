@@ -89,7 +89,8 @@ public class ShiroConfig {
         chain.putAll(ShiroFilter.loadBaseFilterChain());
         chain.putAll(ShiroFilter.ignoreCsrfFilter());
 
-        // OAuth 跳转前需要读取脱敏配置，仅放行支持登录的平台，其他集成配置仍需认证。
+        // 登录页只需扫码平台标识和对应的脱敏配置，完整的组织同步配置仍需认证。
+        chain.put("/organization/settings/third-party/login-platform", "anon");
         chain.put("/organization/settings/third-party/get/WECOM", "anon");
         chain.put("/organization/settings/third-party/get/DINGTALK", "anon");
         chain.put("/organization/settings/third-party/get/LARK", "anon");

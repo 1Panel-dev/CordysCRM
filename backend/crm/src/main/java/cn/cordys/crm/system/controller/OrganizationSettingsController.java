@@ -127,6 +127,19 @@ public class OrganizationSettingsController {
         return dataEaseSyncService.getDeOrgList(deThirdConfigRequest);
     }
 
+    /**
+     * 登录页固定使用默认组织，只返回已开启的扫码平台标识，未配置时返回空字符串。
+     */
+    @GetMapping("/third-party/login-platform")
+    @Operation(summary = "获取当前启用的扫码登录平台")
+    public String getLoginPlatform() {
+        return integrationConfigService.getOrgSyncConfig(DEFAULT_ORGANIZATION_ID).stream()
+                .filter(item -> Boolean.TRUE.equals(item.getConfig().get("startEnable")))
+                .map(ThirdConfigBaseDTO::getType)
+                .findFirst()
+                .orElse("");
+    }
+
     @GetMapping("/third-party/get/{type}")
     @Operation(summary = "根据类型获取开启的三方扫码设置")
     public ThirdConfigBaseDTO<?> getThirdConfigByType(@PathVariable String type) {

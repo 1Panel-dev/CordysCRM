@@ -27,6 +27,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -38,6 +39,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -92,8 +94,32 @@ class OrganizationSettingsControllerPermissionTest {
     }
 
     @Test
+    void freshInstallationHasNoQrLoginPlatform() throws Exception {
+        createMvc().perform(get("/organization/settings/third-party/login-platform"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(""));
+        verify(service).getOrgSyncConfig(OrganizationContext.DEFAULT_ORGANIZATION_ID);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void loginPageOnlySeesEnabledDefaultOrganizationPlatform(boolean enabled) throws Exception {
+        var config = new ThirdConfigBaseDTO<Map<String, Boolean>>();
+        config.setType("DINGTALK");
+        config.setConfig(Map.of("startEnable", enabled));
+        doReturn(List.of(config)).when(service).getOrgSyncConfig(OrganizationContext.DEFAULT_ORGANIZATION_ID);
+
+        createMvc().perform(get("/organization/settings/third-party/login-platform")
+                        .header(OrganizationContextWebFilter.ORGANIZATION_ID_HEADER, "another-organization"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(enabled ? "DINGTALK" : ""));
+        verify(service).getOrgSyncConfig(OrganizationContext.DEFAULT_ORGANIZATION_ID);
+    }
+
+    @Test
     void otherIntegrationSettingsStillRequireAuthentication() throws Exception {
         MockMvc mvc = createMvc();
+        mvc.perform(get("/organization/settings/third-party/sync/resource")).andExpect(status().isUnauthorized());
         mvc.perform(get("/organization/settings/third-party/get/DE")).andExpect(status().isUnauthorized());
         mvc.perform(get("/organization/settings/third-party")).andExpect(status().isUnauthorized());
         mvc.perform(post("/organization/settings/third-party/edit")).andExpect(status().isUnauthorized());

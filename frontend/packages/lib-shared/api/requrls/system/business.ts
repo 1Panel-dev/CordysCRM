@@ -10,6 +10,7 @@ export const GetDETokenUrl = '/organization/settings/de-token'; // 获取DEToken
 export const SyncDEUrl = '/organization/settings/de/sync'; // 同步 DE 配置
 export const GetDEOrgListUrl = '/organization/settings/de/org/list'; // 获取 DE 组织列表
 export const GetThirdPartyConfigUrl = '/organization/settings/third-party/get'; // 获取第三方配置
+export const GetLoginPlatformUrl = '/organization/settings/third-party/login-platform'; // 获取启用的扫码登录平台
 export const SwitchThirdPartyUrl = '/organization/settings/switch-third-party'; // 切换三方平台
 export const GetThirdPartyResourceUrl = '/organization/settings/third-party/sync/resource'; // 获取最新的三方同步来源
 export const GetAuthsUrl = '/system/auth-sources/list'; //  认证设置-列表查询
