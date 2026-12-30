@@ -6,11 +6,8 @@ import cn.cordys.common.security.ApiKeyHandler;
 import cn.cordys.common.util.JSON;
 import cn.cordys.crm.agent.chat.AgentConversationService;
 import cn.cordys.crm.agent.chat.ChatRecordCollector;
-import cn.cordys.crm.agent.domain.AgentTask;
 import cn.cordys.crm.agent.dto.AgentModelOption;
 import cn.cordys.crm.agent.dto.AgentModelRequest;
-import cn.cordys.crm.agent.dto.AgentTaskQueryRequest;
-import cn.cordys.crm.agent.dto.AgentTaskRequest;
 import cn.cordys.crm.agent.dto.ModelTokenUsage;
 import cn.cordys.crm.agent.excel.AgentTermExcelRow;
 import cn.cordys.crm.agent.mapper.ExtAgentModelMapper;
@@ -22,8 +19,6 @@ import cn.cordys.security.SessionConstants;
 import cn.idev.excel.FastExcelFactory;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
@@ -39,6 +34,7 @@ import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -65,16 +61,6 @@ class AgentAccessIntegrationTest extends BaseTest {
     @Resource
     private AgentConversationService conversations;
 
-    /** 已登记的 Quartz 任务持有 Bean 名和方法签名，不能随 Java 包名变化。 */
-    @Test
-    void persistedQuartzTargetsRemainCallable(@Autowired ApplicationContext context) throws NoSuchMethodException {
-        var runner = context.getBean("agentTaskRunner");
-        assertEquals(void.class, runner.getClass().getMethod("run", String.class).getReturnType());
-        for (String name : List.of("agentEventTriggerJob", "agentAiSuggestionJob")) {
-            assertEquals(void.class, context.getBean(name).getClass().getMethod("scan").getReturnType());
-        }
-    }
-
     @Test
     @Transactional
     void partialUsageIsArchivedOnceWithTheSameTokenTotalAsTheAnswer() {
@@ -97,35 +83,6 @@ class AgentAccessIntegrationTest extends BaseTest {
                 """, Long.class, runId));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM agent_model_usage WHERE run_id = ?", Integer.class, runId));
-    }
-
-    @Test
-    void disabledCronNeedsNoModelAndEventTaskStatusIsIdempotent() throws Exception {
-        var task = new AgentTaskRequest();
-        task.setName("synthetic-" + UUID.randomUUID());
-        task.setTriggerType("cron");
-        task.setEnable(false);
-        task.setConfirmationLevel("ask");
-        requestPostWithOk("/agent-task/add", task);
-        String id = jdbc.queryForObject("SELECT id FROM agent_task WHERE name = ? AND organization_id = ?",
-                String.class, task.getName(), DEFAULT_ORGANIZATION_ID);
-        try {
-            task.setId(id);
-            task.setTriggerType("event");
-            requestPostWithOk("/agent-task/update", task);
-            var page = new AgentTaskQueryRequest();
-            page.setCurrent(1);
-            page.setPageSize(10);
-            page.setKeyword(task.getName());
-            var tasks = getPageResult(requestPostWithOkAndReturn("/agent-task/page", page), AgentTask.class);
-            assertEquals("event", tasks.getList().getFirst().getTriggerType());
-            for (boolean enable : List.of(true, true, false, false)) {
-                putStatus("/agent-task", id, enable);
-                requestGetWithOk("/agent-task/get/{id}", id).andExpect(jsonPath("$.data.enable").value(enable));
-            }
-        } finally {
-            jdbc.update("DELETE FROM agent_task WHERE id = ?", id);
-        }
     }
 
     @Test
@@ -200,7 +157,7 @@ class AgentAccessIntegrationTest extends BaseTest {
     }
 
     @Test
-    void modelQueriesHonorConfiguredOrderExplicitChoiceAndPreference() {
+    void chatUsesExplicitChoiceThenPreferenceThenEarliestUsableSystemModel() {
         String org = UUID.randomUUID().toString().replace("-", "");
         String older = UUID.randomUUID().toString().replace("-", "");
         String newer = UUID.randomUUID().toString().replace("-", "");
@@ -214,16 +171,20 @@ class AgentAccessIntegrationTest extends BaseTest {
                            (?, 'new', 'new', 'fixture', ?, 2, 2, 'admin', 'admin', 'SYSTEM', NULL),
                            (?, 'personal', 'personal', 'fixture', ?, 3, 3, 'admin', 'admin', 'USER', 'admin')
                     """, older, org, newer, org, personal, org);
-            assertEquals(older, modelMapper.selectSystemModel(org, List.of()).getId());
-            var priority = List.of(personal, newer, older);
-            assertEquals(newer, modelMapper.selectSystemModel(org, priority).getId());
+            assertEquals(older, models.selectForChat("admin", org, null).getId());
+            assertNull(models.selectForChat("admin", UUID.randomUUID().toString().replace("-", ""), null));
             assertEquals(older, models.selectForChat("admin", org, older).getId());
             assertEquals(personal, models.selectForChat("admin", org, "unavailable").getId());
             assertEquals(newer, models.selectForChat("other", org, personal).getId());
-            modelMapper.saveLastSelectedModel(org, "admin", older, 1L);
+            modelMapper.saveLastSelectedModel(org, "admin", personal, 1L);
+            assertEquals(personal, models.selectForChat("admin", org, null).getId());
+            assertEquals(newer, models.selectForChat("admin", org, newer).getId());
+            jdbc.update("UPDATE agent_model SET enable = 0 WHERE id = ?", personal);
             assertEquals(older, models.selectForChat("admin", org, null).getId());
+            jdbc.update("UPDATE agent_model SET api_key = ' ' WHERE id = ?", older);
+            assertEquals(newer, models.selectForChat("admin", org, null).getId());
             jdbc.update("UPDATE agent_model SET enable = 0 WHERE id = ?", newer);
-            assertEquals(older, modelMapper.selectSystemModel(org, priority).getId());
+            assertNull(models.selectForChat("admin", org, null));
         } finally {
             jdbc.update("DELETE FROM agent_user_model_preference WHERE organization_id = ?", org);
             jdbc.update("DELETE FROM agent_model WHERE organization_id = ?", org);

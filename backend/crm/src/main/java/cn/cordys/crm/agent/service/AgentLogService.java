@@ -1,10 +1,8 @@
 package cn.cordys.crm.agent.service;
 
 import cn.cordys.common.dto.JsonDifferenceDTO;
-import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.util.Translator;
 import cn.cordys.crm.agent.domain.AgentTermCatalog;
-import cn.cordys.crm.agent.mapper.ExtAgentModelMapper;
 import cn.cordys.crm.system.service.BaseModuleLogService;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
@@ -13,7 +11,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -30,45 +27,32 @@ import java.util.stream.Stream;
 @Transactional(readOnly = true)
 public class AgentLogService extends BaseModuleLogService {
 
-    private static final Set<String> COMMON_FIELDS = Set.of("name", "enable", "triggerType");
-    private static final Set<String> ENUM_FIELDS = Set.of("triggerType", "confirmationLevel", "scope");
+    private static final Set<String> COMMON_FIELDS = Set.of("name", "enable");
     private static final Set<String> ENABLED = Set.of("true", "enable", "enabled", "启用");
     private static final Set<String> DISABLED = Set.of("false", "disable", "disabled", "禁用");
 
     @Resource
-    private ExtAgentModelMapper agentModelMapper;
-    @Resource
     private BaseMapper<AgentTermCatalog> agentTermCatalogMapper;
-
-    private static Stream<String> splitModelIds(Object value) {
-        return value == null ? Stream.empty() : Arrays.stream(value.toString().split(",", -1)).map(String::trim);
-    }
 
     @Override
     public List<JsonDifferenceDTO> handleLogField(List<JsonDifferenceDTO> differences, String orgId) {
-        Set<String> modelIds = new HashSet<>();
         Set<String> catalogIds = new HashSet<>();
         for (JsonDifferenceDTO diff : differences) {
-            prepareLogField(diff, modelIds, catalogIds);
+            prepareLogField(diff, catalogIds);
         }
-        Map<String, String> models = modelNames(orgId, modelIds);
         Map<String, String> catalogs = catalogNames(orgId, catalogIds);
         for (JsonDifferenceDTO diff : differences) {
             String column = diff.getColumn();
             String key = column != null && COMMON_FIELDS.contains(column) ? "log." + column : "log.agent." + column;
             diff.setColumnName(Translator.get(key, column));
-            diff.setOldValueName(displayValue(column, diff.getOldValue(), models, catalogs));
-            diff.setNewValueName(displayValue(column, diff.getNewValue(), models, catalogs));
+            diff.setOldValueName(displayValue(column, diff.getOldValue(), catalogs));
+            diff.setNewValueName(displayValue(column, diff.getNewValue(), catalogs));
         }
         return differences;
     }
 
-    private static void prepareLogField(JsonDifferenceDTO diff, Set<String> modelIds, Set<String> catalogIds) {
+    private static void prepareLogField(JsonDifferenceDTO diff, Set<String> catalogIds) {
         switch (diff.getColumn()) {
-            case "applicableModel", "chatModels", "taskModels" -> {
-                Stream.concat(splitModelIds(diff.getOldValue()), splitModelIds(diff.getNewValue()))
-                        .filter(StringUtils::isNotBlank).forEach(modelIds::add);
-            }
             case "catalogId" -> Stream.of(diff.getOldValue(), diff.getNewValue())
                     .filter(Objects::nonNull).map(Object::toString).filter(StringUtils::isNotBlank)
                     .forEach(catalogIds::add);
@@ -83,14 +67,6 @@ public class AgentLogService extends BaseModuleLogService {
         }
     }
 
-    private Map<String, String> modelNames(String orgId, Set<String> ids) {
-        if (StringUtils.isBlank(orgId) || ids.isEmpty()) {
-            return Map.of();
-        }
-        return agentModelMapper.selectSystemModelNames(orgId, ids).stream()
-                .collect(Collectors.toMap(OptionDTO::getIdAsString, OptionDTO::getName));
-    }
-
     private Map<String, String> catalogNames(String orgId, Set<String> ids) {
         if (StringUtils.isBlank(orgId) || ids.isEmpty()) {
             return Map.of();
@@ -103,31 +79,17 @@ public class AgentLogService extends BaseModuleLogService {
                         catalog -> StringUtils.defaultIfBlank(catalog.getName(), catalog.getId())));
     }
 
-    /**
-     * 按日志顺序展示模型，已删除的模型和分类仍保留日志原有 ID。
-     */
-    private Object displayValue(String column, Object value, Map<String, String> models, Map<String, String> catalogs) {
+    private static Object displayValue(String column, Object value, Map<String, String> catalogs) {
         if (column == null || value == null) {
             return value;
         }
         String raw = value.toString();
         return switch (column) {
-            case "applicableModel" -> models.getOrDefault(raw, raw);
-            case "chatModels", "taskModels" -> displayModels(raw, models);
             case "catalogId" -> catalogs.getOrDefault(raw, raw);
-            default -> localizeValue(column, value);
+            case "enable" -> displayEnabled(raw);
+            case "scope" -> Translator.get("log.agent.scope." + raw, raw);
+            default -> value;
         };
-    }
-
-    private static Object localizeValue(String column, Object value) {
-        String raw = value.toString();
-        if ("enable".equals(column)) {
-            return displayEnabled(raw);
-        }
-        if ("fallback".equals(column)) {
-            return Translator.get("log.agent.fallback." + raw.toLowerCase(Locale.ROOT), raw);
-        }
-        return ENUM_FIELDS.contains(column) ? Translator.get("log.agent." + column + "." + raw, raw) : value;
     }
 
     private static String displayEnabled(String value) {
@@ -136,12 +98,5 @@ public class AgentLogService extends BaseModuleLogService {
             return Translator.get("log.enable.true");
         }
         return DISABLED.contains(normalized) ? Translator.get("log.enable.false") : value;
-    }
-
-    private static String displayModels(String value, Map<String, String> models) {
-        // 空位决定默认与备用模型的顺序，不能在展示时合并。
-        return splitModelIds(value)
-                .map(id -> id.isEmpty() ? "—" : models.getOrDefault(id, id))
-                .collect(Collectors.joining(", "));
     }
 }

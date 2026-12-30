@@ -5,8 +5,8 @@ import jakarta.persistence.Table;
 import lombok.Data;
 
 /**
- * runId 代表一次全局任务执行或一次对话，同 run 下可有 N 条 trace（每次 LLM 调用 = 一条）。
- * 其他表（agent_model_usage / agent_message / agent_task_execute_log）通过 runId 与本表归并。
+ * runId 代表一次对话运行，同 run 下可有 N 条 trace（每次 LLM 调用 = 一条）。
+ * 其他表（agent_model_usage / agent_message）通过 runId 与本表归并。
  * prompt/trace 内容存放在 agent_trace_event 表。
  */
 @Data

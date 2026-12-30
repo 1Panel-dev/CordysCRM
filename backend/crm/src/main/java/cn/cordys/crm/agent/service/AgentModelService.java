@@ -5,7 +5,6 @@ import cn.cordys.aspectj.constants.LogModule;
 import cn.cordys.aspectj.constants.LogType;
 import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.aspectj.dto.LogContextInfo;
-import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.Pager;
@@ -77,10 +76,6 @@ public class AgentModelService extends BaseService {
             return "****";
         }
         return apiKey.substring(0, 4) + "****" + apiKey.substring(length - 2);
-    }
-
-    public List<OptionDTO> listEnabledModels(String orgId) {
-        return extAgentModelMapper.getEnableOptions(orgId);
     }
 
     public Pager<List<AgentModelResponse>> page(AgentModelPageRequest request, String currentUser, String orgId,

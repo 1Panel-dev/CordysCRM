@@ -78,36 +78,6 @@
         group by model_id
     </select>
 
-    <select id="getEnableOptions" resultType="cn.cordys.common.dto.OptionDTO">
-        select id,
-               display_name as name
-        from agent_model
-        where organization_id = #{orgId}
-          and enable = true
-          and `scope` = 'SYSTEM'
-        order by create_time desc
-    </select>
-
-    <sql id="systemModelsByIds">
-        from agent_model
-        where cast(organization_id as binary) = cast(#{orgId} as binary)
-        and `scope` = 'SYSTEM'
-        and id in
-        <foreach collection="ids" item="id" open="(" close=")" separator=",">
-            #{id}
-        </foreach>
-    </sql>
-
-    <select id="selectStrategyModelIds" resultType="string">
-        select id
-        <include refid="systemModelsByIds"/>
-    </select>
-
-    <select id="selectSystemModelNames" resultType="cn.cordys.common.dto.OptionDTO">
-        select id, coalesce(nullif(trim(display_name), ''), nullif(trim(model_name), ''), id) as name
-        <include refid="systemModelsByIds"/>
-    </select>
-
     <select id="getChatOptions" resultType="cn.cordys.crm.agent.dto.AgentModelOption">
         select am.id,
                am.display_name                                       as name,
@@ -124,45 +94,21 @@
         order by case when am.`scope` = 'USER' then 0 else 1 end, am.create_time desc, am.id
     </select>
 
-    <sql id="executionModelColumns">
+    <select id="selectChatModel" resultType="cn.cordys.crm.agent.dto.AgentModelChatCandidate">
+        select
         am.id, am.display_name, am.model_name, am.provider, am.api_url, am.api_key, am.enable,
         am.user_daily_limit, am.global_daily_limit, am.model_params, am.organization_id, am.`scope`,
-        am.user_id, am.create_user, am.create_time, am.update_user, am.update_time
-    </sql>
-
-    <sql id="usableModel">
-        am.organization_id =
-        #{orgId}
-        and
-        am
-        .
-        enable
-        =
-        true
-        and
-        am
-        .
-        model_name
-        regexp
-        '[^[:space:]]'
-        and
-        am
-        .
-        api_key
-        regexp
-        '[^[:space:]]'
-    </sql>
-
-    <select id="selectChatModel" resultType="cn.cordys.crm.agent.dto.AgentModelChatCandidate">
-        select<include refid="executionModelColumns"/>,
+        am.user_id, am.create_user, am.create_time, am.update_user, am.update_time,
         case when p.model_id is null then false else true end as preferred
         from agent_model am
         left join agent_user_model_preference p
         on p.organization_id = am.organization_id
         and p.user_id = #{userId}
         and p.model_id = am.id
-        where
-        <include refid="usableModel"/>
+        where am.organization_id = #{orgId}
+        and am.enable = true
+        and am.model_name regexp '[^[:space:]]'
+        and am.api_key regexp '[^[:space:]]'
         and (am.`scope` = 'SYSTEM' or (am.`scope` = 'USER' and am.user_id = #{userId}))
         <choose>
             <when test="modelId != null">
@@ -170,29 +116,10 @@
                 case when am.`scope` = 'USER' then 0 else 1 end, am.create_time desc, am.id
             </when>
             <otherwise>
-                and p.model_id is not null
+                and (p.model_id is not null or am.`scope` = 'SYSTEM')
+                order by case when p.model_id is not null then 0 else 1 end, am.create_time, am.id
             </otherwise>
         </choose>
-        limit 1
-    </select>
-
-    <select id="selectSystemModel" resultType="cn.cordys.crm.agent.domain.AgentModel">
-        select
-        <include refid="executionModelColumns"/>
-        from agent_model am
-        where
-        <include refid="usableModel"/>
-        and am.`scope` = 'SYSTEM'
-        order by
-        <if test="priority.size() > 0">
-            case am.id
-            <foreach collection="priority" item="modelId" index="position">
-                when #{modelId} then #{position}
-            </foreach>
-            else 2147483647
-            end,
-        </if>
-        am.create_time, am.id
         limit 1
     </select>
 

@@ -1,6 +1,5 @@
 import type { CordysAxios } from '@lib/shared/api/http/Axios';
 import {
-  AddAgentTaskUrl,
   AddAiModelUrl,
   AddApiKeyUrl,
   AddPersonalAiModelUrl,
@@ -9,8 +8,6 @@ import {
   AdoptTermDiscoveryUrl,
   CancelCenterExportUrl,
   CreateAuthUrl,
-  DeleteAgentTaskExecutionRecordUrl,
-  DeleteAgentTaskUrl,
   DeleteAiModelUrl,
   DeleteApiKeyUrl,
   DeleteAuthUrl,
@@ -25,13 +22,8 @@ import {
   GetAgentFeedbackDetailUrl,
   GetAgentFeedbackListUrl,
   GetAgentFeedbackStatsUrl,
-  GetAgentTaskDetailUrl,
-  GetAgentTaskExecutionRecordListUrl,
-  GetAgentTaskListUrl,
   GetAiModelDetailUrl,
   GetAiModelListUrl,
-  GetAiModelOptionsUrl,
-  GetAiModelRouteStrategyUrl,
   GetApiKeyListUrl,
   GetAuthDetailUrl,
   GetAuthsUrl,
@@ -58,14 +50,10 @@ import {
   PreCheckImportTermUrl,
   SavePageConfigUrl,
   SendEmailCodeUrl,
-  StopAgentTaskExecutionRecordUrl,
   SwitchThirdPartyUrl,
   SyncDEUrl,
   TestConfigEmailUrl,
   TestConfigSynchronizationUrl,
-  UpdateAgentTaskStatusUrl,
-  UpdateAgentTaskUrl,
-  UpdateAiModelRouteStrategyUrl,
   UpdateAiModelStatusUrl,
   UpdateAiModelUrl,
   UpdateApiKeyUrl,
@@ -93,13 +81,7 @@ import type {
   AgentFeedbackQuery,
   AgentFeedbackStats,
 } from '@lib/shared/models/system/agentFeedback';
-import type { AgentTaskExecutionRecordItem, AgentTaskItem, AgentTaskParams } from '@lib/shared/models/system/agentTask';
-import type {
-  AiModelItem,
-  AiModelOption,
-  AiModelRouteStrategy,
-  AiModelSaveParams,
-} from '@lib/shared/models/system/aiModel';
+import type { AiModelItem, AiModelSaveParams } from '@lib/shared/models/system/aiModel';
 import type {
   ApiKey,
   Auth,
@@ -377,11 +359,6 @@ export default function useProductApi(CDR: CordysAxios) {
     return CDR.get<AiModelItem>({ url: `${GetAiModelDetailUrl}/${id}` });
   }
 
-  // 模型设置-查询可用模型选项
-  function getAiModelOptions() {
-    return CDR.get<AiModelOption[]>({ url: GetAiModelOptionsUrl });
-  }
-
   // 模型设置-添加模型
   function addAiModel(data: AiModelSaveParams) {
     return CDR.post<void>({ url: AddAiModelUrl, data });
@@ -400,16 +377,6 @@ export default function useProductApi(CDR: CordysAxios) {
   // 模型设置-删除模型
   function deleteAiModel(id: string) {
     return CDR.delete<void>({ url: `${DeleteAiModelUrl}/${id}` });
-  }
-
-  // 模型设置-获取路由策略
-  function getAiModelRouteStrategy() {
-    return CDR.get<AiModelRouteStrategy>({ url: GetAiModelRouteStrategyUrl });
-  }
-
-  // 模型设置-更新路由策略
-  function updateAiModelRouteStrategy(data: AiModelRouteStrategy) {
-    return CDR.post<void>({ url: UpdateAiModelRouteStrategyUrl, data });
   }
 
   function getAgentFeedbackList(data: AgentFeedbackQuery) {
@@ -436,51 +403,6 @@ export default function useProductApi(CDR: CordysAxios) {
       { url: ExportAgentFeedbackUrl, data, responseType: 'blob' },
       { isTransformResponse: false, noErrorTip: true }
     );
-  }
-
-  // 全局任务-分页查询任务列表
-  function getAgentTaskList(data: TableQueryParams) {
-    return CDR.post<CommonList<AgentTaskItem>>({ url: GetAgentTaskListUrl, data });
-  }
-
-  // 全局任务-添加任务
-  function addAgentTask(data: AgentTaskParams) {
-    return CDR.post<void>({ url: AddAgentTaskUrl, data });
-  }
-
-  // 全局任务-修改任务
-  function updateAgentTask(data: AgentTaskParams) {
-    return CDR.post<void>({ url: UpdateAgentTaskUrl, data });
-  }
-
-  // 全局任务-启用/禁用任务
-  function updateAgentTaskStatus({ id, enable }: AgentStatusParams) {
-    return CDR.put<void>({ url: `${UpdateAgentTaskStatusUrl}/${id}`, data: { enable } });
-  }
-
-  // 全局任务-获取任务详情
-  function getAgentTaskDetail(id: string) {
-    return CDR.get<AgentTaskItem>({ url: `${GetAgentTaskDetailUrl}/${id}` });
-  }
-
-  // 全局任务-删除任务
-  function deleteAgentTask(id: string) {
-    return CDR.delete<void>({ url: `${DeleteAgentTaskUrl}/${id}` });
-  }
-
-  // 全局任务-分页查询执行记录
-  function getAgentTaskExecutionRecordList(data: TableQueryParams) {
-    return CDR.post<CommonList<AgentTaskExecutionRecordItem>>({ url: GetAgentTaskExecutionRecordListUrl, data });
-  }
-
-  // 全局任务-停止执行记录
-  function stopAgentTaskExecutionRecord(id: string) {
-    return CDR.post<void>({ url: `${StopAgentTaskExecutionRecordUrl}/${id}` });
-  }
-
-  // 全局任务-删除执行记录
-  function deleteAgentTaskExecutionRecord(id: string) {
-    return CDR.delete<void>({ url: `${DeleteAgentTaskExecutionRecordUrl}/${id}` });
   }
 
   // 术语设置-分类列表
@@ -616,26 +538,14 @@ export default function useProductApi(CDR: CordysAxios) {
     getTenderConfig,
     getAiModelList,
     getAiModelDetail,
-    getAiModelOptions,
     addAiModel,
     updateAiModel,
     updateAiModelStatus,
     deleteAiModel,
-    getAiModelRouteStrategy,
-    updateAiModelRouteStrategy,
     getAgentFeedbackList,
     getAgentFeedbackStats,
     getAgentFeedbackDetail,
     exportAgentFeedback,
-    getAgentTaskList,
-    getAgentTaskExecutionRecordList,
-    stopAgentTaskExecutionRecord,
-    deleteAgentTaskExecutionRecord,
-    addAgentTask,
-    updateAgentTask,
-    updateAgentTaskStatus,
-    getAgentTaskDetail,
-    deleteAgentTask,
     getTermCategoryList,
     addTermCategory,
     updateTermCategory,

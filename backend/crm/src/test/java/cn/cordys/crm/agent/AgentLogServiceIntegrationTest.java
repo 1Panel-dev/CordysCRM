@@ -1,7 +1,6 @@
 package cn.cordys.crm.agent;
 
 import cn.cordys.common.dto.JsonDifferenceDTO;
-import cn.cordys.common.util.Translator;
 import cn.cordys.crm.agent.service.AgentLogService;
 import cn.cordys.crm.base.BaseTest;
 import jakarta.annotation.Resource;
@@ -15,7 +14,6 @@ import java.util.Locale;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 @Transactional
 class AgentLogServiceIntegrationTest extends BaseTest {
@@ -26,31 +24,17 @@ class AgentLogServiceIntegrationTest extends BaseTest {
     private JdbcTemplate jdbc;
 
     @Test
-    void resolvesOnlyCurrentOrganizationSystemNamesWithoutDecryptingKeys() {
+    void resolvesOnlyCurrentOrganizationCatalogNames() {
         String org = id();
-        String first = model(org, "SYSTEM", "First");
-        String second = model(org, "SYSTEM", " ");
-        String personal = model(org, "USER", "Personal");
-        String foreign = model(id(), "SYSTEM", "Foreign");
         String catalog = catalog(org);
         String otherCatalog = catalog(id());
-        var chat = diff("chatModels", first + ",," + second + ",", second + "," + first + "," + second);
-        var task = diff("taskModels", personal, foreign);
-        var single = diff("applicableModel", null, first);
         var term = diff("catalogId", catalog, otherCatalog);
 
-        logs.handleLogField(List.of(chat, task, single, term), org);
-        assertEquals("First, —, model-id, —", chat.getOldValueName());
-        assertEquals("model-id, First, model-id", chat.getNewValueName());
-        assertEquals(personal, task.getOldValueName());
-        assertEquals(foreign, task.getNewValueName());
-        assertNull(single.getOldValueName());
-        assertEquals("First", single.getNewValueName());
+        logs.handleLogField(List.of(term), org);
         assertEquals("Category", term.getOldValueName());
         assertEquals(otherCatalog, term.getNewValueName());
 
-        logs.handleLogField(List.of(single, term), " ");
-        assertEquals(first, single.getNewValueName());
+        logs.handleLogField(List.of(term), " ");
         assertEquals(catalog, term.getOldValueName());
     }
 
@@ -59,19 +43,13 @@ class AgentLogServiceIntegrationTest extends BaseTest {
         var previous = LocaleContextHolder.getLocaleContext();
         try {
             var enable = diff("enable", "启用", "Disabled");
-            var fallback = diff("fallback", true, "FALSE");
-            var trigger = diff("triggerType", "cron", "event");
-            var confirm = diff("confirmationLevel", "only-analysis", "unknown");
+            var scope = diff("scope", "SYSTEM", "USER");
             var key = diff("apiKey", "test-secret-01", "test****02");
-            var differences = List.of(enable, fallback, trigger, confirm, key);
+            var differences = List.of(enable, scope, key);
             LocaleContextHolder.setLocale(Locale.SIMPLIFIED_CHINESE);
             logs.handleLogField(differences, DEFAULT_ORGANIZATION_ID);
-            assertEquals("模型路由策略", Translator.get("log.modelStrategy"));
-            assertEquals("模型降级设置（仅保留历史值）", fallback.getColumnName());
-            assertEquals("是", fallback.getOldValueName());
-            assertEquals("否", fallback.getNewValueName());
-            assertEquals("定时触发", trigger.getOldValueName());
-            assertEquals("仅分析并通知", confirm.getOldValueName());
+            assertEquals("系统模型", scope.getOldValueName());
+            assertEquals("个人模型", scope.getNewValueName());
             assertEquals("test****01", key.getOldValue());
             assertEquals("test****02", key.getNewValue());
             assertEquals(key.getOldValue(), key.getOldValueName());
@@ -79,30 +57,14 @@ class AgentLogServiceIntegrationTest extends BaseTest {
 
             LocaleContextHolder.setLocale(Locale.US);
             logs.handleLogField(differences, DEFAULT_ORGANIZATION_ID);
-            assertEquals("Model routing strategy", Translator.get("log.modelStrategy"));
-            assertEquals("Model fallback setting (legacy value only)", fallback.getColumnName());
-            assertEquals("Yes", fallback.getOldValueName());
-            assertEquals("No", fallback.getNewValueName());
-            assertEquals("Event", trigger.getNewValueName());
+            assertEquals("System model", scope.getOldValueName());
+            assertEquals("Personal model", scope.getNewValueName());
             assertEquals("Enabled", enable.getOldValueName());
             assertEquals("Disabled", enable.getNewValueName());
-            assertEquals("unknown", confirm.getNewValueName());
             assertEquals("test****01", key.getOldValueName());
         } finally {
             LocaleContextHolder.setLocaleContext(previous);
         }
-    }
-
-    private String model(String org, String scope, String displayName) {
-        String modelId = id();
-        // 停用模型仍应显示在历史日志中，即使其密钥已不可解密。
-        jdbc.update("""
-                INSERT INTO agent_model
-                (id, display_name, model_name, api_key, organization_id, create_time, update_time,
-                 create_user, update_user, scope, user_id, enable)
-                VALUES (?, ?, 'model-id', 'ENC:invalid', ?, 1, 1, 'admin', 'admin', ?, ?, false)
-                """, modelId, displayName, org, scope, "USER".equals(scope) ? "admin" : null);
-        return modelId;
     }
 
     private String catalog(String org) {

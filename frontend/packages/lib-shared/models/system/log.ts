@@ -46,7 +46,6 @@ export interface OperationLogDetail extends OperationLogItem {
 }
 
 export type AiExecutionLogOperator = 'auto' | string;
-export type AiExecutionLogOperationType = 'data_write' | 'data_read' | 'task_execution' | 'model_call';
 export type AiExecutionLogStatus = 'success' | 'failed' | 'partial' | 'cancelled';
 
 export interface AiExecutionLogParams extends LoginLogParams {

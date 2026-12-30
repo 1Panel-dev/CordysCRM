@@ -1,6 +1,5 @@
 package cn.cordys.crm.agent.mapper;
 
-import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.crm.agent.domain.AgentModel;
 import cn.cordys.crm.agent.dto.AgentModelChatCandidate;
 import cn.cordys.crm.agent.dto.AgentModelDailyTotal;
@@ -10,7 +9,6 @@ import cn.cordys.crm.agent.dto.AgentModelResponse;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
-import java.util.Set;
 
 public interface ExtAgentModelMapper {
 
@@ -22,11 +20,6 @@ public interface ExtAgentModelMapper {
     List<AgentModel> selectLegacyApiKeysForUpdate(@Param("prefix") String prefix);
 
     int updateEncryptedApiKey(@Param("id") String id, @Param("encryptedKey") String encryptedKey);
-
-    /**
-     * 查询当前组织下启用的系统模型选项。
-     */
-    List<OptionDTO> getEnableOptions(@Param("orgId") String orgId);
 
     /**
      * 查询模型集合
@@ -60,25 +53,10 @@ public interface ExtAgentModelMapper {
     List<AgentModelOption> getChatOptions(@Param("orgId") String orgId, @Param("userId") String userId);
 
     /**
-     * 传入模型 ID 时优先选择该模型，否则仅返回当前用户已保存的有效偏好。
+     * 传入模型 ID 时优先选择该模型，未指定时按个人偏好、系统模型创建顺序选择。
      */
     AgentModelChatCandidate selectChatModel(@Param("orgId") String orgId, @Param("userId") String userId,
             @Param("modelId") String modelId);
-
-    /**
-     * 仅查询本组织的系统模型 ID，保留策略中暂时停用的候选，不读取密钥。
-     */
-    Set<String> selectStrategyModelIds(@Param("orgId") String orgId, @Param("ids") Set<String> ids);
-
-    /**
-     * 日志可显示已停用模型的名称，不读取密钥。
-     */
-    List<OptionDTO> selectSystemModelNames(@Param("orgId") String orgId, @Param("ids") Set<String> ids);
-
-    /**
-     * 优先按配置顺序取首个有效系统模型，未命中时按创建时间选择。
-     */
-    AgentModel selectSystemModel(@Param("orgId") String orgId, @Param("priority") List<String> priority);
 
     /**
      * 保存当前用户最后一次对话选中的模型ID。

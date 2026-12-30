@@ -61,19 +61,6 @@ public class AgentRunClient extends AgentHttpClient {
      */
     public RunStatus createInteractiveRun(AgentRunCreateRequest request, String currentUser, String orgId)
             throws IOException, InterruptedException {
-        return createRun(request, currentUser, orgId, true);
-    }
-
-    /**
-     * 定时和事件任务只能使用任务执行人已有的有效密钥。
-     */
-    public RunStatus createBackgroundRun(AgentRunCreateRequest request, String userId, String orgId)
-            throws IOException, InterruptedException {
-        return createRun(request, userId, orgId, false);
-    }
-
-    private RunStatus createRun(AgentRunCreateRequest request, String userId, String orgId, boolean createIfAbsent)
-            throws IOException, InterruptedException {
         if (log.isInfoEnabled()) {
             log.info("[agent-chat] create run conversationId={} requestId={}",
                     request.getConversationId(), request.getRequestId());
@@ -81,7 +68,7 @@ public class AgentRunClient extends AgentHttpClient {
         long started = System.nanoTime();
         HttpRequest httpRequest;
         try {
-            httpRequest = prepareRunRequest(request, userId, orgId, createIfAbsent);
+            httpRequest = prepareRunRequest(request, currentUser, orgId);
         } catch (RuntimeException e) {
             throw new RequestPreparationException(e);
         }
@@ -95,9 +82,9 @@ public class AgentRunClient extends AgentHttpClient {
         return created;
     }
 
-    private HttpRequest prepareRunRequest(AgentRunCreateRequest request, String userId, String orgId,
-            boolean createIfAbsent) throws IOException {
-        HttpRequest.Builder builder = postJsonBuilder(RUNS, request, userId, orgId, createIfAbsent);
+    private HttpRequest prepareRunRequest(AgentRunCreateRequest request, String userId, String orgId)
+            throws IOException {
+        HttpRequest.Builder builder = postJsonBuilder(RUNS, request, userId, orgId, true);
         AgentRunCreateRequest.Model model = request.getModel();
         if (model != null && StringUtils.isNotBlank(model.getApiKey())) {
             builder.header("X-Model-Api-Key", model.getApiKey());

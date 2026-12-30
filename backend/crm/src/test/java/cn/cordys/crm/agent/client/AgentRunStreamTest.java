@@ -178,7 +178,7 @@ class AgentRunStreamTest {
                 exchange.getResponseBody().write(result);
             }
         });
-        var created = client.createBackgroundRun(request.toBuilder().dispatchVersion(1L)
+        var created = client.createInteractiveRun(request.toBuilder().dispatchVersion(1L)
                 .dispatchToken("private-token").build(), "user", "org");
         assertEquals("private-token", token.get(5, TimeUnit.SECONDS));
         assertFalse(sent.get(5, TimeUnit.SECONDS).contains("private-token"));

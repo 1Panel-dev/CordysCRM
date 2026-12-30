@@ -24,18 +24,7 @@ public final class AgentRunFailure {
                 && (error instanceof IOException || error instanceof TimeoutException);
     }
 
-    /**
-     * 允许后台任务从网关故障和临时限流恢复。凭证无效和运行不存在不能通过长时间重试解决。
-     */
-    public static boolean isRetryableMonitorFailure(Throwable error) {
-        if (error instanceof AgentHttpException http) {
-            int status = http.status();
-            return status == 408 || status == 409 || status == 429 || status >= 500;
-        }
-        return isRetryableStreamFailure(error);
-    }
-
-    public static boolean isMissingUserKey(Throwable error) {
+    private static boolean isMissingUserKey(Throwable error) {
         return error instanceof AgentHttpClient.MissingUserKeyException;
     }
 
