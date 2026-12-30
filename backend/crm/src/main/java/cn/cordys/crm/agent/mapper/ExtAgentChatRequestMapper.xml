@@ -19,9 +19,10 @@
         insert into agent_chat_request
         (organization_id, user_id, request_id, conversation_id, input_snapshot, policy_snapshot, input_digest,
          dispatch_state, archive_status, create_time, update_time)
-        values (#{key.organizationId}, #{key.userId}, #{key.requestId}, #{conversationId}, #{input}, #{policy},
-                #{digest},
-                'REGISTERED', 'PENDING', #{now}, #{now})
+        values (#{key.organizationId}, #{key.userId}, #{key.requestId}, #{conversationId},
+                #{input,typeHandler=cn.cordys.common.handler.CompressedTextHandler},
+                #{policy,typeHandler=cn.cordys.common.handler.CompressedTextHandler},
+                #{digest}, 'REGISTERED', 'PENDING', #{now}, #{now})
     </insert>
 
     <select id="find" resultType="cn.cordys.crm.agent.domain.AgentChatDispatch">
@@ -91,7 +92,14 @@
         and dispatch_state in ('DISPATCHING', 'BOUND')
     </update>
 
-    <select id="archiveInput" resultType="cn.cordys.crm.agent.domain.AgentChatArchive$Snapshot" timeout="3">
+    <!-- 摘要始终针对原始 JSON，补归档校验前还原两份快照。 -->
+    <resultMap id="snapshot" type="cn.cordys.crm.agent.domain.AgentChatArchive$Snapshot" autoMapping="true">
+        <result column="inputSnapshot" property="inputSnapshot"
+                typeHandler="cn.cordys.common.handler.CompressedTextHandler"/>
+        <result column="policySnapshot" property="policySnapshot"
+                typeHandler="cn.cordys.common.handler.CompressedTextHandler"/>
+    </resultMap>
+    <select id="archiveInput" resultMap="snapshot" timeout="3">
         select input_version as inputVersion, input_digest as inputDigest, input_snapshot as inputSnapshot,
         policy_snapshot as policySnapshot
         from agent_chat_request

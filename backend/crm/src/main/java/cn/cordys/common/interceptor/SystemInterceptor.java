@@ -1,7 +1,9 @@
 package cn.cordys.common.interceptor;
 
+import cn.cordys.common.handler.CompressedTextHandler;
 import cn.cordys.common.util.CompressUtils;
 import cn.cordys.config.MybatisInterceptorConfig;
+import cn.cordys.crm.agent.domain.AgentMessage;
 import cn.cordys.crm.contract.domain.ContractInvoiceSnapshot;
 import cn.cordys.crm.contract.domain.ContractSnapshot;
 import cn.cordys.crm.opportunity.domain.OpportunityQuotationSnapshot;
@@ -57,6 +59,9 @@ public class SystemInterceptor {
         configList.add(new MybatisInterceptorConfig(ContractInvoiceSnapshot.class, "invoiceProp", CompressUtils.class,
                 "zipString", "unzipString"));
 
+        // 会话历史按实体读写。反馈详情等非实体投影在对应 XML 显式解压。
+        configList.add(new MybatisInterceptorConfig(AgentMessage.class, "content", CompressedTextHandler.class,
+                "encode", "decode"));
         // AI 执行日志由 AgentTraceTextHandler 按内容选择压缩，不能在通用拦截器重复处理。
         return configList;
     }
