@@ -33,14 +33,18 @@
         )
     </select>
 
-    <select id="getSourceOptionsByIds" resultType="cn.cordys.common.dto.OptionDTO">
-        select id, name from ${tableName} where id in
+    <select id="getSourceOptionsByIds" resultType="cn.cordys.common.dto.FormOptionDTO">
+        select id, name
+        <if test="tableName == 'customer' or tableName == 'clue'">
+            , in_shared_pool AS inSharedPool, pool_id AS poolId
+        </if>
+        from ${tableName} where id in
         <foreach collection="ids" item="id" open="(" separator="," close=")">
           #{id}
         </foreach>
     </select>
 
-    <select id="getCustomFormOptionsByIds" resultType="cn.cordys.common.dto.OptionDTO">
+    <select id="getCustomFormOptionsByIds" resultType="cn.cordys.common.dto.FormOptionDTO">
         select id, name from custom_form_data where id in
         <foreach collection="ids" item="id" open="(" separator="," close=")">
           #{id}

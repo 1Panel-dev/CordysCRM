@@ -3,7 +3,7 @@ package cn.cordys.crm.customer.service;
 import cn.cordys.aspectj.constants.LogModule;
 import cn.cordys.aspectj.dto.LogDTO;
 import cn.cordys.common.constants.BusinessModuleField;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.util.JSON;
 import cn.cordys.common.util.Translator;
@@ -195,6 +195,9 @@ class CustomerMergeRelatedResourceTest {
 
     @Test
     void contractAndOrderSnapshotsAreMovedToTheTargetCustomer() {
+        var target = customer(TARGET_ID);
+        target.setInSharedPool(false);
+        when(customerMapper.selectByPrimaryKey(TARGET_ID)).thenReturn(target);
         Contract contract = contract("contract-1", MERGED_ID);
         Order order = order("order-1", MERGED_ID);
         when(extContractMapper.getMergeContractList(any(), eq(ORG_ID))).thenReturn(List.of(contract));
@@ -213,6 +216,8 @@ class CustomerMergeRelatedResourceTest {
         assertEquals(TARGET_ID,
                 contractValue.getOptionMap().get(BusinessModuleField.CONTRACT_CUSTOMER_NAME.getBusinessKey())
                         .getFirst().getId());
+        var expected = new FormOptionDTO(TARGET_ID, target.getName(), false, null);
+        assertEquals(List.of(expected), contractValue.getOptionMap().get("customerId"));
         verify(contractSnapshotMapper).update(contractSnapshot);
 
         OrderGetResponse orderValue = JSON.parseObject(orderSnapshot.getOrderValue(), OrderGetResponse.class);
@@ -221,6 +226,7 @@ class CustomerMergeRelatedResourceTest {
         assertEquals(TARGET_ID,
                 orderValue.getOptionMap().get(BusinessModuleField.ORDER_CUSTOMER.getBusinessKey())
                         .getFirst().getId());
+        assertEquals(List.of(expected), orderValue.getOptionMap().get("customerId"));
         verify(orderSnapshotMapper).update(orderSnapshot);
     }
 
@@ -237,7 +243,7 @@ class CustomerMergeRelatedResourceTest {
         response.setCustomerName(customer(MERGED_ID).getName());
         response.setOptionMap(new HashMap<>(Map.of(
                 BusinessModuleField.CONTRACT_CUSTOMER_NAME.getBusinessKey(),
-                new ArrayList<>(List.of(new OptionDTO(MERGED_ID, customer(MERGED_ID).getName()))))));
+                new ArrayList<>(List.of(new FormOptionDTO(MERGED_ID, customer(MERGED_ID).getName()))))));
         ContractSnapshot snapshot = new ContractSnapshot();
         snapshot.setId("snapshot-" + contractId);
         snapshot.setContractId(contractId);
@@ -251,7 +257,7 @@ class CustomerMergeRelatedResourceTest {
         response.setCustomerName(customer(MERGED_ID).getName());
         response.setOptionMap(new HashMap<>(Map.of(
                 BusinessModuleField.ORDER_CUSTOMER.getBusinessKey(),
-                new ArrayList<>(List.of(new OptionDTO(MERGED_ID, customer(MERGED_ID).getName()))))));
+                new ArrayList<>(List.of(new FormOptionDTO(MERGED_ID, customer(MERGED_ID).getName()))))));
         OrderSnapshot snapshot = new OrderSnapshot();
         snapshot.setId("snapshot-" + orderId);
         snapshot.setOrderId(orderId);

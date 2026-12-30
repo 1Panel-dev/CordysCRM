@@ -1,6 +1,7 @@
 package cn.cordys.crm.analytics.service;
 
 import cn.cordys.common.domain.BaseModuleFieldValue;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.response.result.CrmHttpResultCode;
@@ -148,7 +149,7 @@ public class AnalyticsService {
                     }
                 }
             }
-            Map<String, List<OptionDTO>> options = optionValues.isEmpty() ? Map.of()
+            Map<String, List<FormOptionDTO>> options = optionValues.isEmpty() ? Map.of()
                     : moduleFormService.getOptionMap(catalog.config(), optionValues);
             List<Row> rows = new ArrayList<>();
             Set<String> warnings = new LinkedHashSet<>();

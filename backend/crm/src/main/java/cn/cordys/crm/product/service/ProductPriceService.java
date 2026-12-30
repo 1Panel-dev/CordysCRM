@@ -9,7 +9,7 @@ import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.request.PosRequest;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.pager.PageUtils;
@@ -152,7 +152,7 @@ public class ProductPriceService {
                 currentOrg);
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(results,
                 ProductPriceResponse::getModuleFields);
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(priceFormConfig, moduleFieldValues);
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(priceFormConfig, moduleFieldValues);
         return PageUtils.setPageInfoWithOption(page, processList(results, priceFormConfig), optionMap);
     }
 
@@ -251,7 +251,7 @@ public class ProductPriceService {
         List<BaseModuleFieldValue> fieldValues = productPriceFieldService.getModuleFieldValuesByResourceId(id);
         ModuleFormConfigDTO priceFormConf = moduleFormCacheService.getBusinessFormConfig(FormKey.PRICE.getKey(),
                 price.getOrganizationId());
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(priceFormConf, fieldValues);
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(priceFormConf, fieldValues);
         priceDetail.setOptionMap(optionMap);
         moduleFormService.processBusinessFieldValues(priceDetail, fieldValues, priceFormConf);
         priceDetail.setAttachmentMap(moduleFormService.getAttachmentMap(priceFormConf, priceDetail.getModuleFields()));

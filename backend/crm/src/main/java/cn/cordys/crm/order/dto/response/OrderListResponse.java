@@ -1,6 +1,7 @@
 package cn.cordys.crm.order.dto.response;
 
 import cn.cordys.common.domain.BaseModuleFieldValue;
+import cn.cordys.crm.customer.dto.CustomerOptionSource;
 import cn.cordys.crm.order.domain.Order;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -8,7 +9,7 @@ import lombok.Data;
 import java.util.List;
 
 @Data
-public class OrderListResponse extends Order {
+public class OrderListResponse extends Order implements CustomerOptionSource {
 
     @Schema(description = "客户名称")
     private String customerName;

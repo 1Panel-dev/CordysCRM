@@ -13,7 +13,7 @@ import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.RolePermissionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
@@ -55,6 +55,7 @@ import cn.cordys.crm.approval.service.ApprovalResourceService;
 import cn.cordys.crm.approval.service.ApprovalTodoService;
 import cn.cordys.crm.contract.domain.Contract;
 import cn.cordys.crm.customer.domain.Customer;
+import cn.cordys.crm.customer.dto.CustomerOptionSource;
 import cn.cordys.crm.order.domain.Order;
 import cn.cordys.crm.order.domain.OrderField;
 import cn.cordys.crm.order.domain.OrderFieldBlob;
@@ -164,8 +165,6 @@ public class OrderService implements ApprovalResourceHandler {
     private LogService logService;
     @Resource
     private ExtOrderStageConfigMapper extOrderStageConfigMapper;
-    @Resource
-    private BaseMapper<Customer> customerBaseMapper;
     @Resource
     private ApprovalFlowService approvalFlowService;
     @Resource
@@ -300,10 +299,10 @@ public class OrderService implements ApprovalResourceHandler {
                 moduleFormService.getFlattenFormFields(FormKey.ORDER.getKey(), order.getOrganizationId()),
                 new HashMap<>(Map.of(id, orderFields))).get(id);
 
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(orderFormConfig, orderFields);
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(orderFormConfig, orderFields);
 
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(orderGetResponse,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(orderGetResponse,
                 OrderGetResponse::getOwner, OrderGetResponse::getOwnerName);
         optionMap.put(BusinessModuleField.ORDER_OWNER.getBusinessKey(), ownerFieldOption);
 
@@ -319,12 +318,13 @@ public class OrderService implements ApprovalResourceHandler {
         if (customer != null) {
             orderGetResponse.setCustomerName(customer.getName());
             optionMap.put(BusinessModuleField.ORDER_CUSTOMER.getBusinessKey(),
-                    Collections.singletonList(new OptionDTO(customer.getId(), customer.getName())));
+                    List.of(new FormOptionDTO(customer.getId(), customer.getName(), customer.getInSharedPool(),
+                            customer.getPoolId())));
         }
         if (contract != null) {
             orderGetResponse.setContractName(contract.getName());
             optionMap.put(BusinessModuleField.ORDER_CONTRACT.getBusinessKey(),
-                    Collections.singletonList(new OptionDTO(contract.getId(), contract.getName())));
+                    Collections.singletonList(new FormOptionDTO(contract.getId(), contract.getName())));
         }
 
         orderGetResponse.setOptionMap(optionMap);
@@ -400,14 +400,28 @@ public class OrderService implements ApprovalResourceHandler {
         wrapper.eq(OrderSnapshot::getOrderId, id);
         OrderSnapshot snapshot = snapshotBaseMapper.selectListByLambda(wrapper).stream().findFirst().orElse(null);
         if (snapshot != null) {
-            response = JSON.parseObject(snapshot.getOrderValue(), OrderGetResponse.class);
-            if (StringUtils.isNotBlank(order.getCustomerId())) {
-                Customer customer = customerBaseMapper.selectByPrimaryKey(order.getCustomerId());
-                if (customer != null) {
-                    response.setInCustomerPool(customer.getInSharedPool());
-                    response.setPoolId(customer.getPoolId());
-                }
-            }
+            response = readSnapshot(snapshot, order.getCustomerId());
+        }
+        return response;
+    }
+
+    /**
+     * 快照保留历史名称，详情和数据源引用共用当前的客户公海状态。
+     */
+    private OrderGetResponse readSnapshot(OrderSnapshot snapshot, String customerId) {
+        var response = JSON.parseObject(snapshot.getOrderValue(), OrderGetResponse.class);
+        if (response.getOptionMap() == null) {
+            response.setOptionMap(new HashMap<>());
+        }
+        String key = BusinessModuleField.ORDER_CUSTOMER.getBusinessKey();
+        if (StringUtils.isNotBlank(customerId) && CollectionUtils.isEmpty(response.getOptionMap().get(key))) {
+            response.getOptionMap().put(key, List.of(new FormOptionDTO(customerId, response.getCustomerName())));
+        }
+        moduleFormService.refreshSnapshotPoolOptions(snapshot.getOrderProp(), response.getOptionMap());
+        var customers = response.getOptionMap().get(key);
+        if (CollectionUtils.isNotEmpty(customers)) {
+            response.setInCustomerPool(customers.getFirst().getInSharedPool());
+            response.setPoolId(customers.getFirst().getPoolId());
         }
         return response;
     }
@@ -651,14 +665,7 @@ public class OrderService implements ApprovalResourceHandler {
         wrapper.eq(OrderSnapshot::getOrderId, id);
         OrderSnapshot snapshot = snapshotBaseMapper.selectListByLambda(wrapper).stream().findFirst().orElse(null);
         if (snapshot != null) {
-            response = JSON.parseObject(snapshot.getOrderValue(), OrderGetResponse.class);
-            if (StringUtils.isNotBlank(order.getCustomerId())) {
-                Customer customer = customerBaseMapper.selectByPrimaryKey(order.getCustomerId());
-                if (customer != null) {
-                    response.setInCustomerPool(customer.getInSharedPool());
-                    response.setPoolId(customer.getPoolId());
-                }
-            }
+            response = readSnapshot(snapshot, order.getCustomerId());
             if (Strings.CI.equals(response.getApprovalStatus(), ApprovalStatus.APPROVING.name())) {
                 Map<String, Boolean> firstNodeApproved = baseService
                         .getApprovingResourceFirstNodeApproved(List.of(response.getId()), orgId);
@@ -866,22 +873,25 @@ public class OrderService implements ApprovalResourceHandler {
         List<OrderListResponse> list = extOrderMapper.list(request, orgId, userId, deptDataPermission, source);
         List<OrderListResponse> results = buildList(list, orgId);
         ModuleFormConfigDTO customerFormConfig = getFormConfig(orgId);
-        Map<String, List<OptionDTO>> optionMap = buildOptionMap(list, results, customerFormConfig);
+        Map<String, List<FormOptionDTO>> optionMap = buildOptionMap(list, results, customerFormConfig);
 
         return PageUtils.setPageInfoWithOption(page, results, optionMap);
     }
 
-    private Map<String, List<OptionDTO>> buildOptionMap(List<OrderListResponse> list, List<OrderListResponse> buildList,
+    private Map<String, List<FormOptionDTO>> buildOptionMap(List<OrderListResponse> list,
+            List<OrderListResponse> buildList,
             ModuleFormConfigDTO formConfig) {
         // 获取所有模块字段的值
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(list,
                 OrderListResponse::getModuleFields);
         // 获取选项值对应的 option
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(formConfig, moduleFieldValues);
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(formConfig, moduleFieldValues);
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
                 OrderListResponse::getOwner, OrderListResponse::getOwnerName);
         optionMap.put(BusinessModuleField.ORDER_OWNER.getBusinessKey(), ownerFieldOption);
+        optionMap.put(BusinessModuleField.ORDER_CUSTOMER.getBusinessKey(),
+                moduleFormService.getBusinessFieldOption(buildList, CustomerOptionSource::toCustomerOption));
         return optionMap;
     }
 

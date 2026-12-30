@@ -3,6 +3,7 @@ package cn.cordys.common.service;
 import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.common.domain.BaseModuleFieldValue;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.util.JSON;
@@ -330,7 +331,7 @@ public class ResourceLogService {
         if (CollectionUtils.isEmpty(fields)) {
             return new HashMap<>();
         }
-        List<OptionDTO> fieldOptions = extModuleFieldMapper.getSourceOptionsByIds("sys_module_field", fieldIds);
+        List<FormOptionDTO> fieldOptions = extModuleFieldMapper.getSourceOptionsByIds("sys_module_field", fieldIds);
         Map<String, String> nameMap = fieldOptions.stream()
                 .collect(Collectors.toMap(OptionDTO::getIdAsString, OptionDTO::getName));
 

@@ -1,6 +1,7 @@
 package cn.cordys.crm.system.service;
 
 import cn.cordys.common.domain.BaseModuleFieldValue;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.JsonDifferenceDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
@@ -226,11 +227,11 @@ public abstract class BaseModuleLogService {
             });
         });
 
-        Map<String, List<OptionDTO>> optionMap = Objects
+        Map<String, List<FormOptionDTO>> optionMap = Objects
                 .requireNonNull(CommonBeanFactory.getBean(ModuleFormService.class))
                 .getOptionMap(formConfig, optionFieldValues);
         // 子表选项字段的选项值 map
-        Map<String, List<OptionDTO>> subOptionMap = Objects
+        Map<String, List<FormOptionDTO>> subOptionMap = Objects
                 .requireNonNull(CommonBeanFactory.getBean(ModuleFormService.class))
                 .getOptionMap(formConfig, optionSubFieldValues);
 
@@ -308,7 +309,7 @@ public abstract class BaseModuleLogService {
         return returnDifferences;
     }
 
-    private void setColumnValueName(List<OptionDTO> options, JsonDifferenceDTO differ, BaseField moduleField) {
+    private void setColumnValueName(List<FormOptionDTO> options, JsonDifferenceDTO differ, BaseField moduleField) {
         if (options == null) {
             //解析各种数据
             parseValue(moduleField, differ);

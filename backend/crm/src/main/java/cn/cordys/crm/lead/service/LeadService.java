@@ -16,7 +16,7 @@ import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.dto.ChartAnalysisDbRequest;
 import cn.cordys.common.dto.ChartAnalysisRequest;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.RolePermissionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
@@ -271,7 +271,7 @@ public class LeadService implements ApprovalResourceHandler {
         List<LeadListResponse> list = extLeadMapper.list(request, orgId, userId, deptDataPermission, source);
         List<LeadListResponse> buildList = buildListData(list, orgId);
 
-        Map<String, List<OptionDTO>> optionMap = buildOptionMap(orgId, list, buildList);
+        Map<String, List<FormOptionDTO>> optionMap = buildOptionMap(orgId, list, buildList);
 
         return PageUtils.setPageInfoWithOption(page, buildList, optionMap);
     }
@@ -282,7 +282,7 @@ public class LeadService implements ApprovalResourceHandler {
                 extLeadMapper, new ListStatisticResponse());
     }
 
-    public Map<String, List<OptionDTO>> buildOptionMap(String orgId, List<LeadListResponse> list,
+    public Map<String, List<FormOptionDTO>> buildOptionMap(String orgId, List<LeadListResponse> list,
             List<LeadListResponse> buildList) {
         // 处理自定义字段选项数据
         ModuleFormConfigDTO customerFormConfig = getFormConfig(orgId);
@@ -290,15 +290,15 @@ public class LeadService implements ApprovalResourceHandler {
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(list,
                 LeadListResponse::getModuleFields);
         // 获取选项值对应的 option
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
+        var optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
 
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
                 LeadListResponse::getOwner, LeadListResponse::getOwnerName);
         optionMap.put(BusinessModuleField.CLUE_OWNER.getBusinessKey(), ownerFieldOption);
 
         // 意向产品选项
-        List<OptionDTO> productOption = extProductMapper.getOptions(orgId);
+        List<FormOptionDTO> productOption = FormOptionDTO.fromOptions(extProductMapper.getOptions(orgId));
         optionMap.put(BusinessModuleField.OPPORTUNITY_PRODUCTS.getBusinessKey(), productOption);
         return optionMap;
     }
@@ -355,14 +355,14 @@ public class LeadService implements ApprovalResourceHandler {
         // 处理自定义字段选项数据
         ModuleFormConfigDTO customerFormConfig = getFormConfig(lead.getOrganizationId());
         // 获取选项值对应的 option
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, leadFields);
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, leadFields);
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(leadGetResponse,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(leadGetResponse,
                 LeadGetResponse::getOwner, LeadGetResponse::getOwnerName);
         optionMap.put(BusinessModuleField.CLUE_OWNER.getBusinessKey(), ownerFieldOption);
 
         // 意向产品选项
-        List<OptionDTO> productOption = extProductMapper.getOptions(lead.getOrganizationId());
+        var productOption = FormOptionDTO.fromOptions(extProductMapper.getOptions(lead.getOrganizationId()));
         optionMap.put(BusinessModuleField.OPPORTUNITY_PRODUCTS.getBusinessKey(), productOption);
 
         leadGetResponse.setOptionMap(optionMap);

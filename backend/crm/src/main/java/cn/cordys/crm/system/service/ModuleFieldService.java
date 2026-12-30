@@ -4,7 +4,7 @@ import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.BaseTreeNode;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.mapper.CommonMapper;
 import cn.cordys.common.response.result.CrmHttpResultCode;
@@ -228,7 +228,7 @@ public class ModuleFieldService {
                     dto.setName(getField(res, "name", String.class));
                     dto.setModuleFields((List<BaseModuleFieldValue>) getField(res, "moduleFields", List.class));
                     dto.setProducts((List<Map<String, Object>>) getField(res, "products", List.class));
-                    dto.setOptionMap((Map<String, List<OptionDTO>>) getField(res, "optionMap", Map.class));
+                    dto.setOptionMap((Map<String, List<FormOptionDTO>>) getField(res, "optionMap", Map.class));
                     dto.setStatus(getField(res, "status", String.class));
 
                     if (Strings.CI.equals(request.getDataSourceType(), FieldSourceType.PRODUCT.name())) {

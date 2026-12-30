@@ -2,6 +2,8 @@ package cn.cordys.crm.customer.dto.response;
 
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.crm.customer.domain.CustomerContact;
+import cn.cordys.crm.customer.dto.CustomerOptionSource;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -11,7 +13,7 @@ import java.util.List;
  * @author jianxing
  */
 @Data
-public class CustomerContactListResponse extends CustomerContact {
+public class CustomerContactListResponse extends CustomerContact implements CustomerOptionSource {
 
     @Schema(description = "负责人名称")
     private String ownerName;
@@ -24,6 +26,12 @@ public class CustomerContactListResponse extends CustomerContact {
 
     @Schema(description = "客户名称")
     private String customerName;
+
+    @JsonIgnore
+    private Boolean inCustomerPool;
+
+    @JsonIgnore
+    private String poolId;
 
     @Schema(description = "创建人名称")
     private String createUserName;

@@ -1,3 +1,4 @@
+import type { FormOptionMap } from './common';
 import type { FilterForm, FilterResult } from '@cordys/web/src/components/pure/crm-advance-filter/type';
 
 export interface ViewParams extends FilterResult {
@@ -11,5 +12,5 @@ export interface ViewItem extends FilterForm {
   fixed: boolean;
   enable: boolean;
   type?: string;
-  optionMap?: Record<string, any>;
+  optionMap?: FormOptionMap;
 }

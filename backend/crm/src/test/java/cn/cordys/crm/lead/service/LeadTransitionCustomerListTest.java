@@ -1,7 +1,7 @@
 package cn.cordys.crm.lead.service;
 
 import cn.cordys.common.constants.PermissionConstants;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.permission.PermissionUtils;
@@ -159,7 +159,7 @@ class LeadTransitionCustomerListTest {
         built.setId(CUSTOMER_ID);
         built.setModuleFields(List.of());
         List<CustomerListResponse> builtList = List.of(built);
-        Map<String, List<OptionDTO>> options = Map.of("owner", List.of(new OptionDTO(USER_ID, "客户负责人")));
+        Map<String, List<FormOptionDTO>> options = Map.of("owner", List.of(new FormOptionDTO(USER_ID, "客户负责人")));
         when(customerService.buildListData(anyList(), eq(ORG_ID))).thenReturn(builtList);
         when(customerService.buildOptionMap(eq(ORG_ID), anyList(), same(builtList))).thenReturn(options);
 

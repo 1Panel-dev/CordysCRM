@@ -15,7 +15,7 @@ import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.dto.ChartAnalysisDbRequest;
 import cn.cordys.common.dto.ChartAnalysisRequest;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.RolePermissionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
@@ -56,6 +56,7 @@ import cn.cordys.crm.approval.service.ApprovalFlowService;
 import cn.cordys.crm.approval.service.ApprovalResourceService;
 import cn.cordys.crm.approval.service.ApprovalTodoService;
 import cn.cordys.crm.customer.domain.Customer;
+import cn.cordys.crm.customer.dto.CustomerOptionSource;
 import cn.cordys.crm.customer.dto.response.CustomerContactListAllResponse;
 import cn.cordys.crm.customer.mapper.ExtCustomerContactMapper;
 import cn.cordys.crm.customer.service.CustomerContactService;
@@ -212,7 +213,7 @@ public class OpportunityService implements ApprovalResourceHandler {
                 source);
         List<OpportunityListResponse> buildList = buildListData(list, orgId);
 
-        Map<String, List<OptionDTO>> optionMap = buildOptionMap(orgId, list, buildList);
+        Map<String, List<FormOptionDTO>> optionMap = buildOptionMap(orgId, list, buildList);
 
         return PageUtils.setPageInfoWithOption(page, buildList, optionMap);
     }
@@ -229,7 +230,7 @@ public class OpportunityService implements ApprovalResourceHandler {
         return Optional.ofNullable(response).orElse(new OpportunitySearchStatisticResponse());
     }
 
-    public Map<String, List<OptionDTO>> buildOptionMap(String orgId, List<OpportunityListResponse> list,
+    public Map<String, List<FormOptionDTO>> buildOptionMap(String orgId, List<OpportunityListResponse> list,
             List<OpportunityListResponse> buildList) {
         // 处理自定义字段选项数据
         ModuleFormConfigDTO customerFormConfig = getFormConfig(orgId);
@@ -237,21 +238,23 @@ public class OpportunityService implements ApprovalResourceHandler {
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(list,
                 OpportunityListResponse::getModuleFields);
         // 获取选项值对应的 option
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
+        var optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
 
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
                 OpportunityListResponse::getOwner, OpportunityListResponse::getOwnerName);
         optionMap.put(BusinessModuleField.OPPORTUNITY_OWNER.getBusinessKey(), ownerFieldOption);
+        optionMap.put(BusinessModuleField.OPPORTUNITY_CUSTOMER_NAME.getBusinessKey(),
+                moduleFormService.getBusinessFieldOption(buildList, CustomerOptionSource::toCustomerOption));
 
         // 联系人
-        List<OptionDTO> contactFieldOption = moduleFormService.getBusinessFieldOption(buildList,
+        List<FormOptionDTO> contactFieldOption = moduleFormService.getBusinessFieldOption(buildList,
                 OpportunityListResponse::getContactId, OpportunityListResponse::getContactName);
         if (CollectionUtils.isNotEmpty(contactFieldOption)) {
             optionMap.put(BusinessModuleField.OPPORTUNITY_CONTACT.getBusinessKey(), contactFieldOption);
         }
 
-        List<OptionDTO> productOption = extProductMapper.getOptions(orgId);
+        List<FormOptionDTO> productOption = FormOptionDTO.fromOptions(extProductMapper.getOptions(orgId));
         if (CollectionUtils.isNotEmpty(productOption)) {
             optionMap.put(BusinessModuleField.OPPORTUNITY_PRODUCTS.getBusinessKey(), productOption);
         }
@@ -812,25 +815,24 @@ public class OpportunityService implements ApprovalResourceHandler {
         }
 
         ModuleFormConfigDTO customerFormConfig = getFormConfig(response.getOrganizationId());
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, fieldValueList);
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, fieldValueList);
 
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(response,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(response,
                 OpportunityDetailResponse::getOwner, OpportunityDetailResponse::getOwnerName);
         optionMap.put(BusinessModuleField.CUSTOMER_OWNER.getBusinessKey(), ownerFieldOption);
 
         // 联系人
-        List<OptionDTO> contactFieldOption = moduleFormService.getBusinessFieldOption(response,
+        List<FormOptionDTO> contactFieldOption = moduleFormService.getBusinessFieldOption(response,
                 OpportunityDetailResponse::getContactId, OpportunityDetailResponse::getContactName);
         if (CollectionUtils.isNotEmpty(contactFieldOption)) {
             optionMap.put(BusinessModuleField.OPPORTUNITY_CONTACT.getBusinessKey(), contactFieldOption);
         }
 
-        List<OptionDTO> customerOption = moduleFormService.getBusinessFieldOption(response,
-                OpportunityDetailResponse::getCustomerId, OpportunityDetailResponse::getCustomerName);
-        optionMap.put(BusinessModuleField.OPPORTUNITY_CUSTOMER_NAME.getBusinessKey(), customerOption);
+        optionMap.put(BusinessModuleField.OPPORTUNITY_CUSTOMER_NAME.getBusinessKey(),
+                moduleFormService.getBusinessFieldOption(List.of(response), CustomerOptionSource::toCustomerOption));
 
-        List<OptionDTO> productOption = extProductMapper.getOptions(response.getOrganizationId());
+        var productOption = FormOptionDTO.fromOptions(extProductMapper.getOptions(response.getOrganizationId()));
         if (CollectionUtils.isNotEmpty(productOption)) {
             optionMap.put(BusinessModuleField.OPPORTUNITY_PRODUCTS.getBusinessKey(), productOption);
         }

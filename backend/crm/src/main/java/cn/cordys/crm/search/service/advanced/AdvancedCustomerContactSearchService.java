@@ -5,7 +5,7 @@ import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.ModuleKey;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.pager.PageUtils;
@@ -14,13 +14,14 @@ import cn.cordys.common.service.BaseService;
 import cn.cordys.common.service.DataScopeService;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.utils.ConditionFilterUtils;
+import cn.cordys.crm.customer.dto.CustomerOptionSource;
 import cn.cordys.crm.customer.dto.request.CustomerContactPageRequest;
 import cn.cordys.crm.customer.dto.response.CustomerContactListResponse;
 import cn.cordys.crm.customer.mapper.ExtCustomerContactMapper;
-import cn.cordys.crm.customer.mapper.ExtCustomerMapper;
 import cn.cordys.crm.customer.service.CustomerContactFieldService;
 import cn.cordys.crm.search.response.advanced.AdvancedCustomerContactResponse;
 import cn.cordys.crm.search.service.BaseSearchService;
+import cn.cordys.crm.system.constants.FieldSourceType;
 import cn.cordys.crm.system.constants.SystemResultCode;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.service.ModuleFormCacheService;
@@ -53,8 +54,6 @@ public class AdvancedCustomerContactSearchService
     private BaseService baseService;
     @Resource
     private CustomerContactFieldService customerContactFieldService;
-    @Resource
-    private ExtCustomerMapper extCustomerMapper;
 
     @Override
     public PagerWithOption<List<AdvancedCustomerContactResponse>> startSearch(CustomerContactPageRequest request,
@@ -70,12 +69,12 @@ public class AdvancedCustomerContactSearchService
         Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
         List<CustomerContactListResponse> list = extCustomerContactMapper.list(request, userId, orgId, null);
         List<AdvancedCustomerContactResponse> buildListData = buildCustomerContactData(list, orgId, userId);
-        Map<String, List<OptionDTO>> optionMap = buildCustomerContactOptionMap(orgId, buildListData);
+        Map<String, List<FormOptionDTO>> optionMap = buildCustomerContactOptionMap(orgId, buildListData);
         // 查询重复联系人列表
         return PageUtils.setPageInfoWithOption(page, buildListData, optionMap);
     }
 
-    private Map<String, List<OptionDTO>> buildCustomerContactOptionMap(String orgId,
+    private Map<String, List<FormOptionDTO>> buildCustomerContactOptionMap(String orgId,
             List<AdvancedCustomerContactResponse> list) {
         ModuleFormConfigDTO customerFormConfig = moduleFormCacheService.getBusinessFormConfig(FormKey.CONTACT.getKey(),
                 orgId);
@@ -83,17 +82,16 @@ public class AdvancedCustomerContactSearchService
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(list,
                 AdvancedCustomerContactResponse::getModuleFields);
         // 获取选项值对应的 option
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
+        var optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
 
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(list,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(list,
                 AdvancedCustomerContactResponse::getOwner, AdvancedCustomerContactResponse::getOwnerName);
         optionMap.put(BusinessModuleField.CUSTOMER_CONTACT_OWNER.getBusinessKey(), ownerFieldOption);
 
         // 补充客户选项
-        List<OptionDTO> customerFieldOption = moduleFormService.getBusinessFieldOption(list,
-                AdvancedCustomerContactResponse::getCustomerId, AdvancedCustomerContactResponse::getCustomerName);
-        optionMap.put(BusinessModuleField.CUSTOMER_CONTACT_CUSTOMER.getBusinessKey(), customerFieldOption);
+        optionMap.put(BusinessModuleField.CUSTOMER_CONTACT_CUSTOMER.getBusinessKey(),
+                moduleFormService.getBusinessFieldOption(list, CustomerOptionSource::toCustomerOption));
         return optionMap;
     }
 
@@ -116,9 +114,7 @@ public class AdvancedCustomerContactSearchService
         Map<String, List<BaseModuleFieldValue>> fieldValueMap = customerContactFieldService.setBusinessRefFieldValue(
                 list, moduleFormService.getFlattenFormFields(FormKey.CONTACT.getKey(), orgId), caseCustomFiledMap);
 
-        Map<String, String> customNameMap = extCustomerMapper.selectOptionByIds(customerIds)
-                .stream()
-                .collect(Collectors.toMap(OptionDTO::getIdAsString, OptionDTO::getName));
+        var customers = moduleFormService.getSourceOptionMap(FieldSourceType.CUSTOMER, customerIds);
 
         List<String> ownerIds = list.stream()
                 .map(CustomerContactListResponse::getOwner)
@@ -139,7 +135,12 @@ public class AdvancedCustomerContactSearchService
                 customerListResponse.setDepartmentName(userDeptDTO.getDeptName());
             }
 
-            customerListResponse.setCustomerName(customNameMap.get(customerListResponse.getCustomerId()));
+            FormOptionDTO customer = customers.get(customerListResponse.getCustomerId());
+            if (customer != null) {
+                customerListResponse.setCustomerName(customer.getName());
+                customerListResponse.setInCustomerPool(customer.getInSharedPool());
+                customerListResponse.setPoolId(customer.getPoolId());
+            }
             AdvancedCustomerContactResponse advancedCustomerContactResponse = new AdvancedCustomerContactResponse();
             BeanUtils.copyBean(advancedCustomerContactResponse, customerListResponse);
             boolean hasPermission = dataScopeService.hasDataPermission(userId, orgId,

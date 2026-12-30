@@ -1,9 +1,9 @@
 import type { FormCreateField } from '@cordys/web/src/components/business/crm-form-create/types';
 import type { ProcessStatusEnum } from '@lib/shared/enums/process';
-import type { FormConfig } from '@lib/shared/models/system/module';
+import type { FormOptionMap, ModuleField, TableQueryParams } from '@lib/shared/models/common';
+import type { FormConfig, SelectedUsersItem } from '@lib/shared/models/system/module';
 import type { RoleMemberRoleItem } from '@lib/shared/models/system/role';
-import type { ModuleField, TableQueryParams } from '@lib/shared/models/common';
-import type { SelectedUsersItem } from '@lib/shared/models/system/module';
+
 export interface CustomFormSaveRequest {
   id?: string;
   name: string;
@@ -78,7 +78,7 @@ export interface CustomFormUserViewCondition {
 export interface CustomFormUserViewDetail extends CustomFormUserViewItem {
   searchMode: 'AND' | 'OR';
   conditions: CustomFormUserViewCondition[];
-  optionMap?: Record<string, Array<{ id: string; name: string }>>;
+  optionMap?: FormOptionMap;
 }
 
 export interface AddCustomFormDataParams {
@@ -141,7 +141,7 @@ export interface CustomFormDataDetail {
   departmentId: string;
   departmentName: string;
   moduleFields: ModuleField[];
-  optionMap: Record<string, any>;
+  optionMap: FormOptionMap;
   isAdmin?: boolean;
   approvalStatus?: ProcessStatusEnum;
   approved?: boolean;

@@ -3,7 +3,6 @@ package cn.cordys.crm.opportunity.service;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.InternalUserView;
 import cn.cordys.common.dto.ExportDTO;
-import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.service.BaseExportService;
 import cn.cordys.common.utils.OpportunityFieldUtils;
 import cn.cordys.crm.approval.service.ApprovalFlowService;
@@ -55,7 +54,7 @@ public class OpportunityExportService extends BaseExportService {
         var dataList = opportunityService.buildListData(exportList, exportParam.getOrgId());
         // 构建选项数据
         Map<String, BaseField> fieldConfigMap = getFieldConfigMap(FormKey.OPPORTUNITY.getKey(), exportParam.getOrgId());
-        Map<String, List<OptionDTO>> optionMap = opportunityService.buildOptionMap(exportParam.getOrgId(), exportList,
+        var optionMap = opportunityService.buildOptionMap(exportParam.getOrgId(), exportList,
                 dataList);
         // 从缓存获取阶段配置，避免重复查询
         Map<String, String> stageConfigMap = getOrLoadStageConfigMap(exportParam);

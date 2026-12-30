@@ -13,7 +13,7 @@ import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.RolePermissionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
@@ -72,6 +72,7 @@ import cn.cordys.crm.contract.mapper.ExtContractPaymentRecordMapper;
 import cn.cordys.crm.contract.mapper.ExtContractMapper;
 import cn.cordys.crm.contract.mapper.ExtContractStageConfigMapper;
 import cn.cordys.crm.customer.domain.Customer;
+import cn.cordys.crm.customer.dto.CustomerOptionSource;
 import cn.cordys.crm.system.constants.CirculationFieldValueTypeEnum;
 import cn.cordys.crm.system.constants.CirculationTypeEnum;
 import cn.cordys.crm.system.constants.DictModule;
@@ -323,10 +324,10 @@ public class ContractService implements ApprovalResourceHandler {
                 moduleFormService.getFlattenFormFields(FormKey.CONTRACT.getKey(), contract.getOrganizationId()),
                 new HashMap<>(Map.of(id, contractFields))).get(id);
 
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(contractFormConfig, contractFields);
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(contractFormConfig, contractFields);
 
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(contractGetResponse,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(contractGetResponse,
                 ContractGetResponse::getOwner, ContractGetResponse::getOwnerName);
         optionMap.put(BusinessModuleField.CONTRACT_OWNER.getBusinessKey(), ownerFieldOption);
 
@@ -334,7 +335,8 @@ public class ContractService implements ApprovalResourceHandler {
         if (customer != null) {
             contractGetResponse.setCustomerName(customer.getName());
             optionMap.put(BusinessModuleField.CONTRACT_CUSTOMER_NAME.getBusinessKey(),
-                    Collections.singletonList(new OptionDTO(customer.getId(), customer.getName())));
+                    List.of(new FormOptionDTO(customer.getId(), customer.getName(), customer.getInSharedPool(),
+                            customer.getPoolId())));
         }
 
         contractGetResponse.setOptionMap(optionMap);
@@ -412,12 +414,28 @@ public class ContractService implements ApprovalResourceHandler {
         wrapper.eq(ContractSnapshot::getContractId, id);
         ContractSnapshot snapshot = snapshotBaseMapper.selectListByLambda(wrapper).stream().findFirst().orElse(null);
         if (snapshot != null) {
-            response = JSON.parseObject(snapshot.getContractValue(), ContractGetResponse.class);
-            Customer customer = customerBaseMapper.selectByPrimaryKey(contract.getCustomerId());
-            if (customer != null) {
-                response.setInCustomerPool(customer.getInSharedPool());
-                response.setPoolId(customer.getPoolId());
-            }
+            response = readSnapshot(snapshot, contract.getCustomerId());
+        }
+        return response;
+    }
+
+    /**
+     * 快照保留历史名称，详情和数据源引用共用当前的客户公海状态。
+     */
+    private ContractGetResponse readSnapshot(ContractSnapshot snapshot, String customerId) {
+        var response = JSON.parseObject(snapshot.getContractValue(), ContractGetResponse.class);
+        if (response.getOptionMap() == null) {
+            response.setOptionMap(new HashMap<>());
+        }
+        String key = BusinessModuleField.CONTRACT_CUSTOMER_NAME.getBusinessKey();
+        if (StringUtils.isNotBlank(customerId) && CollectionUtils.isEmpty(response.getOptionMap().get(key))) {
+            response.getOptionMap().put(key, List.of(new FormOptionDTO(customerId, response.getCustomerName())));
+        }
+        moduleFormService.refreshSnapshotPoolOptions(snapshot.getContractProp(), response.getOptionMap());
+        var customers = response.getOptionMap().get(key);
+        if (CollectionUtils.isNotEmpty(customers)) {
+            response.setInCustomerPool(customers.getFirst().getInSharedPool());
+            response.setPoolId(customers.getFirst().getPoolId());
         }
         return response;
     }
@@ -691,12 +709,7 @@ public class ContractService implements ApprovalResourceHandler {
         wrapper.eq(ContractSnapshot::getContractId, id);
         ContractSnapshot snapshot = snapshotBaseMapper.selectListByLambda(wrapper).stream().findFirst().orElse(null);
         if (snapshot != null) {
-            response = JSON.parseObject(snapshot.getContractValue(), ContractGetResponse.class);
-            Customer customer = customerBaseMapper.selectByPrimaryKey(contract.getCustomerId());
-            if (customer != null) {
-                response.setInCustomerPool(customer.getInSharedPool());
-                response.setPoolId(customer.getPoolId());
-            }
+            response = readSnapshot(snapshot, contract.getCustomerId());
             if (Strings.CI.equals(response.getApprovalStatus(), ApprovalStatus.APPROVING.name())) {
                 Map<String, Boolean> firstNodeApproved = baseService
                         .getApprovingResourceFirstNodeApproved(List.of(response.getId()), orgId);
@@ -717,23 +730,25 @@ public class ContractService implements ApprovalResourceHandler {
         List<ContractListResponse> list = extContractMapper.list(request, orgId, userId, deptDataPermission, source);
         List<ContractListResponse> results = buildList(list, orgId);
         ModuleFormConfigDTO customerFormConfig = getFormConfig(orgId);
-        Map<String, List<OptionDTO>> optionMap = buildOptionMap(list, results, customerFormConfig);
+        Map<String, List<FormOptionDTO>> optionMap = buildOptionMap(list, results, customerFormConfig);
 
         return PageUtils.setPageInfoWithOption(page, results, optionMap);
     }
 
-    private Map<String, List<OptionDTO>> buildOptionMap(List<ContractListResponse> list,
+    private Map<String, List<FormOptionDTO>> buildOptionMap(List<ContractListResponse> list,
             List<ContractListResponse> buildList,
             ModuleFormConfigDTO formConfig) {
         // 获取所有模块字段的值
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(list,
                 ContractListResponse::getModuleFields);
         // 获取选项值对应的 option
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(formConfig, moduleFieldValues);
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(formConfig, moduleFieldValues);
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
                 ContractListResponse::getOwner, ContractListResponse::getOwnerName);
         optionMap.put(BusinessModuleField.CONTRACT_OWNER.getBusinessKey(), ownerFieldOption);
+        optionMap.put(BusinessModuleField.CONTRACT_CUSTOMER_NAME.getBusinessKey(),
+                moduleFormService.getBusinessFieldOption(buildList, CustomerOptionSource::toCustomerOption));
         return optionMap;
     }
 

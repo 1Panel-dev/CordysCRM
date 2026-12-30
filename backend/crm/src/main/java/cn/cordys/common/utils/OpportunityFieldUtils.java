@@ -1,6 +1,7 @@
 package cn.cordys.common.utils;
 
 import cn.cordys.common.constants.BusinessModuleField;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.resolver.field.ModuleFieldResolverFactory;
 import cn.cordys.common.util.TimeUtils;
@@ -21,7 +22,7 @@ import java.util.stream.Collectors;
 public class OpportunityFieldUtils {
 
     public static LinkedHashMap<String, Object> getSystemFieldMap(OpportunityListResponse data,
-            Map<String, List<OptionDTO>> optionMap, Map<String, String> stageConfigMap,
+            Map<String, List<FormOptionDTO>> optionMap, Map<String, String> stageConfigMap,
             Map<String, BaseField> fieldConfigMap, Locale locale) {
         LinkedHashMap<String, Object> systemFieldMap = new LinkedHashMap<>();
         systemFieldMap.put("name", data.getName());
@@ -64,7 +65,7 @@ public class OpportunityFieldUtils {
         return systemFieldMap;
     }
 
-    private static Object getProducts(Map<String, List<OptionDTO>> optionMap, List<String> products) {
+    private static Object getProducts(Map<String, List<FormOptionDTO>> optionMap, List<String> products) {
         List<String> productNames = new ArrayList<>();
         if (optionMap != null && optionMap.containsKey(BusinessModuleField.OPPORTUNITY_PRODUCTS.getBusinessKey())
                 && CollectionUtils.isNotEmpty(products)) {

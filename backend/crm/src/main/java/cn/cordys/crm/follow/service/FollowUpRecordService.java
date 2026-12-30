@@ -12,7 +12,7 @@ import cn.cordys.common.constants.OperationFailure;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.RolePermissionDTO;
 import cn.cordys.common.exception.GenericException;
@@ -40,6 +40,7 @@ import cn.cordys.crm.follow.dto.response.FollowUpRecordListResponse;
 import cn.cordys.crm.follow.mapper.ExtFollowUpRecordMapper;
 import cn.cordys.crm.lead.domain.Lead;
 import cn.cordys.crm.opportunity.domain.Opportunity;
+import cn.cordys.crm.system.constants.FieldSourceType;
 import cn.cordys.crm.system.constants.NotificationConstants;
 import cn.cordys.crm.system.dto.response.ModuleFormConfigDTO;
 import cn.cordys.crm.system.dto.response.UserResponse;
@@ -403,27 +404,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
         List<FollowUpRecordListResponse> list = extFollowUpRecordMapper.selectPoolList(request, userId, orgId,
                 resourceType, type);
         buildListData(list, orgId);
-
-        // 处理自定义字段选项数据
-        ModuleFormConfigDTO customerFormConfig = moduleFormCacheService
-                .getBusinessFormConfig(FormKey.FOLLOW_RECORD.getKey(), orgId);
-        // 获取所有模块字段的值
-        List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(list,
-                FollowUpRecordListResponse::getModuleFields);
-        // 获取选项值对应的 option
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
-
-        // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(list,
-                FollowUpRecordListResponse::getOwner, FollowUpRecordListResponse::getOwnerName);
-        optionMap.put(BusinessModuleField.OPPORTUNITY_OWNER.getBusinessKey(), ownerFieldOption);
-
-        // 联系人
-        List<OptionDTO> contactFieldOption = moduleFormService.getBusinessFieldOption(list,
-                FollowUpRecordListResponse::getContactId, FollowUpRecordListResponse::getContactName);
-        optionMap.put(BusinessModuleField.OPPORTUNITY_CONTACT.getBusinessKey(), contactFieldOption);
-
-        return PageUtils.setPageInfoWithOption(page, list, optionMap);
+        return PageUtils.setPageInfoWithOption(page, list, buildOptionMap(orgId, list));
     }
 
     public List<FollowUpRecordListResponse> buildListData(List<FollowUpRecordListResponse> list, String orgId) {
@@ -448,13 +429,13 @@ public class FollowUpRecordService extends BaseFollowUpService {
         Map<String, UserResponse> userDeptMap = baseService.getUserDepAndPhoneByUserIds(ownerIds, orgId);
 
         List<String> customerIds = list.stream().map(FollowUpRecordListResponse::getCustomerId).toList();
-        Map<String, String> customerMap = baseService.getCustomerMap(customerIds);
+        var customerMap = moduleFormService.getSourceOptionMap(FieldSourceType.CUSTOMER, customerIds);
 
         List<String> opportunityIds = list.stream().map(FollowUpRecordListResponse::getOpportunityId).toList();
         Map<String, String> opportunityMap = baseService.getOpportunityMap(opportunityIds);
 
         List<String> leadIds = list.stream().map(FollowUpRecordListResponse::getClueId).toList();
-        Map<String, String> leadMap = baseService.getLeadMap(leadIds);
+        var leadMap = moduleFormService.getSourceOptionMap(FieldSourceType.CLUE, leadIds);
 
         list.forEach(recordListResponse -> {
             // 获取自定义字段
@@ -465,9 +446,13 @@ public class FollowUpRecordService extends BaseFollowUpService {
             recordListResponse.setUpdateUserName(userNameMap.get(recordListResponse.getUpdateUser()));
             recordListResponse.setOwnerName(userNameMap.get(recordListResponse.getOwner()));
             recordListResponse.setContactName(contactMap.get(recordListResponse.getContactId()));
-            recordListResponse.setCustomerName(customerMap.get(recordListResponse.getCustomerId()));
+            FormOptionDTO customer = customerMap.get(recordListResponse.getCustomerId());
+            recordListResponse.setCustomerOption(customer);
+            recordListResponse.setCustomerName(customer == null ? null : customer.getName());
             recordListResponse.setOpportunityName(opportunityMap.get(recordListResponse.getOpportunityId()));
-            recordListResponse.setClueName(leadMap.get(recordListResponse.getClueId()));
+            FormOptionDTO clue = leadMap.get(recordListResponse.getClueId());
+            recordListResponse.setClueOption(clue);
+            recordListResponse.setClueName(clue == null ? null : clue.getName());
             recordListResponse.setResourceType(recordListResponse.getType());
 
             UserResponse userResponse = userDeptMap.get(recordListResponse.getOwner());
@@ -499,34 +484,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
                 moduleFormService.getFlattenFormFields(FormKey.FOLLOW_RECORD.getKey(),
                         followUpRecord.getOrganizationId()),
                 new HashMap<>(Map.of(id, moduleFieldValues))).get(id);
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
-
-        // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(response,
-                FollowUpRecordDetailResponse::getOwner, FollowUpRecordDetailResponse::getOwnerName);
-        optionMap.put(BusinessModuleField.FOLLOW_RECORD_OWNER.getBusinessKey(), ownerFieldOption);
-
-        // 联系人
-        List<OptionDTO> contactFieldOption = moduleFormService.getBusinessFieldOption(response,
-                FollowUpRecordDetailResponse::getContactId, FollowUpRecordDetailResponse::getContactName);
-        optionMap.put(BusinessModuleField.FOLLOW_RECORD_CONTACT.getBusinessKey(), contactFieldOption);
-
-        //客户
-        List<OptionDTO> customerOption = moduleFormService.getBusinessFieldOption(response,
-                FollowUpRecordDetailResponse::getCustomerId, FollowUpRecordDetailResponse::getCustomerName);
-        optionMap.put(BusinessModuleField.FOLLOW_RECORD_CUSTOMER.getBusinessKey(), customerOption);
-
-        //商机
-        List<OptionDTO> opportunityOption = moduleFormService.getBusinessFieldOption(response,
-                FollowUpRecordDetailResponse::getOpportunityId, FollowUpRecordDetailResponse::getOpportunityName);
-        optionMap.put(BusinessModuleField.FOLLOW_RECORD_OPPORTUNITY.getBusinessKey(), opportunityOption);
-
-        //线索
-        List<OptionDTO> leadOption = moduleFormService.getBusinessFieldOption(response,
-                FollowUpRecordDetailResponse::getClueId, FollowUpRecordDetailResponse::getClueName);
-        optionMap.put(BusinessModuleField.FOLLOW_RECORD_CLUE.getBusinessKey(), leadOption);
-
-        response.setOptionMap(optionMap);
+        response.setOptionMap(buildOptionMap(customerFormConfig, moduleFieldValues, List.of(response)));
 
         // 附件信息
         response.setAttachmentMap(moduleFormService.getAttachmentMap(customerFormConfig, moduleFieldValues));
@@ -542,7 +500,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
         List<FollowUpRecordListResponse> list = extFollowUpRecordMapper.selectList(request, userId, orgId, resourceType,
                 type);
         buildListData(list, orgId);
-        Map<String, List<OptionDTO>> optionMap = buildOptionMap(orgId, list);
+        Map<String, List<FormOptionDTO>> optionMap = buildOptionMap(orgId, list);
         return PageUtils.setPageInfoWithOption(page, list, optionMap);
     }
 
@@ -562,7 +520,7 @@ public class FollowUpRecordService extends BaseFollowUpService {
         List<FollowUpRecordListResponse> recordList = extFollowUpRecordMapper.selectTotalList(request, userId, orgId,
                 dataPermission);
         buildListData(recordList, orgId);
-        Map<String, List<OptionDTO>> optionMap = buildOptionMap(orgId, recordList);
+        Map<String, List<FormOptionDTO>> optionMap = buildOptionMap(orgId, recordList);
         return PageUtils.setPageInfoWithOption(page, recordList, optionMap);
     }
 
@@ -579,23 +537,35 @@ public class FollowUpRecordService extends BaseFollowUpService {
      * @param recordList 记录列表
      * @return 选项集合
      */
-    public Map<String, List<OptionDTO>> buildOptionMap(String orgId, List<FollowUpRecordListResponse> recordList) {
+    public Map<String, List<FormOptionDTO>> buildOptionMap(String orgId, List<FollowUpRecordListResponse> recordList) {
         // 处理自定义字段选项数据
         ModuleFormConfigDTO customerFormConfig = moduleFormCacheService
                 .getBusinessFormConfig(FormKey.FOLLOW_RECORD.getKey(), orgId);
         // 获取所有模块字段的值
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(recordList,
                 FollowUpRecordListResponse::getModuleFields);
-        // 获取选项值对应的 option
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
-        // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(recordList,
-                FollowUpRecordListResponse::getOwner, FollowUpRecordListResponse::getOwnerName);
-        optionMap.put(BusinessModuleField.OPPORTUNITY_OWNER.getBusinessKey(), ownerFieldOption);
-        // 联系人
-        List<OptionDTO> contactFieldOption = moduleFormService.getBusinessFieldOption(recordList,
-                FollowUpRecordListResponse::getContactId, FollowUpRecordListResponse::getContactName);
-        optionMap.put(BusinessModuleField.OPPORTUNITY_CONTACT.getBusinessKey(), contactFieldOption);
+        return buildOptionMap(customerFormConfig, moduleFieldValues, recordList);
+    }
+
+    /**
+     * 列表、池内列表与详情共用已加载的关联选项，客户与线索分别取各自的池状态。
+     */
+    private Map<String, List<FormOptionDTO>> buildOptionMap(ModuleFormConfigDTO config,
+            List<BaseModuleFieldValue> values, List<FollowUpRecordListResponse> rows) {
+        var optionMap = moduleFormService.getOptionMap(config, values);
+        optionMap.put(BusinessModuleField.FOLLOW_RECORD_OWNER.getBusinessKey(),
+                moduleFormService.getBusinessFieldOption(rows, FollowUpRecordListResponse::getOwner,
+                        FollowUpRecordListResponse::getOwnerName));
+        optionMap.put(BusinessModuleField.FOLLOW_RECORD_CONTACT.getBusinessKey(),
+                moduleFormService.getBusinessFieldOption(rows, FollowUpRecordListResponse::getContactId,
+                        FollowUpRecordListResponse::getContactName));
+        optionMap.put(BusinessModuleField.FOLLOW_RECORD_CUSTOMER.getBusinessKey(),
+                moduleFormService.getBusinessFieldOption(rows, FollowUpRecordListResponse::getCustomerOption));
+        optionMap.put(BusinessModuleField.FOLLOW_RECORD_CLUE.getBusinessKey(),
+                moduleFormService.getBusinessFieldOption(rows, FollowUpRecordListResponse::getClueOption));
+        optionMap.put(BusinessModuleField.FOLLOW_RECORD_OPPORTUNITY.getBusinessKey(),
+                moduleFormService.getBusinessFieldOption(rows, FollowUpRecordListResponse::getOpportunityId,
+                        FollowUpRecordListResponse::getOpportunityName));
         return optionMap;
     }
 

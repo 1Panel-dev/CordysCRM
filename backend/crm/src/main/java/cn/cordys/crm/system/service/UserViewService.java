@@ -3,7 +3,7 @@ package cn.cordys.crm.system.service;
 import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.domain.BaseModuleFieldValue;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.condition.CombineSearch;
 import cn.cordys.common.dto.condition.FilterCondition;
 import cn.cordys.common.dto.request.PosRequest;
@@ -233,7 +233,8 @@ public class UserViewService {
         return response;
     }
 
-    public Map<String, List<OptionDTO>> buildOptionMap(String orgId, String formKey, List<FilterCondition> conditions) {
+    public Map<String, List<FormOptionDTO>> buildOptionMap(String orgId, String formKey,
+            List<FilterCondition> conditions) {
         Set<String> businessKeys = Arrays.stream(BusinessModuleField.values())
                 .map(BusinessModuleField::getBusinessKey)
                 .collect(Collectors.toSet());
@@ -283,10 +284,10 @@ public class UserViewService {
                 }).collect(Collectors.toList());
 
         // 获取选项值对应的 option
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
+        var optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
         fieldIdBusinessKeyMap.forEach((fieldId, businessKey) -> {
             if (optionMap.containsKey(fieldId)) {
-                List<OptionDTO> options = optionMap.get(fieldId);
+                List<FormOptionDTO> options = optionMap.get(fieldId);
                 optionMap.put(businessKey, options);
             }
         });

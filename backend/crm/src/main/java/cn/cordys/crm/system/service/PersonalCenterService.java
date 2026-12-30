@@ -8,7 +8,7 @@ import cn.cordys.aspectj.dto.LogContextInfo;
 import cn.cordys.common.constants.InternalUser;
 import cn.cordys.common.constants.ModuleKey;
 import cn.cordys.common.constants.PermissionConstants;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
@@ -229,7 +229,7 @@ public class PersonalCenterService {
 
         // 6. 构建完整数据和选项映射
         List<FollowUpPlanListResponse> enrichedList = followUpPlanService.buildListData(planList, organizationId);
-        Map<String, List<OptionDTO>> optionMap = followUpPlanService.buildOptionMap(organizationId, planList,
+        Map<String, List<FormOptionDTO>> optionMap = followUpPlanService.buildOptionMap(organizationId, planList,
                 enrichedList);
 
         // 7. 返回分页结果

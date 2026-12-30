@@ -11,7 +11,7 @@ import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceSubField;
 import cn.cordys.common.dto.DeptDataPermissionDTO;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.dto.RolePermissionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
@@ -126,7 +126,7 @@ public class ContractPaymentPlanService {
         List<ContractPaymentPlanListResponse> list = extContractPaymentPlanMapper.list(request, userId, orgId,
                 deptDataPermission);
         list = buildListData(list, orgId);
-        Map<String, List<OptionDTO>> optionMap = buildOptionMap(orgId, list);
+        Map<String, List<FormOptionDTO>> optionMap = buildOptionMap(orgId, list);
         return PageUtils.setPageInfoWithOption(page, list, optionMap);
     }
 
@@ -140,17 +140,17 @@ public class ContractPaymentPlanService {
         return moduleFormCacheService.getBusinessFormConfig(FormKey.CONTRACT_PAYMENT_PLAN.getKey(), orgId);
     }
 
-    public Map<String, List<OptionDTO>> buildOptionMap(String orgId, List<ContractPaymentPlanListResponse> list) {
+    public Map<String, List<FormOptionDTO>> buildOptionMap(String orgId, List<ContractPaymentPlanListResponse> list) {
         // 处理自定义字段选项数据
         ModuleFormConfigDTO formConfig = getFormConfig(orgId);
         // 获取所有模块字段的值
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(list,
                 ContractPaymentPlanListResponse::getModuleFields);
         // 获取选项值对应的 option
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(formConfig, moduleFieldValues);
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(formConfig, moduleFieldValues);
 
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(list,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(list,
                 ContractPaymentPlanListResponse::getOwner, ContractPaymentPlanListResponse::getOwnerName);
         optionMap.put(BusinessModuleField.CONTRACT_PAYMENT_PLAN_OWNER.getBusinessKey(), ownerFieldOption);
 
@@ -232,11 +232,11 @@ public class ContractPaymentPlanService {
                 .get(id);
         ModuleFormConfigDTO contractPaymentPlanFormConfig = getFormConfig(contractPaymentPlan.getOrganizationId());
 
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(contractPaymentPlanFormConfig,
+        Map<String, List<FormOptionDTO>> optionMap = moduleFormService.getOptionMap(contractPaymentPlanFormConfig,
                 contractPaymentPlanFields);
 
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(contractPaymentPlanGetResponse,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(contractPaymentPlanGetResponse,
                 ContractPaymentPlanGetResponse::getOwner, ContractPaymentPlanGetResponse::getOwnerName);
         optionMap.put(BusinessModuleField.CUSTOMER_OWNER.getBusinessKey(), ownerFieldOption);
 

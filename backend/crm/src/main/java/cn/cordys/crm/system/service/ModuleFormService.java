@@ -12,6 +12,7 @@ import cn.cordys.common.constants.LinkScenarioKey;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.domain.BaseResourceField;
 import cn.cordys.common.dto.ExportHeadDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
@@ -1036,90 +1037,111 @@ public class ModuleFormService {
      * @param allDataFields 所有数据字段
      * @return 字段选项集合
      */
-    public Map<String, List<OptionDTO>> getOptionMap(ModuleFormConfigDTO formConfig,
+    public Map<String, List<FormOptionDTO>> getOptionMap(ModuleFormConfigDTO formConfig,
             List<BaseModuleFieldValue> allDataFields) {
-        var optionMap = new HashMap<String, List<OptionDTO>>(4);
-        var optionMeta = collectOptionMetadata(formConfig);
-        optionMap.putAll(optionMeta.staticOptions());
+        var metadata = collectOptionMetadata(formConfig);
+        var optionMap = metadata.staticOptions();
         if (CollectionUtils.isEmpty(allDataFields)) {
             return optionMap;
         }
-        var allFieldValues = flattenSubFieldValues(formConfig, allDataFields);
-        var typeIdsMap = collectOptionIds(allFieldValues, optionMeta.idTypeMap());
 
-        // 按照sourceType聚合id, 以便批量查询
-        Map<String, Set<String>> sourceTypeIdsMap = new HashMap<>();
-        Map<String, String> fieldIdSourceTypeMap = new HashMap<>();
-
-        typeIdsMap.forEach((fieldId, ids) -> {
-            var sourceType = optionMeta.idTypeMap().get(getFieldIdForSubFieldId(fieldId));
-            if (CollectionUtils.isEmpty(ids)) {
-                return;
-            }
-            fieldIdSourceTypeMap.put(fieldId, sourceType);
-            // 去重
-            sourceTypeIdsMap.computeIfAbsent(sourceType, k -> new HashSet<>()).addAll(ids);
+        var fieldIds = collectOptionIds(flattenSubFieldValues(formConfig, allDataFields), metadata.idTypeMap());
+        // 同类数据源只查询一次，按字段过滤时使用集合匹配，保留查询结果顺序。
+        Map<String, Set<String>> sourceIds = new HashMap<>();
+        fieldIds.forEach((key, ids) -> {
+            String source = metadata.idTypeMap().get(getFieldIdForSubFieldId(key));
+            sourceIds.computeIfAbsent(source, ignored -> new HashSet<>()).addAll(ids);
         });
-
-        // 按照类型, 整体查询
-        Map<String, List<OptionDTO>> sourceTypeOptionsMap = new HashMap<>();
-        sourceTypeIdsMap.forEach((sourceType, ids) -> {
-            List<OptionDTO> options;
-            String tableName = TYPE_SOURCE_MAP.get(sourceType);
-            if (StringUtils.isBlank(tableName)) {
-                options = extModuleFieldMapper.getCustomFormOptionsByIds(new ArrayList<>(ids));
-            } else {
-                options = extModuleFieldMapper.getSourceOptionsByIds(tableName, new ArrayList<>(ids));
-            }
-            if (CollectionUtils.isNotEmpty(options)) {
-                sourceTypeOptionsMap.put(sourceType, options);
+        Map<String, List<FormOptionDTO>> sourceOptions = new HashMap<>();
+        sourceIds.forEach((source, ids) -> sourceOptions.put(source, loadSourceOptions(source, ids)));
+        fieldIds.forEach((key, ids) -> {
+            String source = metadata.idTypeMap().get(getFieldIdForSubFieldId(key));
+            var options = sourceOptions.get(source).stream().filter(option -> ids.contains(option.getId())).toList();
+            if (!options.isEmpty()) {
+                optionMap.put(key, options);
             }
         });
-
-        // 按照fieldId, 分配选项
-        typeIdsMap.forEach((fieldId, ids) -> {
-            var sourceType = fieldIdSourceTypeMap.get(fieldId);
-            if (sourceType == null) {
-                return;
-            }
-            var allOptions = sourceTypeOptionsMap.get(sourceType);
-            if (CollectionUtils.isEmpty(allOptions)) {
-                return;
-            }
-            // 只保留当前 fieldId 需要的
-            var optionList = allOptions.stream().filter(opt -> ids.contains(opt.getId())).toList();
-            if (CollectionUtils.isNotEmpty(optionList)) {
-                optionMap.put(fieldId, optionList);
-            }
-        });
-
         return optionMap;
     }
 
+    private List<FormOptionDTO> loadSourceOptions(String source, Set<String> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        String table = TYPE_SOURCE_MAP.get(source);
+        return table == null ? extModuleFieldMapper.getCustomFormOptionsByIds(new ArrayList<>(ids))
+                : extModuleFieldMapper.getSourceOptionsByIds(table, new ArrayList<>(ids));
+    }
+
+    /**
+     * 按 ID 批量读取关联数据，让业务字段名称和选项复用同一次查询。
+     */
+    public Map<String, FormOptionDTO> getSourceOptionMap(FieldSourceType source, List<String> ids) {
+        Set<String> uniqueIds = ids.stream().filter(StringUtils::isNotBlank).collect(Collectors.toSet());
+        var options = loadSourceOptions(source.name(), uniqueIds).stream()
+                .collect(Collectors.toMap(FormOptionDTO::getIdAsString, Function.identity()));
+        // 关联已删除时仍按原业务字段约定保留 ID，前端用空名称展示失效提示。
+        uniqueIds.forEach(id -> options.computeIfAbsent(id, key -> new FormOptionDTO(key, "")));
+        return options;
+    }
+
+    /**
+     * 读取历史快照后，按快照保存的字段类型刷新客户、线索的池状态。
+     * 只修改响应中的两个池字段，保留历史名称、选项顺序和已经删除的引用。
+     */
+    public void refreshSnapshotPoolOptions(String formJson, Map<String, List<FormOptionDTO>> optionMap) {
+        if (optionMap == null || optionMap.isEmpty()) {
+            return;
+        }
+        Map<String, String> types = new HashMap<>();
+        if (StringUtils.isNotBlank(formJson)) {
+            ModuleFormConfigDTO config = JSON.parseObject(formJson, ModuleFormConfigDTO.class);
+            if (config != null && CollectionUtils.isNotEmpty(config.getFields())) {
+                types = collectOptionMetadata(config).idTypeMap();
+            }
+        }
+        // 合同、订单旧快照可能缺少内置客户字段配置。
+        types.putIfAbsent(BusinessModuleField.CONTRACT_CUSTOMER_NAME.getBusinessKey(), FieldSourceType.CUSTOMER.name());
+        for (FieldSourceType source : List.of(FieldSourceType.CUSTOMER, FieldSourceType.CLUE)) {
+            List<FormOptionDTO> options = new ArrayList<>();
+            for (var entry : optionMap.entrySet()) {
+                if (source.name().equals(types.get(getFieldIdForSubFieldId(entry.getKey())))
+                        && CollectionUtils.isNotEmpty(entry.getValue())) {
+                    options.addAll(entry.getValue());
+                }
+            }
+            if (options.isEmpty()) {
+                continue;
+            }
+            var current = getSourceOptionMap(source, options.stream().map(FormOptionDTO::getIdAsString).toList());
+            for (FormOptionDTO option : options) {
+                var live = current.get(option.getIdAsString());
+                option.setInSharedPool(live == null ? null : live.getInSharedPool());
+                option.setPoolId(live == null ? null : live.getPoolId());
+            }
+        }
+    }
+
     private OptionMetadata collectOptionMetadata(ModuleFormConfigDTO formConfig) {
-        var allFields = flattenFormAllFields(formConfig);
+        // 选项解析可能多次使用同一个表单配置，不把子字段写回原始列表。
+        var allFields = getOptionFields(formConfig);
         var showFields = allFields.stream()
                 .filter(f -> f instanceof DatasourceField sourceField
                         && CollectionUtils.isNotEmpty(sourceField.getShowFields()))
                 .flatMap(f -> ((DatasourceField) f).getShowFields().stream().map(sf -> f.getId() + REF_UNDERLINE + sf))
-                .distinct()
-                .toList();
-        var staticOptions = new HashMap<String, List<OptionDTO>>(4);
+                .collect(Collectors.toSet());
+        var staticOptions = new HashMap<String, List<FormOptionDTO>>(4);
         var idTypeMap = new HashMap<String, String>(8);
         for (var field : allFields) {
-            if (showFields.contains(field.getId())) {
-                putOptionMap(staticOptions, idTypeMap, field, field.getId());
-            } else {
-                putOptionMap(staticOptions, idTypeMap, field, field.getId());
-                if (StringUtils.isNotBlank(field.getBusinessKey())) {
-                    putOptionMap(staticOptions, idTypeMap, field, field.getBusinessKey());
-                }
+            putOptionMap(staticOptions, idTypeMap, field, field.getId());
+            if (!showFields.contains(field.getId()) && StringUtils.isNotBlank(field.getBusinessKey())) {
+                putOptionMap(staticOptions, idTypeMap, field, field.getBusinessKey());
             }
         }
         return new OptionMetadata(staticOptions, idTypeMap);
     }
 
-    private void putOptionMap(HashMap<String, List<OptionDTO>> staticOptions, HashMap<String, String> idTypeMap,
+    private void putOptionMap(Map<String, List<FormOptionDTO>> staticOptions, Map<String, String> idTypeMap,
             BaseField field, String key) {
         switch (field) {
         case RadioField radioField when Strings.CS.equals(field.getType(), FieldType.RADIO.name()) ->
@@ -1144,28 +1166,23 @@ public class ModuleFormService {
         }
     }
 
-    private Map<String, List<String>> collectOptionIds(List<BaseModuleFieldValue> allFieldValues,
+    private Map<String, Set<String>> collectOptionIds(List<BaseModuleFieldValue> allFieldValues,
             Map<String, String> idTypeMap) {
-        var typeIdsMap = new HashMap<String, List<String>>(8);
-        allFieldValues.stream()
-                .filter(fv -> {
-                    String fieldId = getFieldIdForSubFieldId(fv.getFieldId());
-                    return idTypeMap.containsKey(fieldId);
-                })
-                .forEach(fv -> {
-                    typeIdsMap.putIfAbsent(fv.getFieldId(), new ArrayList<>());
-                    var value = fv.getFieldValue();
-                    if (value == null) {
-                        return;
-                    }
-                    if (value instanceof List<?> listValue) {
-                        typeIdsMap.get(fv.getFieldId())
-                                .addAll(JSON.parseArray(JSON.toJSONString(listValue), String.class));
-                    } else {
-                        typeIdsMap.get(fv.getFieldId()).add(value.toString());
-                    }
-                });
-        return typeIdsMap;
+        Map<String, Set<String>> ids = new HashMap<>();
+        for (var field : allFieldValues) {
+            String key = field.getFieldId();
+            Object value = field.getFieldValue();
+            if (value == null || StringUtils.isBlank(key) || idTypeMap.get(getFieldIdForSubFieldId(key)) == null) {
+                continue;
+            }
+            Set<String> values = ids.computeIfAbsent(key, ignored -> new HashSet<>());
+            if (value instanceof List<?> list) {
+                list.stream().filter(Objects::nonNull).map(Object::toString).forEach(values::add);
+            } else {
+                values.add(value.toString());
+            }
+        }
+        return ids;
     }
 
     private String getFieldIdForSubFieldId(String fieldId) {
@@ -1178,7 +1195,7 @@ public class ModuleFormService {
         return fieldId;
     }
 
-    private record OptionMetadata(Map<String, List<OptionDTO>> staticOptions, Map<String, String> idTypeMap) {
+    private record OptionMetadata(Map<String, List<FormOptionDTO>> staticOptions, Map<String, String> idTypeMap) {
     }
 
     /**
@@ -1188,11 +1205,24 @@ public class ModuleFormService {
      * @return 字段集合
      */
     public List<BaseField> flattenFormAllFields(ModuleFormConfigDTO formConfig) {
-        List<BaseField> toFlattenFields = new ArrayList<>();
-        formConfig.getFields().stream().filter(f -> f instanceof SubField).map(f -> ((SubField) f).getSubFields())
-                .forEach(toFlattenFields::addAll);
-        formConfig.getFields().addAll(toFlattenFields);
+        formConfig.getFields().addAll(getSubFields(formConfig));
         return formConfig.getFields();
+    }
+
+    private List<BaseField> getOptionFields(ModuleFormConfigDTO formConfig) {
+        var fields = new ArrayList<>(formConfig.getFields());
+        fields.addAll(getSubFields(formConfig));
+        return fields;
+    }
+
+    private List<BaseField> getSubFields(ModuleFormConfigDTO formConfig) {
+        return formConfig.getFields().stream()
+                .filter(SubField.class::isInstance)
+                .map(SubField.class::cast)
+                .map(SubField::getSubFields)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .toList();
     }
 
     public List<BaseField> flattenFormAllFieldsWithSubId(ModuleFormConfigDTO formConfig) {
@@ -1271,7 +1301,7 @@ public class ModuleFormService {
 
     public Map<String, List<Attachment>> getAttachmentMap(ModuleFormConfigDTO formConfig,
             List<BaseModuleFieldValue> allDataFields) {
-        List<String> attachmentFieldIds = formConfig.getFields()
+        List<String> attachmentFieldIds = getOptionFields(formConfig)
                 .stream()
                 .filter(field -> Strings.CS.equalsAny(field.getType(), FieldType.ATTACHMENT.name()))
                 .map(BaseField::getId)
@@ -1685,21 +1715,16 @@ public class ModuleFormService {
     }
 
     /**
-     * OptionProp转OptionDTO
+     * 将表单的静态选项转为回显选项。
      *
      * @param options 选项集合
      * @return 选项DTO集合
      */
-    public List<OptionDTO> optionPropToDto(List<OptionProp> options) {
+    public List<FormOptionDTO> optionPropToDto(List<OptionProp> options) {
         if (options == null || options.isEmpty()) {
             return new ArrayList<>();
         }
-        return options.stream().map(option -> {
-            OptionDTO optionDTO = new OptionDTO();
-            optionDTO.setName(option.getLabel());
-            optionDTO.setId(option.getValue());
-            return optionDTO;
-        }).toList();
+        return options.stream().map(option -> new FormOptionDTO(option.getValue(), option.getLabel())).toList();
     }
 
     /**
@@ -2036,18 +2061,25 @@ public class ModuleFormService {
      * @param getOptionNameFunc 获取选项名称函数
      * @return 按出现顺序去重的选项，不包含没有 ID 的记录
      */
-    public <T> List<OptionDTO> getBusinessFieldOption(List<T> list,
+    public <T> List<FormOptionDTO> getBusinessFieldOption(List<T> list,
             Function<T, String> getOptionIdFunc,
             Function<T, String> getOptionNameFunc) {
+        return getBusinessFieldOption(list, item -> new FormOptionDTO(getOptionIdFunc.apply(item),
+                StringUtils.defaultString(getOptionNameFunc.apply(item))));
+    }
+
+    /**
+     * 使用列表已查询的关联数据组装选项，避免逐条查询客户或线索。
+     */
+    public <T> List<FormOptionDTO> getBusinessFieldOption(List<T> list, Function<T, FormOptionDTO> mapper) {
         return list.stream()
-                .map(item -> new OptionDTO(getOptionIdFunc.apply(item),
-                        StringUtils.defaultString(getOptionNameFunc.apply(item))))
+                .map(mapper)
+                .filter(option -> option != null && StringUtils.isNotEmpty(option.getIdAsString()))
                 .distinct()
-                .filter(option -> StringUtils.isNotEmpty(option.getIdAsString()))
                 .toList();
     }
 
-    public <T> List<OptionDTO> getBusinessFieldOption(T item,
+    public <T> List<FormOptionDTO> getBusinessFieldOption(T item,
             Function<T, String> getOptionIdFunc,
             Function<T, String> getOptionNameFunc) {
         return getBusinessFieldOption(List.of(item), getOptionIdFunc, getOptionNameFunc);

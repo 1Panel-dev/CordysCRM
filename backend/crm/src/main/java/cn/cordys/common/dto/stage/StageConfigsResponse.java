@@ -1,6 +1,6 @@
 package cn.cordys.common.dto.stage;
 
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -26,5 +26,5 @@ public class StageConfigsResponse {
     private List<CirculationSetting> advancedConfigs;
 
     @Schema(description = "条件节点字段选项映射")
-    private Map<String, List<OptionDTO>> optionMap;
+    private Map<String, List<FormOptionDTO>> optionMap;
 }

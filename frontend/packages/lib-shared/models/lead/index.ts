@@ -1,6 +1,6 @@
 import type { CustomerSearchTypeEnum } from '../../enums/customerEnum';
 import type { ProcessStatusEnum } from '../../enums/process';
-import type { ModuleField, TableQueryParams } from '../common';
+import type { FormOptionMap, ModuleField, TableQueryParams } from '../common';
 import type { CustomerListItem, SaveCustomerParams } from '@lib/shared/models/customer';
 
 export interface SaveLeadParams extends SaveCustomerParams {
@@ -111,5 +111,5 @@ export interface ConvertLeadParams {
 export interface LeadTransitionCustomerRecordRes {
   hasPermission: boolean;
   list: CustomerListItem[];
-  optionMap: Record<string, any[]>;
+  optionMap: FormOptionMap;
 }

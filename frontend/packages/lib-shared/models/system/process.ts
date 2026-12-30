@@ -1,4 +1,4 @@
-import type { TableQueryParams } from '../common';
+import type { FormOptionMap, TableQueryParams } from '../common';
 import type { OptionDTO } from './business';
 import type { SelectedUsersItem } from './module';
 import type { ActionNode, ConditionBranch } from '@cordys/web/src/components/business/crm-flow/types';
@@ -212,7 +212,7 @@ export interface ApprovalProcessDetail extends UpdateApprovalProcessParams {
   permissions: PermissionItem[];
   id: string;
   number: string;
-  optionMap?: Record<string, any[]>;
+  optionMap?: FormOptionMap;
 }
 
 export interface ApprovalProcessForm {

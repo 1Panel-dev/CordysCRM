@@ -3,7 +3,7 @@ package cn.cordys.crm.product.service;
 import cn.cordys.common.domain.BaseModuleFieldValue;
 import cn.cordys.common.dto.ExportDTO;
 import cn.cordys.common.dto.ExportFieldParam;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.service.BaseExportService;
 import cn.cordys.crm.product.dto.request.ProductPricePageRequest;
 import cn.cordys.crm.product.dto.response.ProductPriceResponse;
@@ -42,7 +42,7 @@ public class ProductPriceExportService extends BaseExportService {
             return MergeResult.builder().dataList(List.of()).mergeRegions(List.of()).handleCount(0).build();
         }
         var dataList = productPriceService.buildList(exportList);
-        Map<String, List<OptionDTO>> optionMap = buildOptionMap(dataList, exportParam.getExportFieldParam());
+        Map<String, List<FormOptionDTO>> optionMap = buildOptionMap(dataList, exportParam.getExportFieldParam());
         return buildExportMergeResult(taskId, exportParam, dataList,
                 ProductPriceResponse::getModuleFields,
                 (detail, fieldParam, metas, cache) -> buildDataWithSub(detail.getModuleFields(), fieldParam, metas,
@@ -57,7 +57,7 @@ public class ProductPriceExportService extends BaseExportService {
         return extProductPriceMapper.list(request, exportParam.getOrgId());
     }
 
-    private Map<String, List<OptionDTO>> buildOptionMap(List<ProductPriceResponse> dataList,
+    private Map<String, List<FormOptionDTO>> buildOptionMap(List<ProductPriceResponse> dataList,
             ExportFieldParam exportFieldParam) {
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(dataList,
                 ProductPriceResponse::getModuleFields);

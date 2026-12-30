@@ -50,13 +50,22 @@ export interface TableStatisticResponse {
   aggregateValues?: AggregateValues;
 }
 
+export interface FormOption {
+  id: string;
+  name: string;
+  inSharedPool?: boolean | null;
+  poolId?: string | null;
+}
+
+export type FormOptionMap = Record<string, FormOption[]>;
+
 export interface CommonList<T> {
   [x: string]: any;
   pageSize: number;
   total: number;
   current: number;
   list: T[];
-  optionMap?: Record<string, any[]>;
+  optionMap?: FormOptionMap;
 }
 
 export interface LabelValueOption {

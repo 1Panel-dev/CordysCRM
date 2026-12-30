@@ -1,7 +1,7 @@
 package cn.cordys.crm.lead.dto.response;
 
 import cn.cordys.common.domain.BaseModuleFieldValue;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.crm.system.domain.Attachment;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -110,7 +110,7 @@ public class LeadGetResponse {
     private List<BaseModuleFieldValue> moduleFields;
 
     @Schema(description = "选项集合")
-    private Map<String, List<OptionDTO>> optionMap;
+    private Map<String, List<FormOptionDTO>> optionMap;
 
     /**
      * 附件集合

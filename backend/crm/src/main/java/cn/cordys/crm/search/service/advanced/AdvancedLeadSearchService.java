@@ -5,7 +5,7 @@ import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.ModuleKey;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.domain.BaseModuleFieldValue;
-import cn.cordys.common.dto.OptionDTO;
+import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
@@ -71,12 +71,12 @@ public class AdvancedLeadSearchService extends BaseSearchService<LeadPageRequest
         }
         List<AdvancedLeadResponse> buildList = buildLeadList(list, orgId, userId);
 
-        Map<String, List<OptionDTO>> optionMap = buildLeadOptionMap(orgId, list, buildList);
+        Map<String, List<FormOptionDTO>> optionMap = buildLeadOptionMap(orgId, list, buildList);
 
         return PageUtils.setPageInfoWithOption(page, buildList, optionMap);
     }
 
-    public Map<String, List<OptionDTO>> buildLeadOptionMap(String orgId, List<LeadListResponse> list,
+    public Map<String, List<FormOptionDTO>> buildLeadOptionMap(String orgId, List<LeadListResponse> list,
             List<AdvancedLeadResponse> buildList) {
         // 处理自定义字段选项数据
         ModuleFormConfigDTO customerFormConfig = moduleFormCacheService.getBusinessFormConfig(FormKey.CLUE.getKey(),
@@ -85,15 +85,15 @@ public class AdvancedLeadSearchService extends BaseSearchService<LeadPageRequest
         List<BaseModuleFieldValue> moduleFieldValues = moduleFormService.getBaseModuleFieldValues(list,
                 LeadListResponse::getModuleFields);
         // 获取选项值对应的 option
-        Map<String, List<OptionDTO>> optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
+        var optionMap = moduleFormService.getOptionMap(customerFormConfig, moduleFieldValues);
 
         // 补充负责人选项
-        List<OptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
+        List<FormOptionDTO> ownerFieldOption = moduleFormService.getBusinessFieldOption(buildList,
                 AdvancedLeadResponse::getOwner, AdvancedLeadResponse::getOwnerName);
         optionMap.put(BusinessModuleField.CLUE_OWNER.getBusinessKey(), ownerFieldOption);
 
         // 意向产品选项
-        List<OptionDTO> productOption = extProductMapper.getOptions(orgId);
+        List<FormOptionDTO> productOption = FormOptionDTO.fromOptions(extProductMapper.getOptions(orgId));
         optionMap.put(BusinessModuleField.OPPORTUNITY_PRODUCTS.getBusinessKey(), productOption);
         return optionMap;
     }
