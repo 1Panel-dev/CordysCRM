@@ -262,7 +262,7 @@
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useLocalForage from '@/hooks/useLocalForage';
   import useModal from '@/hooks/useModal';
-  import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
+  import { useRelatedDataListener, useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
   import { getExportColumns, splitFollowResourceNameColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';
 
@@ -805,6 +805,10 @@
   }
 
   function handleDetailInit(detail?: Record<string, any>) {
+    if (activeItem.value && typeof detail?.converted === 'boolean' && detail.id === activeItem.value.id) {
+      activeItem.value.status = detail.status;
+      activeItem.value.converted = detail.converted;
+    }
     const commentCount = detail?.commentCount;
     if (!activeItem.value || typeof commentCount !== 'number') {
       return;
@@ -956,6 +960,12 @@
     tableRefreshId.value += 1;
   }
   useRelatedTableChanges(props, [() => tableRefreshId.value]);
+  useRelatedDataListener((formId) => {
+    if (formId !== FormDesignKeyEnum.FOLLOW_PLAN) return;
+    if (showDetailDrawer.value) refreshKey.value += 1;
+    // 表格由 useFormCreateTable 重载，时间轴复用同一次请求。
+    nextTick(refreshTimeline);
+  });
 </script>
 
 <style lang="less" scoped>

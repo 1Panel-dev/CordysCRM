@@ -6,6 +6,8 @@ import cn.cordys.common.mapper.ExtAgentWriteReceiptMapper.Authorization;
 import cn.cordys.common.mapper.ExtAgentWriteReceiptMapper.Version;
 import cn.cordys.common.mapper.WriteReceiptMapper.Module;
 import cn.cordys.common.response.handler.WriteReceipt.Action;
+import cn.cordys.crm.follow.domain.FollowUpRecord;
+import cn.cordys.crm.follow.dto.request.FollowUpRecordAddRequest;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.junit.jupiter.api.Test;
@@ -24,6 +26,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -69,6 +73,46 @@ class AgentWriteGuardTest {
         assertThrows(GenericException.class, () -> guard.submit(
                 call, HEADER, "org", "user", Module.ACCOUNT, Action.UPDATE, TARGETS));
         verifyNoInteractions(call);
+    }
+
+    private void prepareRecord(String planId, String versions) {
+        var request = new FollowUpRecordAddRequest();
+        request.setSourcePlanId(planId);
+        when(call.getArgs()).thenReturn(new Object[]{request});
+        String tool = "crm_record_create";
+        String hash = DigestUtils.sha256Hex(TOKEN + ":" + tool + ":" + DIGEST);
+        when(mapper.lockItem("org", "user", ID, 0))
+                .thenReturn(new Authorization(tool, "FOLLOW_RECORD", hash, versions, Long.MAX_VALUE));
+    }
+
+    @Test
+    void conversionLocksSourcePlanAndReceiptsTheNewRecord() throws Throwable {
+        prepareRecord("plan", "{\"plan\":51}");
+        when(mapper.lockTargets(Module.FOLLOW_PLAN, "org", List.of("plan")))
+                .thenReturn(List.of(new Version("plan", 51L)));
+        var record = new FollowUpRecord();
+        record.setId("record");
+        when(call.proceed()).thenReturn(record);
+        assertSame(record, guard.submit(call, HEADER, "org", "user", Module.FOLLOW_RECORD, Action.CREATE, List.of()));
+        var order = inOrder(mapper, call);
+        order.verify(mapper).lockTargets(Module.FOLLOW_PLAN, "org", List.of("plan"));
+        order.verify(call).proceed();
+        order.verify(mapper).record(eq(ID), eq(0), eq(List.of("")), eq("record"), anyLong());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"omitted", "substituted", "changed", "unapproved"})
+    void conversionRejectsUnconfirmedOrChangedPlans(String fault) throws Throwable {
+        prepareRecord(switch (fault) {
+            case "omitted" -> null;
+            case "substituted" -> "other";
+            default -> "plan";
+        }, fault.equals("unapproved") ? "{}" : "{\"plan\":51}");
+        when(mapper.lockTargets(Module.FOLLOW_PLAN, "org", List.of("plan")))
+                .thenReturn(List.of(new Version("plan", 52L)));
+        assertThrows(GenericException.class, () ->
+                guard.submit(call, HEADER, "org", "user", Module.FOLLOW_RECORD, Action.CREATE, List.of()));
+        verify(call, never()).proceed();
     }
 
     @Test
