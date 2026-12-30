@@ -26,13 +26,13 @@
   import { NEllipsis } from 'naive-ui';
 
   import { useI18n } from '@lib/shared/hooks/useI18n';
-  import { abbreviateNumber } from '@lib/shared/method';
 
-  import type { AggregateFieldConfig, AggregateMethod, AggregateValues } from '../type';
+  import { formatAggregateValue, type SummaryValues } from '../aggregate';
+  import type { AggregateFieldConfig, AggregateMethod } from '../type';
 
   const props = defineProps<{
     groups: (AggregateFieldConfig & { name: string })[];
-    values?: AggregateValues;
+    values?: SummaryValues;
   }>();
   const { t } = useI18n();
   const methodLabels: Record<AggregateMethod, string> = {
@@ -42,16 +42,6 @@
     MIN: 'crmTable.columnSetting.min',
   };
 
-  function formatValue(rawValue: number | string | null | undefined) {
-    // 未返回统计结果时保留占位符，字段全空时才把空的聚合结果显示为 0。
-    if (rawValue === undefined) return '—';
-    if (rawValue === null || rawValue === '') return '0';
-    const numericValue = Number(rawValue);
-    if (!Number.isFinite(numericValue)) return '—';
-    const { value, unit } = abbreviateNumber(numericValue, '');
-    return `${value}${unit}`;
-  }
-
   const displayGroups = computed(() =>
     props.groups.map(({ fieldId, name, methods }) => ({
       fieldId,
@@ -59,7 +49,7 @@
       items: methods.map((method) => ({
         method,
         label: t(methodLabels[method]),
-        value: formatValue(props.values?.[fieldId]?.[method]),
+        value: formatAggregateValue(props.values?.[fieldId]?.[method]),
       })),
     }))
   );
