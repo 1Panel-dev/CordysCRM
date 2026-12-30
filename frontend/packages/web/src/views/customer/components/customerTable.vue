@@ -193,7 +193,6 @@
   import useHiddenTab from '@/hooks/useHiddenTab';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
-  import useTableAggregate from '@/hooks/useTableAggregate';
   import useUpdateReviewChange from '@/hooks/useUpdateReviewChange';
   import useViewChartParams, { STORAGE_VIEW_CHART_KEY, ViewChartResult } from '@/hooks/useViewChartParams';
   import useViewStore from '@/store/modules/view';
@@ -615,7 +614,7 @@
   const initialViewsReady = isCustomerList ? prepareCustomerViews() : undefined;
   await initApprovalPermission();
 
-  const { useTableRes, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
+  const { useTableRes, useListAggregate, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
     formKey: props.formKey,
     keepLatestQuery: isCustomerList,
     tableKey: props.tableKey,
@@ -752,18 +751,11 @@
     }
   );
 
-  const canAggregate = computed(() => props.formKey === FormDesignKeyEnum.CUSTOMER && !props.detailTabResourceId);
-  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
-    if (!canAggregate.value || !tableQueryParams.value.current) return undefined;
-    return getCustomerStatistic({ ...listConditions.value, aggregateFields });
-  });
+  const canAggregate = computed(() => props.formKey === FormDesignKeyEnum.CUSTOMER);
+  const { aggregateValues, getStatistic, setAggregateFields } = useListAggregate(getCustomerStatistic, canAggregate);
   const currentAggregateValues = computed(() =>
-    tableQueryParams.value.viewId === activeTab.value ? aggregateValues.value : {}
+    props.detailTabResourceId || tableQueryParams.value.viewId === activeTab.value ? aggregateValues.value : {}
   );
-
-  watch(tableQueryParams, ({ current }) => {
-    if (current === 1) getStatistic();
-  });
 
   const exportAllDisabled = computed(
     () =>
