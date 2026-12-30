@@ -188,6 +188,7 @@
   import { processStatusOptions } from '@/config/process';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
   import useApprovalResourceAction from '@/hooks/useApprovalResourceAction';
+  import { useTabDetail } from '@/hooks/useDataSourceDetail';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useHiddenTab from '@/hooks/useHiddenTab';
@@ -380,6 +381,7 @@
 
   // 概览
   const showOverviewDrawer = ref(false);
+  const returnToDetail = useTabDetail(FormDesignKeyEnum.CUSTOMER, showOverviewDrawer, () => activeSourceId.value);
   const crmTableRef = ref<InstanceType<typeof CrmTable>>();
   const handleAdvanceFilter = ref<null | ((...args: any[]) => void)>(null);
   const handleSearchData = ref<null | ((...args: any[]) => void)>(null);
@@ -668,6 +670,7 @@
               CrmTableButton,
               {
                 onClick: () => {
+                  if (returnToDetail(row.id)) return;
                   activeFormKey.value = FormDesignKeyEnum.CUSTOMER;
                   activeSourceId.value = row.id;
                   showOverviewDrawer.value = true;

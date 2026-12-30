@@ -18,14 +18,12 @@
     :pool-id="poolId"
     :hidden-columns="hiddenColumns"
   />
-  <businessTitleDrawer v-model:visible="showBusinessTitleDetailDrawer" :source-id="activeBusinessTitleSourceId" />
 </template>
 
 <script setup lang="ts">
   import { LeadPoolItem } from '@lib/shared/models/system/module';
 
   import CrmCard from '@/components/pure/crm-card/index.vue';
-  import businessTitleDrawer from '../businessTitle/components/detail.vue';
   import CrmContractTable from './components/contractTable.vue';
   import customerOverviewDrawer from '@/views/customer/components/customerOverviewDrawer.vue';
   import openSeaOverviewDrawer from '@/views/customer/components/openSeaOverviewDrawer.vue';
@@ -61,13 +59,6 @@
       const res = await getOpenSeaOptions();
       openSeaOptions.value = res;
     }
-  }
-
-  const showBusinessTitleDetailDrawer = ref(false);
-  const activeBusinessTitleSourceId = ref<string>('');
-  function handleOpenBusinessTitleDrawer(params: { id: string }) {
-    activeBusinessTitleSourceId.value = params.id;
-    showBusinessTitleDetailDrawer.value = true;
   }
 
   const hiddenColumns = computed<string[]>(() => {

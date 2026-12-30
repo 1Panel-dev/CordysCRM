@@ -109,6 +109,7 @@
 
   import { copyProductPrice, deleteProductPrice, dragSortProductPrice, getProductPriceStatistic } from '@/api/modules';
   import { baseFilterConfigList } from '@/config/lead';
+  import { useTabDetail } from '@/hooks/useDataSourceDetail';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
@@ -221,6 +222,7 @@
   }
 
   const showPriceDetailDrawer = ref(false);
+  const returnToDetail = useTabDetail(FormDesignKeyEnum.PRICE, showPriceDetailDrawer, () => activeSourceId.value);
 
   const { useTableRes, useListAggregate, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
     formKey: FormDesignKeyEnum.PRICE,
@@ -264,6 +266,7 @@
           CrmTableButton,
           {
             onClick: () => {
+              if (returnToDetail(row.id)) return;
               activeSourceId.value = row.id;
               showPriceDetailDrawer.value = true;
             },

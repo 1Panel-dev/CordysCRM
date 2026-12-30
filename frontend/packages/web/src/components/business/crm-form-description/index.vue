@@ -87,71 +87,22 @@
         </div>
       </template>
 
-      <!-- 单选 DataSource -->
       <template #dataSource="{ item }">
         <div class="field-line flex w-full items-center overflow-hidden">
-          <div class="mr-[16px] text-[var(--text-n2)]" :style="{ width: props.labelWidth || '120px' }">
+          <div class="mr-[16px] shrink-0 text-[var(--text-n2)]" :style="{ width: props.labelWidth || '120px' }">
             {{ item.label }}
           </div>
-          <CrmTableButton
-            v-if="canOpenDataSource(item) && item.value !== '-' && item.value"
-            class="crm-form-description-link-button flex-1 overflow-hidden"
-            :class="`justify-${props.valueAlign ?? 'end'}`"
-            @click="openDataSource(item)"
-          >
-            <template #trigger>
-              {{ item.value }}
-            </template>
-            {{ item.value }}
-          </CrmTableButton>
-          <n-tooltip
-            v-else-if="
-              item.value !== undefined && item.value !== null && item.value?.toString() !== '' && item.value !== '-'
+          <CrmDataSourceLink
+            :items="item.sourceItems"
+            :multiple="item.fieldInfo?.type === FieldTypeEnum.DATA_SOURCE_MULTIPLE"
+            :align="props.valueAlign ?? 'end'"
+            :disabled="
+              props.disableCustomerLink &&
+              item.fieldInfo?.businessKey === 'customerId' &&
+              !item.fieldInfo.resourceFieldId
             "
-            :delay="300"
-            :placement="(props.tooltipPosition || item.tooltipPosition) ?? 'top-start'"
-            :disabled="item.value === undefined || item.value === null || item.value?.toString() === ''"
-          >
-            <template #trigger>
-              <div class="one-line-text">
-                {{ item.value }}
-              </div>
-            </template>
-            {{ item.value }}
-          </n-tooltip>
-          <div v-else>-</div>
-        </div>
-      </template>
-
-      <!-- 多选 DataSource -->
-      <template #dataSourceMultiple="{ item }">
-        <div class="field-line flex w-full overflow-hidden">
-          <div class="mr-[16px] text-[var(--text-n2)]" :style="{ width: props.labelWidth || '120px' }">
-            {{ item.label }}
-          </div>
-          <div
-            v-if="canOpenDataSource(item) && item.value && item.value.length"
-            class="flex flex-1 flex-col items-start gap-[12px] overflow-hidden"
-          >
-            <CrmTableButton
-              v-for="v in item.value"
-              :key="v.id || v"
-              class="crm-form-description-link-button"
-              @click="openDataSource(item, v)"
-            >
-              <template #trigger>
-                {{ v }}
-              </template>
-              {{ v }}
-            </CrmTableButton>
-          </div>
-          <CrmTagGroup
-            v-else-if="Array.isArray(item.value) && item.value.length"
-            :tags="item.value"
-            :label-key="item.tagProps?.labelKey"
-            :class="`justify-${props.valueAlign ?? 'end'}`"
+            description
           />
-          <div v-else>-</div>
         </div>
       </template>
 
@@ -228,6 +179,7 @@
             :optionMap="item.optionMap"
             readonly
             isFormDescription
+            :disable-data-source-links="props.disableDataSourceLinks"
           />
         </div>
       </template>
@@ -245,6 +197,7 @@
             :optionMap="item.optionMap"
             readonly
             isFormDescription
+            :disable-data-source-links="props.disableDataSourceLinks"
           />
         </div>
       </template>
@@ -283,18 +236,13 @@
       </template>
     </CrmDescription>
   </n-spin>
-  <businessTitleDrawer
-    v-if="isInitBusinessTitleDetail"
-    v-model:visible="showBusinessTitleDetail"
-    :source-id="activeBusinessTitleId"
-  />
 </template>
 
 <script setup lang="ts">
   import { NButton, NImage, NImageGroup, NSpace, NSpin, NTooltip, useMessage } from 'naive-ui';
 
   import { PreviewPictureUrl } from '@lib/shared/api/requrls/system/module';
-  import { FieldDataSourceTypeEnum, FieldTypeEnum, FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
+  import { FieldTypeEnum, FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { ApprovalFieldPermissionModeEnum } from '@lib/shared/enums/process';
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import { formatNumberValueToString } from '@lib/shared/method/formCreate.js';
@@ -305,8 +253,8 @@
 
   import CrmDescription, { Description } from '@/components/pure/crm-description/index.vue';
   import CrmPopConfirm from '@/components/pure/crm-pop-confirm/index.vue';
-  import CrmTableButton from '@/components/pure/crm-table-button/index.vue';
   import CrmTagGroup from '@/components/pure/crm-tag-group/index.vue';
+  import CrmDataSourceLink from '@/components/business/crm-data-source-link/index.vue';
   import CrmFileList from '@/components/business/crm-file-list/index.vue';
   import CrmDateTime from '@/components/business/crm-form-create/components/basic/dateTime.vue';
   import CrmFormCreateDivider from '@/components/business/crm-form-create/components/basic/divider.vue';
@@ -318,13 +266,9 @@
   import CrmSubTable from '@/components/business/crm-sub-table/index.vue';
 
   import { refreshStatistic } from '@/api/modules/index.js';
+  import useDataSourceDetail, { detailKey, parentDetailKey, sourceOriginKey } from '@/hooks/useDataSourceDetail';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useUserStore from '@/store/modules/user';
-  import { hasAnyPermission } from '@/utils/permission';
-
-  const businessTitleDrawer = defineAsyncComponent(
-    () => import('@/views/contract/businessTitle/components/detail.vue')
-  );
 
   const props = withDefaults(
     defineProps<{
@@ -355,7 +299,7 @@
       disableCustomerLink?: boolean;
       oneLineValue?: boolean; // value 是否单行显示
       oneLineLabel?: boolean; // label 是否单行显示
-      isContractTableDetail?: boolean; // 只支持合同列表打开的合同详情抽屉高亮跳转
+      disableDataSourceLinks?: boolean;
       fieldPermissions?: ApprovalFieldPermission[]; // 字段权限控制
       otherSaveParams?: Record<string, any>;
       customFormId?: string;
@@ -374,11 +318,7 @@
       detail?: Record<string, any>,
       config?: FormConfig
     ): void;
-    (e: 'openCustomerDetail', params: { customerId: string; inCustomerPool: boolean; poolId: string }): void;
-    (e: 'openContractDetail', params: { id: string }): void;
-    (e: 'openContractPaymentPlanDetail', params: { id: string }): void;
-    (e: 'openOpportunityDetail', params: { id: string }): void;
-    (e: 'openQuotationDetail', params: { id: string }): void;
+    (e: 'loadError'): void;
     (e: 'refresh', params: { id: string }): void;
   }>();
 
@@ -386,6 +326,13 @@
   const Message = useMessage();
   const userStore = useUserStore();
 
+  // 快照表单也用所在详情的业务标识，确保与页签中点击名称时一致。
+  const currentKey = inject(parentDetailKey, () => detailKey(props.customFormId || props.formKey, props.sourceId));
+  const sourceScope = useDataSourceDetail()?.scope(currentKey());
+  let disposed = false;
+  onBeforeUnmount(() => {
+    disposed = true;
+  });
   const needInitDetail = computed(() => true);
   const hiddenFieldByPermission = computed(
     () =>
@@ -412,7 +359,8 @@
     formKey,
     sourceId,
     needInitDetail,
-    isContractTableDetail: props.isContractTableDetail,
+    disableDataSourceLinks: props.disableDataSourceLinks,
+    linkedDetail: !!sourceScope,
     otherSaveParams,
     customFormId,
   });
@@ -530,114 +478,6 @@
     });
   }
 
-  function openCustomerDetail(customerId: string | string[]) {
-    emit('openCustomerDetail', {
-      customerId: Array.isArray(customerId) ? customerId[0] : customerId,
-      inCustomerPool: detail.value.inCustomerPool,
-      poolId: detail.value.poolId,
-    });
-  }
-
-  function openContractDetail(id: string | string[]) {
-    emit('openContractDetail', {
-      id: Array.isArray(id) ? id[0] : id,
-    });
-  }
-
-  function openContractPaymentPlanDetail(id: string | string[]) {
-    emit('openContractPaymentPlanDetail', {
-      id: Array.isArray(id) ? id[0] : id,
-    });
-  }
-
-  const isInitBusinessTitleDetail = ref(false);
-  const showBusinessTitleDetail = ref(false);
-  const activeBusinessTitleId = ref<string>('');
-  function openContractBusinessTitleDetail(id: string | string[]) {
-    activeBusinessTitleId.value = Array.isArray(id) ? id[0] : id;
-    isInitBusinessTitleDetail.value = true;
-    showBusinessTitleDetail.value = true;
-  }
-
-  function openOpportunityDetail(id: string | string[]) {
-    emit('openOpportunityDetail', {
-      id: Array.isArray(id) ? id[0] : id,
-    });
-  }
-
-  function openQuotationDetail(id: string | string[]) {
-    emit('openQuotationDetail', {
-      id: Array.isArray(id) ? id[0] : id,
-    });
-  }
-
-  type DataSourceConfig = {
-    canOpen: (item: Description) => boolean;
-    open: (id: string | string[]) => void;
-  };
-  const dataSourceConfig: Partial<Record<FieldDataSourceTypeEnum, DataSourceConfig>> = {
-    [FieldDataSourceTypeEnum.CUSTOMER]: {
-      canOpen: (item: Description) => {
-        if (props.disableCustomerLink) return false;
-        const { value } = item;
-
-        const valid = value !== t('common.optionNotExist') && value !== '-';
-
-        if (!valid) return false;
-
-        if (detail.value.inCustomerPool) {
-          return hasAnyPermission(['CUSTOMER_MANAGEMENT_POOL:READ']);
-        }
-
-        return hasAnyPermission(['CUSTOMER_MANAGEMENT:READ']);
-      },
-      open: openCustomerDetail,
-    },
-
-    [FieldDataSourceTypeEnum.CONTRACT]: {
-      canOpen: () => hasAnyPermission(['CONTRACT:READ']),
-      open: openContractDetail,
-    },
-
-    [FieldDataSourceTypeEnum.CONTRACT_PAYMENT]: {
-      canOpen: () => hasAnyPermission(['CONTRACT_PAYMENT_PLAN:READ']),
-      open: openContractPaymentPlanDetail,
-    },
-
-    [FieldDataSourceTypeEnum.BUSINESS_TITLE]: {
-      canOpen: () => hasAnyPermission(['CONTRACT_BUSINESS_TITLE:READ']),
-      open: openContractBusinessTitleDetail,
-    },
-
-    [FieldDataSourceTypeEnum.QUOTATION]: {
-      canOpen: () => hasAnyPermission(['OPPORTUNITY_QUOTATION:READ']),
-      open: openQuotationDetail,
-    },
-
-    [FieldDataSourceTypeEnum.BUSINESS]: {
-      canOpen: () => hasAnyPermission(['OPPORTUNITY_MANAGEMENT:READ']),
-      open: openOpportunityDetail,
-    },
-  };
-
-  function canOpenDataSource(item: Description) {
-    const config = dataSourceConfig[item.fieldInfo?.dataSourceType as FieldDataSourceTypeEnum];
-
-    if (!config) return false;
-
-    return config.canOpen?.(item);
-  }
-
-  function openDataSource(item: Description, value?: string) {
-    const config = dataSourceConfig[item.fieldInfo?.dataSourceType as FieldDataSourceTypeEnum];
-
-    if (!config) return;
-    const option = item.fieldInfo?.initialOptions?.find((i: { id: string; name: string }) => i.name === value);
-
-    const id = option?.id ?? formDetail.value[item.fieldInfo?.id || ''];
-    config.open(id);
-  }
-
   // 打开链接
   function openLink(item: any) {
     if (item.fieldInfo?.openMode === 'openInCurrent') {
@@ -673,16 +513,40 @@
     }
   }
 
-  async function refreshFormDescription() {
-    if (props.refreshFormConfig) {
-      if (props.formKey === FormDesignKeyEnum.CUSTOM_FORM && props.customFormId) {
+  async function loadDescription(refreshConfig: boolean) {
+    if (disposed) return false;
+    if (refreshConfig) {
+      if (isInit.value && props.formKey === FormDesignKeyEnum.CUSTOM_FORM && props.customFormId) {
         clearCustomFormConfigCache(props.customFormId);
       }
-      await initFormConfig();
+      const configured = await initFormConfig();
+      if (disposed) return false;
+      if (sourceScope && configured === false) {
+        emit('loadError');
+        return false;
+      }
     }
-    await initFormDetail(true);
+    const loaded = await initFormDetail(true);
+    if (disposed) return false;
+    if (sourceScope && loaded === false) {
+      emit('loadError');
+      return false;
+    }
+    sourceScope?.loaded(detail.value);
+    return true;
+  }
+
+  async function refreshFormDescription() {
+    if (!(await loadDescription(!!props.refreshFormConfig))) return;
     emit('init', collaborationType.value, sourceName.value, detail.value, formConfig.value);
   }
+
+  provide(sourceOriginKey, {
+    get key() {
+      return currentKey();
+    },
+    refreshDetail: refreshFormDescription,
+  });
 
   watch(
     () => props.refreshKey,
@@ -732,8 +596,7 @@
   }
 
   onBeforeMount(async () => {
-    await initFormConfig();
-    await initFormDetail(true);
+    if (!(await loadDescription(true))) return;
     descriptions.value.forEach((e) => {
       if (e.fieldInfo?.type === FieldTypeEnum.STATISTIC) {
         popShow.value[e.fieldInfo?.id || ''] = false;

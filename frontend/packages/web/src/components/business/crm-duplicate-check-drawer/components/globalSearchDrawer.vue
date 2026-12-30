@@ -168,9 +168,14 @@
   import leadPoolTable from '@/views/leadManagement/leadPool/components/leadPoolTable.vue';
   import opportunityTable from '@/views/opportunity/components/opportunityTable.vue';
 
+  import { detailHostKey } from '@/hooks/useDataSourceDetail';
+
   import { lastScopedOptions } from '../config';
 
   const { t } = useI18n();
+
+  // 高级搜索及其打开的详情只展示数据源值，不继承全局的数据源跳转功能。
+  provide(detailHostKey, undefined);
 
   const props = defineProps<{
     formKey?: FormDesignKeyEnum | null;

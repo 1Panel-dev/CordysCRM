@@ -122,12 +122,10 @@
   <DetailDrawer
     v-model:visible="showDetailDrawer"
     :sourceId="activeSourceId"
-    :current-customer-id="props.isCustomerTab ? props.sourceId : undefined"
     :readonly="props.readonly && !props.independentDetail"
     @approval-success="() => initApprovalPermission(true)"
     @refresh="searchData(undefined, activeSourceId)"
     @delete="removeItemFromList(activeSourceId)"
-    @open-contract-drawer="showContractDrawer"
   />
   <CrmFormCreateDrawer
     v-model:visible="formCreateDrawerVisible"
@@ -205,6 +203,7 @@
   import { processStatusOptions } from '@/config/process';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
   import useApprovalResourceAction from '@/hooks/useApprovalResourceAction';
+  import { useTabDetail } from '@/hooks/useDataSourceDetail';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useLocalForage from '@/hooks/useLocalForage';
@@ -335,6 +334,7 @@
   }
 
   const showDetailDrawer = ref(false);
+  const returnToDetail = useTabDetail(FormDesignKeyEnum.ORDER, showDetailDrawer, () => activeSourceId.value);
 
   function handleEdit(id: string) {
     activeFormKey.value = FormDesignKeyEnum.ORDER;
@@ -601,53 +601,13 @@
               CrmTableButton,
               {
                 onClick: () => {
+                  if (returnToDetail(row.id)) return;
                   showDetail(row);
                 },
               },
               { default: () => row.name, trigger: () => row.name }
             )
           : h(CrmNameTooltip, { text: row.name });
-      },
-      contractId: (row: OrderItem) => {
-        return props.isContractTab || !hasAnyPermission(['CONTRACT:READ']) || !row.contractName
-          ? h(
-              CrmNameTooltip,
-              { text: row.contractName },
-              {
-                default: () => row.contractName,
-              }
-            )
-          : h(
-              CrmTableButton,
-              {
-                onClick: () => {
-                  showContractDrawer({ id: row.contractId });
-                },
-              },
-              { default: () => row.contractName, trigger: () => row.contractName }
-            );
-      },
-      customerId: (row: OrderItem) => {
-        return props.isCustomerTab ||
-          !row.customerName ||
-          (!row.inCustomerPool && !hasAnyPermission(['CUSTOMER_MANAGEMENT:READ'])) ||
-          (row.inCustomerPool && !hasAnyPermission(['CUSTOMER_MANAGEMENT_POOL:READ']))
-          ? h(
-              CrmNameTooltip,
-              { text: row.customerName },
-              {
-                default: () => row.customerName,
-              }
-            )
-          : h(
-              CrmTableButton,
-              {
-                onClick: () => {
-                  showCustomerDrawer(row);
-                },
-              },
-              { default: () => row.customerName, trigger: () => row.customerName }
-            );
       },
       stage: (row: OrderItem) => {
         return row.stageName || '-';

@@ -91,7 +91,6 @@
     :detail="activeLead"
     @approval-success="() => initApprovalPermission(true)"
     @refresh="handleRefresh"
-    @open-customer-drawer="handleOpenCustomerDetail"
     @saved="() => searchData(undefined, activeLead?.id)"
     @remove="removeItemFromList(activeLead?.id || '')"
   />
@@ -132,12 +131,6 @@
     type="warning"
     :show-approval-tip="Array.isArray(moveIds) ? batchMoveToPoolApprovalTip : ''"
     @refresh="handleMoveToPoolRefresh"
-  />
-  <customerOverviewDrawer
-    v-if="isInitCustomerDrawer"
-    v-model:show="showCustomerDrawer"
-    :source-id="customerId"
-    readonly
   />
   <convertLeadModal
     v-model:show="showConvertLeadModal"
@@ -200,6 +193,7 @@
   import { processStatusOptions } from '@/config/process';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
   import useApprovalResourceAction from '@/hooks/useApprovalResourceAction';
+  import { useTabDetail } from '@/hooks/useDataSourceDetail';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
@@ -216,9 +210,6 @@
 
   const convertToCustomerDrawer = defineAsyncComponent(() => import('./convertToCustomerDrawer.vue'));
   const LeadOverviewDrawer = defineAsyncComponent(() => import('./leadOverviewDrawer.vue'));
-  const customerOverviewDrawer = defineAsyncComponent(
-    () => import('@/views/customer/components/customerOverviewDrawer.vue')
-  );
 
   const Message = useMessage();
   const { openModal } = useModal();
@@ -400,6 +391,7 @@
   // 概览
   const isInitOverviewDrawer = ref(false);
   const showOverviewDrawer = ref(false);
+  const returnToDetail = useTabDetail(FormDesignKeyEnum.LEAD, showOverviewDrawer, () => activeLead.value?.id);
 
   const handleAdvanceFilter = ref<null | ((...args: any[]) => void)>(null);
   const handleSearchData = ref<null | ((...args: any[]) => void)>(null);
@@ -724,6 +716,7 @@
               CrmTableButton,
               {
                 onClick: () => {
+                  if (returnToDetail(row.id)) return;
                   moveIds.value = [];
                   activeLead.value = row;
                   isInitOverviewDrawer.value = true;
@@ -825,16 +818,6 @@
   }
 
   handleSearchData.value = searchData;
-
-  const showCustomerDrawer = ref(false);
-  const customerId = ref('');
-  const isInitCustomerDrawer = ref(false);
-
-  function handleOpenCustomerDetail(params: { customerId: string; inCustomerPool: boolean; poolId: string }) {
-    customerId.value = params.customerId;
-    isInitCustomerDrawer.value = true;
-    showCustomerDrawer.value = true;
-  }
 
   const homeDetailKey = computed(() => route.query.key as string);
   const isInitQuery = ref(true);

@@ -146,8 +146,6 @@
     :comment-mention-id="commentMentionId"
     @refresh="handleDetailRefresh"
     @approval-success="handleDetailApprovalSuccess"
-    @open-contract-drawer="handleOpenContractDetail"
-    @open-customer-drawer="handleOpenCustomerDetail"
   />
   <CustomerOverviewDrawer
     v-model:show="customerDetailVisible"
@@ -180,7 +178,6 @@
     @remove="handleApproveSuccess"
     @refresh="handleDetailRefresh"
     @approval-success="handleDetailApprovalSuccess"
-    @open-customer-drawer="handleOpenCustomerDetail"
   />
   <LeadPoolOverviewDrawer
     v-model:show="leadPoolDetailVisible"
@@ -201,7 +198,6 @@
     @remove="handleApproveSuccess"
     @refresh="handleDetailRefresh"
     @approval-success="handleDetailApprovalSuccess"
-    @open-customer-drawer="handleOpenCustomerDetail"
   />
   <CustomFormDetailDrawer
     v-model:visible="customFormDetailVisible"
@@ -263,7 +259,7 @@
   import useOpenNewPage from '@/hooks/useOpenNewPage.js';
   import { hasAnyPermission } from '@/utils/permission';
 
-  import { ContractRouteEnum, CustomerRouteEnum } from '@/enums/routeEnum.js';
+  import { CustomerRouteEnum } from '@/enums/routeEnum.js';
 
   const props = defineProps<{
     type?: ApprovalListTypeEnum;
@@ -742,12 +738,6 @@
         id: params.customerId,
       });
     }
-  }
-
-  function handleOpenContractDetail(params: { id: string }) {
-    openNewPage(ContractRouteEnum.CONTRACT_INDEX, {
-      id: params.id,
-    });
   }
 </script>
 

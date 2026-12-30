@@ -67,7 +67,6 @@
                 :set-editing="setEditing"
                 :readonly="!hasApprovalScopedPermission(detailInfo, ['CLUE_MANAGEMENT:UPDATE'])"
                 @init="handleDescriptionInit"
-                @open-customer-detail="emit('openCustomerDrawer', $event)"
                 @refresh="emit('refresh')"
                 @saved="handleSaved"
               />
@@ -201,7 +200,6 @@
     (e: 'refresh'): void;
     (e: 'saved', res: any): void;
     (e: 'remove'): void;
-    (e: 'openCustomerDrawer', params: { customerId: string; inCustomerPool: boolean; poolId: string }): void;
   }>();
 
   const { openModal } = useModal();

@@ -100,7 +100,6 @@
     :readonly="props.readonly && !props.independentDetail"
     @refresh="searchData(undefined, activeSourceId)"
     @delete="removeItemFromList(activeSourceId)"
-    @open-contract-drawer="showContractDrawer"
   />
 
   <CrmBatchEditModal
@@ -132,7 +131,6 @@
   import CrmAdvanceFilter from '@/components/pure/crm-advance-filter/index.vue';
   import { FilterForm, FilterFormItem, FilterResult } from '@/components/pure/crm-advance-filter/type';
   import type { ActionsItem } from '@/components/pure/crm-more-action/type';
-  import CrmNameTooltip from '@/components/pure/crm-name-tooltip/index.vue';
   import CrmTable from '@/components/pure/crm-table/index.vue';
   import { BatchActionConfig } from '@/components/pure/crm-table/type';
   import CrmTableButton from '@/components/pure/crm-table-button/index.vue';
@@ -151,6 +149,7 @@
     getPaymentRecordStatistic,
   } from '@/api/modules';
   import { getModuleFilterConfigList } from '@/config/messageFilterConfig';
+  import { useTabDetail } from '@/hooks/useDataSourceDetail';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
@@ -183,8 +182,6 @@
     hideOperationColumn?: boolean;
   }>();
   const emit = defineEmits<{
-    (e: 'openContractDrawer', params: { id: string }): void;
-    (e: 'openPaymentPlanDrawer', params: { id: string }): void;
     (e: 'refresh'): void;
   }>();
 
@@ -312,6 +309,11 @@
 
   const tableRemoveRefreshId = ref('');
   const showDetailDrawer = ref(false);
+  const returnToDetail = useTabDetail(
+    FormDesignKeyEnum.CONTRACT_PAYMENT_RECORD,
+    showDetailDrawer,
+    () => activeSourceId.value
+  );
 
   function handleDelete(row: PaymentRecordItem) {
     openModal({
@@ -359,22 +361,6 @@
     }
   }
 
-  function showContractDrawer(params: { id: string }) {
-    if (props.detailTabPageFormId === FormDesignKeyEnum.CONTRACT && params.id === props.detailTabResourceId) {
-      showDetailDrawer.value = false;
-    } else {
-      emit('openContractDrawer', {
-        id: params.id,
-      });
-    }
-  }
-
-  function showPaymentPlanDrawer(params: { id: string }) {
-    emit('openPaymentPlanDrawer', {
-      id: params.id,
-    });
-  }
-
   const { useTableRes, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
     formKey: props.formKey,
     readonly: props.readonly,
@@ -400,32 +386,12 @@
           CrmTableButton,
           {
             onClick: () => {
+              if (returnToDetail(row.id)) return;
               showDetail(row.id);
             },
           },
           { default: () => row.name, trigger: () => row.name }
         );
-      },
-      paymentPlanId: (row: PaymentRecordItem) => {
-        return props.detailTabPageFormId === FormDesignKeyEnum.CONTRACT ||
-          !row.paymentPlanName ||
-          !hasAnyPermission(['CONTRACT_PAYMENT_PLAN:READ'])
-          ? h(
-              CrmNameTooltip,
-              { text: row.paymentPlanName },
-              {
-                default: () => row.paymentPlanName,
-              }
-            )
-          : h(
-              CrmTableButton,
-              {
-                onClick: () => {
-                  showPaymentPlanDrawer({ id: row.paymentPlanId });
-                },
-              },
-              { default: () => row.paymentPlanName, trigger: () => row.paymentPlanName }
-            );
       },
     },
     permission: ['CONTRACT_PAYMENT_RECORD:EXPORT'],

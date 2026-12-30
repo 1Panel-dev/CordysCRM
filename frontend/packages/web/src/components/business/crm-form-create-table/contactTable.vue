@@ -195,7 +195,6 @@
   import CrmCard from '@/components/pure/crm-card/index.vue';
   import CrmModal from '@/components/pure/crm-modal/index.vue';
   import type { ActionsItem } from '@/components/pure/crm-more-action/type';
-  import CrmNameTooltip from '@/components/pure/crm-name-tooltip/index.vue';
   import CrmSearchInput from '@/components/pure/crm-search-input/index.vue';
   import CrmTable from '@/components/pure/crm-table/index.vue';
   import { BatchActionConfig } from '@/components/pure/crm-table/type';
@@ -219,6 +218,7 @@
     getCustomerContactStatistic,
   } from '@/api/modules';
   import { getModuleFilterConfigList } from '@/config/messageFilterConfig';
+  import { useTabDetail } from '@/hooks/useDataSourceDetail';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
@@ -267,6 +267,7 @@
   const formCreateDrawerVisible = ref(false);
   const detailDrawerVisible = ref(false);
   const activeContactId = ref('');
+  const returnToDetail = useTabDetail(FormDesignKeyEnum.CONTACT, detailDrawerVisible, () => activeContactId.value);
   const activeContactName = ref('');
   const needInitDetail = ref(false);
   const tableRefreshId = ref(0);
@@ -437,6 +438,7 @@
     if (!hasAnyPermission(['CUSTOMER_MANAGEMENT_CONTACT:READ'])) {
       return;
     }
+    if (returnToDetail(id)) return;
     activeContactId.value = id;
     detailDrawerVisible.value = true;
   }
@@ -488,9 +490,6 @@
             handleToggleStatus(row);
           },
         });
-      },
-      customerId: (row: CustomerContractListItem) => {
-        return h(CrmNameTooltip, { text: row.customerName });
       },
       name: (row: CustomerContractListItem) => {
         return h(

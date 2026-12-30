@@ -110,6 +110,7 @@
   import DetailDrawer from './detail.vue';
 
   import { batchDeleteProduct, deleteProduct, dragSortProduct, getProductStatistic } from '@/api/modules';
+  import { useTabDetail } from '@/hooks/useDataSourceDetail';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
@@ -278,6 +279,7 @@
     },
   ];
   const detailDrawerVisible = ref(false);
+  const returnToDetail = useTabDetail(FormDesignKeyEnum.PRODUCT, detailDrawerVisible, () => activeProductId.value);
 
   const { useTableRes, useListAggregate, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
     formKey: FormDesignKeyEnum.PRODUCT,
@@ -304,6 +306,7 @@
           CrmTableButton,
           {
             onClick: () => {
+              if (returnToDetail(row.id)) return;
               activeProductId.value = row.id;
               detailDrawerVisible.value = true;
             },

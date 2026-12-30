@@ -139,7 +139,6 @@
     @approval-success="() => initApprovalPermission(true)"
     @refresh="() => searchData(undefined, activeOpportunity?.id)"
     @remove="removeItemFromList(activeOpportunity?.id || '')"
-    @open-customer-drawer="handleOpenCustomerDrawer"
   />
   <CrmFormCreateDrawer
     v-model:visible="formCreateDrawerVisible"
@@ -232,6 +231,7 @@
   import { processStatusOptions } from '@/config/process';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
   import useApprovalResourceAction from '@/hooks/useApprovalResourceAction';
+  import { useTabDetail } from '@/hooks/useDataSourceDetail';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useLocalForage from '@/hooks/useLocalForage';
@@ -517,6 +517,11 @@
   const showOverviewDrawer = ref<boolean>(false);
   const activeSourceId = ref('');
   const activeOpportunity = ref<Partial<OpportunityItem>>();
+  const returnToDetail = useTabDetail(
+    FormDesignKeyEnum.BUSINESS,
+    showOverviewDrawer,
+    () => activeOpportunity.value?.id
+  );
   const formCreateDrawerVisible = ref(false);
   const realFormKey = ref<FormDesignKeyEnum>(FormDesignKeyEnum.BUSINESS);
   const initialSourceName = ref('');
@@ -770,6 +775,7 @@
             CrmTableButton,
             {
               onClick: () => {
+                if (returnToDetail(row.id)) return;
                 activeSourceId.value = row.id;
                 activeOpportunity.value = row;
                 realFormKey.value = FormDesignKeyEnum.BUSINESS;
@@ -787,33 +793,6 @@
         return hasApprovalScopedPermission(row, ['OPPORTUNITY_MANAGEMENT:READ'])
           ? createNameButton()
           : h(CrmNameTooltip, { text: row.name });
-      },
-      customerId: (row: OpportunityItem) => {
-        if (
-          props.isCustomerTab ||
-          props.formKey === FormDesignKeyEnum.SEARCH_ADVANCED_OPPORTUNITY ||
-          (!row.inCustomerPool && !hasAnyPermission(['CUSTOMER_MANAGEMENT:READ'])) ||
-          (row.inCustomerPool && !hasAnyPermission(['CUSTOMER_MANAGEMENT_POOL:READ']))
-        ) {
-          return h(
-            CrmNameTooltip,
-            { text: row.customerName },
-            {
-              default: () => row.customerName,
-            }
-          );
-        }
-        return row.customerName
-          ? h(
-              CrmTableButton,
-              {
-                onClick: () => {
-                  showCustomerDrawer(row);
-                },
-              },
-              { default: () => row.customerName, trigger: () => row.customerName }
-            )
-          : '-';
       },
       stage: (row: OpportunityItem) => {
         return row.stageName || '-';
@@ -1117,14 +1096,6 @@
       realFormKey.value = FormDesignKeyEnum.CUSTOMER_OPPORTUNITY;
     }
   });
-
-  function handleOpenCustomerDrawer(params: { customerId: string; inCustomerPool: boolean; poolId: string }) {
-    if (props.isCustomerTab && props.sourceId && params.customerId === props.sourceId) {
-      showOverviewDrawer.value = false;
-      return;
-    }
-    emit('openCustomerDrawer', params, true);
-  }
 
   function handleOpenDetail(type: OpenDetailType, item: any) {
     if (type === 'customer') {

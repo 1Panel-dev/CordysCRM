@@ -148,43 +148,6 @@
       @detail-init="handleDetailInit"
       @count-change="handleCommentCountChange"
     />
-    <CustomerOverviewDrawer
-      v-model:show="showCustomerDrawer"
-      :source-id="customerId"
-      @refresh="handleRefresh"
-      @saved="handleRefresh"
-      @deleted="handleRefresh"
-    />
-    <OptOverviewDrawer
-      v-model:show="showOpportunityDrawer"
-      :detail="activeOpportunity"
-      @refresh="handleRefresh"
-      @remove="handleRefresh"
-      @open-customer-drawer="handleShowCustomerDrawer"
-    />
-    <LeadOverviewDrawer
-      v-model:show="showLeadDrawer"
-      :detail="activeLead"
-      @refresh="handleRefresh"
-      @saved="handleRefresh"
-      @remove="handleRefresh"
-      @open-customer-drawer="handleShowCustomerDrawer"
-    />
-    <OpenSeaOverviewDrawer
-      v-model:show="showOpenSeaDrawer"
-      :source-id="customerId"
-      :pool-id="poolId"
-      :hidden-columns="[]"
-      @change="handleRefresh"
-    />
-    <LeadPoolOverviewDrawer
-      v-model:show="showLeadPoolDrawer"
-      :detail="activeLeadPool"
-      :pool-id="poolId"
-      :hidden-columns="[]"
-      @refresh="handleRefresh"
-      @remove="handleRefresh"
-    />
   </CrmCard>
   <CrmTableExportModal
     v-model:show="showExportModal"
@@ -213,10 +176,8 @@
   import CrmCard from '@/components/pure/crm-card/index.vue';
   import type { Description } from '@/components/pure/crm-detail-card/index.vue';
   import type { ActionsItem } from '@/components/pure/crm-more-action/type';
-  import CrmNameTooltip from '@/components/pure/crm-name-tooltip/index.vue';
   import CrmTable from '@/components/pure/crm-table/index.vue';
   import { BatchActionConfig } from '@/components/pure/crm-table/type';
-  import CrmTableButton from '@/components/pure/crm-table-button/index.vue';
   import CrmTag from '@/components/pure/crm-tag/index.vue';
   import { useAiListContext } from '@/components/business/ai-chat/composables/useAiPageContext';
   import { descriptionList } from '@/components/business/crm-follow-detail/config';
@@ -228,14 +189,10 @@
   import CrmTableExportModal from '@/components/business/crm-table-export-modal/index.vue';
   import CrmViewSelect from '@/components/business/crm-view-select/index.vue';
   import DetailDrawer from './detailDrawer.vue';
-  import CustomerOverviewDrawer from '@/views/customer/components/customerOverviewDrawer.vue';
-  import OpenSeaOverviewDrawer from '@/views/customer/components/openSeaOverviewDrawer.vue';
-  import LeadOverviewDrawer from '@/views/leadManagement/lead/components/leadOverviewDrawer.vue';
-  import LeadPoolOverviewDrawer from '@/views/leadManagement/leadPool/components/leadPoolOverviewDrawer.vue';
-  import OptOverviewDrawer from '@/views/opportunity/components/optOverviewDrawer.vue';
 
   import { deleteFollowRecord, getFollowRecordDetail, getFollowRecordStatistic } from '@/api/modules';
   import { baseFilterConfigList } from '@/config/lead';
+  import { useTabDetail } from '@/hooks/useDataSourceDetail';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useLocalForage from '@/hooks/useLocalForage';
   import useModal from '@/hooks/useModal';
@@ -318,69 +275,21 @@
   ];
 
   const tableRefreshId = ref(0);
-  function handleRefresh() {
-    checkedRowKeys.value = [];
-    tableRefreshId.value += 1;
-  }
 
   const refreshKey = ref(0);
   const activeItem = ref<any>();
   const sourceId = ref('');
   const sourceName = ref('');
   const showDetailDrawer = ref(false);
+  const returnToDetail = useTabDetail(FormDesignKeyEnum.FOLLOW_RECORD, showDetailDrawer, () => sourceId.value);
   const canRead = computed(() => hasAnyPermission(['FOLLOW_RECORD:READ']));
   const canManage = (permission: string) => !props.readonly && hasAnyPermission([permission]);
   const canCreate = computed(() => !props.hideCreate && canManage('FOLLOW_RECORD:ADD'));
   const canEdit = computed(() => canManage('FOLLOW_RECORD:UPDATE'));
   const canDelete = computed(() => canManage('FOLLOW_RECORD:DELETE'));
 
-  const showCustomerDrawer = ref(false);
-  const showOpportunityDrawer = ref(false);
-  const showLeadDrawer = ref(false);
-  const showOpenSeaDrawer = ref(false);
-  const showLeadPoolDrawer = ref(false);
-  const customerId = ref('');
-  const poolId = ref('');
-  const activeOpportunity = ref();
-  const activeLead = ref();
-  const activeLeadPool = ref();
-  function handleShowCustomerDrawer(params: { customerId: string; inCustomerPool: boolean; poolId: string }) {
-    customerId.value = params.customerId;
-    if (params.inCustomerPool) {
-      poolId.value = params.poolId;
-      showOpenSeaDrawer.value = true;
-    } else {
-      showCustomerDrawer.value = true;
-    }
-  }
-  function openCustomerDrawer(row: any) {
-    customerId.value = row.customerId;
-    if (row.poolId) {
-      poolId.value = row.poolId;
-      showOpenSeaDrawer.value = true;
-    } else {
-      showCustomerDrawer.value = true;
-    }
-  }
-  function openSourceDrawer(row: any) {
-    if (row.resourceType === 'CLUE') {
-      if (row.poolId) {
-        poolId.value = row.poolId;
-        activeLeadPool.value = { id: row.clueId, name: row.clueName };
-        showLeadPoolDrawer.value = true;
-      } else {
-        activeLead.value = { id: row.clueId, name: row.clueName };
-        showLeadDrawer.value = true;
-      }
-    } else {
-      openCustomerDrawer(row);
-    }
-  }
-  function openOpportunityDrawer(row: any) {
-    activeOpportunity.value = { id: row.opportunityId, name: row.opportunityName };
-    showOpportunityDrawer.value = true;
-  }
   function handleDetail(row: any) {
+    if (returnToDetail(row.id)) return;
     sourceId.value = row.id;
     activeItem.value = row;
     sourceName.value = row.resourceType === 'CLUE' ? row.clueName : row.customerName;
@@ -472,30 +381,6 @@
           }),
           onSelect: (key: string) => handleActionSelect(row, key),
         }),
-    },
-    specialRender: {
-      name: (row: any) => {
-        return h(
-          CrmTableButton,
-          {
-            onClick: () => openSourceDrawer(row),
-          },
-          {
-            default: () => (row.resourceType === 'CLUE' ? row.clueName : row.customerName),
-            trigger: () => (row.resourceType === 'CLUE' ? row.clueName : row.customerName),
-          }
-        );
-      },
-      customerName: (row: any) =>
-        h(CrmTableButton, { onClick: () => openCustomerDrawer(row) }, { default: () => row.customerName }),
-      opportunityId: (row: any) =>
-        hasAnyPermission(['OPPORTUNITY_MANAGEMENT:READ']) && row.opportunityName
-          ? h(
-              CrmTableButton,
-              { onClick: () => openOpportunityDrawer(row) },
-              { default: () => row.opportunityName, trigger: () => row.opportunityName }
-            )
-          : h(CrmNameTooltip, { text: row.opportunityName }),
     },
   });
   const { propsRes, propsEvent, tableQueryParams, loadList, setLoadListParams, setAdvanceFilter } = useTableRes;

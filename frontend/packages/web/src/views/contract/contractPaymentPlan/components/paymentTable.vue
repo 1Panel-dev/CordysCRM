@@ -100,7 +100,6 @@
     :readonly="props.readonly && !props.independentDetail"
     @refresh="searchData(undefined, activeSourceId)"
     @delete="removeItemFromList(activeSourceId)"
-    @open-contract-drawer="showContractDrawer"
   />
 
   <CrmBatchEditModal
@@ -149,6 +148,7 @@
   import { batchDeletePaymentPlan, deletePaymentPlan, getPaymentPlanStatistic, updatePaymentPlan } from '@/api/modules';
   import { contractPaymentPlanStatusOptions } from '@/config/contract';
   import { getModuleFilterConfigList } from '@/config/messageFilterConfig';
+  import { useTabDetail } from '@/hooks/useDataSourceDetail';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
@@ -180,9 +180,6 @@
     detailTabPageFormId?: string;
     tableKey?: string;
     hideOperationColumn?: boolean;
-  }>();
-  const emit = defineEmits<{
-    (e: 'openContractDrawer', params: { id: string }): void;
   }>();
 
   const activeTab = ref();
@@ -311,6 +308,7 @@
   const tableRemoveRefreshId = ref('');
   const tableItemRefreshId = ref('');
   const showDetailDrawer = ref(false);
+  const returnToDetail = useTabDetail(FormDesignKeyEnum.CONTRACT_PAYMENT, showDetailDrawer, () => activeSourceId.value);
 
   function handleDelete(row: PaymentPlanItem) {
     openModal({
@@ -357,16 +355,6 @@
     }
   }
 
-  function showContractDrawer(params: { id: string }) {
-    if (props.detailTabPageFormId === FormDesignKeyEnum.CONTRACT && params.id === props.detailTabResourceId) {
-      showDetailDrawer.value = false;
-    } else {
-      emit('openContractDrawer', {
-        id: params.id,
-      });
-    }
-  }
-
   async function changeStatus(row: PaymentPlanItem) {
     try {
       await updatePaymentPlan({
@@ -405,6 +393,7 @@
           CrmTableButton,
           {
             onClick: () => {
+              if (returnToDetail(row.id)) return;
               showDetail(row.id);
             },
           },

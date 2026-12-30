@@ -7,7 +7,9 @@
     <n-message-provider>
       <n-dialog-provider>
         <template v-if="appInitialized">
-          <RouterView />
+          <CrmDataSourceDetail>
+            <RouterView />
+          </CrmDataSourceDetail>
           <CrmLicenseFeatureNotice />
         </template>
         <n-spin
@@ -31,6 +33,7 @@
   import type { Result } from '@lib/shared/types/axios';
 
   import CrmSysUpgradeTip from '@/components/pure/crm-sys-upgrade-tip/index.vue';
+  import CrmDataSourceDetail from '@/components/business/crm-data-source-detail/index.vue';
   import CrmLicenseFeatureNotice from '@/components/business/crm-license-feature-notice/index.vue';
 
   import { getOauthState, getThirdConfigByType, getThirdOauthCallback } from '@/api/modules';

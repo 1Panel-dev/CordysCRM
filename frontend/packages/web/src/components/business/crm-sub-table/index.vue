@@ -41,6 +41,8 @@
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import { CrmDataTableColumn } from '@/components/pure/crm-table/type';
+  import CrmDataSourceLink from '@/components/business/crm-data-source-link/index.vue';
+  import { resolveSourceItems } from '@/components/business/crm-data-source-link/values';
   import dataSource from '@/components/business/crm-form-create/components/advanced/dataSource.vue';
   import formula from '@/components/business/crm-form-create/components/advanced/formula.vue';
   import upload from '@/components/business/crm-form-create/components/advanced/upload.vue';
@@ -70,6 +72,7 @@
     disabled?: boolean;
     draggable?: boolean;
     isFormDescription?: boolean;
+    disableDataSourceLinks?: boolean;
   }>();
   const emit = defineEmits<{
     (
@@ -520,6 +523,25 @@
           if (field.resourceFieldId) {
             // 数据源引用字段用 id作为 key
             key = field.id;
+          }
+          if (
+            props.isFormDescription &&
+            !props.disableDataSourceLinks &&
+            [FieldTypeEnum.DATA_SOURCE, FieldTypeEnum.DATA_SOURCE_MULTIPLE].includes(field.type)
+          ) {
+            return {
+              title: field.showLabel ? field.name : '',
+              key,
+              fieldId: key,
+              filedType: field.type,
+              fieldConfig: field,
+              fixed: props.fixedColumn && props.fixedColumn >= index + 1 ? 'left' : undefined,
+              render: (row: RowData) =>
+                h(CrmDataSourceLink, {
+                  items: resolveSourceItems(field, row[key], props.optionMap?.[key] ?? field.initialOptions, row),
+                  multiple: field.type === FieldTypeEnum.DATA_SOURCE_MULTIPLE,
+                }),
+            };
           }
           return {
             title: field.showLabel ? field.name : '',

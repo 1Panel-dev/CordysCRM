@@ -63,7 +63,7 @@
   import { useI18n } from '@lib/shared/hooks/useI18n';
   import useLocale from '@lib/shared/locale/useLocale';
   import { characterLimit } from '@lib/shared/method';
-  import { transformData } from '@lib/shared/method/formCreate';
+  import type { LeadTransitionCustomerRecordRes } from '@lib/shared/models/lead';
 
   import type { ActionsItem } from '@/components/pure/crm-more-action/type';
   import CrmNameTooltip from '@/components/pure/crm-name-tooltip/index.vue';
@@ -72,7 +72,6 @@
   import CrmTableButton from '@/components/pure/crm-table-button/index.vue';
   import CrmApprovalPopover from '@/components/business/crm-approval/components/crm-approval-popover.vue';
   import { fixedFieldKeyListMap } from '@/components/business/crm-duplicate-check-drawer/useSearchTable';
-  import type { FormCreateField } from '@/components/business/crm-form-create/types';
   import CrmFormCreateDrawer from '@/components/business/crm-form-create-drawer/index.vue';
   import CrmMoveModal from '@/components/business/crm-move-modal/index.vue';
   import CrmOperationButton from '@/components/business/crm-operation-button/index.vue';
@@ -82,6 +81,7 @@
   import { deleteCustomer, getLeadTransitionCustomerRecordList, updateCustomer } from '@/api/modules';
   import useApprovalOperation from '@/hooks/useApprovalOperation';
   import useApprovalResourceAction from '@/hooks/useApprovalResourceAction';
+  import { useTabDetail } from '@/hooks/useDataSourceDetail';
   import useFormCreateApi from '@/hooks/useFormCreateApi';
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
@@ -172,6 +172,7 @@
 
   // 概览
   const showOverviewDrawer = ref(false);
+  const returnToDetail = useTabDetail(FormDesignKeyEnum.CUSTOMER, showOverviewDrawer, () => activeSourceId.value);
 
   await initApprovalPermission();
 
@@ -186,24 +187,13 @@
     needInitDetail: computed(() => true),
   });
 
-  const data = ref<any[]>([]);
+  const result = shallowRef<LeadTransitionCustomerRecordRes>();
   const loading = ref(false);
-  const hasPermission = ref(false);
-  const customerFormFieldList = ref<FormCreateField[]>([]);
+  const hasPermission = computed(() => result.value?.hasPermission);
   async function init() {
     try {
       loading.value = true;
-      const res = await getLeadTransitionCustomerRecordList(props.resourceId);
-      hasPermission.value = res.hasPermission;
-      data.value = res.list.length
-        ? [
-            transformData({
-              item: res.list[0],
-              originalData: res,
-              fields: customerFormFieldList.value,
-            }),
-          ]
-        : [];
+      result.value = await getLeadTransitionCustomerRecordList(props.resourceId);
     } catch (error) {
       // eslint-disable-next-line no-console
       console.error(error);
@@ -336,7 +326,7 @@
     });
   }
 
-  const { columns, fieldList } = await useFormCreateTable({
+  const { columns, transformTableRow } = await useFormCreateTable({
     formKey: FormDesignKeyEnum.CUSTOMER,
     tableKey: FormDesignKeyEnum.CUSTOMER,
     operationColumn: {
@@ -381,6 +371,7 @@
               CrmTableButton,
               {
                 onClick: () => {
+                  if (returnToDetail(row.id)) return;
                   activeSourceId.value = row.id;
                   showOverviewDrawer.value = true;
                 },
@@ -405,7 +396,11 @@
     containerClass: '.crm-transform-record',
     enableApproval,
   });
-  customerFormFieldList.value = fieldList.value;
+
+  const data = computed(() => {
+    const res = result.value;
+    return res?.list.length ? [transformTableRow(res.list[0], res)] : [];
+  });
 
   const realColumns = computed(() =>
     columns.value.filter(

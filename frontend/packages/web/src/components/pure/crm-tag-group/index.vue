@@ -16,29 +16,58 @@
       :type="props.type"
       :theme="props.theme"
     >
-      {{ typeof item === 'string' ? item : item?.[props.labelKey] || '-' }}
+      <slot name="item" :index="index">
+        {{ typeof item === 'string' ? item : item?.[props.labelKey] || '-' }}
+      </slot>
+      <template v-if="$slots.item" #tooltipContent>
+        {{ typeof item === 'string' ? item : item?.[props.labelKey] }}
+      </template>
     </CrmTag>
     <!-- 显示 "+n" -->
-    <n-tooltip trigger="hover" :disabled="hiddenItemsCount < 1" flip :delay="300" :placement="props.placement">
+    <component
+      :is="$slots.item ? NPopover : NTooltip"
+      trigger="hover"
+      :show="$slots.item ? moreVisible : undefined"
+      :disabled="hiddenItemsCount < 1"
+      flip
+      :delay="300"
+      :placement="props.placement"
+      @update:show="moreVisible = $event"
+    >
       <template #trigger>
         <!-- 确保隐藏且不参与布局 -->
         <div
           ref="moreButtonRef"
           :class="`${hiddenItemsCount > 0 ? 'visible' : 'invisible absolute'}`"
-          aria-hidden="true"
+          :aria-hidden="!$slots.item || !hiddenItemsCount"
+          :role="$slots.item ? 'button' : undefined"
+          :aria-expanded="$slots.item ? moreVisible : undefined"
+          :tabindex="$slots.item && hiddenItemsCount ? 0 : undefined"
+          @click="$slots.item && showMore($event)"
+          @keydown.enter="$slots.item && showMore($event)"
+          @keydown.space="$slots.item && showMore($event)"
+          @keydown.esc="moreVisible = false"
         >
           <CrmTag :tooltip-disabled="true" :size="props.size" :type="props.type" :theme="props.theme" class="tag">
             +{{ hiddenItemsCount }}
           </CrmTag>
         </div>
       </template>
-      {{ tagsTooltip }}
-    </n-tooltip>
+      <div
+        v-if="$slots.item"
+        class="flex max-h-[300px] max-w-[320px] flex-col items-start gap-[8px] overflow-auto"
+        @click.capture="moreVisible = false"
+        @keydown.esc.stop="moreVisible = false"
+      >
+        <slot v-for="n in hiddenItemsCount" :key="n" name="item" :index="visibleItems.length + n - 1" />
+      </div>
+      <template v-else>{{ tagsTooltip }}</template>
+    </component>
   </div>
 </template>
 
 <script setup lang="ts">
-  import { NTooltip } from 'naive-ui';
+  import { NPopover, NTooltip } from 'naive-ui';
 
   import CrmTag from '@/components/pure/crm-tag/index.vue';
 
@@ -78,6 +107,13 @@
   const defaultTagGap = 4; // 默认标签间距
 
   const moreButtonRef = ref<HTMLElement | null>(null);
+  const moreVisible = ref(false);
+  function showMore(event: Event) {
+    event.preventDefault();
+    event.stopPropagation();
+    moreVisible.value = true;
+  }
+
   const innerTags = computed(() => props.tags || []);
 
   const updateVisibleItems = () => {

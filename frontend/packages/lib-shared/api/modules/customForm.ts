@@ -78,8 +78,8 @@ export default function useCustomFormApi(CDR: CordysAxios) {
     return CDR.post({ url: UpdateCustomFormUrl, data });
   }
 
-  function getCustomFormDetail(id?: string, options?: RequestOptions) {
-    return CDR.get<CustomFormDetail>({ url: `${GetCustomFormUrl}/${id}` }, options);
+  function getCustomFormDetail(id?: string, options?: RequestOptions, resourceId?: string) {
+    return CDR.get<CustomFormDetail>({ url: `${GetCustomFormUrl}/${id}`, params: { resourceId } }, options);
   }
 
   function getCustomFormAdmins(customFormId: string) {

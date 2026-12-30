@@ -76,8 +76,6 @@
                 :set-editing="setEditing"
                 :readonly="props.readonly || !hasApprovalScopedPermission(detailInfo, ['CONTRACT_INVOICE:UPDATE'])"
                 @init="handleInit"
-                @open-contract-detail="emit('openContractDrawer', $event)"
-                @open-customer-detail="emit('openCustomerDrawer', $event)"
                 @refresh="emit('refresh')"
                 @saved="handleSaved"
               />
@@ -157,8 +155,6 @@
     (e: 'approvalSuccess'): void;
     (e: 'refresh'): void;
     (e: 'delete'): void;
-    (e: 'openContractDrawer', params: { id: string }): void;
-    (e: 'openCustomerDrawer', params: { customerId: string; inCustomerPool: boolean; poolId: string }): void;
   }>();
 
   const visible = defineModel<boolean>('visible', {
