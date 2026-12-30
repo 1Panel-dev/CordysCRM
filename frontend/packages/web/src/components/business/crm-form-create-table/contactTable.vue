@@ -223,7 +223,6 @@
   import useFormCreateTable from '@/hooks/useFormCreateTable';
   import useModal from '@/hooks/useModal';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
-  import useTableAggregate from '@/hooks/useTableAggregate';
   import useViewChartParams, { STORAGE_VIEW_CHART_KEY, ViewChartResult } from '@/hooks/useViewChartParams';
   import { getExportColumns } from '@/utils/export';
   import { hasAnyPermission } from '@/utils/permission';
@@ -456,7 +455,7 @@
     handleSearchData,
     showDetail,
   });
-  const { useTableRes, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
+  const { useTableRes, useListAggregate, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
     formKey: props.formKey,
     tableKey: props.tableKey,
     detailTabResourceId: props.detailTabResourceId,
@@ -506,19 +505,13 @@
     },
   });
 
-  const { propsRes, propsEvent, loadList, setLoadListParams, setAdvanceFilter, tableQueryParams, listConditions } =
-    useTableRes;
+  const { propsRes, propsEvent, loadList, setLoadListParams, setAdvanceFilter, tableQueryParams } = useTableRes;
 
-  const canAggregate = computed(
-    () => props.formKey === FormDesignKeyEnum.CONTACT && !props.sourceId && !props.detailTabResourceId
+  const canAggregate = computed(() => props.formKey === FormDesignKeyEnum.CONTACT && !props.sourceId);
+  const { aggregateValues, getStatistic, setAggregateFields } = useListAggregate(
+    getCustomerContactStatistic,
+    canAggregate
   );
-  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('', async (aggregateFields) => {
-    if (!canAggregate.value || !tableQueryParams.value.current) return undefined;
-    return getCustomerContactStatistic({ ...listConditions.value, aggregateFields });
-  });
-  watch(tableQueryParams, ({ current }) => {
-    if (current === 1) getStatistic();
-  });
 
   const backupData = ref<CustomerContractListItem[]>([]);
 

@@ -144,7 +144,6 @@
   import useModal from '@/hooks/useModal';
   import useOpenNewPage from '@/hooks/useOpenNewPage';
   import { useRelatedTableChanges } from '@/hooks/useRelatedDataRefresh';
-  import useTableAggregate from '@/hooks/useTableAggregate';
   import { hasAnyPermission } from '@/utils/permission';
 
   import { FullPageEnum } from '@/enums/routeEnum';
@@ -505,7 +504,7 @@
 
   await initApprovalPermission();
 
-  const { useTableRes, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
+  const { useTableRes, useListAggregate, customFieldsFilterConfig, fieldList } = await useFormCreateTable({
     formKey: props.formKey,
     tableKey: props.tableKey,
     detailTabResourceId: props.detailTabResourceId,
@@ -608,16 +607,13 @@
       ],
     };
   });
-  const { propsRes, propsEvent, loadList, setLoadListParams, setAdvanceFilter, listConditions, tableQueryParams } =
-    useTableRes;
-  const canAggregate = computed(() => !props.sourceId && !props.detailTabResourceId);
-  const { aggregateValues, getStatistic, setAggregateFields } = useTableAggregate('amount', async (aggregateFields) => {
-    if (!canAggregate.value || !tableQueryParams.value.current) return undefined;
-    return getQuotationStatistic({ ...listConditions.value, aggregateFields });
-  });
-  watch(tableQueryParams, ({ current }) => {
-    if (current === 1) getStatistic();
-  });
+  const { propsRes, propsEvent, loadList, setLoadListParams, setAdvanceFilter } = useTableRes;
+  const canAggregate = computed(() => !props.sourceId);
+  const { aggregateValues, getStatistic, setAggregateFields } = useListAggregate(
+    getQuotationStatistic,
+    canAggregate,
+    'amount'
+  );
   const isAdvancedSearchMode = ref(false);
   const crmTableRef = ref<InstanceType<typeof CrmTable>>();
 

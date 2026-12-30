@@ -287,9 +287,22 @@ public class CustomFormDataService implements ApprovalResourceHandler {
      * 视图校验和筛选解析完成后，只按表单角色和主列表视图汇总，不使用关联详情的读取权限。
      */
     public ListStatisticResponse searchStatistic(CustomFormDataStatisticRequest request, String userId, String orgId) {
+        return searchStatistic(request, userId, orgId, false);
+    }
+
+    /**
+     * 仅在详情标签已固定关联条件与协作范围后，允许使用与分页相同的关联只读权限。
+     */
+    public ListStatisticResponse searchStatistic(CustomFormDataStatisticRequest request, String userId, String orgId,
+            boolean relatedOwner) {
         String formId = request.getCustomFormId();
-        CustomFormRoleKey dataScope = getDataScope(formId, userId, orgId);
-        CustomFormViewScope scope = resolveViewScope(request.getViewId(), dataScope, userId, orgId);
+        CustomFormRoleKey dataScope = null;
+        if (relatedOwner) {
+            customFormService.checkRelatedReadForm(formId, orgId);
+        } else {
+            dataScope = getDataScope(formId, userId, orgId);
+        }
+        CustomFormViewScope scope = resolveViewScope(request.getViewId(), dataScope, userId, orgId, relatedOwner);
         var response = new ListStatisticResponse();
         if (CollectionUtils.isNotEmpty(request.getAggregateFields())) {
             var result = listStatisticService.query(formId, request, orgId, columns ->

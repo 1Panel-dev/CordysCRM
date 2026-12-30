@@ -7,7 +7,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * 按指定自定义表单的主列表范围汇总。
+ * 按指定自定义表单的列表查询范围汇总。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
