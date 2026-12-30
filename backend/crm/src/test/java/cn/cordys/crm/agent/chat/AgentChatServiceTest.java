@@ -12,6 +12,7 @@ import cn.cordys.crm.agent.dto.AgentChatRequest;
 import cn.cordys.crm.agent.dto.AgentRunCreateRequest;
 import cn.cordys.crm.agent.dto.ModelTokenUsage;
 import cn.cordys.crm.agent.mapper.ExtAgentChatRequestMapper;
+import cn.cordys.crm.agent.mapper.ExtAgentConversationMapper;
 import cn.cordys.crm.agent.mcp.AgentMcpConfigService;
 import cn.cordys.crm.agent.service.AgentModelSelector;
 import cn.cordys.crm.agent.service.AgentModelService;
@@ -39,6 +40,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class AgentChatServiceTest {
 
@@ -905,6 +908,9 @@ class AgentChatServiceTest {
             AgentHistoryExecutor executor, AtomicInteger preferences) {
         var chat = new AgentChatService();
         var fields = new DirectFieldAccessor(chat);
+        var conversations = mock(ExtAgentConversationMapper.class);
+        when(conversations.previousFeedbackReasons("conversation", "user", "org", 11L)).thenReturn("CONTEXT,OTHER");
+        new DirectFieldAccessor(history).setPropertyValue("extAgentConversationMapper", conversations);
         fields.setPropertyValue("agentConversationService", history);
         var row = new AgentChatDispatch();
         var type = ExtAgentChatRequestMapper.class;
@@ -959,6 +965,8 @@ class AgentChatServiceTest {
             @Override
             public RunStatus createInteractiveRun(AgentRunCreateRequest request, String user, String org) {
                 assertEquals(State.DISPATCHING, row.getDispatchState());
+                var body = AgentRunResult.eventData(JSON.toJSONString(request));
+                assertEquals(List.of("CONTEXT", "OTHER"), body.get("feedbackReasons"));
                 return createdRun(request);
             }
 

@@ -1,48 +1,46 @@
 <template>
-  <CrmCard hide-footer no-content-padding :special-height="licenseStore.expiredDuring ? 128 : 64">
-    <div class="h-full px-[24px] pt-[24px]">
-      <CrmTable
-        ref="crmTableRef"
-        v-bind="propsRes"
-        class="model-settings-table"
-        @page-change="propsEvent.pageChange"
-        @page-size-change="propsEvent.pageSizeChange"
-        @sorter-change="propsEvent.sorterChange"
-        @filter-change="propsEvent.filterChange"
-        @refresh="searchData"
-      >
-        <template #tableTop>
-          <div class="flex gap-[12px]">
-            <n-button v-permission="['SYSTEM_SETTING:ADD']" type="primary" @click="openAddDrawer">
-              {{ t('system.business.modelSettings.addModel') }}
-            </n-button>
-            <n-tooltip trigger="hover" :disabled="!isRouteStrategyDisabled">
-              <template #trigger>
-                <span>
-                  <n-button
-                    class="n-btn-outline-primary"
-                    type="primary"
-                    ghost
-                    :disabled="isRouteStrategyDisabled"
-                    @click="openRouteModal"
-                  >
-                    <template #icon>
-                      <CrmIcon type="iconicon_set_up" :size="16" />
-                    </template>
-                    {{ t('system.business.modelSettings.routeStrategy') }}
-                  </n-button>
-                </span>
-              </template>
-              {{ t('system.business.modelSettings.addModelBeforeRoute') }}
-            </n-tooltip>
-          </div>
-        </template>
-        <template #actionRight>
-          <CrmSearchInput v-model:value="keyword" :placeholder="t('common.searchByName')" @search="searchData" />
-        </template>
-      </CrmTable>
-    </div>
-  </CrmCard>
+  <div class="h-full px-[24px] pt-[24px]">
+    <CrmTable
+      ref="crmTableRef"
+      v-bind="propsRes"
+      class="model-settings-table"
+      @page-change="propsEvent.pageChange"
+      @page-size-change="propsEvent.pageSizeChange"
+      @sorter-change="propsEvent.sorterChange"
+      @filter-change="propsEvent.filterChange"
+      @refresh="searchData"
+    >
+      <template #tableTop>
+        <div class="flex gap-[12px]">
+          <n-button v-permission="['SYSTEM_SETTING:ADD']" type="primary" @click="openAddDrawer">
+            {{ t('system.business.modelSettings.addModel') }}
+          </n-button>
+          <n-tooltip trigger="hover" :disabled="!isRouteStrategyDisabled">
+            <template #trigger>
+              <span>
+                <n-button
+                  class="n-btn-outline-primary"
+                  type="primary"
+                  ghost
+                  :disabled="isRouteStrategyDisabled"
+                  @click="openRouteModal"
+                >
+                  <template #icon>
+                    <CrmIcon type="iconicon_set_up" :size="16" />
+                  </template>
+                  {{ t('system.business.modelSettings.routeStrategy') }}
+                </n-button>
+              </span>
+            </template>
+            {{ t('system.business.modelSettings.addModelBeforeRoute') }}
+          </n-tooltip>
+        </div>
+      </template>
+      <template #actionRight>
+        <CrmSearchInput v-model:value="keyword" :placeholder="t('common.searchByName')" @search="searchData" />
+      </template>
+    </CrmTable>
+  </div>
 
   <ModelSettingsDrawer v-model:show="drawerVisible" :model="editingModel" @saved="handleModelSaved" />
 
@@ -59,7 +57,6 @@
   import { characterLimit, formatThousands } from '@lib/shared/method';
   import type { AiModelItem } from '@lib/shared/models/system/aiModel';
 
-  import CrmCard from '@/components/pure/crm-card/index.vue';
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import CrmNameTooltip from '@/components/pure/crm-name-tooltip/index.vue';
   import CrmSearchInput from '@/components/pure/crm-search-input/index.vue';
@@ -72,14 +69,12 @@
 
   import { deleteAiModel, getAiModelDetail, getAiModelList, updateAiModelStatus } from '@/api/modules';
   import useModal from '@/hooks/useModal';
-  import useLicenseStore from '@/store/modules/setting/license';
   import { hasAnyPermission } from '@/utils/permission';
 
   const { t } = useI18n();
   const Message = useMessage();
   const { currentLocale } = useLocale(Message.loading);
   const { openModal } = useModal();
-  const licenseStore = useLicenseStore();
 
   const keyword = ref('');
   const crmTableRef = ref<InstanceType<typeof CrmTable>>();

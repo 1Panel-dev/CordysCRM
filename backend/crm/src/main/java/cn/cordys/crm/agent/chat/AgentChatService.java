@@ -10,6 +10,7 @@ import cn.cordys.crm.agent.dto.AgentChatRequest;
 import cn.cordys.crm.agent.dto.AgentChatResponse;
 import cn.cordys.crm.agent.dto.AgentConfirmRequest;
 import cn.cordys.crm.agent.dto.AgentConfirmResponse;
+import cn.cordys.crm.agent.dto.AgentFeedbackRequest;
 import cn.cordys.crm.agent.service.AgentUsageRecorder;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -183,10 +184,16 @@ public class AgentChatService {
                 .cancel(conversationId, runId);
     }
 
-    public void submitFeedback(String runId, boolean helpful, String reason, String userId, String orgId) {
+    /**
+     * 沿用 Agent 对运行归属的校验，只提交标准标签。外部请求成功后再启动本地事务保存说明。
+     */
+    public void submitFeedback(String runId, boolean helpful, AgentFeedbackRequest request, String userId,
+            String orgId) {
+        requireIdentity(userId, orgId);
+        var feedback = helpful ? AgentFeedback.EMPTY : AgentFeedback.parse(request);
         try {
-            agentRunClient.submitFeedback(runId, helpful, reason, userId, orgId);
-            agentConversationService.feedback(runId, helpful, userId, orgId);
+            agentRunClient.submitFeedback(runId, helpful, feedback.labels(), userId, orgId);
+            agentConversationService.feedback(runId, helpful, feedback, userId, orgId);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw feedbackFailure(runId, e);
@@ -202,7 +209,7 @@ public class AgentChatService {
     }
 
     public void cancelFeedback(String runId, String userId, String orgId) {
-        agentConversationService.feedback(runId, null, userId, orgId);
+        agentConversationService.feedback(runId, null, AgentFeedback.EMPTY, userId, orgId);
     }
 
     public AgentConfirmResponse respondToInteraction(String interactionId, AgentConfirmRequest request,

@@ -118,6 +118,7 @@ export default function useAiPromptSuggestion(runtime: AiChatRuntime) {
       reply?.role !== 'assistant' ||
       reply.id === state.dismissedSuggestionId.value ||
       reply.metadata?.finishReason !== 'completed' ||
+      reply.metadata.helpful === false ||
       request?.role !== 'user' ||
       request.metadata?.mcps?.length
     )

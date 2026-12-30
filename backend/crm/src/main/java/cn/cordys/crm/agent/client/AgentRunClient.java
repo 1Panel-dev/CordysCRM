@@ -119,6 +119,9 @@ public class AgentRunClient extends AgentHttpClient {
                     .doOnNext(event -> {
                         if ("run.started".equals(event.event())) {
                             started.set(true);
+                        } else if ("reset".equals(event.event())) {
+                            // 重置会清空已展示的首帧。若补发首帧前再次断流，终态快照也要恢复首帧。
+                            started.set(false);
                         }
                     })
                     .onErrorResume(ConnectException.class, failure -> Mono.fromCallable(

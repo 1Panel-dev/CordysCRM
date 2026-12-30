@@ -1,5 +1,6 @@
 import type { AiChatMessage, AiChatMeta } from '../types';
 import parseAnswerSources from '../utils/answerSources';
+import createProgressTracker from '../utils/progress';
 import type { AgentChatStreamEvent } from '@lib/shared/models/ai';
 import type { ChatTransport, UIMessageChunk } from 'ai';
 
@@ -146,14 +147,15 @@ function getDuration(startTime?: number, endTime?: number): number | undefined {
 // 这里把 CRM 的 run/progress/chunk/confirm/error/done 事件转换成 AI SDK 可消费的 UI message stream。
 function createReadableAgentUiStream(
   events: AsyncIterable<AgentChatStreamEvent>,
-  options: Pick<AgentChatTransportOptions, 'onEvent'> = {},
+  options: Pick<AgentChatTransportOptions, 'onEvent'>,
   streamContext: {
+    progress: ReturnType<typeof createProgressTracker>;
     messageId?: string;
     startedAt?: number;
     signal?: AbortSignal;
     isActive?: () => boolean;
     initial?: boolean;
-  } = {}
+  }
 ): ReadableStream<UIMessageChunk> {
   let parser = createThinkingMarkdownParser();
 
@@ -259,6 +261,7 @@ function createReadableAgentUiStream(
           if (event.type === 'reset') {
             finalChunk = undefined;
             hasDraft = false;
+            streamContext.progress.reset();
             discardDraft('all');
           }
           const richAnswer = event.type === 'done' && event.data?.state === 'SUCCESS' && event.data.richAnswer === true;
@@ -274,15 +277,13 @@ function createReadableAgentUiStream(
           if (event.type === 'run') {
             runStartedAt ??= Date.now();
             enqueueStart(event.run?.assistantMessageId);
-          } else if (event.type === 'progress' && showEvent) {
-            closeActivePart();
-            enqueueStart();
-            controller.enqueue({
-              type: 'data-progress',
-              id: event.progress?.actionId || `progress_${partIndex}`,
-              data: event.progress ?? {},
-            });
-            partIndex += 1;
+          } else if (event.type === 'progress' && showEvent && event.progress) {
+            const id = streamContext.progress.record(event.progress, event.sequence);
+            if (id) {
+              closeActivePart();
+              enqueueStart();
+              controller.enqueue({ type: 'data-progress', id, data: event.progress });
+            }
           } else if (event.type === 'preview' && showEvent && finalChunk === undefined) {
             // 快照整体替换，既不交给思考标签解析器，也不写入可复用的消息 parts。
             enqueueStart();
@@ -415,8 +416,11 @@ async function readFirstEvent(events: AsyncIterable<AgentChatStreamEvent>): Prom
 }
 
 export default function createAgentChatTransport(options: AgentChatTransportOptions): ChatTransport<AiChatMessage> {
+  // 每轮请求独立跟踪，只有续接原请求时才沿用未结束步骤的 ID。
+  let progress = createProgressTracker();
   return {
     async sendMessages({ messages, abortSignal, metadata }) {
+      progress = createProgressTracker();
       return createReadableAgentUiStream(
         options.send({
           messages,
@@ -425,7 +429,7 @@ export default function createAgentChatTransport(options: AgentChatTransportOpti
           metadata: metadata as AiChatMeta | undefined,
         }),
         options,
-        { signal: abortSignal, initial: true }
+        { signal: abortSignal, initial: true, progress }
       );
     },
     async reconnectToStream() {
@@ -433,7 +437,7 @@ export default function createAgentChatTransport(options: AgentChatTransportOpti
         return null;
       }
 
-      const reconnectContext = options.getReconnectContext?.() ?? {};
+      const reconnectContext = { ...options.getReconnectContext?.(), progress };
       const isActive = () => !reconnectContext.signal?.aborted && reconnectContext.isActive?.() !== false;
       if (!isActive()) return null;
 

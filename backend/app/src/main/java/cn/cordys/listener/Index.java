@@ -22,13 +22,13 @@ public class Index {
     }
 
     /**
-     * 处理移动端根路径（"/"）的请求，并返回首页 `/mobile/index.html` 页面。
+     * 移动端入口兼容末尾斜杠，使用绝对路径避免重复拼接 mobile 目录。
      *
      * @return 返回首页的视图名称
      */
-    @GetMapping("/mobile")
+    @GetMapping({"/mobile", "/mobile/"})
     public String mobileIndex() {
-        return "mobile/index.html";
+        return "/mobile/index.html";
     }
 
     /**

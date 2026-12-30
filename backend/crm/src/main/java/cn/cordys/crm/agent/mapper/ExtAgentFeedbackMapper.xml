@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="cn.cordys.crm.agent.mapper.ExtAgentFeedbackMapper">
+    <!-- 消息和会话必须同时归属当前组织和同一用户。改赞、取消及删除会话后不再可见。 -->
+    <sql id="feedback">
+        from agent_message a
+        join agent_conversation c on c.id = cast(a.conversation_id as binary)
+            and c.user_id = cast(a.create_user as binary)
+            and c.organization_id = cast(#{orgId} as binary)
+        where a.organization_id = cast(#{orgId} as binary)
+          and a.helpful = 0
+          and a.role = 'ASSISTANT'
+    </sql>
+
+    <sql id="filters">
+        <if test="request.startTime != null">
+            and a.feedback_time &gt;= #{request.startTime}
+        </if>
+        <if test="request.endTime != null">
+            and a.feedback_time &lt;= #{request.endTime}
+        </if>
+        <if test="request.keyword != null and request.keyword != ''">
+            and locate(#{request.keyword}, a.feedback_description) &gt; 0
+        </if>
+    </sql>
+
+    <sql id="rows">
+        select a.id, coalesce(a.feedback_time, a.update_time) as feedbackTime,
+               (select u.name from sys_user u where u.id = cast(a.create_user as binary)) as userName,
+               a.feedback_reasons as reasonCodes, a.feedback_description as description,
+               <!-- 按运行号取本次计量的模型，不因缺少用量或存在多条用量而丢失或重复反馈。 -->
+               (select coalesce(nullif(trim(m.display_name), ''), m.model_name)
+                from agent_model_usage mu
+                join agent_model m on m.id = cast(mu.model_id as binary)
+                    and m.organization_id = cast(mu.organization_id as binary)
+                where mu.run_id = cast(a.run_id as binary)
+                  and mu.user_id = cast(a.create_user as binary)
+                  and mu.organization_id = cast(a.organization_id as binary)
+                order by mu.create_time desc, mu.id desc limit 1) as modelName,
+               <choose>
+                   <when test="includeTitle">c.title</when>
+                   <otherwise>null</otherwise>
+               </choose> as conversationTitle
+        <include refid="feedback"/>
+        <include refid="filters"/>
+        <if test="request.reason != null">
+            and find_in_set(#{request.reason}, a.feedback_reasons) &gt; 0
+        </if>
+        order by a.feedback_time desc, a.id desc
+    </sql>
+
+    <select id="page" resultType="cn.cordys.crm.agent.mapper.ExtAgentFeedbackMapper$Row">
+        <include refid="rows"/>
+    </select>
+
+    <!-- Connector/J 使用只进游标且 fetchSize 为 Integer.MIN_VALUE 时逐行读取，避免缓冲全部导出结果。 -->
+    <select id="export" resultType="cn.cordys.crm.agent.mapper.ExtAgentFeedbackMapper$Row"
+            resultSetType="FORWARD_ONLY" fetchSize="-2147483648">
+        <include refid="rows"/>
+    </select>
+
+    <!-- 只按时间、关键词统计标签组合，切换单个原因后仍展示所有可切换的标签及数量。 -->
+    <select id="stats" resultType="cn.cordys.crm.agent.mapper.ExtAgentFeedbackMapper$ReasonCount">
+        select a.feedback_reasons as reasonCodes, count(*) as count
+        <include refid="feedback"/>
+        <include refid="filters"/>
+        group by a.feedback_reasons
+    </select>
+
+    <select id="detail" resultType="cn.cordys.crm.agent.mapper.ExtAgentFeedbackMapper$Turn">
+        select (select q.content
+                from agent_message q
+                where q.run_id = cast(a.run_id as binary)
+                  and q.conversation_id = cast(c.id as binary)
+                  and q.organization_id = cast(#{orgId} as binary)
+                  and q.create_user = cast(c.user_id as binary)
+                  and q.role = 'USER'
+                order by q.create_time desc, q.id desc limit 1) as question,
+               a.content as answer
+        <include refid="feedback"/>
+        and a.id = cast(#{id} as binary)
+    </select>
+</mapper>

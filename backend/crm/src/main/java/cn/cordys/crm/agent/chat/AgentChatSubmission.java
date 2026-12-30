@@ -15,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.codec.ServerSentEvent;
 import reactor.core.publisher.Flux;
@@ -52,7 +53,7 @@ final class AgentChatSubmission {
                     return Mono.fromCallable(() -> register(request, prepared, collector))
                             .subscribeOn(Schedulers.boundedElastic())
                             .flatMapMany(accepted -> Flux.concat(Flux.just(accepted),
-                                    dispatch(run, collector)));
+                                    dispatch(run, collector, StringUtils.isNotBlank(request.getConversationId()))));
                 })
                 .onErrorResume(DuplicateKeyException.class, error -> {
                     // 预取消占位也会导致主键冲突，核对原记录后才能报告停止。
@@ -95,7 +96,8 @@ final class AgentChatSubmission {
     /**
      * 此处仅原始 HTTP 订阅可进入。创建、通知与订阅都在数据库事务之外。
      */
-    private Flux<ServerSentEvent<String>> dispatch(AgentRunCreateRequest run, ChatRecordCollector collector) {
+    private Flux<ServerSentEvent<String>> dispatch(AgentRunCreateRequest run, ChatRecordCollector collector,
+            boolean continuation) {
         String conversationId = run.getConversationId();
         return Flux.defer(() -> {
             String token = UUID.randomUUID().toString().replace("-", "");
@@ -103,11 +105,20 @@ final class AgentChatSubmission {
             if (version == 0) {
                 return Flux.just(stopped());
             }
+            var outbound = run.toBuilder().dispatchVersion(version).dispatchToken(token);
+            if (continuation) {
+                // 领取派发权后按登记顺序查询。读取失败时省略可选提示，不能因此中断原请求或再次派发。
+                try {
+                    outbound.feedbackReasons(agentConversationService.previousFeedbackReasons(
+                            conversationId, key, collector.getRegistrationSeq()));
+                } catch (DataAccessException e) {
+                    log.atWarn().addArgument(() -> e.getClass().getSimpleName())
+                            .log("[agent-chat] previous feedback unavailable: {}");
+                }
+            }
             AgentRunClient.RunStatus created;
             try {
-                created = agentRunClient.createInteractiveRun(run.toBuilder().dispatchVersion(version)
-                                .dispatchToken(token).build(),
-                        key.userId(), key.organizationId());
+                created = agentRunClient.createInteractiveRun(outbound.build(), key.userId(), key.organizationId());
             } catch (IOException e) {
                 return handleCreateFailure(version, collector, e);
             } catch (InterruptedException e) {

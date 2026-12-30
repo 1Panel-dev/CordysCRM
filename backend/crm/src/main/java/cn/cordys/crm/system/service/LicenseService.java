@@ -17,6 +17,7 @@ import cn.cordys.crm.system.dto.log.LicenseLogDTO;
 import cn.cordys.crm.system.mapper.ExtLicenseMapper;
 import cn.cordys.mybatis.BaseMapper;
 import jakarta.annotation.Resource;
+import lombok.Getter;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
@@ -30,6 +31,13 @@ import java.util.Optional;
 @Transactional(rollbackFor = Exception.class)
 public class LicenseService {
 
+    // 同一 Redis 可能同时供带扩展和不带扩展的实例使用。先判断本机能力，再决定是否读取授权缓存。
+    private static final String LICENSE_KEY = "'CORDYS-LICENSE:XPACK'";
+    private static final String HAS_EXTENSION = "#root.target.extensionAvailable";
+
+    @Getter
+    private final boolean extensionAvailable = CommonBeanFactory.packageExists();
+
     @Resource
     private BaseMapper<License> licenseBaseMapper;
 
@@ -38,8 +46,11 @@ public class LicenseService {
 
     // 缓存命中无需数据库事务，未命中也只读一条记录。更新许可证仍沿用类上的事务。
     @Transactional(propagation = Propagation.SUPPORTS)
-    @Cacheable(value = "license_cache", key = "'CORDYS-LICENSE'", unless = "#result == null")
+    @Cacheable(value = "license_cache", key = LICENSE_KEY, condition = HAS_EXTENSION, unless = "#result == null")
     public LicenseDTO validate() {
+        if (!extensionAvailable) {
+            return new LicenseDTO();
+        }
         var code = Optional.ofNullable(extLicenseMapper.get())
                 .map(License::getLicenseCode)
                 .orElse("");
@@ -47,7 +58,7 @@ public class LicenseService {
     }
 
     @OperationLog(module = LogModule.SYSTEM, type = LogType.ADD)
-    @CachePut(value = "license_cache", key = "'CORDYS-LICENSE'", unless = "#result == null")
+    @CachePut(value = "license_cache", key = LICENSE_KEY, condition = HAS_EXTENSION, unless = "#result == null")
     public LicenseDTO add(String code, String userId) {
         LicenseDTO licenseDTO = validate(code);
 
@@ -97,9 +108,8 @@ public class LicenseService {
     }
 
     public LicenseDTO validate(String code) {
-        boolean isValid = CommonBeanFactory.packageExists();
         LicenseDTO licenseDTO = new LicenseDTO();
-        if (isValid && StringUtils.isNotBlank(code)) {
+        if (extensionAvailable && StringUtils.isNotBlank(code)) {
             Object license = CommonBeanFactory.invoke("extLicenseService",
                     clazz -> {
                         try {
@@ -113,7 +123,7 @@ public class LicenseService {
             }
         }
 
-        if (isValid) {
+        if (extensionAvailable) {
             licenseDTO.setStatus(LicenseStatus.INVALID.getName());
         }
 
