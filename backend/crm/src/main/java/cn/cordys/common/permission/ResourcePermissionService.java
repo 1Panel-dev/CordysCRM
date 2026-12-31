@@ -208,11 +208,10 @@ public class ResourcePermissionService {
         }
     }
 
-    /** 自定义表单变更记录沿用模块查看权限，审批入口额外授予当前记录的只读权限。 */
-    public void checkCustomFormChangeLogPermission(String formId, String resourceId, String userId, String orgId) {
-        if (PermissionUtils.hasPermission(PermissionConstants.CUSTOM_FORM_READ)) {
-            return;
-        }
+    /**
+     * 普通查看权限不足时，仅允许审批入口对同一表单的当前记录补充只读授权。
+     */
+    public void checkCustomFormChangeLogApproval(String formId, String resourceId, String userId, String orgId) {
         if (StringUtils.isAnyBlank(formId, resourceId, userId, orgId) || FormKey.ofKey(formId) != null) {
             throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }

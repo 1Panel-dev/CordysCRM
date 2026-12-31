@@ -6,6 +6,7 @@ import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.BaseTreeNode;
 import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.response.result.CrmHttpResultCode;
@@ -38,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.MockMakers;
 import org.springframework.context.MessageSource;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -46,6 +48,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -59,10 +62,12 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 class CustomFormDataServiceTest {
 
@@ -133,6 +138,36 @@ class CustomFormDataServiceTest {
         assertEquals(scope != CustomFormRoleKey.MANAGE_OWN, service.hasViewPermission("record-1", "reader", "org-1"));
         assertFalse(service.hasViewPermission("record-1", "owner", "org-2"));
         assertFalse(service.hasViewPermission("missing", "owner", "org-1"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CustomFormRoleKey.class)
+    @SuppressWarnings("unchecked")
+    void changeLogRequiresModuleAndRecordAccessOnMatchingForm(CustomFormRoleKey scope) {
+        CustomFormDataService service = serviceWithPermission(scope);
+        BaseMapper<CustomFormData> mapper = mock(BaseMapper.class);
+        ReflectionTestUtils.setField(service, "customFormDataMapper", mapper);
+        ReflectionTestUtils.setField(service, "resourcePermissionService", new ResourcePermissionService());
+        when(mapper.selectByPrimaryKey("record-1")).thenReturn(record("record-1", "form-1", "org-1", "owner"));
+        Runnable owner = () -> service.checkChangeLogPermission("form-1", "record-1", "owner", "org-1");
+        Runnable reader = () -> service.checkChangeLogPermission("form-1", "record-1", "reader", "org-1");
+
+        try (var roles = mockStatic(PermissionUtils.class, withSettings().mockMaker(MockMakers.INLINE))) {
+            assertThrows(GenericException.class, owner::run);
+            roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.CUSTOM_FORM_READ)).thenReturn(true);
+            assertDoesNotThrow(owner::run);
+            if (scope == CustomFormRoleKey.MANAGE_OWN) {
+                assertThrows(GenericException.class, reader::run);
+            } else {
+                assertDoesNotThrow(reader::run);
+            }
+            assertThrows(GenericException.class,
+                    () -> service.checkChangeLogPermission("form-2", "record-1", "owner", "org-1"));
+            assertThrows(GenericException.class,
+                    () -> service.checkChangeLogPermission("form-1", "record-1", "owner", "org-2"));
+            assertThrows(GenericException.class,
+                    () -> service.checkChangeLogPermission("form-1", "missing", "owner", "org-1"));
+        }
     }
 
     @Test

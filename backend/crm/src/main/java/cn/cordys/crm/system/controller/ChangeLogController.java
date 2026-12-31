@@ -3,8 +3,8 @@ package cn.cordys.crm.system.controller;
 import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.permission.CsPermission;
-import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.context.OrganizationContext;
+import cn.cordys.crm.form.service.CustomFormDataService;
 import cn.cordys.crm.system.dto.response.ChangeLogResponse;
 import cn.cordys.crm.system.service.ChangeLogService;
 import cn.cordys.security.SessionUtils;
@@ -33,7 +33,7 @@ public class ChangeLogController {
     @Resource
     private ChangeLogService changeLogService;
     @Resource
-    private ResourcePermissionService resourcePermissionService;
+    private CustomFormDataService customFormDataService;
 
     @PostMapping("/customer/{resourceId}/list")
     @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_READ, resourceId = "{#resourceId}",
@@ -116,7 +116,7 @@ public class ChangeLogController {
     @Operation(summary = "获取自定义表单数据变更记录")
     public List<ChangeLogResponse> customFormList(@PathVariable String customFormId,
             @PathVariable String resourceId) {
-        resourcePermissionService.checkCustomFormChangeLogPermission(customFormId, resourceId, SessionUtils.getUserId(),
+        customFormDataService.checkChangeLogPermission(customFormId, resourceId, SessionUtils.getUserId(),
                 OrganizationContext.getOrganizationId());
         return list(customFormId, resourceId);
     }

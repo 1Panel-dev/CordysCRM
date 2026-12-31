@@ -20,6 +20,7 @@ import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.formula.SerialNumberFormulaService;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
+import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.resolver.field.AbstractModuleFieldResolver;
@@ -477,6 +478,28 @@ public class CustomFormDataService implements ApprovalResourceHandler {
         if (data == null || !orgId.equals(data.getOrganizationId())) {
             return false;
         }
+        return hasViewPermission(data, userId, orgId);
+    }
+
+    /**
+     * 查询变更记录前绑定实际表单和组织，再按详情数据范围或当前记录的审批授权校验。
+     */
+    public void checkChangeLogPermission(String formId, String id, String userId, String orgId) {
+        if (StringUtils.isAnyBlank(formId, id, userId, orgId) || FormKey.ofKey(formId) != null) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+        CustomFormData data = customFormDataMapper.selectByPrimaryKey(id);
+        if (data == null || !orgId.equals(data.getOrganizationId()) || !formId.equals(data.getCustomFormId())) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+        if (PermissionUtils.hasPermission(PermissionConstants.CUSTOM_FORM_READ)
+                && hasViewPermission(data, userId, orgId)) {
+            return;
+        }
+        resourcePermissionService.checkCustomFormChangeLogApproval(formId, id, userId, orgId);
+    }
+
+    private boolean hasViewPermission(CustomFormData data, String userId, String orgId) {
         try {
             CustomFormRoleKey dataScope = getDataScope(data.getCustomFormId(), userId, orgId);
             if (dataScope != CustomFormRoleKey.MANAGE_OWN || userId.equals(data.getOwner())) {
@@ -490,7 +513,8 @@ public class CustomFormDataService implements ApprovalResourceHandler {
                 throw e;
             }
         }
-        if (!relatedResourcePermissionService.hasRelatedReadPermission(data.getCustomFormId(), id, userId, orgId)) {
+        if (!relatedResourcePermissionService.hasRelatedReadPermission(data.getCustomFormId(), data.getId(), userId,
+                orgId)) {
             return false;
         }
         try {
