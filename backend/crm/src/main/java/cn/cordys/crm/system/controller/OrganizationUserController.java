@@ -78,7 +78,7 @@ public class OrganizationUserController {
     @Operation(summary = "用户(员工)-员工详情")
     @RequiresPermissions(PermissionConstants.SYS_ORGANIZATION_READ)
     public UserResponse getUserDetail(@PathVariable String id) {
-        return organizationUserService.getUserDetail(id);
+        return organizationUserService.getUserDetail(id, OrganizationContext.getOrganizationId());
     }
 
     @PostMapping("/update")

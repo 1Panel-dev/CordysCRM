@@ -29,7 +29,9 @@ public interface ExtOrganizationUserMapper {
     void enable(@Param("request") UserBatchEnableRequest request, @Param("operatorId") String operatorId,
             @Param("time") long time);
 
-    List<User> getUserList(@Param("request") UserBatchRequest request);
+    int countMembers(@Param("ids") List<String> ids, @Param("orgId") String orgId);
+
+    List<User> getUserList(@Param("request") UserBatchRequest request, @Param("orgId") String orgId);
 
     void deleteUserByOrgId(@Param("orgId") String orgId);
 
