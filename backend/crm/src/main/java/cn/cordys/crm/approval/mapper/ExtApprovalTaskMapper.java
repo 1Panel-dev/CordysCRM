@@ -46,13 +46,15 @@ public interface ExtApprovalTaskMapper {
             @Param("taskIds") List<String> taskIds,
             @Param("organizationId") String organizationId);
 
-    java.util.List<ApprovalTodoItemResponse> selectInitiatedTasks(@Param("submitterId") String submitterId,
+    List<ApprovalTodoItemResponse> selectInitiatedTasks(@Param("submitterId") String submitterId,
             @Param("resourceType") String resourceType,
-            @Param("keyword") String keyword);
+            @Param("keyword") String keyword,
+            @Param("organizationId") String organizationId);
 
-    java.util.List<ApprovalTodoItemResponse> selectCcTasks(@Param("approverId") String approverId,
+    List<ApprovalTodoItemResponse> selectCcTasks(@Param("approverId") String approverId,
             @Param("resourceType") String resourceType,
-            @Param("keyword") String keyword);
+            @Param("keyword") String keyword,
+            @Param("organizationId") String organizationId);
 
     /**
      * 按资源类型统计当前组织内待指定用户审批的实例数，包含自定义表单。

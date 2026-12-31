@@ -248,6 +248,19 @@ class AnalyticsQueryIntegrationTest extends BaseTest {
             assertNumber("0", scalar.get("m0"));
             assertNumber("0", scalar.get("_matched"));
             assertNumber("0", scalar.get("_matched_rows"));
+
+            // 纯计数须包括未填跟进时间的记录，排除其他组织和当前视图不可见的记录。
+            request.setTimeRange(null);
+            request.setMetrics(List.of(metric(Aggregate.COUNT, null, "count")));
+            var total = queryMapper.query(AnalyticsSqlBuilder.compile(access, fields, request)).getFirst();
+            assertNumber("5", total.get("m0"));
+            assertNumber("5", total.get("_matched"));
+            assertNumber("5", total.get("_matched_rows"));
+            assertNumber("0", total.get("_invalid_total"));
+            request.setView(View.SELF);
+            var self = queryMapper.query(AnalyticsSqlBuilder.compile(own, fields, request)).getFirst();
+            assertNumber("0", self.get("m0"));
+            assertNumber("0", self.get("_matched"));
         }
     }
 
@@ -389,6 +402,11 @@ class AnalyticsQueryIntegrationTest extends BaseTest {
         var request = request();
         request.setFormKey("order");
         request.setSubTableFieldId("items");
+        request.setMetrics(List.of(metric(Aggregate.COUNT, null, "count")));
+        var lineCount = queryMapper.query(AnalyticsSqlBuilder.compile(source, catalog, request)).getFirst();
+        assertNumber("4", lineCount.get("m0"));
+        assertNumber("1", lineCount.get("_matched"));
+        assertNumber("4", lineCount.get("_matched_rows"));
         request.setMetrics(
                 List.of(metric(Aggregate.COUNT, null, "count"), metric(Aggregate.SUM, "line.line-amount", "amount")));
         var all = queryMapper.query(AnalyticsSqlBuilder.compile(source, catalog, request)).getFirst();

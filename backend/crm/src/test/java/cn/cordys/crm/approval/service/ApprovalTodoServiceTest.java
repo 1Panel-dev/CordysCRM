@@ -11,6 +11,7 @@ import cn.cordys.crm.approval.dto.response.ApprovalTodoTypeCount;
 import cn.cordys.crm.approval.mapper.ExtApprovalCommentMapper;
 import cn.cordys.crm.approval.mapper.ExtApprovalTaskMapper;
 import cn.cordys.crm.customer.domain.Customer;
+import cn.cordys.crm.lead.domain.Lead;
 import cn.cordys.mybatis.BaseMapper;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
@@ -30,6 +31,7 @@ import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
@@ -43,6 +45,7 @@ class ApprovalTodoServiceTest {
     private ExtApprovalCommentMapper mapper;
     private ExtApprovalTaskMapper taskMapper;
     private BaseMapper<Customer> customerMapper;
+    private BaseMapper<Lead> leadMapper;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -51,9 +54,11 @@ class ApprovalTodoServiceTest {
         mapper = mock(ExtApprovalCommentMapper.class);
         taskMapper = mock(ExtApprovalTaskMapper.class);
         customerMapper = mock(BaseMapper.class);
+        leadMapper = mock(BaseMapper.class);
         ReflectionTestUtils.setField(service, "extApprovalCommentMapper", mapper);
         ReflectionTestUtils.setField(service, "extApprovalTaskMapper", taskMapper);
         ReflectionTestUtils.setField(service, "customerMapper", customerMapper);
+        ReflectionTestUtils.setField(service, "leadMapper", leadMapper);
     }
 
     @AfterEach
@@ -140,17 +145,33 @@ class ApprovalTodoServiceTest {
     }
 
     @Test
+    void ordinaryPagesRequireAnOrganizationBeforeStartingPagination() {
+        try (var organization = mockStatic(OrganizationContext.class)) {
+            organization.when(OrganizationContext::getOrganizationId).thenReturn("  ");
+            var request = new ApprovalTodoPageRequest();
+            assertTrue(service.getTodoPage(request, "user-a").getList().isEmpty());
+            assertTrue(service.getProcessedPage(request, "user-a").getList().isEmpty());
+            assertTrue(service.getInitiatedPage(request, "user-a").getList().isEmpty());
+            assertTrue(service.getCcPage(request, "user-a").getList().isEmpty());
+            assertNull(PageHelper.getLocalPage());
+            verifyNoInteractions(taskMapper, mapper, customerMapper, leadMapper);
+        }
+    }
+
+    @Test
     void pendingPagePreservesTotalOnEmptyPageAndFiltersApprovingTasks() {
         ApprovalTodoPageRequest request = new ApprovalTodoPageRequest();
         request.setCurrent(3);
         request.setPageSize(5);
         request.setKeyword("  ");
-        when(taskMapper.selectPendingTasks("user-a", "APPROVING", null, null, null, null)).thenAnswer(invocation -> {
+        when(taskMapper.selectPendingTasks("user-a", "APPROVING", null, null, null, "org-a")).thenAnswer(invocation -> {
             PageHelper.getLocalPage().setTotal(8);
             return List.of();
         });
 
-        try (var translator = mockStatic(Translator.class, invocation -> invocation.getArgument(0))) {
+        try (var organization = mockStatic(OrganizationContext.class);
+                var translator = mockStatic(Translator.class, invocation -> invocation.getArgument(0))) {
+            organization.when(OrganizationContext::getOrganizationId).thenReturn("org-a");
             var result = service.getTodoPage(request, "user-a");
 
             assertTrue(result.getList().isEmpty());
@@ -173,13 +194,16 @@ class ApprovalTodoServiceTest {
         customer.setId("customer-a");
         customer.setInSharedPool(true);
         customer.setPoolId("pool-a");
-        when(taskMapper.selectProcessedTasks("user-a", "customer", "客户", null, null)).thenReturn(List.of(item));
-        when(customerMapper.selectByIds(List.of("customer-a"))).thenReturn(List.of(customer));
+        when(taskMapper.selectProcessedTasks("user-a", "customer", "客户", null, "org-a")).thenReturn(List.of(item));
+        when(customerMapper.selectListByLambda(argThat(query -> query.getParams().equals(
+                Map.of("organization_id_eq", "org-a", "array_id", List.of("customer-a")))))).thenReturn(List.of(customer));
 
-        var result = service.getProcessedPage(request, "user-a").getList().getFirst();
-
-        assertTrue(result.getInSharedPool());
-        assertEquals("pool-a", result.getPoolId());
+        try (var organization = mockStatic(OrganizationContext.class)) {
+            organization.when(OrganizationContext::getOrganizationId).thenReturn("org-a");
+            var result = service.getProcessedPage(request, "user-a").getList().getFirst();
+            assertTrue(result.getInSharedPool());
+            assertEquals("pool-a", result.getPoolId());
+        }
     }
 
     @Test
@@ -188,11 +212,14 @@ class ApprovalTodoServiceTest {
         request.setResourceType("customForm-A");
         request.setKeyword(" 申请 ");
 
-        service.getInitiatedPage(request, "user-a");
-        service.getCcPage(request, "user-b");
+        try (var organization = mockStatic(OrganizationContext.class)) {
+            organization.when(OrganizationContext::getOrganizationId).thenReturn("org-a", "org-b");
+            service.getInitiatedPage(request, "user-a");
+            service.getCcPage(request, "user-b");
 
-        verify(taskMapper).selectInitiatedTasks("user-a", "customForm-A", "申请");
-        verify(taskMapper).selectCcTasks("user-b", "customForm-A", "申请");
+            verify(taskMapper).selectInitiatedTasks("user-a", "customForm-A", "申请", "org-a");
+            verify(taskMapper).selectCcTasks("user-b", "customForm-A", "申请", "org-b");
+        }
     }
 
     @ParameterizedTest
@@ -250,8 +277,13 @@ class ApprovalTodoServiceTest {
         customer.setId(item.getResourceId());
         customer.setInSharedPool(true);
         customer.setPoolId("pool-a");
-        when(mapper.selectMentionTodos("user-a", "org-a", null, null)).thenReturn(List.of(item));
-        when(customerMapper.selectByIds(List.of(item.getResourceId()))).thenReturn(List.of(customer));
+        var clue = new ApprovalTodoItemResponse();
+        clue.setResourceType("CLUE");
+        clue.setResourceId("clue-b");
+        when(mapper.selectMentionTodos("user-a", "org-a", null, null)).thenReturn(List.of(item, clue));
+        when(customerMapper.selectListByLambda(argThat(query -> query.getParams().equals(
+                Map.of("organization_id_eq", "org-a", "array_id", List.of(item.getResourceId()))))))
+                .thenReturn(List.of(customer));
         try (var organization = mockStatic(OrganizationContext.class, withSettings().mockMaker(MockMakers.INLINE))) {
             organization.when(OrganizationContext::getOrganizationId).thenReturn("org-a");
 
@@ -259,6 +291,9 @@ class ApprovalTodoServiceTest {
 
             assertTrue(result.getInSharedPool());
             assertEquals("pool-a", result.getPoolId());
+            verify(leadMapper).selectListByLambda(argThat(query -> query.getParams().equals(
+                    Map.of("organization_id_eq", "org-a", "array_id", List.of("clue-b")))));
+            assertNull(clue.getPoolId());
         }
     }
 

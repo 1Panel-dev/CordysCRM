@@ -7,6 +7,8 @@ import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.service.DataScopeService;
+import cn.cordys.crm.analytics.dto.request.AnalyticsQueryRequest;
+import cn.cordys.crm.analytics.dto.request.AnalyticsQueryRequest.Aggregate;
 import cn.cordys.crm.analytics.dto.request.AnalyticsQueryRequest.View;
 import cn.cordys.crm.customer.service.PoolCustomerService;
 import cn.cordys.crm.form.mapper.ExtCustomFormDataMapper;
@@ -26,8 +28,10 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.sql.PreparedStatement;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
+import static cn.cordys.crm.analytics.service.AnalyticsServiceTest.metric;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -183,6 +187,34 @@ class AnalyticsAccessServiceTest {
             assertEquals(Boolean.FALSE, keyword.boundSql().getAdditionalParameter("useTransitionSubquery"));
             var plan = service.resolve("plan", View.ALL, null, "viewer", "org-a");
             assertTrue(plan.statement().getId().endsWith(".selectTotalList"));
+        }
+    }
+
+    @Test
+    void recordCountReusesUniqueVisibleRowsAndKeepsRestrictedScopes() {
+        try (var permission = permitted()) {
+            var request = new AnalyticsQueryRequest();
+            request.setFormKey("record");
+            request.setMetrics(List.of(metric(Aggregate.COUNT, null, "total")));
+            var catalog = AnalyticsSchemaService.catalog("record", List.of(), Map.of());
+            var all = service.resolve("record", View.ALL, null, "viewer", "org-a");
+            var plan = AnalyticsSqlBuilder.compile(all, catalog, request);
+            String sql = plan.sql();
+            assertTrue(sql.contains("from analytics_visible a where a.organization_id = ?"));
+            assertTrue(sql.contains("NOT EXISTS"));
+            assertEquals(List.of("org-a", request.getLimit()), plan.parameters());
+            assertFalse(sql.contains("select distinct analytics_filtered.*"));
+            assertFalse(sql.contains("count(distinct id) from analytics_filtered"));
+            assertFalse(sql.contains("as _invalid_total from analytics_bucketed"));
+
+            for (View view : List.of(View.SELF, View.DEPARTMENT, View.ALL)) {
+                request.setView(view);
+                request.setKeyword(view == View.ALL ? "华东" : null);
+                var access = service.resolve("record", view, null, request.getKeyword(), "viewer", "org-a");
+                var scoped = AnalyticsSqlBuilder.compile(access, catalog, request);
+                assertTrue(scoped.sql().contains(access.boundSql().getSql()));
+                assertTrue(scoped.sql().contains("a.id in (select id from analytics_visible)"));
+            }
         }
     }
 

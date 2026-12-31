@@ -26,11 +26,11 @@ public class AnalyticsQueryMapper {
         this.jdbc = new JdbcTemplate(dataSource);
     }
 
+    /** 执行已校验的只读计划。沿用数据源和事务策略，不对大范围统计另设语句时限。 */
     public List<Map<String, Object>> query(Plan plan) {
         return jdbc.execute(connection -> {
             var statement = connection.prepareStatement(plan.sql());
             try {
-                statement.setQueryTimeout(10);
                 var source = plan.access();
                 new DefaultParameterHandler(source.statement(), source.boundSql().getParameterObject(),
                         source.boundSql())
