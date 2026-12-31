@@ -11,6 +11,7 @@ import cn.cordys.crm.analytics.dto.request.AnalyticsQueryRequest.TimeRange;
 import cn.cordys.crm.analytics.service.AnalyticsAccessService.Access;
 import cn.cordys.crm.analytics.service.AnalyticsSchemaService.Catalog;
 import cn.cordys.crm.analytics.service.AnalyticsSchemaService.Field;
+import org.springframework.util.ReflectionUtils;
 
 import java.math.BigDecimal;
 import java.time.DateTimeException;
@@ -39,6 +40,8 @@ import static cn.cordys.crm.analytics.service.AnalyticsAccessService.invalid;
 public final class AnalyticsSqlBuilder {
     private static final String NUMBER_PATTERN = "^[+-]?[0-9]{1,65}([.][0-9]{1,65})?([eE][+-]?[0-9]{1,3})?$";
     private static final String DATE_PATTERN = "^-?[0-9]{1,15}$";
+    private static final String MILLIS_RANGE = "between -999999999999999 and 999999999999999";
+    private static final Set<String> FOLLOW_SCOPE_COLUMNS = Set.of("`id`", "`type`", "`follow_time`");
 
     private AnalyticsSqlBuilder() {
     }
@@ -110,6 +113,7 @@ public final class AnalyticsSqlBuilder {
                 throw invalid("INVALID_RELATION");
             }
         }
+        String nativeTime = timeRange != null && canPrefilterTime(access, request, used) ? timeRange.getField() : null;
         List<Object> parameters = new ArrayList<>();
         Map<String, String> names = new LinkedHashMap<>();
         List<String> rawColumns = new ArrayList<>(List.of("a.id"));
@@ -119,6 +123,11 @@ public final class AnalyticsSqlBuilder {
             names.put(entry.getKey(), name);
             Field field = entry.getValue();
             String value = rawValue(access, field, request.getSubTableFieldId(), parameters);
+            if (entry.getKey().equals(nativeTime)) {
+                // 主表毫秒列已经是整数，避免逐行转成字符串后再用正则校验。
+                rawColumns.add(value + " as " + name);
+                continue;
+            }
             // 与 CRM 表的文本排序规则一致，避免 MySQL 8 连接默认规则在关联权限比较时产生冲突。
             rawColumns.add("nullif(cast(" + value
                     + " as char character set utf8mb4) collate utf8mb4_general_ci, '') as " + name);
@@ -134,10 +143,30 @@ public final class AnalyticsSqlBuilder {
             parameters.add(request.getSubTableFieldId());
             rawColumns.add("r.row_id as _row_id");
         }
-        String raw = "select " + String.join(", ", rawColumns) + " from `" + access.source().table()
-                + "` a" + join + " where a.organization_id = ? and a.id in (select id from analytics_visible)"
+        boolean direct = nativeTime != null && related == null && request.getKeyword() == null
+                && canReadFollowScope(access, used);
+        String source = direct ? "analytics_visible a" : "`" + access.source().table() + "` a" + join;
+        String raw = "select " + String.join(", ", rawColumns) + " from " + source + " where a.organization_id = ?"
+                + (direct ? "" : " and a.id in (select id from analytics_visible)")
                 + (access.empty() ? " and 1 = 0" : "");
         parameters.add(access.orgId());
+
+        List<Long> timeBounds = List.of();
+        if (timeRange != null) {
+            long from = instant(timeRange.getFrom(), zone);
+            long to = instant(timeRange.getToExclusive(), zone);
+            if (from >= to) {
+                throw invalid("INVALID_TIME_RANGE");
+            }
+            timeBounds = List.of(from, to);
+            if (nativeTime != null) {
+                // 先用主表索引缩小范围，保留超出 DATE_PATTERN 的异常毫秒值供全范围质量检查。
+                String column = "a." + used.get(nativeTime).column();
+                raw += " and ((" + column + " >= ? and " + column + " < ?) or "
+                        + column + " not " + MILLIS_RANGE + ")";
+                parameters.addAll(timeBounds);
+            }
+        }
 
         List<String> typedColumns = new ArrayList<>(List.of("id"));
         if (request.getSubTableFieldId() != null) {
@@ -153,7 +182,9 @@ public final class AnalyticsSqlBuilder {
                 typedColumns.add("case when " + valid + " then " + name + " else '[]' end as " + name);
                 invalidValues.add("case when " + name + " is not null and not (" + valid + ") then 1 else 0 end");
             } else if (field.schema().numeric() || field.schema().date()) {
-                String valid = field.schema().date() ? name + " regexp '" + DATE_PATTERN + "'" : numericValid(name);
+                // 有符号整数的正负十五位边界与 DATE_PATTERN 等价，动态文本列仍逐值验证格式。
+                String valid = entry.getKey().equals(nativeTime) ? name + " " + MILLIS_RANGE
+                        : field.schema().date() ? name + " regexp '" + DATE_PATTERN + "'" : numericValid(name);
                 String type = field.schema().date() ? "decimal(20,0)" : "decimal(65,20)";
                 typedColumns.add("case when " + valid + " then cast(" + name + " as " + type + ") end as " + name);
                 invalidValues.add("case when " + name + " is not null and not (" + valid + ") then 1 else 0 end");
@@ -191,15 +222,9 @@ public final class AnalyticsSqlBuilder {
                     related != null && condition.getField().equals(request.getRelationField())));
         }
         if (timeRange != null) {
-            long from = instant(timeRange.getFrom(), zone);
-            long to = instant(timeRange.getToExclusive(), zone);
-            if (from >= to) {
-                throw invalid("INVALID_TIME_RANGE");
-            }
             String name = names.get(timeRange.getField());
             predicates.add(name + " >= ? and " + name + " < ?");
-            parameters.add(from);
-            parameters.add(to);
+            parameters.addAll(timeBounds);
         }
         if (related != null) {
             String name = names.get(request.getRelationField());
@@ -247,6 +272,13 @@ public final class AnalyticsSqlBuilder {
         String optimizerHint = used.values().stream().anyMatch(field -> field.schema().multiple())
                 ? "/*+ SET_VAR(optimizer_switch='derived_merge=off') */ "
                 : "";
+        // 预筛选路径没有明细行或多选展开，权限半连接保持主键唯一。每条记录只属于一个组，
+        // 在 LIMIT 前汇总各组行数即可得到完整命中数；空分组的左连接结果按零处理。
+        String groupedCount = "coalesce(sum(g._records) over(), 0)";
+        String matchedCounts = nativeTime != null
+                ? groupedCount + " as _matched, " + groupedCount + " as _matched_rows"
+                : "(select count(distinct id) from analytics_filtered) as _matched, "
+                        + "(select count(*) from analytics_filtered) as _matched_rows";
         String sql = "with analytics_visible as (" + access.boundSql().getSql() + "), "
                 + (related == null ? "" : "analytics_related as (" + related.boundSql().getSql() + "), ")
                 + "analytics_raw as (" + raw + "), "
@@ -258,16 +290,40 @@ public final class AnalyticsSqlBuilder {
                 + (predicates.isEmpty() ? ""
                         : " where " + predicates.stream().map(p -> "(" + p + ")").collect(Collectors.joining(" and ")))
                 + "), "
-                + "analytics_expanded as (select distinct " + String.join(", ", expandedColumns)
+                + "analytics_expanded as (select " + (nativeTime == null ? "distinct " : "")
+                + String.join(", ", expandedColumns)
                 + " from analytics_filtered" + String.join("", expansions) + expandedFilter + "), "
                 + "analytics_groups as (select " + String.join(", ", aggregates) + " from analytics_expanded"
                 + (groupNames.isEmpty() ? "" : " group by " + String.join(", ", groupNames)) + ") "
                 + "select " + optimizerHint + "g.*, q._invalid_total, count(g._records) over() as _groups, "
-                + "(select count(distinct id) from analytics_filtered) as _matched, "
-                + "(select count(*) from analytics_filtered) as _matched_rows from analytics_quality q left join analytics_groups g on true"
+                + matchedCounts + " from analytics_quality q left join analytics_groups g on true"
                 + (ordering.isEmpty() ? "" : " order by " + String.join(", ", ordering)) + " limit ?";
         parameters.add(request.getLimit());
         return new Plan(access, related, sql, List.copyOf(parameters));
+    }
+
+    /**
+     * 仅在主表时间预筛选生效时调用。跟进列表的无关联分支由同一个 MyBatis 绑定标识，
+     * 每个可见主键只出现一次，可直接读取该映射投影的列。部门关联等其他范围仍需半连接去重。
+     */
+    private static boolean canReadFollowScope(Access access, Map<String, Field> used) {
+        return !access.empty()
+                && AnalyticsAccessService.SOURCES.get("record").statementId().equals(access.statement().getId())
+                && Boolean.TRUE.equals(access.boundSql().getAdditionalParameter("useTransitionSubquery"))
+                && used.values().stream().allMatch(field -> FOLLOW_SCOPE_COLUMNS.contains(field.column()));
+    }
+
+    /**
+     * 只有主表毫秒列可直接比较，且范围外没有其他字段或分桶需要检查时，才允许提前筛选。
+     */
+    private static boolean canPrefilterTime(Access access, AnalyticsQueryRequest request, Map<String, Field> used) {
+        Field time = used.get(request.getTimeRange().getField());
+        return request.getSubTableFieldId() == null
+                && request.getDimensions().stream().allMatch(d -> d.getGranularity() == Granularity.RAW)
+                && used.values().stream().allMatch(field -> field.column() != null && !field.department()
+                        && !field.schema().multiple() && !field.schema().numeric()
+                        && (field == time || !field.schema().date()))
+                && ReflectionUtils.findField(access.source().entity(), time.base().getBusinessKey(), Long.class) != null;
     }
 
     private static String rawValue(Access access, Field field, String subTableId, List<Object> parameters) {

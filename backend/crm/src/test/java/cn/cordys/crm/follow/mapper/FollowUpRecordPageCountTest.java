@@ -56,6 +56,44 @@ class FollowUpRecordPageCountTest {
     }
 
     @Test
+    void analyticsIdsMatchTheListForEveryPermissionScopeAndKeyword() {
+        jdbc.update("""
+                INSERT INTO sys_organization_user(id, organization_id, department_id, user_id,
+                                                  create_time, update_time, create_user, update_user)
+                VALUES ('count-member-1', ?, 'count-dept-a', ?, 1, 1, ?, ?),
+                       ('count-member-2', ?, 'count-dept-b', 'count-other', 1, 1, ?, ?)
+                """, ORG, OWNER, OWNER, OWNER, ORG, OWNER, OWNER);
+        jdbc.update("UPDATE follow_up_record SET owner = 'count-other' WHERE id = 'count-record-missing'");
+        var request = new RecordHomePageRequest();
+        var all = new DeptDataPermissionDTO();
+        all.setAll(true);
+        assertVisibleIds(request, all, List.of("count-record-missing", "count-record-no-clue", "count-record-open"));
+        var self = new DeptDataPermissionDTO();
+        self.setSelf(true);
+        assertVisibleIds(request, self, List.of("count-record-no-clue", "count-record-open"));
+        var department = new DeptDataPermissionDTO();
+        department.getDeptIds().add("count-dept-b");
+        department.setViewId("DEPARTMENT");
+        assertVisibleIds(request, department, List.of("count-record-missing"));
+        department.setViewId("ALL");
+        assertVisibleIds(request, department,
+                List.of("count-record-missing", "count-record-no-clue", "count-record-open"));
+        var invisible = new DeptDataPermissionDTO();
+        invisible.setInvisible(true);
+        assertVisibleIds(request, invisible, List.of());
+        request.setKeyword("count test clue");
+        assertVisibleIds(request, all, List.of("count-record-open"));
+    }
+
+    private void assertVisibleIds(RecordHomePageRequest request, DeptDataPermissionDTO permission,
+            List<String> expected) {
+        var original = mapper.selectTotalList(request, OWNER, ORG, permission).stream()
+                .map(FollowUpRecordListResponse::getId).sorted().toList();
+        assertEquals(expected, original);
+        assertEquals(original, mapper.selectVisibleIds(request, OWNER, ORG, permission).stream().sorted().toList());
+    }
+
+    @Test
     void keywordCountMatchesTheFilteredList() {
         RecordHomePageRequest request = new RecordHomePageRequest();
         request.setKeyword("count test clue");

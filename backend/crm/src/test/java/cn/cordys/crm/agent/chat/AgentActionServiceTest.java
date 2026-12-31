@@ -87,7 +87,7 @@ class AgentActionServiceTest {
                 default -> throw new AssertionError(method);
             });
     private final AgentDecisionDelivery delivery = new AgentDecisionDelivery(mapper, client);
-    private final AgentActionService service = new AgentActionService(mapper, null, delivery);
+    private final AgentActionService service = new AgentActionService(mapper, null, delivery, null);
 
     private AgentConfirmResponse confirm(int version, AgentConfirmRequest.Outcome outcome) {
         return confirm(ID, version, outcome);
