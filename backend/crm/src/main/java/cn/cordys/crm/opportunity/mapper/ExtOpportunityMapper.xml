@@ -701,12 +701,22 @@
             o.stage,
             o.owner,
             u.NAME AS ownerName
-        FROM
-            opportunity o
-                INNER JOIN sys_user u ON o.owner = u.id
-                INNER JOIN customer c ON o.customer_id = c.id
-        WHERE o.customer_id = #{customerId}
+        <include refid="repeatOpportunityScope"/>
+        AND o.customer_id = #{customerId}
     </select>
+
+    <!-- 搜索结果中的商机数量和点击后的详情使用同一组织及商机读取范围。 -->
+    <sql id="repeatOpportunityScope">
+        FROM opportunity o
+        INNER JOIN sys_user u ON o.owner = u.id
+        INNER JOIN customer c ON o.customer_id = c.id
+        WHERE o.organization_id = #{orgId}
+        AND c.organization_id = #{orgId} AND c.in_shared_pool IS FALSE
+        <include refid="cn.cordys.crm.customer.mapper.ExtCustomerMapper.selectedBusinessExportScope">
+            <property name="ownerColumn" value="o.owner"/>
+            <property name="customerColumn" value="o.customer_id"/>
+        </include>
+    </sql>
 
     <select id="countByOwner" resultType="java.lang.Integer">
         select count(id) from opportunity
@@ -714,11 +724,13 @@
     </select>
 
     <select id="getRepeatCountMap" resultType="cn.cordys.common.dto.OptionDTO">
-        select customer_id as id, count(opportunity.id) as name from opportunity  INNER JOIN sys_user u ON opportunity.owner = u.id where customer_id in
+        select o.customer_id as id, count(o.id) as name
+        <include refid="repeatOpportunityScope"/>
+        and o.customer_id in
         <foreach collection="customerIds" item="customerId" open="(" close=")" separator=",">
             #{customerId}
         </foreach>
-        group by customer_id
+        group by o.customer_id
     </select>
 
     <select id="getOpportunityOptionsByIds" resultType="cn.cordys.common.dto.OptionDTO">
