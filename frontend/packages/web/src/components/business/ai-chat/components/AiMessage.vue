@@ -158,6 +158,7 @@
                   :count-graphemes="(text) => Array.from(text).length"
                   show-count
                   :disabled="submittingFeedback"
+                  @paste="handleDescriptionPaste"
                 />
               </template>
               <p
@@ -341,6 +342,23 @@
     setDislikeFormVisible,
     submitDislikeMessage,
   } = useAiFeedback(() => props.message, { likeAgentChat, dislikeAgentChat, cancelAgentChatFeedback }, Message.success);
+
+  function handleDescriptionPaste(event: ClipboardEvent) {
+    const { target, clipboardData } = event;
+    if (!(target instanceof HTMLTextAreaElement) || !clipboardData) return;
+
+    // 自定义计数时 NInput 会拒绝整次超长粘贴，只截取粘贴内容，保留选区两侧的原文。
+    const { value, selectionStart, selectionEnd } = target;
+    const retained = value.slice(0, selectionStart) + value.slice(selectionEnd);
+    const remaining = feedbackDescriptionLimit - Array.from(retained).length;
+    const pasted = Array.from(clipboardData.getData('text/plain').replace(/\r\n?/g, '\n'));
+    if (pasted.length <= remaining) return;
+
+    event.preventDefault();
+    if (remaining <= 0) return;
+    target.setRangeText(pasted.slice(0, remaining).join(''), selectionStart, selectionEnd, 'end');
+    description.value = target.value;
+  }
 
   // 弹层位于操作按钮循环中。说明框展开或收起后，按实际高度重新计算弹出方向。
   const feedbackPopovers = ref<PopoverInst[]>([]);
