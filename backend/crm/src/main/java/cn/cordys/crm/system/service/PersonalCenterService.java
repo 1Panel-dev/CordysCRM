@@ -87,7 +87,7 @@ public class PersonalCenterService {
             return BeanUtils.copyBean(new UserResponse(), userBaseMapper.selectByPrimaryKey(id));
         }
         String orgUserIdByUserId = extOrganizationUserMapper.getOrgUserIdByUserId(orgId, id);
-        return organizationUserService.getUserDetail(orgUserIdByUserId);
+        return organizationUserService.getUserDetail(orgUserIdByUserId, orgId);
     }
 
     /**

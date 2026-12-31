@@ -275,7 +275,7 @@ public class OrganizationUserService {
                 .resourceName(user.getName())
                 .resourceId(user.getId())
                 .build());
-        return getUserDetail(organizationUserId);
+        return getUserDetail(organizationUserId, organizationId);
     }
 
     /**
@@ -347,12 +347,15 @@ public class OrganizationUserService {
     }
 
     /**
-     * 获取用户详情
+     * 按组织成员 ID 查询详情，校验组织后再加载主管及角色。
      */
-    public UserResponse getUserDetail(String id) {
+    public UserResponse getUserDetail(String id, String orgId) {
         UserResponse userDetail = extUserMapper.getUserDetail(id);
         if (userDetail == null) {
             throw new GenericException(CrmHttpResultCode.NOT_FOUND);
+        }
+        if (StringUtils.isBlank(orgId) || !Strings.CS.equals(userDetail.getOrganizationId(), orgId)) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
         if (StringUtils.isNotBlank(userDetail.getSupervisorId())) {
             User user = userMapper.selectByPrimaryKey(userDetail.getSupervisorId());
@@ -372,10 +375,7 @@ public class OrganizationUserService {
     @OperationLog(module = LogModule.SYSTEM_ORGANIZATION, type = LogType.UPDATE, operator = "{#operatorId}")
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void updateUser(UserUpdateRequest request, String operatorId, String orgId) {
-        UserResponse oldUser = getUserDetail(request.getId());
-        if (!Strings.CS.equals(oldUser.getOrganizationId(), orgId)) {
-            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
-        }
+        UserResponse oldUser = getUserDetail(request.getId(), orgId);
         //邮箱和手机号唯一性校验
         checkEmailAndPhone(request.getEmail(), request.getPhone(), oldUser.getUserId());
         //update user info
@@ -393,7 +393,7 @@ public class OrganizationUserService {
         OperationLogContext.setContext(LogContextInfo.builder()
                 .originalValue(oldUser)
                 .resourceName(oldUser.getUserName())
-                .modifiedValue(getUserDetail(request.getId()))
+                .modifiedValue(getUserDetail(request.getId(), orgId))
                 .resourceId(oldUser.getId())
                 .build());
     }
@@ -450,6 +450,10 @@ public class OrganizationUserService {
      */
     public void resetPassword(String userId, String operatorId, String orgId) {
         if (!Strings.CI.equals(userId, InternalUser.ADMIN.getValue())) {
+            // 单条重置使用全局用户 ID，必须先确认目标属于操作人当前组织。
+            if (StringUtils.isBlank(extOrganizationUserMapper.getOrgUserIdByUserId(orgId, userId))) {
+                throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+            }
             User user = userMapper.selectByPrimaryKey(userId);
             if (user == null) {
                 throw new GenericException(CrmHttpResultCode.NOT_FOUND);
@@ -515,7 +519,13 @@ public class OrganizationUserService {
      * 批量重置密码
      */
     public void batchResetPassword(UserBatchRequest request, String operatorId, String orgId) {
-        List<User> userList = extOrganizationUserMapper.getUserList(request);
+        // 批量重置使用组织成员 ID，整批验证通过后才可修改密码、注销会话或写日志。
+        List<String> ids = request.getIds();
+        if (CollectionUtils.isEmpty(ids) || ids.stream().anyMatch(StringUtils::isBlank)
+                || extOrganizationUserMapper.countMembers(ids, orgId) != ids.stream().distinct().count()) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+        List<User> userList = extOrganizationUserMapper.getUserList(request, orgId);
         if (CollectionUtils.isEmpty(userList)) {
             throw new GenericException(Translator.get("user_phone_not_exist"));
         }

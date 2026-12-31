@@ -309,6 +309,14 @@
         </foreach>
     </update>
 
+    <select id="countMembers" resultType="int">
+        select count(*) from sys_organization_user
+        where organization_id = #{orgId} and id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
     <select id="getUserList" resultType="cn.cordys.crm.system.domain.User">
         SELECT
         su.id,
@@ -317,7 +325,7 @@
         su.password
         from sys_user su
         inner join sys_organization_user sou on su.id = sou.user_id
-        where sou.id in
+        where sou.organization_id = #{orgId} and sou.id in
         <foreach collection="request.ids" item="id" open="(" separator="," close=")">
             #{id}
         </foreach>
