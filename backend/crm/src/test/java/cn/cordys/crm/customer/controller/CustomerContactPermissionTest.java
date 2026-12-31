@@ -9,6 +9,7 @@ import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.permission.CsPermissionAspect;
+import cn.cordys.common.permission.ParentResourcePermissionService;
 import cn.cordys.common.permission.PermissionCache;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
@@ -28,6 +29,7 @@ import cn.cordys.crm.approval.service.ApprovalFlowService;
 import cn.cordys.crm.customer.domain.Customer;
 import cn.cordys.crm.customer.domain.CustomerCollaboration;
 import cn.cordys.crm.customer.domain.CustomerContact;
+import cn.cordys.crm.customer.dto.request.CustomerContactAddRequest;
 import cn.cordys.crm.customer.dto.request.CustomerContactDisableRequest;
 import cn.cordys.crm.customer.dto.request.CustomerContactUpdateRequest;
 import cn.cordys.crm.customer.dto.response.CustomerContactGetResponse;
@@ -220,6 +222,12 @@ class CustomerContactPermissionTest {
         doAnswer(invocation -> invocation.getArgument(0)).when(service).buildListData(anyList(), eq(ORG));
         doReturn(Map.of()).when(service).getListOptionMap(eq(ORG), anyList());
         CustomerContactController target = new CustomerContactController();
+        ParentResourcePermissionService parents = new ParentResourcePermissionService();
+        ReflectionTestUtils.setField(parents, "fields", relatedFields);
+        ReflectionTestUtils.setField(parents, "permissions", resourcePermissions);
+        ReflectionTestUtils.setField(parents, "customerMapper", customers);
+        ReflectionTestUtils.setField(parents, "collaborations", collaborations);
+        ReflectionTestUtils.setField(target, "parentPermissions", parents);
         ReflectionTestUtils.setField(target, "customerContactService", service);
         ReflectionTestUtils.setField(target, "dataScopeService", dataScope);
         CsPermissionAspect aspect = new CsPermissionAspect();
@@ -292,6 +300,25 @@ class CustomerContactPermissionTest {
                 && request.getOwner().equals(change.getOwner())));
         verify(contactRecords).updateById(argThat(change -> Boolean.FALSE.equals(change.getEnable())));
         verify(contactRecords).updateById(argThat(change -> Boolean.TRUE.equals(change.getEnable())));
+    }
+
+    @Test
+    void 创建和换绑联系人时必须能选择目标客户() {
+        when(permissions.getPermissionIds(USER, ORG)).thenReturn(Set.of(
+                READ, PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_ADD, CONTACT_UPDATE));
+        var add = new CustomerContactAddRequest();
+        add.setCustomerId(CUSTOMER);
+        assertForbidden(() -> controller.add(add));
+
+        CustomerContact record = detail("contact", USER);
+        record.setCustomerId(null);
+        var update = new CustomerContactUpdateRequest();
+        update.setId(record.getId());
+        update.setCustomerId(CUSTOMER);
+        assertForbidden(() -> controller.update(update));
+        verify(contactRecords, never()).insert(any());
+        verify(contactRecords, never()).update(any());
+        verifyNoInteractions(contactFields, statistics, notices);
     }
 
     @Test

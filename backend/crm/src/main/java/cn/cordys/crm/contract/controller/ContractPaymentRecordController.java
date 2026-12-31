@@ -11,6 +11,7 @@ import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsBatchPermission;
 import cn.cordys.common.permission.CsPermission;
+import cn.cordys.common.permission.ParentResourcePermissionService;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
@@ -62,6 +63,8 @@ import java.util.List;
 @RestController
 @RequestMapping("/contract/payment-record")
 public class ContractPaymentRecordController {
+    @Resource
+    private ParentResourcePermissionService parentPermissions;
 
     @Resource
     private ModuleFormCacheService moduleFormCacheService;
@@ -101,6 +104,7 @@ public class ContractPaymentRecordController {
             PermissionConstants.CONTRACT_PAYMENT }, logical = Logical.OR)
     @Operation(summary = "添加回款记录")
     public ContractPaymentRecord add(@Validated @RequestBody ContractPaymentRecordAddRequest request) {
+        parentPermissions.checkContractField(FormKey.CONTRACT_PAYMENT_RECORD, null, request.getModuleFields());
         return contractPaymentRecordService.add(request, SessionUtils.getUserId(),
                 OrganizationContext.getOrganizationId());
     }
@@ -109,6 +113,8 @@ public class ContractPaymentRecordController {
     @CsPermission(value = PermissionConstants.CONTRACT_PAYMENT_RECORD_UPDATE, resourceId = "{#request.id}", formType = FormKeyConstants.CONTRACT_PAYMENT_RECORD)
     @Operation(summary = "修改回款记录")
     public ContractPaymentRecord update(@Validated @RequestBody ContractPaymentRecordUpdateRequest request) {
+        parentPermissions.checkContractField(FormKey.CONTRACT_PAYMENT_RECORD, request.getId(),
+                request.getModuleFields());
         return contractPaymentRecordService.update(request, SessionUtils.getUserId(),
                 OrganizationContext.getOrganizationId());
     }

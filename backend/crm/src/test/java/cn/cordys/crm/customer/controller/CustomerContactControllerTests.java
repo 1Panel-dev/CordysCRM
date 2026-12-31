@@ -116,7 +116,8 @@ class CustomerContactControllerTests extends BaseTest {
         Assertions.assertEquals(request.getPhone(), customerContact.getPhone());
 
         // 校验权限
-        requestPostPermissionTest(PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_ADD, DEFAULT_ADD, request);
+        requestPostPermissionsTest(List.of(PermissionConstants.CUSTOMER_MANAGEMENT_CONTACT_ADD,
+                PermissionConstants.CUSTOMER_MANAGEMENT_READ), DEFAULT_ADD, request);
     }
 
     @Test

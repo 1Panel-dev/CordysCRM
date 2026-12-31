@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.List;
@@ -30,6 +31,8 @@ import java.util.List;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@Sql(scripts = "/dml/init_payment_plan_parent_test.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
+@Sql(scripts = "/dml/cleanup_payment_plan_parent_test.sql", executionPhase = Sql.ExecutionPhase.AFTER_TEST_CLASS)
 class ContractPaymentPlanControllerTests extends BaseTest {
     private static final String BASE_PATH = "/contract/payment-plan/";
     private static final String TAB = "tab";
@@ -89,7 +92,8 @@ class ContractPaymentPlanControllerTests extends BaseTest {
         Assertions.assertEquals(request.getName(), contractPaymentPlan.getName());
 
         // 校验权限
-        requestPostPermissionTest(PermissionConstants.CONTRACT_PAYMENT_PLAN_ADD, DEFAULT_ADD, request);
+        requestPostPermissionsTest(List.of(PermissionConstants.CONTRACT_PAYMENT_PLAN_ADD,
+                PermissionConstants.CONTRACT_READ), DEFAULT_ADD, request);
     }
 
     @Test

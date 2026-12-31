@@ -1,6 +1,7 @@
 package cn.cordys.crm.contract.controller;
 
 import cn.cordys.aspectj.constants.LogModule;
+import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.InternalUserView;
@@ -12,6 +13,7 @@ import cn.cordys.common.dto.stage.StageSortRequest;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsBatchPermission;
 import cn.cordys.common.permission.CsPermission;
+import cn.cordys.common.permission.ParentResourcePermissionService;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
@@ -75,6 +77,8 @@ import java.util.List;
 @RequestMapping("/contract")
 public class ContractController {
     @Resource
+    private ParentResourcePermissionService parentPermissions;
+    @Resource
     private ContractService contractService;
     @Resource
     private ContractExportService contractExportService;
@@ -106,6 +110,7 @@ public class ContractController {
     @RequiresPermissions(PermissionConstants.CONTRACT_ADD)
     @Operation(summary = "创建")
     public Contract add(@Validated @RequestBody ContractAddRequest request) {
+        parentPermissions.checkParent(BusinessModuleField.CONTRACT_CUSTOMER_NAME, null, request.getCustomerId());
         return contractService.add(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 
@@ -113,6 +118,8 @@ public class ContractController {
     @CsPermission(value = PermissionConstants.CONTRACT_UPDATE, resourceId = "{#request.id}", formType = FormKeyConstants.CONTRACT)
     @Operation(summary = "更新")
     public Contract update(@Validated @RequestBody ContractUpdateRequest request) {
+        parentPermissions.checkParent(BusinessModuleField.CONTRACT_CUSTOMER_NAME, request.getId(),
+                request.getCustomerId());
         return contractService.update(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 

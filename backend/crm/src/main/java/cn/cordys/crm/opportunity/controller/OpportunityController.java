@@ -1,6 +1,7 @@
 package cn.cordys.crm.opportunity.controller;
 
 import cn.cordys.aspectj.constants.LogModule;
+import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.InternalUserView;
@@ -14,6 +15,7 @@ import cn.cordys.common.dto.stage.StageSortRequest;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsBatchPermission;
 import cn.cordys.common.permission.CsPermission;
+import cn.cordys.common.permission.ParentResourcePermissionService;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
@@ -67,6 +69,8 @@ import java.util.List;
 @RestController
 @RequestMapping("/opportunity")
 public class OpportunityController {
+    @Resource
+    private ParentResourcePermissionService parentPermissions;
 
     @Resource
     private OpportunityService opportunityService;
@@ -117,6 +121,7 @@ public class OpportunityController {
     @CsPermission(PermissionConstants.OPPORTUNITY_MANAGEMENT_ADD)
     @Operation(summary = "添加商机")
     public Opportunity add(@Validated @RequestBody OpportunityAddRequest request) {
+        parentPermissions.checkParent(BusinessModuleField.OPPORTUNITY_CUSTOMER_NAME, null, request.getCustomerId());
         return opportunityService.add(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 
@@ -124,6 +129,8 @@ public class OpportunityController {
     @CsPermission(value = PermissionConstants.OPPORTUNITY_MANAGEMENT_UPDATE, resourceId = "{#request.id}", formType = FormKeyConstants.OPPORTUNITY)
     @Operation(summary = "更新商机")
     public Opportunity update(@Validated @RequestBody OpportunityUpdateRequest request) {
+        parentPermissions.checkParent(BusinessModuleField.OPPORTUNITY_CUSTOMER_NAME, request.getId(),
+                request.getCustomerId());
         return opportunityService.update(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 
