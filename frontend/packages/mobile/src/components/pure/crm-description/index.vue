@@ -77,7 +77,11 @@
                 />
                 <!-- 文本和标签统一为右侧悬浮按钮留出空间，连续英文也能在列内换行。 -->
                 <div v-else class="text-left [overflow-wrap:anywhere]">
-                  <div v-if="item.isLink" class="text-[var(--primary-8)]" @click="openLink(item)">
+                  <div
+                    v-if="item.isLink && getFieldLink(item.value)"
+                    class="text-[var(--primary-8)]"
+                    @click="openLink(item)"
+                  >
                     {{ item.value }}
                   </div>
                   <CrmTag v-else-if="Array.isArray(item.value) && item.value.length" :tag="item.value as any" />
@@ -98,7 +102,7 @@
   import { PreviewPictureUrl } from '@lib/shared/api/requrls/system/module';
   import { FieldTypeEnum } from '@lib/shared/enums/formDesignEnum';
   import { useI18n } from '@lib/shared/hooks/useI18n';
-  import { formatNumberValueToString } from '@lib/shared/method/formCreate';
+  import { formatNumberValueToString, getFieldLink } from '@lib/shared/method/formCreate';
 
   import CrmIcon from '@/components/pure/crm-icon-font/index.vue';
   import CrmRichText from '@/components/pure/crm-rich-text/index.vue';
@@ -143,10 +147,12 @@
   };
 
   function openLink(item: any) {
+    const url = getFieldLink(item.value);
+    if (!url) return;
     if (item.fieldInfo.openMode === 'openInCurrent') {
-      window.location.href = item.value;
+      window.location.href = url;
     } else {
-      window.open(item.value, '_blank');
+      window.open(url, '_blank', 'noopener,noreferrer');
     }
   }
 

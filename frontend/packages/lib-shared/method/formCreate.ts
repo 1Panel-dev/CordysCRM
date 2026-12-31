@@ -776,3 +776,14 @@ export function getDataSourceFormKey(
 
   return map[dataSourceType as FieldDataSourceTypeEnum] || fallback;
 }
+
+/** 解析与浏览器一致的相对地址，只让链接字段打开普通网页。 */
+export function getFieldLink(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !value.trim() || value === '-') return undefined;
+  try {
+    const url = new URL(value, document.baseURI);
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}

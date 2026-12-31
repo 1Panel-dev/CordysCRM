@@ -75,7 +75,7 @@
           >
             {{ item.label }}
           </div>
-          <n-tooltip v-if="item.value && item.value !== '-'" :delay="300">
+          <n-tooltip v-if="getFieldLink(item.value)" :delay="300">
             <template #trigger>
               <div class="one-line-text cursor-pointer text-[var(--primary-8)]" @click="openLink(item)">
                 {{ item.value }}
@@ -83,7 +83,7 @@
             </template>
             {{ item.value }}
           </n-tooltip>
-          <div v-else>-</div>
+          <div v-else class="break-all">{{ item.value || '-' }}</div>
         </div>
       </template>
 
@@ -245,7 +245,7 @@
   import { FieldTypeEnum, FormDesignKeyEnum } from '@lib/shared/enums/formDesignEnum';
   import { ApprovalFieldPermissionModeEnum } from '@lib/shared/enums/process';
   import { useI18n } from '@lib/shared/hooks/useI18n';
-  import { formatNumberValueToString } from '@lib/shared/method/formCreate.js';
+  import { formatNumberValueToString, getFieldLink } from '@lib/shared/method/formCreate.js';
   import { isNotEmpty } from '@lib/shared/method/is.js';
   import { CollaborationType } from '@lib/shared/models/customer';
   import type { FormConfig } from '@lib/shared/models/system/module';
@@ -480,10 +480,12 @@
 
   // 打开链接
   function openLink(item: any) {
+    const url = getFieldLink(item.value);
+    if (!url) return;
     if (item.fieldInfo?.openMode === 'openInCurrent') {
-      window.location.href = item.value;
+      window.location.href = url;
     } else {
-      window.open(item.value, '_blank');
+      window.open(url, '_blank', 'noopener,noreferrer');
     }
   }
 
