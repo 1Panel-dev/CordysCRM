@@ -656,8 +656,21 @@
         <foreach collection="ids" item="id" open="(" close=")" separator=",">
             #{id}
         </foreach>
+        and c.organization_id = #{orgId}
+        <!-- 异步取数时仍须限定已校验的公海，排除已领取或转到授权范围外的客户。 -->
+        <if test="pool">
+            <choose>
+                <when test="poolIds != null and poolIds.length > 0">
+                    and c.in_shared_pool is true and c.pool_id in
+                    <foreach collection="poolIds" item="poolId" open="(" close=")" separator=",">
+                        #{poolId}
+                    </foreach>
+                </when>
+                <otherwise>and 0 = 1</otherwise>
+            </choose>
+        </if>
         <if test="!pool">
-            and c.organization_id = #{orgId} and c.in_shared_pool is false
+            and c.in_shared_pool is false
             <if test="collaborationView">
                 and c.owner != #{userId}
                 and exists (

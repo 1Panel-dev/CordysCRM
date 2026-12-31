@@ -79,7 +79,7 @@ public interface ExtCustomerMapper extends StatisticSqlMapper, ListStatisticMapp
 
     List<CustomerListResponse> getListByIds(@Param("ids") List<String> ids, @Param("orgId") String orgId,
             @Param("userId") String userId, @Param("pool") boolean pool,
-            @Param("collaborationView") boolean collaborationView);
+            @Param("poolIds") String[] poolIds, @Param("collaborationView") boolean collaborationView);
 
     List<AdvancedCustomerPoolResponse> customerPoolList(@Param("request") BasePageRequest request,
             @Param("orgId") String orgId);

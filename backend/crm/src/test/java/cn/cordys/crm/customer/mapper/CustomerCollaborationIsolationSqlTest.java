@@ -2,6 +2,8 @@ package cn.cordys.crm.customer.mapper;
 
 import cn.cordys.common.dto.DeptDataPermissionDTO;
 import cn.cordys.common.mapper.CommonMapper;
+import cn.cordys.common.util.JSON;
+import cn.cordys.crm.customer.dto.request.CustomerExportRequest;
 import cn.cordys.crm.customer.dto.request.CustomerPageRequest;
 import cn.cordys.crm.follow.mapper.ExtFollowUpPlanMapper;
 import cn.cordys.crm.follow.mapper.ExtFollowUpRecordMapper;
@@ -22,6 +24,7 @@ import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -171,6 +174,58 @@ class CustomerCollaborationIsolationSqlTest {
         assertTrue(sql.contains("c.owner!=?"), "本人负责的客户归我的数据视图");
         assertFalse(sql.contains("cc.collaboration_typeIN"), "客户协作视图包含仅客户信息成员");
         assertFalse(sql.contains("andc.owner=?"));
+    }
+
+    @Test
+    void publicPoolListAndExportUseServerControlledScope() {
+        String input = """
+                {"poolId":"pool","transition":true,"transitionPoolIds":["other"],"transitionDataPermission":{"all":true}}
+                """;
+        for (var type : List.of(CustomerPageRequest.class, CustomerExportRequest.class)) {
+            CustomerPageRequest request = JSON.parseObject(input, type);
+            BoundSql bound = configuration.getMappedStatement(ExtCustomerMapper.class.getName() + ".list")
+                    .getBoundSql(Map.of("request", request, "orgId", "org", "userId", "reader"));
+            String sql = bound.getSql().replaceAll("\\s+", "");
+            assertTrue(sql.contains("c.organization_id=?"));
+            assertTrue(sql.contains("c.in_shared_poolistrueandc.pool_id=?"));
+            assertEquals("pool", request.getPoolId());
+            assertTrue(bound.getParameterMappings().stream().anyMatch(p -> "request.poolId".equals(p.getProperty())));
+        }
+    }
+
+    @Test
+    void serverCanStillEnableCustomerSelectionDuringLeadConversion() {
+        CustomerPageRequest request = new CustomerPageRequest();
+        request.setTransition(true);
+        DeptDataPermissionDTO scope = new DeptDataPermissionDTO();
+        scope.setSelf(true);
+        request.setTransitionDataPermission(scope);
+        request.setTransitionPoolIds(List.of("pool"));
+        String sql = configuration.getMappedStatement(ExtCustomerMapper.class.getName() + ".list")
+                .getBoundSql(Map.of("request", request, "orgId", "org", "userId", "reader"))
+                .getSql().replaceAll("\\s+", "");
+        assertTrue(sql.contains("c.owner=?"));
+        assertTrue(sql.contains("c.in_shared_poolistrueandc.pool_idin(?)"));
+    }
+
+    @Test
+    void selectedExportRemainsBoundToAuthorizedPools() throws Exception {
+        var statement = configuration.getMappedStatement(ExtCustomerMapper.class.getName() + ".getListByIds");
+        List<String> ids = List.of("a", "b");
+        BoundSql bound = statement.getBoundSql(Map.of("ids", ids, "pool", true, "orgId", "org",
+                "poolIds", new String[] { "first", "second" }));
+        CCJSqlParserUtil.parse(bound.getSql());
+        String sql = bound.getSql().replaceAll("\\s+", "");
+        assertTrue(sql.contains("c.idin(?,?)"));
+        assertTrue(sql.contains("c.organization_id=?andc.in_shared_poolistrueandc.pool_idin(?,?)"));
+        assertTrue(statement.getBoundSql(Map.of("ids", ids, "pool", true, "orgId", "org"))
+                .getSql().contains("and 0 = 1"));
+        assertTrue(statement.getBoundSql(Map.of("ids", ids, "pool", true, "orgId", "org", "poolIds", new String[0]))
+                .getSql().contains("and 0 = 1"));
+        String privateSql = statement.getBoundSql(Map.of("ids", ids, "pool", false, "orgId", "org",
+                "collaborationView", true, "userId", "member")).getSql().replaceAll("\\s+", "");
+        assertTrue(privateSql.contains("c.in_shared_poolisfalse"));
+        assertTrue(privateSql.contains("cc.user_id=?"));
     }
 
     private static boolean isolated(Expression expression, String type, Long expires, List<Object> values) {

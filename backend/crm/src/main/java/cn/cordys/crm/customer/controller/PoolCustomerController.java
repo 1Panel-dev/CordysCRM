@@ -241,8 +241,8 @@ public class PoolCustomerController {
     @Operation(summary = "导出选中客户")
     @RequiresPermissions(PermissionConstants.CUSTOMER_MANAGEMENT_POOL_EXPORT)
     public String customerPoolExportSelect(@Validated @RequestBody ExportSelectRequest request) {
-        String poolId = poolCustomerService.getPoolIdByCustomerId(request.getIds().getFirst());
-        poolCustomerService.checkPoolMember(poolId, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
+        String[] poolIds = poolCustomerService.checkExportSelection(request.getIds(), SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId());
         ExportDTO exportDTO = ExportDTO.builder()
                 .exportType(ExportConstants.ExportType.CUSTOMER_POOL.name())
                 .fileName(request.getFileName())
@@ -255,6 +255,7 @@ public class PoolCustomerController {
                 .selectRequest(request)
                 .formKey(FormKey.CUSTOMER.getKey())
                 .build();
+        exportDTO.getExtraParams().put("poolIds", poolIds);
         return customerPoolExportService.exportSelectWithMergeStrategy(exportDTO);
     }
 

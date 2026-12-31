@@ -26,6 +26,7 @@ import cn.cordys.common.uid.utils.EnumUtils;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.JSON;
+import cn.cordys.common.util.SubListUtils;
 import cn.cordys.common.util.TimeUtils;
 import cn.cordys.common.util.Translator;
 import cn.cordys.common.utils.ConditionFilterUtils;
@@ -103,6 +104,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -707,6 +709,32 @@ public class PoolCustomerService {
         CustomerPool pool = poolMapper.selectByPrimaryKey(poolId);
         return pool != null && orgId != null && orgId.equals(pool.getOrganizationId())
                 && isPoolMember(pool, userId, orgId);
+    }
+
+    /**
+     * 创建任务前分批校验全部勾选客户，逐个校验所属公海的成员资格，返回异步取数允许的公海。
+     */
+    public String[] checkExportSelection(List<String> ids, String userId, String orgId) {
+        Set<String> poolIds = new LinkedHashSet<>();
+        List<String> uniqueIds = ids.stream().distinct().toList();
+        SubListUtils.dealForSubList(uniqueIds, SubListUtils.DEFAULT_EXPORT_BATCH_SIZE, batch -> {
+            List<Customer> customers = customerMapper.selectByIds(batch);
+            if (customers.size() != batch.size()) {
+                throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+            }
+            for (Customer customer : customers) {
+                validatePoolResource(customer, null, orgId);
+                if (!Boolean.TRUE.equals(customer.getInSharedPool()) || StringUtils.isBlank(customer.getPoolId())) {
+                    throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+                }
+                poolIds.add(customer.getPoolId());
+            }
+        });
+        if (poolIds.isEmpty()) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+        poolIds.forEach(poolId -> checkPoolMember(poolId, userId, orgId));
+        return poolIds.toArray(String[]::new);
     }
 
     public void checkPoolPermissionByCustomerId(String customerId, String userId, String orgId) {

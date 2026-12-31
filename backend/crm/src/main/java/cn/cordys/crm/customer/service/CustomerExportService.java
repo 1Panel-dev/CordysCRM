@@ -59,7 +59,7 @@ public class CustomerExportService extends BaseExportService {
             boolean collaborationView = deptDataPermission != null
                     && Boolean.TRUE.equals(deptDataPermission.getVisible());
             exportList = extCustomerMapper.getListByIds(exportParam.getSelectIds(), orgId, userId, pool,
-                    collaborationView);
+                    (String[]) exportParam.getExtraParams().get("poolIds"), collaborationView);
         } else {
             var request = (CustomerPageRequest) exportParam.getPageRequest();
             PageHelper.startPage(request.getCurrent(), request.getPageSize(), false);
