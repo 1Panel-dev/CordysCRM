@@ -69,7 +69,8 @@ public interface ExtLeadMapper extends StatisticSqlMapper, ListStatisticMapper {
      */
     long getOwnerCount(@Param("ownerId") String ownerId);
 
-    List<LeadListResponse> getListByIds(@Param("ids") List<String> ids);
+    List<LeadListResponse> getListByIds(@Param("ids") List<String> ids, @Param("orgId") String orgId,
+            @Param("pool") boolean pool, @Param("poolIds") String[] poolIds);
 
     Long selectLeadCount(@Param("request") HomeStatisticSearchWrapperRequest request,
             @Param("unfollowed") boolean unfollowed);

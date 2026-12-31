@@ -214,7 +214,7 @@ class BaseExportExecutionTest {
                 """)), new BaseModuleFieldValue("code", "L002"), new BaseModuleFieldValue("notes", "待回访")));
         List<LeadListResponse> leads = List.of(first, second);
         ExtLeadMapper mapper = mock(ExtLeadMapper.class);
-        when(mapper.getListByIds(dto.getSelectIds())).thenReturn(leads);
+        when(mapper.getListByIds(dto.getSelectIds(), "org", false, null)).thenReturn(leads);
         when(mapper.list(request, "org", "user", null, false)).thenReturn(leads);
         LeadService business = mock(LeadService.class);
         when(business.buildListData(leads, "org")).thenReturn(leads);

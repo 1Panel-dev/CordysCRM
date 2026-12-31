@@ -235,8 +235,8 @@ public class PoolLeadController {
     @RequiresPermissions(PermissionConstants.LEAD_MANAGEMENT_POOL_EXPORT)
     @Operation(summary = "导出选中")
     public String exportSelect(@Validated @RequestBody ExportSelectRequest request) {
-        String poolId = poolLeadService.getPoolIdByLeadId(request.getIds().getFirst());
-        poolLeadService.checkPoolMember(poolId, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
+        String[] poolIds = poolLeadService.checkExportSelection(request.getIds(), SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId());
         ExportDTO exportDTO = ExportDTO.builder()
                 .exportType(ExportConstants.ExportType.CLUE_POOL.name())
                 .fileName(request.getFileName())
@@ -249,6 +249,7 @@ public class PoolLeadController {
                 .selectRequest(request)
                 .formKey(FormKey.CLUE.getKey())
                 .build();
+        exportDTO.getExtraParams().put("poolIds", poolIds);
         return leadPoolExportService.exportSelectWithMergeStrategy(exportDTO);
     }
 

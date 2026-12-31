@@ -560,10 +560,23 @@
                c.approval_status, c.approved,
                <include refid="freezeColumns"/>
         from `clue` c
-        where id in
+        where c.organization_id = #{orgId} and c.id in
         <foreach collection="ids" item="id" open="(" close=")" separator=",">
             #{id}
         </foreach>
+        <!-- 导出任务按批次执行，取数时仍须限定已校验的线索池，排除已领取或转入其他池的线索。 -->
+        <choose>
+            <when test="!pool">
+                and c.in_shared_pool is false
+            </when>
+            <when test="poolIds != null and poolIds.length > 0">
+                and c.in_shared_pool is true and c.pool_id in
+                <foreach collection="poolIds" item="poolId" open="(" close=")" separator=",">
+                    #{poolId}
+                </foreach>
+            </when>
+            <otherwise>and 0 = 1</otherwise>
+        </choose>
         order by c.create_time desc
     </select>
     <select id="selectLeadCount" resultType="java.lang.Long">

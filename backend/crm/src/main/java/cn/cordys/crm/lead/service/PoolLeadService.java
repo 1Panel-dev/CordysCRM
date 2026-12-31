@@ -22,6 +22,7 @@ import cn.cordys.common.uid.utils.EnumUtils;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.CommonBeanFactory;
 import cn.cordys.common.util.JSON;
+import cn.cordys.common.util.SubListUtils;
 import cn.cordys.common.util.TimeUtils;
 import cn.cordys.common.util.Translator;
 import cn.cordys.context.OrganizationContext;
@@ -95,6 +96,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -625,6 +627,32 @@ public class PoolLeadService {
         }
     }
 
+    /**
+     * 创建任务前分批校验全部勾选线索，按池校验成员资格，返回异步导出时允许读取的线索池。
+     */
+    public String[] checkExportSelection(List<String> ids, String userId, String orgId) {
+        Set<String> poolIds = new LinkedHashSet<>();
+        List<String> uniqueIds = ids.stream().distinct().toList();
+        SubListUtils.dealForSubList(uniqueIds, SubListUtils.DEFAULT_EXPORT_BATCH_SIZE, batch -> {
+            List<Lead> leads = leadMapper.selectByIds(batch);
+            if (leads.size() != batch.size()) {
+                throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+            }
+            for (Lead lead : leads) {
+                validatePoolResource(lead, null, orgId);
+                if (!Boolean.TRUE.equals(lead.getInSharedPool()) || StringUtils.isBlank(lead.getPoolId())) {
+                    throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+                }
+                poolIds.add(lead.getPoolId());
+            }
+        });
+        if (poolIds.isEmpty()) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+        poolIds.forEach(poolId -> checkPoolMember(poolId, userId, orgId));
+        return poolIds.toArray(String[]::new);
+    }
+
     public void checkPoolPermissionByLeadId(String leadId, String userId, String orgId) {
         Lead lead = leadMapper.selectByPrimaryKey(leadId);
         if (!lead.getInSharedPool() || StringUtils.isBlank(lead.getPoolId())) {
@@ -642,7 +670,7 @@ public class PoolLeadService {
      */
     public void checkPoolMember(String poolId, String userId, String orgId) {
         LeadPool pool = poolMapper.selectByPrimaryKey(poolId);
-        if (pool == null) {
+        if (pool == null || StringUtils.isBlank(orgId) || !orgId.equals(pool.getOrganizationId())) {
             throw new GenericException(Translator.get("clue_pool_not_exist"));
         }
         List<String> scopeIds = userExtendService.getScopeOwnerIds(JSON.parseArray(pool.getScopeId(), String.class),
