@@ -4,6 +4,7 @@ import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.customer.dto.response.CustomerOwnerListResponse;
 import cn.cordys.crm.customer.service.CustomerOwnerHistoryService;
+import cn.cordys.security.SessionUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -31,6 +32,7 @@ public class CustomerOwnerHistoryController {
             PermissionConstants.CUSTOMER_MANAGEMENT_POOL_READ }, logical = Logical.OR)
     @Operation(summary = "客户责任人历史列表")
     public List<CustomerOwnerListResponse> list(@PathVariable String customerId) {
-        return customerOwnerHistoryService.list(customerId, OrganizationContext.getOrganizationId());
+        return customerOwnerHistoryService.list(customerId, SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId());
     }
 }

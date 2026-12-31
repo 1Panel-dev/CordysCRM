@@ -4,6 +4,7 @@ import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.lead.dto.response.LeadOwnerListResponse;
 import cn.cordys.crm.lead.service.LeadOwnerHistoryService;
+import cn.cordys.security.SessionUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -31,6 +32,7 @@ public class LeadOwnerHistoryController {
             PermissionConstants.LEAD_MANAGEMENT_POOL_READ }, logical = Logical.OR)
     @Operation(summary = "线索责任人历史列表")
     public List<LeadOwnerListResponse> list(@PathVariable("clueId") String leadId) {
-        return leadOwnerHistoryService.list(leadId, OrganizationContext.getOrganizationId());
+        return leadOwnerHistoryService.list(leadId, SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId());
     }
 }

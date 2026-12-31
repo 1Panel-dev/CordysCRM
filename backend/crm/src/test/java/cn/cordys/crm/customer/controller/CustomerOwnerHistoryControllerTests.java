@@ -73,14 +73,14 @@ class CustomerOwnerHistoryControllerTests extends BaseTest {
 
     @Test
     @Order(2)
-    void testBatchAdd() {
+    void testBatchAdd() throws Exception {
         CustomerBatchTransferRequest transferRequest = new CustomerBatchTransferRequest();
         transferRequest.setIds(List.of(addCustomer.getId()));
         transferRequest.setOwner(PERMISSION_USER_NAME);
         customerOwnerHistoryService.batchAdd(transferRequest, InternalUser.ADMIN.getValue());
 
-        List<CustomerOwnerListResponse> list = customerOwnerHistoryService.list(addCustomer.getId(),
-                DEFAULT_ORGANIZATION_ID);
+        List<CustomerOwnerListResponse> list = getResultDataArray(
+                requestGetWithOkAndReturn(LIST, addCustomer.getId()), CustomerOwnerListResponse.class);
         for (CustomerOwnerListResponse customerOwner : list) {
             // 校验成功数据
             Assertions.assertEquals(customerOwner.getCustomerId(), addCustomer.getId());
@@ -111,10 +111,10 @@ class CustomerOwnerHistoryControllerTests extends BaseTest {
 
     @Test
     @Order(10)
-    void batchDelete() {
+    void batchDelete() throws Exception {
         customerOwnerHistoryService.deleteByCustomerIds(List.of(addCustomer.getId()));
-        List<CustomerOwnerListResponse> list = customerOwnerHistoryService.list(addCustomer.getId(),
-                DEFAULT_ORGANIZATION_ID);
+        List<CustomerOwnerListResponse> list = getResultDataArray(
+                requestGetWithOkAndReturn(LIST, addCustomer.getId()), CustomerOwnerListResponse.class);
         Assertions.assertTrue(list.isEmpty());
     }
 }
