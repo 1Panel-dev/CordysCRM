@@ -143,7 +143,10 @@ public final class AnalyticsSqlBuilder {
             parameters.add(request.getSubTableFieldId());
             rawColumns.add("r.row_id as _row_id");
         }
-        boolean direct = nativeTime != null && related == null && request.getKeyword() == null
+        // 已校验所有字段引用。无字段的主表 COUNT 和原生时间预筛选均无明细行或多选展开。
+        boolean countOnly = used.isEmpty() && request.getSubTableFieldId() == null && related == null;
+        boolean oneRowPerRecord = nativeTime != null || countOnly;
+        boolean direct = oneRowPerRecord && related == null && request.getKeyword() == null
                 && canReadFollowScope(access, used);
         String source = direct ? "analytics_visible a" : "`" + access.source().table() + "` a" + join;
         String raw = "select " + String.join(", ", rawColumns) + " from " + source + " where a.organization_id = ?"
@@ -272,10 +275,12 @@ public final class AnalyticsSqlBuilder {
         String optimizerHint = used.values().stream().anyMatch(field -> field.schema().multiple())
                 ? "/*+ SET_VAR(optimizer_switch='derived_merge=off') */ "
                 : "";
-        // 预筛选路径没有明细行或多选展开，权限半连接保持主键唯一。每条记录只属于一个组，
-        // 在 LIMIT 前汇总各组行数即可得到完整命中数；空分组的左连接结果按零处理。
+        // 纯记录计数没有字段值需要校验，避免为恒为零的质量指标再扫描一次可见记录。
+        String qualitySql = countOnly ? "select 0 as _invalid_total"
+                : "select coalesce(sum(" + String.join(" + ", quality) + "), 0) as _invalid_total from analytics_bucketed";
+        // 每条记录只属于一个组时，在 LIMIT 前汇总各组行数即可得到完整命中数。
         String groupedCount = "coalesce(sum(g._records) over(), 0)";
-        String matchedCounts = nativeTime != null
+        String matchedCounts = oneRowPerRecord
                 ? groupedCount + " as _matched, " + groupedCount + " as _matched_rows"
                 : "(select count(distinct id) from analytics_filtered) as _matched, "
                         + "(select count(*) from analytics_filtered) as _matched_rows";
@@ -284,13 +289,12 @@ public final class AnalyticsSqlBuilder {
                 + "analytics_raw as (" + raw + "), "
                 + "analytics_typed as (select " + String.join(", ", typedColumns) + " from analytics_raw), "
                 + "analytics_bucketed as (select " + String.join(", ", buckets) + " from analytics_typed), "
-                + "analytics_quality as (select coalesce(sum(" + String.join(" + ", quality)
-                + "), 0) as _invalid_total from analytics_bucketed), "
+                + "analytics_quality as (" + qualitySql + "), "
                 + "analytics_filtered as (select * from analytics_bucketed"
                 + (predicates.isEmpty() ? ""
                         : " where " + predicates.stream().map(p -> "(" + p + ")").collect(Collectors.joining(" and ")))
                 + "), "
-                + "analytics_expanded as (select " + (nativeTime == null ? "distinct " : "")
+                + "analytics_expanded as (select " + (oneRowPerRecord ? "" : "distinct ")
                 + String.join(", ", expandedColumns)
                 + " from analytics_filtered" + String.join("", expansions) + expandedFilter + "), "
                 + "analytics_groups as (select " + String.join(", ", aggregates) + " from analytics_expanded"
@@ -303,7 +307,7 @@ public final class AnalyticsSqlBuilder {
     }
 
     /**
-     * 仅在主表时间预筛选生效时调用。跟进列表的无关联分支由同一个 MyBatis 绑定标识，
+     * 仅在主表纯计数或时间预筛选时调用。跟进列表的无关联分支由同一个 MyBatis 绑定标识，
      * 每个可见主键只出现一次，可直接读取该映射投影的列。部门关联等其他范围仍需半连接去重。
      */
     private static boolean canReadFollowScope(Access access, Map<String, Field> used) {

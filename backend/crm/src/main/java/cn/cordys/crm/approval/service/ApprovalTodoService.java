@@ -26,6 +26,7 @@ import jakarta.annotation.Resource;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
+import org.apache.commons.lang3.function.TriFunction;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -35,7 +36,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -99,16 +99,15 @@ public class ApprovalTodoService {
     }
 
     /**
-     * 精确查询只允许当前组织内本人可见的任务。在开启分页前核实组织，缺少范围时不得回退到普通列表。
+     * 精确查询在普通审批列表的组织和用户范围内进一步限定任务，空集合不得回退到普通列表。
      */
     private Pager<List<ApprovalTodoItemResponse>> queryApproverPage(ApprovalTodoPageRequest request, String userId,
             boolean pending) {
         List<String> taskIds = request instanceof ApprovalTaskPageRequest taskPage ? taskPage.getTaskIds() : null;
-        String orgId = taskIds == null || StringUtils.isBlank(userId) ? null : OrganizationContext.getOrganizationId();
-        if (taskIds != null && (taskIds.isEmpty() || StringUtils.isBlank(orgId))) {
+        if (taskIds != null && taskIds.isEmpty()) {
             return emptyPage(request);
         }
-        return queryTaskPage(request, userId, (type, keyword) -> pending
+        return queryTaskPage(request, userId, (type, keyword, orgId) -> pending
                 ? extApprovalTaskMapper.selectPendingTasks(userId, ApprovalState.APPROVING.getId(), type, keyword,
                         taskIds, orgId)
                 : extApprovalTaskMapper.selectProcessedTasks(userId, type, keyword, taskIds, orgId));
@@ -116,12 +115,17 @@ public class ApprovalTodoService {
 
     public Pager<List<ApprovalTodoItemResponse>> getInitiatedPage(ApprovalTodoPageRequest request, String userId) {
         return queryTaskPage(request, userId,
-                (type, keyword) -> extApprovalTaskMapper.selectInitiatedTasks(userId, type, keyword));
+                (type, keyword, orgId) -> extApprovalTaskMapper.selectInitiatedTasks(userId, type, keyword, orgId));
     }
 
     public Pager<List<ApprovalTodoItemResponse>> getCcPage(ApprovalTodoPageRequest request, String userId) {
         return queryTaskPage(request, userId,
-                (type, keyword) -> extApprovalTaskMapper.selectCcTasks(userId, type, keyword));
+                (type, keyword, orgId) -> extApprovalTaskMapper.selectCcTasks(userId, type, keyword, orgId));
+    }
+
+    public Pager<List<ApprovalTodoItemResponse>> getMentionPage(ApprovalTodoPageRequest request, String userId) {
+        return queryTaskPage(request, userId,
+                (type, keyword, orgId) -> extApprovalCommentMapper.selectMentionTodos(userId, orgId, type, keyword));
     }
 
     /**
@@ -129,12 +133,14 @@ public class ApprovalTodoService {
      *
      * @param request 当前页码、页大小及筛选条件
      * @param userId 当前用户，未登录时不执行查询
-     * @param query 按资源类型和关键词查询相应的任务列表
+     * @param query 在当前组织内按资源类型和关键词查询相应的任务列表
      * @return 保留原查询总数并回填公海、线索池信息的分页结果
      */
     private Pager<List<ApprovalTodoItemResponse>> queryTaskPage(ApprovalTodoPageRequest request, String userId,
-            BiFunction<String, String, List<ApprovalTodoItemResponse>> query) {
-        if (StringUtils.isBlank(userId)) {
+            TriFunction<String, String, String, List<ApprovalTodoItemResponse>> query) {
+        // 同一用户可能属于多个组织，必须在分页和计数前确定组织，不能对分页结果事后过滤。
+        String orgId = StringUtils.isBlank(userId) ? null : OrganizationContext.getOrganizationId();
+        if (StringUtils.isBlank(orgId)) {
             return emptyPage(request);
         }
         String resourceType = request.getResourceType();
@@ -145,27 +151,13 @@ public class ApprovalTodoService {
         String type = resolveResourceTypeFilter(filterType, resourceType);
         String keyword = StringUtils.trimToNull(request.getKeyword());
         Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
-        List<ApprovalTodoItemResponse> items = query.apply(type, keyword);
-        fillSharedPoolInfo(items);
+        List<ApprovalTodoItemResponse> items = query.apply(type, keyword, orgId);
+        fillSharedPoolInfo(items, orgId);
         return PageUtils.setPageInfo(page, items);
     }
 
     private Pager<List<ApprovalTodoItemResponse>> emptyPage(ApprovalTodoPageRequest request) {
         return new Pager<>(Collections.emptyList(), 0, request.getPageSize(), request.getCurrent());
-    }
-
-    public Pager<List<ApprovalTodoItemResponse>> getMentionPage(ApprovalTodoPageRequest request, String userId) {
-        String organizationId = StringUtils.isBlank(userId) ? null : OrganizationContext.getOrganizationId();
-        if (StringUtils.isAnyBlank(userId, organizationId)) {
-            return emptyPage(request);
-        }
-        ApprovalFormTypeEnum filterType = parseFilterType(request.getResourceType());
-        Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
-        List<ApprovalTodoItemResponse> items = extApprovalCommentMapper.selectMentionTodos(
-                userId, organizationId, resolveResourceTypeFilter(filterType, request.getResourceType()),
-                StringUtils.trimToNull(request.getKeyword()));
-        fillSharedPoolInfo(items);
-        return PageUtils.setPageInfo(page, items);
     }
 
     public void deleteApprovalTaskByInstanceId(String approvalInstanceId) {
@@ -235,8 +227,9 @@ public class ApprovalTodoService {
      * 仅客户、线索类型需要这些字段，其他类型保持为空；资源已删除时同样保持为空。
      *
      * @param items 待回填的分页数据
+     * @param orgId 与审批列表相同的组织，避免历史关联指向其他组织的资源
      */
-    private void fillSharedPoolInfo(List<ApprovalTodoItemResponse> items) {
+    private void fillSharedPoolInfo(List<ApprovalTodoItemResponse> items, String orgId) {
         if (CollectionUtils.isEmpty(items)) {
             return;
         }
@@ -260,10 +253,14 @@ public class ApprovalTodoService {
 
         // 按类型批量查询，构造 资源ID -> 资源 映射，一次查询同时取到是否在池中与池ID。
         Map<String, Customer> customerMap = customerIds.isEmpty() ? Collections.<String, Customer>emptyMap()
-                : customerMapper.selectByIds(customerIds.stream().distinct().toList()).stream()
+                : customerMapper.selectListByLambda(new LambdaQueryWrapper<Customer>()
+                        .eq(Customer::getOrganizationId, orgId)
+                        .in(Customer::getId, customerIds.stream().distinct().toList())).stream()
                         .collect(Collectors.toMap(Customer::getId, Function.identity(), (prev, next) -> prev));
         Map<String, Lead> leadMap = leadIds.isEmpty() ? Collections.<String, Lead>emptyMap()
-                : leadMapper.selectByIds(leadIds.stream().distinct().toList()).stream()
+                : leadMapper.selectListByLambda(new LambdaQueryWrapper<Lead>()
+                        .eq(Lead::getOrganizationId, orgId)
+                        .in(Lead::getId, leadIds.stream().distinct().toList())).stream()
                         .collect(Collectors.toMap(Lead::getId, Function.identity(), (prev, next) -> prev));
 
         // 回填标记与池ID。

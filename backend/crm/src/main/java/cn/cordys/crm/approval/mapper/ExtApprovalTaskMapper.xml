@@ -46,15 +46,15 @@
         )
     </select>
 
-    <!-- 精确筛选复用原有待办和已处理状态条件，同时限定审批人和组织，不允许只按任务 ID 读。 -->
+    <!-- 普通列表和精确查询均限定审批人和审批流版本所属组织，任务 ID 只用于缩小范围。 -->
     <sql id="approverTaskScope">
         LEFT JOIN sys_user u ON u.id = ai.submitter_id
         <if test="taskIds != null">
             LEFT JOIN sys_user approver ON approver.id = at.approver_id
         </if>
         WHERE at.approver_id = #{approverId}
+        AND afv.organization_id = #{organizationId}
         <if test="taskIds != null">
-            AND afv.organization_id = #{organizationId}
             AND at.id IN
             <foreach collection="taskIds" item="taskId" open="(" close=")" separator=",">
                 #{taskId}
@@ -161,6 +161,7 @@
         INNER JOIN approval_flow_version afv ON afv.id = ai.flow_version_id
         LEFT JOIN sys_user u ON u.id = ai.submitter_id
         WHERE ai.submitter_id = #{submitterId}
+        AND afv.organization_id = #{organizationId}
         <if test="resourceType != null and resourceType != ''">
             AND ai.type = #{resourceType}
         </if>
@@ -191,6 +192,7 @@
         INNER JOIN approval_flow_version afv ON afv.id = ai.flow_version_id
         LEFT JOIN sys_user u ON u.id = ai.submitter_id
         WHERE at.approver_id = #{approverId}
+        AND afv.organization_id = #{organizationId}
         AND at.type IN ('cc', 'CC')
         <if test="resourceType != null and resourceType != ''">
             AND ai.type = #{resourceType}

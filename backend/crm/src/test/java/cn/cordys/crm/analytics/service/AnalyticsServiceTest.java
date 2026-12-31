@@ -51,8 +51,13 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+import javax.sql.DataSource;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
@@ -66,6 +71,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -367,6 +373,24 @@ class AnalyticsServiceTest {
         var schema = salesSchema("contract", config);
         var sales = schema.load("contract", access("contract", false).source(), "org-a");
         assertThrows(GenericException.class, () -> sales.require("stage"));
+    }
+
+    @Test
+    void aggregateDoesNotImposeAnExtraStatementDeadline() throws SQLException {
+        var dataSource = mock(DataSource.class);
+        var connection = mock(Connection.class);
+        var statement = mock(PreparedStatement.class);
+        var result = mock(ResultSet.class);
+        var plan = AnalyticsSqlBuilder.compile(access, catalog, request());
+        when(dataSource.getConnection()).thenReturn(connection);
+        when(connection.prepareStatement(plan.sql())).thenReturn(statement);
+        when(statement.executeQuery()).thenReturn(result);
+
+        assertEquals(0, catalog.response().limits().get("timeoutSeconds"));
+        assertTrue(new AnalyticsQueryMapper(dataSource).query(plan).isEmpty());
+        verify(statement, never()).setQueryTimeout(anyInt());
+        verify(result).close();
+        verify(statement).close();
     }
 
     @Test

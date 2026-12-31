@@ -43,7 +43,7 @@ class ApprovalTodoPendingSqlTest {
     @ValueSource(strings = { "contract", "custom-form-a" })
     void pendingListExcludesRevokedInstancesForEveryResourceType(String resourceType) {
         Map<String, Object> parameters = new HashMap<>(Map.of(
-                "approverId", "approver-a", "pendingStatus", "APPROVING", "resourceName", ""));
+                "approverId", "approver-a", "organizationId", "org-a", "pendingStatus", "APPROVING", "resourceName", ""));
         parameters.put("resourceType", resourceType);
         BoundSql sql = configuration.getMappedStatement(ExtApprovalTaskMapper.class.getName() + ".selectPendingTasks")
                 .getBoundSql(parameters);
@@ -51,11 +51,29 @@ class ApprovalTodoPendingSqlTest {
         assertPendingScope(sql);
         boolean filtered = resourceType != null && !resourceType.isEmpty();
         assertEquals(filtered, sql.getSql().contains("AND ai.type = ?"));
-        assertEquals(filtered ? List.of("approverId", "pendingStatus", "resourceType")
-                        : List.of("approverId", "pendingStatus"),
+        assertEquals(filtered ? List.of("approverId", "organizationId", "pendingStatus", "resourceType")
+                        : List.of("approverId", "organizationId", "pendingStatus"),
                 sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
-        assertEquals(filtered ? List.of("approver-a", "APPROVING", resourceType) : List.of("approver-a", "APPROVING"),
+        assertEquals(filtered ? List.of("approver-a", "org-a", "APPROVING", resourceType)
+                        : List.of("approver-a", "org-a", "APPROVING"),
                 sql.getParameterMappings().stream().map(mapping -> parameters.get(mapping.getProperty())).toList());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "selectPendingTasks", "selectProcessedTasks", "selectInitiatedTasks", "selectCcTasks" })
+    void ordinaryListsRequireCurrentUserAndOrganizationBeforePaging(String query) {
+        boolean initiated = query.equals("selectInitiatedTasks");
+        String userKey = initiated ? "submitterId" : "approverId";
+        String userColumn = initiated ? "ai.submitter_id" : "at.approver_id";
+        var parameters = Map.of(userKey, "user-a", "organizationId", "org-a", "pendingStatus", "APPROVING");
+        BoundSql sql = configuration.getMappedStatement(ExtApprovalTaskMapper.class.getName() + "." + query)
+                .getBoundSql(parameters);
+        String text = sql.getSql().replaceAll("\\s+", " ");
+        assertTrue(text.contains("INNER JOIN approval_flow_version afv ON afv.id = ai.flow_version_id"));
+        assertTrue(text.contains("WHERE " + userColumn + " = ? AND afv.organization_id = ?"));
+        assertEquals(List.of(userKey, "organizationId"), sql.getParameterMappings().stream()
+                .limit(2).map(ParameterMapping::getProperty).toList());
+        assertFalse(text.contains("DISTINCT"));
     }
 
     @Test
