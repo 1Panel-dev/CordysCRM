@@ -28,8 +28,10 @@ import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -99,14 +101,19 @@ public class AdvancedSearchControllerTests extends BaseTest {
         return moduleFormMapper.selectOne(example);
     }
 
-    void addCustomerContact() throws Exception {
-        // 请求成功
+    private CustomerContact addCustomerContact() throws Exception {
+        CustomerAddRequest customer = new CustomerAddRequest();
+        customer.setName(UUID.randomUUID().toString());
+        customer.setOwner(InternalUser.ADMIN.getValue());
+        MvcResult result = requestPostWithOkAndReturn("/account/add", customer);
+        String customerId = getResultData(result, Customer.class).getId();
+
         CustomerContactAddRequest request = new CustomerContactAddRequest();
-        request.setName("test");
-        request.setCustomerId("customerId");
+        request.setName("contact-" + customerId);
+        request.setCustomerId(customerId);
         request.setOwner(InternalUser.ADMIN.getValue());
         request.setPhone("15451222354");
-        this.requestPostWithOkAndReturn("/account/contact/add", request);
+        return getResultData(requestPostWithOkAndReturn("/account/contact/add", request), CustomerContact.class);
     }
 
     @Test
@@ -128,18 +135,21 @@ public class AdvancedSearchControllerTests extends BaseTest {
 
     @Test
     @Order(1)
+    @Transactional
     void testCustomerContact() throws Exception {
         CustomerContactPageRequest request = new CustomerContactPageRequest();
         request.setCurrent(1);
         request.setPageSize(10);
 
         this.requestPostWithOkAndReturn("/advanced/search/contact", request);
-        addCustomerContact();
+        CustomerContact contact = addCustomerContact();
+        request.setKeyword(contact.getName());
         MvcResult mvcResult = this.requestPostWithOkAndReturn("/advanced/search/contact", request);
         Pager<List<AdvancedCustomerContactResponse>> pageResult = getPageResult(mvcResult,
                 AdvancedCustomerContactResponse.class);
-        List<AdvancedCustomerContactResponse> customerList = pageResult.getList();
-        Assertions.assertFalse(customerList.isEmpty());
+        Assertions.assertEquals(1, pageResult.getList().size());
+        Assertions.assertEquals(contact.getId(), pageResult.getList().getFirst().getId());
+        Assertions.assertEquals(contact.getCustomerId(), pageResult.getList().getFirst().getCustomerId());
     }
 
 }
