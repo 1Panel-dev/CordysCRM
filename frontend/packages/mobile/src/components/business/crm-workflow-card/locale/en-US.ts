@@ -1,6 +1,7 @@
 export default {
   'crmWorkflowCard.current': 'Current status',
   'crmWorkflowCard.rollback': 'Rollback',
-  'crmWorkflowCard.notReachedOrSkipped': 'Not reached / Skipped',
+  'crmWorkflowCard.notReached': 'Not reached',
+  'crmWorkflowCard.skipped': 'Skipped',
   'crmWorkflowCard.rolledBack': 'Previously reached',
 };

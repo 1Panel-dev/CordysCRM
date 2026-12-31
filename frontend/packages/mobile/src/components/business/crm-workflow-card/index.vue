@@ -77,7 +77,8 @@
         <div v-if="isOpportunity && workflowList.length" class="crm-workflow-legend">
           <span class="current">{{ t('crmWorkflowCard.current') }}</span>
           <span class="rollback-current">{{ t('crmWorkflowCard.rollback') }}</span>
-          <span class="skipped">{{ t('crmWorkflowCard.notReachedOrSkipped') }}</span>
+          <span class="not-reached">{{ t('crmWorkflowCard.notReached') }}</span>
+          <span class="skipped">{{ t('crmWorkflowCard.skipped') }}</span>
           <span class="rolled-back">{{ t('crmWorkflowCard.rolledBack') }}</span>
         </div>
       </div>
@@ -320,13 +321,16 @@
       box-sizing: border-box;
       width: 100cqi;
       padding: 0 12px 12px;
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
       font-size: 12px;
       color: var(--text-n4);
       span {
         display: flex;
+        flex: none;
         align-items: center;
         gap: 4px;
         &::before {
@@ -343,11 +347,21 @@
       .rollback-current::before {
         background: var(--warning-yellow);
       }
-      .skipped::before {
+      .not-reached::before {
         background: var(--text-n6);
+      }
+      .skipped::before {
+        border: 1px dashed var(--text-n5);
       }
       .rolled-back::before {
         border: 1px dashed var(--warning-yellow);
+      }
+      @container (max-width: 292px) {
+        padding-inline: 8px;
+        font-size: 11px;
+        span {
+          gap: 2px;
+        }
       }
     }
     .crm-workflow-step {

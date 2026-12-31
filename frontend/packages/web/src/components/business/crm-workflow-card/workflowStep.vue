@@ -62,7 +62,8 @@
       <div v-if="workflowData.length" class="crm-workflow-legend">
         <span class="current">{{ t('crmWorkflowCard.current') }}</span>
         <span class="rollback-current">{{ t('crmWorkflowCard.rollback') }}</span>
-        <span class="skipped">{{ t('crmWorkflowCard.notReachedOrSkipped') }}</span>
+        <span class="not-reached">{{ t('crmWorkflowCard.notReached') }}</span>
+        <span class="skipped">{{ t('crmWorkflowCard.skipped') }}</span>
         <span class="rolled-back">{{ t('crmWorkflowCard.rolledBack') }}</span>
       </div>
     </n-scrollbar>
@@ -342,8 +343,11 @@
     .rollback-current::before {
       background: var(--warning-yellow);
     }
-    .skipped::before {
+    .not-reached::before {
       background: var(--text-n6);
+    }
+    .skipped::before {
+      border: 1px dashed var(--text-n5);
     }
     .rolled-back::before {
       border: 1px dashed var(--warning-yellow);
