@@ -67,6 +67,7 @@ class AgentChatDispatchServiceTest {
             assertEquals("model", policy.get("modelId"));
             assertEquals(42, policy.get("modelVersion"));
             assertEquals(1, policy.get("version"));
+            assertFalse(policy.containsKey("contextWindow"));
             assertEquals(org.apache.commons.codec.digest.DigestUtils.sha256Hex((String) args[2]), args[5]);
             ((AgentChatDispatch) args[6]).setRegistrationSeq(42L);
             assertEquals(List.of("server"), policy.get("mcpIds"));

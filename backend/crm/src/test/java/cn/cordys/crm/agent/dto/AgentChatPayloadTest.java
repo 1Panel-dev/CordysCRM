@@ -1,9 +1,10 @@
 package cn.cordys.crm.agent.dto;
 
 import cn.cordys.common.util.JSON;
-import cn.cordys.crm.agent.dto.AgentChatRequest;
-import cn.cordys.crm.agent.dto.AgentRunCreateRequest;
+import cn.cordys.crm.agent.domain.AgentModel;
 import org.junit.jupiter.api.Test;
+
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -13,6 +14,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 验证页面上下文与 Cockpit 请求的序列化契约。
  */
 class AgentChatPayloadTest {
+
+    @Test
+    void leavesModelParametersToPi() {
+        var model = new AgentModel();
+        model.setId("model-id");
+        model.setUpdateTime(42L);
+        model.setEnable(true);
+        model.setModelName("gateway-model");
+        model.setApiUrl("https://gateway.example/v1");
+        model.setApiKey("test-key");
+
+        var run = AgentRunCreateRequest.from("chat", "request", "问题", model, null, true);
+        var payload = JSON.parseToMap(JSON.toJSONString(run));
+        assertEquals(Map.of("provider", "openai-compatible", "name", model.getModelName(),
+                "baseUrl", model.getApiUrl()), payload.get("model"));
+        assertEquals(model.getApiKey(), run.getModel().getApiKey());
+    }
 
     @Test
     void preservesOptionalRichAnswerFlag() {

@@ -127,7 +127,7 @@ public class AgentModelService extends BaseService {
         return new AgentModelDetailResponse(model.getId(), model.getDisplayName(), model.getModelName(),
                 model.getProvider(), model.getApiUrl(), maskApiKey(model.getApiKey()), model.isEnable(),
                 normalizeDailyLimit(model.getUserDailyLimit()), normalizeDailyLimit(model.getGlobalDailyLimit()),
-                model.getModelParams(), model.getOrganizationId(), model.getScope(), model.getUserId(),
+                model.getOrganizationId(), model.getScope(), model.getUserId(),
                 model.getCreateUser(), model.getUpdateUser(), model.getCreateTime(), model.getUpdateTime());
     }
 

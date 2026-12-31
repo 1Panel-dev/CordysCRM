@@ -261,8 +261,9 @@
 
   async function openEditModal(model: AiModelItem) {
     try {
-      const modelDetail = await getPersonalAiModelDetail(model.id);
-      form.value = { ...modelDetail };
+      const { id, displayName, modelName, provider, apiUrl, apiKey, enable, globalDailyLimit, userDailyLimit } =
+        await getPersonalAiModelDetail(model.id);
+      form.value = { id, displayName, modelName, provider, apiUrl, apiKey, enable, globalDailyLimit, userDailyLimit };
       modelModalVisible.value = true;
     } catch (error) {
       // eslint-disable-next-line no-console

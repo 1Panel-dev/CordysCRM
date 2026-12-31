@@ -19,7 +19,6 @@ import java.util.List;
 public class AgentRunCreateRequest {
 
     private static final String OPENAI_COMPATIBLE_PROVIDER = "openai-compatible";
-    private static final int DEFAULT_CONTEXT_WINDOW = 32768;
 
     private String conversationId;
     private String requestId;
@@ -70,7 +69,6 @@ public class AgentRunCreateRequest {
                         .provider(OPENAI_COMPATIBLE_PROVIDER)
                         .name(selected.getModelName())
                         .baseUrl(selected.getApiUrl())
-                        .contextWindow(DEFAULT_CONTEXT_WINDOW)
                         .apiKey(selected.getApiKey())
                         .build())
                 .build();
@@ -87,7 +85,6 @@ public class AgentRunCreateRequest {
         private String provider;
         private String name;
         private String baseUrl;
-        private Integer contextWindow;
         @JsonIgnore
         @ToString.Exclude
         private String apiKey;

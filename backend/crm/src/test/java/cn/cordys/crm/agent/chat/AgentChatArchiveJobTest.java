@@ -114,6 +114,8 @@ class AgentChatArchiveJobTest {
     @Test
     void scanRestoresOnlyTheFrozenInputAndFinalAnswer() throws Exception {
         item = candidate(null, 0);
+        // 发布前已登记的请求仍带旧窗口字段，补查时应正常恢复原模型归属。
+        snapshot.setPolicySnapshot(JSON.toJSONString(Map.of("version", 1, "modelId", "model", "contextWindow", 32768)));
         job.scan();
         var record = saved.get(5, TimeUnit.SECONDS);
         assertEquals(1, queries);

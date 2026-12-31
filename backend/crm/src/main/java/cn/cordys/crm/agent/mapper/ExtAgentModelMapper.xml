@@ -32,7 +32,6 @@
         enable,
         user_daily_limit,
         global_daily_limit,
-        model_params,
         organization_id,
         create_user,
         create_time,
@@ -97,7 +96,7 @@
     <select id="selectChatModel" resultType="cn.cordys.crm.agent.dto.AgentModelChatCandidate">
         select
         am.id, am.display_name, am.model_name, am.provider, am.api_url, am.api_key, am.enable,
-        am.user_daily_limit, am.global_daily_limit, am.model_params, am.organization_id, am.`scope`,
+        am.user_daily_limit, am.global_daily_limit, am.organization_id, am.`scope`,
         am.user_id, am.create_user, am.create_time, am.update_user, am.update_time,
         case when p.model_id is null then false else true end as preferred
         from agent_model am

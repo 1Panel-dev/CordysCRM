@@ -52,7 +52,7 @@ public class AgentChatDispatchService {
         var input = new Input(source.getMessage(), run.getContext(), source.getAttachmentIds(), source.getPicIds());
         var model = run.getModel();
         var policy = new Policy(1, model.getId(), model.getVersion(), model.getName(), model.getProvider(),
-                model.getContextWindow(), source.getMcpIds(), run.isProgress(), run.isRichAnswer(), source.isTrace());
+                source.getMcpIds(), run.isProgress(), run.isRichAnswer(), source.isTrace());
         String snapshot = JSON.toJSONString(input);
         long now = System.currentTimeMillis();
         var row = new AgentChatDispatch();
@@ -148,6 +148,6 @@ public class AgentChatDispatchService {
     }
 
     record Policy(int version, String modelId, Long modelVersion, String modelName, String provider,
-                  Integer contextWindow, List<String> mcpIds, boolean progress, boolean richAnswer, boolean trace) {
+                  List<String> mcpIds, boolean progress, boolean richAnswer, boolean trace) {
     }
 }
