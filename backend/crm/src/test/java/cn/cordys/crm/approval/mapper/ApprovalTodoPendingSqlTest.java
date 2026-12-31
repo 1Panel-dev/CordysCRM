@@ -83,17 +83,22 @@ class ApprovalTodoPendingSqlTest {
     }
 
     @Test
-    void pendingCountExcludesRevokedInstancesAcrossAllResourceTypes() {
-        Map<String, Object> parameters = Map.of("approverId", "approver-a", "pendingStatus", "APPROVING");
+    void pendingCountExcludesRevokedInstancesAndOtherOrganizationsAcrossAllResourceTypes() {
+        Map<String, Object> parameters = Map.of("approverId", "approver-a", "pendingStatus", "APPROVING",
+                "organizationId", "org-a");
         BoundSql sql = configuration.getMappedStatement(ExtApprovalTaskMapper.class.getName() + ".countPendingGroupByType")
                 .getBoundSql(parameters);
 
         assertPendingScope(sql);
+        String text = sql.getSql().replaceAll("\\s+", " ");
+        assertTrue(text.contains("SELECT DISTINCT at.instance_id"));
+        assertTrue(text.contains("INNER JOIN approval_flow_version afv ON afv.id = ai.flow_version_id"));
+        assertTrue(text.contains("WHERE at.approver_id = ? AND afv.organization_id = ? AND at.status = ?"));
         assertTrue(sql.getSql().contains("GROUP BY ai.type"));
         assertFalse(sql.getSql().contains("AND ai.type = ?"));
-        assertEquals(List.of("approverId", "pendingStatus"),
+        assertEquals(List.of("approverId", "organizationId", "pendingStatus"),
                 sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
-        assertEquals(List.of("approver-a", "APPROVING"),
+        assertEquals(List.of("approver-a", "org-a", "APPROVING"),
                 sql.getParameterMappings().stream().map(mapping -> parameters.get(mapping.getProperty())).toList());
     }
 

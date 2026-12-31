@@ -772,14 +772,17 @@
     </select>
 
     <select id="selectOpportunityCount" resultType="java.lang.Long">
-        select
-        <if test="amount">
-            sum(c.amount)
-        </if>
-        <if test="!amount">
-            count(*)
-        </if>
+        select count(*)
+        <include refid="homeOpportunityScope"/>
+    </select>
 
+    <select id="selectOpportunityAmount" resultType="java.math.BigDecimal">
+        select sum(c.amount)
+        <include refid="homeOpportunityScope"/>
+    </select>
+
+    <!-- 首页商机数量和金额共用相同的数据权限、阶段和时间范围。 -->
+    <sql id="homeOpportunityScope">
         from opportunity c
 
         <if test="request.dataPermission != null and request.dataPermission.deptIds.size() > 0">
@@ -829,7 +832,7 @@
         <if test="request.dataPermission != null and request.dataPermission.self">
             and c.owner = #{request.userId}
         </if>
-    </select>
+    </sql>
 
 
 

@@ -4,6 +4,7 @@ import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.follow.dto.request.FollowUpPlanPageRequest;
 import cn.cordys.crm.follow.dto.response.FollowUpPlanListResponse;
+import cn.cordys.crm.follow.dto.response.FollowUpPlanStatisticResponse;
 import cn.cordys.crm.system.dto.request.PersonalInfoRequest;
 import cn.cordys.crm.system.dto.request.PersonalPasswordRequest;
 import cn.cordys.crm.system.dto.request.SendEmailDTO;
@@ -67,5 +68,11 @@ public class PersonalCenterController {
         request.setMyPlan(true);
         return personalCenterService.getPlanList(request, SessionUtils.getUserId(),
                 OrganizationContext.getOrganizationId());
+    }
+
+    @GetMapping("/follow/plan/statistic")
+    @Operation(summary = "当前用户待执行跟进计划统计")
+    public FollowUpPlanStatisticResponse getPlanStatistic() {
+        return personalCenterService.getPlanStatistic(SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 }

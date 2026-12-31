@@ -65,23 +65,22 @@ public class ApprovalTodoService {
     }
 
     /**
-     * 待我审批统计。返回 key 与 {@link ApprovalFlowService#getFlowFormOptions} 保持一致：
-     * 标准表单为 clue/customer/opportunity/quotation/contract/invoice/order，自定义表单为 customFormId；
-     * value 为对应待审批数量，无待处理的表单返回 0。
+     * 统计当前组织内待我审批的实例，缺少用户或组织时返回空统计。
+     * 返回键与 {@link ApprovalFlowService#getFlowFormOptions} 一致，标准表单使用类型，自定义表单使用表单 ID。
+     * 无待处理实例的表单返回 0。
      */
     public Map<String, Integer> getPendingCount(String userId) {
-        // 未登录用户直接返回空统计。
         if (StringUtils.isBlank(userId)) {
             return Collections.emptyMap();
         }
         String organizationId = OrganizationContext.getOrganizationId();
+        if (StringUtils.isBlank(organizationId)) {
+            return Collections.emptyMap();
+        }
         // 以配置了审批流的表单枚举为准，保证返回 key 与 getFlowFormOptions 一致。
-        List<OptionDTO> options = StringUtils.isBlank(organizationId)
-                ? List.of()
-                : approvalFlowService.getFlowFormOptions(organizationId);
-        // 单次聚合查询按资源类型统计待我审批（含标准与自定义类型），避免逐表单N+1。
+        List<OptionDTO> options = approvalFlowService.getFlowFormOptions(organizationId);
         List<ApprovalTodoTypeCount> counts = extApprovalTaskMapper.countPendingGroupByType(userId,
-                ApprovalState.APPROVING.getId());
+                ApprovalState.APPROVING.getId(), organizationId);
         Map<String, Integer> rawCounts = new HashMap<>();
         if (CollectionUtils.isNotEmpty(counts)) {
             for (ApprovalTodoTypeCount item : counts) {

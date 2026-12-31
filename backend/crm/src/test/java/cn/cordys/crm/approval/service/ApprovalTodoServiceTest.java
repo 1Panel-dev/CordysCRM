@@ -1,11 +1,13 @@
 package cn.cordys.crm.approval.service;
 
+import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.pager.Pager;
 import cn.cordys.common.util.Translator;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.approval.dto.request.ApprovalTaskPageRequest;
 import cn.cordys.crm.approval.dto.request.ApprovalTodoPageRequest;
 import cn.cordys.crm.approval.dto.response.ApprovalTodoItemResponse;
+import cn.cordys.crm.approval.dto.response.ApprovalTodoTypeCount;
 import cn.cordys.crm.approval.mapper.ExtApprovalCommentMapper;
 import cn.cordys.crm.approval.mapper.ExtApprovalTaskMapper;
 import cn.cordys.crm.customer.domain.Customer;
@@ -22,6 +24,7 @@ import org.mockito.MockMakers;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -95,6 +98,27 @@ class ApprovalTodoServiceTest {
             service.getProcessedPage(request, "user-a");
             verify(taskMapper).selectPendingTasks("user-a", "APPROVING", null, null, request.getTaskIds(), "org-a");
             verify(taskMapper).selectProcessedTasks("user-a", null, null, request.getTaskIds(), "org-a");
+        }
+    }
+
+    @Test
+    void pendingCountRequiresSameOrganizationForFormsAndTasks() {
+        var flows = mock(ApprovalFlowService.class);
+        ReflectionTestUtils.setField(service, "approvalFlowService", flows);
+        try (var organization = mockStatic(OrganizationContext.class);
+                var translator = mockStatic(Translator.class, invocation -> invocation.getArgument(0))) {
+            assertTrue(service.getPendingCount("user-a").isEmpty());
+            verifyNoInteractions(flows, taskMapper);
+
+            organization.when(OrganizationContext::getOrganizationId).thenReturn("org-a");
+            when(flows.getFlowFormOptions("org-a")).thenReturn(List.of(
+                    new OptionDTO("contract", "合同"), new OptionDTO("custom-form-a", "自定义表单")));
+            var count = new ApprovalTodoTypeCount();
+            count.setType("contract");
+            count.setCount(2);
+            when(taskMapper.countPendingGroupByType("user-a", "APPROVING", "org-a")).thenReturn(List.of(count));
+
+            assertEquals(Map.of("contract", 2, "custom-form-a", 0), service.getPendingCount("user-a"));
         }
     }
 

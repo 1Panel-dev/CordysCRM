@@ -208,6 +208,8 @@
         ON ai.id = at.instance_id
         INNER JOIN approval_flow_version afv ON afv.id = ai.flow_version_id
         WHERE at.approver_id = #{approverId}
+          <!-- 标准表单类型跨组织共用，须在按类型分组前限定审批流版本所属组织。 -->
+          AND afv.organization_id = #{organizationId}
           AND at.status = #{pendingStatus}
           AND ai.approval_status not in ('APPROVED'
             , 'UNAPPROVED', 'REVOKED')

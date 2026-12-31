@@ -93,7 +93,9 @@
                         </include>
                     </when>
                     <otherwise>
-                        <if test="condition.name != 'name'
+                        <!-- 数据源按产品主键查名称时直接匹配 p.id，不能要求存在同名的自定义字段值。 -->
+                        <if test="condition.name != 'id'
+                            and condition.name != 'name'
                             and condition.name != 'status'
                             and condition.name != 'price'
                             and condition.name != 'updateUser'

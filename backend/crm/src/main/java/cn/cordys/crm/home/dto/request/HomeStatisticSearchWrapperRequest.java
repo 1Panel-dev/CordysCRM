@@ -14,6 +14,8 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 
 /**
+ * 线索与商机首页统计共用的查询范围，显式起止时间优先于本期默认值。
+ *
  * @author jianxing
  */
 @Data
@@ -40,25 +42,11 @@ public class HomeStatisticSearchWrapperRequest {
     }
 
     public Long getStartTime() {
-        String period = staticRequest.getPeriod();
         Long startTime = staticRequest.getStartTime();
-        if (startTime != null) {
+        if (startTime != null || StringUtils.isBlank(staticRequest.getPeriod())) {
             return startTime;
         }
-        if (StringUtils.isNotBlank(period)) {
-            LocalDate now = LocalDate.now();
-            HomeStatisticPeriod statisticPeriod = EnumUtils.valueOf(HomeStatisticPeriod.class, period);
-            startTime = switch (statisticPeriod) {
-            case TODAY -> now.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-            case THIS_WEEK -> now.with(DayOfWeek.MONDAY)
-                    .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-            case THIS_MONTH -> now.withDayOfMonth(1)
-                    .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-            case THIS_YEAR -> now.withDayOfYear(1)
-                    .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-            };
-        }
-        return startTime;
+        return periodStart(0);
     }
 
     @JsonIgnore
@@ -67,92 +55,42 @@ public class HomeStatisticSearchWrapperRequest {
     }
 
     public Long getPeriodStartTime() {
-        String period = staticRequest.getPeriod();
-        Long startTime = staticRequest.getStartTime();
-        if (StringUtils.isNotBlank(period)) {
-            LocalDate now = LocalDate.now();
-            HomeStatisticPeriod statisticPeriod = EnumUtils.valueOf(HomeStatisticPeriod.class, period);
-            startTime = switch (statisticPeriod) {
-            case TODAY -> now.minusDays(1)
-                    .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-            case THIS_WEEK -> now.minusWeeks(1)
-                    .with(DayOfWeek.MONDAY).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-            case THIS_MONTH -> now.minusMonths(1).withDayOfMonth(1)
-                    .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-            case THIS_YEAR -> now.minusYears(1).withDayOfYear(1)
-                    .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-            };
+        if (StringUtils.isBlank(staticRequest.getPeriod())) {
+            return staticRequest.getStartTime();
         }
-        return startTime;
+        return periodStart(-1);
     }
 
     public Long getPeriodEndTime() {
-        String period = staticRequest.getPeriod();
-        Long endTime = staticRequest.getEndTime();
-        if (StringUtils.isNotBlank(period)) {
-            LocalDate now = LocalDate.now();
-            HomeStatisticPeriod statisticPeriod = EnumUtils.valueOf(HomeStatisticPeriod.class, period);
-            endTime = switch (statisticPeriod) {
-            case TODAY -> now.minusDays(1).atTime(23, 59, 59)
-                    .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-            case THIS_WEEK -> now.minusWeeks(1).with(DayOfWeek.SUNDAY)
-                    .atTime(23, 59, 59)
-                    .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-            case THIS_MONTH -> {
-                LocalDate startOfMonth = now.minusMonths(1).withDayOfMonth(1);
-                yield startOfMonth.withDayOfMonth(startOfMonth.lengthOfMonth())
-                        .plusDays(1)
-                        .minusDays(1)
-                        .atTime(23, 59, 59)
-                        .atZone(ZoneId.systemDefault())
-                        .toInstant()
-                        .toEpochMilli();
-            }
-            case THIS_YEAR -> now.minusYears(1).withDayOfYear(1)
-                    .withDayOfYear(now.minusYears(1).lengthOfYear())
-                    .atTime(23, 59, 59)
-                    .atZone(ZoneId.systemDefault())
-                    .toInstant()
-                    .toEpochMilli();
-            };
+        if (StringUtils.isBlank(staticRequest.getPeriod())) {
+            return staticRequest.getEndTime();
         }
-        return endTime;
+        return periodStart(0) - 1;
     }
 
     public Long getEndTime() {
-        String period = staticRequest.getPeriod();
         Long endTime = staticRequest.getEndTime();
-        if (endTime != null) {
+        if (endTime != null || StringUtils.isBlank(staticRequest.getPeriod())) {
             return endTime;
         }
-        if (StringUtils.isNotBlank(period)) {
-            LocalDate now = LocalDate.now();
-            HomeStatisticPeriod statisticPeriod = EnumUtils.valueOf(HomeStatisticPeriod.class, period);
-            endTime = switch (statisticPeriod) {
-            case TODAY -> now.atTime(23, 59, 59)
-                    .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-            case THIS_WEEK -> now.with(DayOfWeek.SUNDAY)
-                    .atTime(23, 59, 59)
-                    .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-            case THIS_MONTH -> {
-                LocalDate startOfMonth = now.withDayOfMonth(1);
-                yield startOfMonth.withDayOfMonth(startOfMonth.lengthOfMonth())
-                        .plusDays(1)
-                        .minusDays(1)
-                        .atTime(23, 59, 59)
-                        .atZone(ZoneId.systemDefault())
-                        .toInstant()
-                        .toEpochMilli();
-            }
-            case THIS_YEAR -> now.withDayOfYear(1)
-                    .withDayOfYear(now.lengthOfYear())
-                    .atTime(23, 59, 59)
-                    .atZone(ZoneId.systemDefault())
-                    .toInstant()
-                    .toEpochMilli();
-            };
-        }
-        return endTime;
+        return periodStart(1) - 1;
+    }
+
+    /**
+     * 仅用于已指定周期的查询。线索和商机 SQL 用毫秒闭区间，结束值取下一周期开始前一毫秒。
+     *
+     * @param offset 相对本期的周期数，上一期为 -1，下一期为 1
+     */
+    private long periodStart(int offset) {
+        LocalDate now = LocalDate.now();
+        HomeStatisticPeriod period = EnumUtils.valueOf(HomeStatisticPeriod.class, staticRequest.getPeriod());
+        LocalDate start = switch (period) {
+        case TODAY -> now.plusDays(offset);
+        case THIS_WEEK -> now.with(DayOfWeek.MONDAY).plusWeeks(offset);
+        case THIS_MONTH -> now.withDayOfMonth(1).plusMonths(offset);
+        case THIS_YEAR -> now.withDayOfYear(1).plusYears(offset);
+        };
+        return start.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
 
     @JsonIgnore

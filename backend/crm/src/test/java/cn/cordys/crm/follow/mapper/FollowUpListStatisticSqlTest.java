@@ -9,6 +9,7 @@ import cn.cordys.common.statistic.ListStatisticMapper.Column;
 import cn.cordys.common.statistic.ListStatisticRequest;
 import cn.cordys.common.statistic.ListStatisticRequest.Method;
 import cn.cordys.crm.customer.mapper.ExtCustomerMapper;
+import cn.cordys.crm.follow.dto.request.FollowUpPlanPageRequest;
 import cn.cordys.crm.follow.dto.request.PlanHomeStatisticRequest;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Map;
@@ -99,6 +101,45 @@ class FollowUpListStatisticSqlTest {
         assertTrue(sql.contains("filter_0") && sql.contains("combine_0") && sql.contains("viewCombine_0"));
         request.setStatus("ALL");
         assertFalse(aggregateSql(ExtFollowUpPlanMapper.class, request, scope).contains("fup.status = ?"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "CLUE", "CUSTOMER", "OPPORTUNITY", "CUSTOMER,OPPORTUNITY", "CUSTOMER,CLUE",
+            "OPPORTUNITY,CLUE", "CUSTOMER,OPPORTUNITY,CLUE" })
+    void personalPlanCountsUseTheListScopeWithoutPaginationOrDetailJoins(String modules) throws Exception {
+        var request = new FollowUpPlanPageRequest();
+        request.setMyPlan(true);
+        request.setStatus("PREPARED");
+        var types = List.of(modules.split(","));
+        var mapper = ExtFollowUpPlanMapper.class;
+        var statisticMethod = mapper.getMethod("selectPersonalPlanStatistic", FollowUpPlanPageRequest.class,
+                String.class, String.class, List.class, long.class, long.class, long.class);
+        var args = new ParamNameResolver(CONFIG, statisticMethod)
+                .getNamedParams(new Object[] { request, "user", "org", types, 100L, 200L, 50L });
+        var bound = CONFIG.getMappedStatement(mapper.getName() + ".selectPersonalPlanStatistic").getBoundSql(args);
+        CCJSqlParserUtil.parse(bound.getSql());
+        String sql = bound.getSql().replaceAll("\\s+", " ").trim();
+        assertTrue(sql.contains("COUNT(*) AS total") && sql.contains("COUNT(fup.estimated_time) AS scanned"));
+        assertTrue(sql.contains("COUNT(CASE WHEN fup.estimated_time >= ? AND fup.estimated_time < ? THEN 1 END) AS today"));
+        assertTrue(sql.contains("COUNT(CASE WHEN fup.estimated_time < ? THEN 1 END) AS overdue48h"));
+        assertFalse(sql.contains("ORDER BY") || sql.contains("LIMIT") || sql.contains("JOIN customer"));
+        assertEquals(List.of("todayStart", "tomorrowStart", "overdueBefore", "orgId", "userId", "request.status"),
+                bound.getParameterMappings().stream().limit(6).map(p -> p.getProperty()).toList());
+
+        var listMethod = mapper.getMethod("selectList", FollowUpPlanPageRequest.class, String.class, String.class,
+                String.class, String.class, List.class);
+        var listArgs = new ParamNameResolver(CONFIG, listMethod)
+                .getNamedParams(new Object[] { request, "user", "org", null, null, types });
+        String list = CONFIG.getMappedStatement(mapper.getName() + ".selectList").getBoundSql(listArgs)
+                .getSql().replaceAll("\\s+", " ").trim();
+        assertEquals(list.substring(list.indexOf("LEFT JOIN clue"), list.indexOf(" ORDER BY")),
+                sql.substring(sql.indexOf("LEFT JOIN clue")));
+        assertTrue(sql.contains("fup.organization_id = ?") && sql.contains("c.transition_type != 'CUSTOMER'"));
+        assertTrue(sql.contains("fup.owner = ? AND fup.status = ?"));
+        assertEquals(types.contains("CLUE"), sql.contains("fup.clue_id is not null"));
+        assertEquals(types.contains("CUSTOMER"), sql.contains("fup.customer_id is not null"));
+        assertEquals(types.contains("OPPORTUNITY"), sql.contains("fup.opportunity_id is not null"));
+        assertEquals(types.contains("OPPORTUNITY"), sql.substring(sql.indexOf("fup.type in")).contains("'CUSTOMER'"));
     }
 
     private String aggregateSql(Class<? extends ListStatisticMapper> mapper, ListStatisticRequest request,

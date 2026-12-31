@@ -8,6 +8,7 @@ import cn.cordys.crm.follow.domain.FollowUpPlan;
 import cn.cordys.crm.follow.dto.request.FollowUpPlanPageRequest;
 import cn.cordys.crm.follow.dto.request.PlanHomePageRequest;
 import cn.cordys.crm.follow.dto.response.FollowUpPlanListResponse;
+import cn.cordys.crm.follow.dto.response.FollowUpPlanStatisticResponse;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
@@ -29,6 +30,15 @@ public interface ExtFollowUpPlanMapper extends StatisticSqlMapper, ListStatistic
             @Param("userId") String userId, @Param("orgId") String orgId,
             @Param("resourceType") String resourceType, @Param("type") String type,
             @Param("resourceTypeList") List<String> resourceTypeList);
+
+    /**
+     * 按个人中心列表范围聚合待执行计划。调用前须限定本人、待执行状态和非空的可访问资源类型。
+     * 时间边界均为毫秒时间戳，今日区间左闭右开，逾期不含临界时刻。
+     */
+    FollowUpPlanStatisticResponse selectPersonalPlanStatistic(@Param("request") FollowUpPlanPageRequest request,
+            @Param("userId") String userId, @Param("orgId") String orgId,
+            @Param("resourceTypeList") List<String> resourceTypeList, @Param("todayStart") long todayStart,
+            @Param("tomorrowStart") long tomorrowStart, @Param("overdueBefore") long overdueBefore);
 
     /**
      * 计划的汇总查询
