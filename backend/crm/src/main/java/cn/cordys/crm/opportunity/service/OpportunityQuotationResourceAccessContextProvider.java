@@ -1,6 +1,7 @@
 package cn.cordys.crm.opportunity.service;
 
 import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.permission.ResourceAccessContext;
 import cn.cordys.common.permission.ResourceAccessContextProvider;
 import cn.cordys.crm.opportunity.domain.OpportunityQuotation;
@@ -38,8 +39,9 @@ public class OpportunityQuotationResourceAccessContextProvider implements Resour
     }
 
     @Override
-    public boolean requiresBatchOwner() {
-        return false;
+    public boolean requiresBatchOwner(String permission) {
+        // 仅保留批量审批原有的组织范围，批量编辑、作废均按报价创建人授权。
+        return !PermissionConstants.OPPORTUNITY_QUOTATION_APPROVAL.equals(permission);
     }
 
     @Override
@@ -55,7 +57,12 @@ public class OpportunityQuotationResourceAccessContextProvider implements Resour
 
     @Override
     public Map<String, String> batchGetOwnerIds(List<String> resourceIds, String orgId) {
-        // 不校验数据权限
-        return Map.of();
+        if (resourceIds == null || resourceIds.isEmpty() || orgId == null) {
+            return Map.of();
+        }
+        return quotationMapper.selectByIds(resourceIds).stream()
+                .filter(quotation -> orgId.equals(quotation.getOrganizationId()))
+                .filter(quotation -> quotation.getCreateUser() != null)
+                .collect(Collectors.toMap(OpportunityQuotation::getId, OpportunityQuotation::getCreateUser));
     }
 }

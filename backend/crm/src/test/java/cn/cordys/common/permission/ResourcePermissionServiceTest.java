@@ -245,24 +245,20 @@ class ResourcePermissionServiceTest {
 
     @ParameterizedTest
     @ValueSource(strings = { "opportunity", "quotation" })
-    void selfScopeChecksSingleResourcesAndOpportunityBatches(String form) {
+    void selfScopeChecksSingleResourcesAndBatches(String form) {
         withRolePermission(() -> {
             assertDoesNotThrow(() -> single(form));
             assertDoesNotThrow(() -> batch(form));
             opportunity.setOwner("other-sales");
             quotation.setCreateUser("other-sales");
             assertThrows(GenericException.class, () -> single(form));
-            if ("quotation".equals(form)) {
-                assertDoesNotThrow(() -> batch(form));
-            } else {
-                assertThrows(GenericException.class, () -> batch(form));
-            }
+            assertThrows(GenericException.class, () -> batch(form));
         });
     }
 
     @ParameterizedTest
     @ValueSource(strings = { "opportunity", "quotation" })
-    void singleResourcesAndOpportunityBatchesRequireOrganizationAndOwner(String form) {
+    void singleResourcesAndBatchesRequireOrganizationAndOwner(String form) {
         withRolePermission(() -> {
             opportunity.setOrganizationId("other-org");
             quotation.setOrganizationId("other-org");
@@ -273,11 +269,7 @@ class ResourcePermissionServiceTest {
             opportunity.setOwner(null);
             quotation.setCreateUser(null);
             assertThrows(GenericException.class, () -> single(form));
-            if ("quotation".equals(form)) {
-                assertDoesNotThrow(() -> batch(form));
-            } else {
-                assertThrows(GenericException.class, () -> batch(form));
-            }
+            assertThrows(GenericException.class, () -> batch(form));
         });
     }
 
@@ -293,17 +285,49 @@ class ResourcePermissionServiceTest {
         });
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {PermissionConstants.OPPORTUNITY_QUOTATION_UPDATE,
+            PermissionConstants.OPPORTUNITY_QUOTATION_VOIDED})
+    void quotationBatchChecksEveryCreatorBeforeWriting(String permission) {
+        OpportunityQuotation second = new OpportunityQuotation();
+        second.setId("second");
+        second.setOrganizationId("org");
+        second.setCreateUser("other-sales");
+        List<String> ids = List.of(quotation.getId(), second.getId());
+        when(quotationMapper.selectByIds(ids)).thenReturn(List.of(quotation, second));
+        DeptDataPermissionDTO scope = new DeptDataPermissionDTO();
+        scope.setSelf(true);
+        doReturn(scope).when(dataScope).getDeptDataPermission("sales", "org", permission);
+        Runnable check = () -> service.checkBatchResourcePermission(permission, ids, FormKeyConstants.QUOTATION,
+                "sales", "org");
+        try (var roles = mockPermissions()) {
+            roles.when(() -> PermissionUtils.hasPermission(permission)).thenReturn(true);
+            assertThrows(GenericException.class, check::run);
+            second.setCreateUser("sales");
+            assertDoesNotThrow(check::run);
+            second.setCreateUser("other-sales");
+            scope.setAll(true);
+            assertDoesNotThrow(check::run);
+            second.setOrganizationId("another-org");
+            assertThrows(GenericException.class, check::run);
+            when(quotationMapper.selectByIds(ids)).thenReturn(List.of(quotation));
+            assertThrows(GenericException.class, check::run);
+        }
+    }
+
     @Test
-    void quotationBatchSkipsOwnerDataScopeButRejectsMissingResources() {
-        assertEquals(Map.of(), quotations.batchGetOwnerIds(List.of(quotation.getId()), "org"));
-        withRolePermission(() -> {
-            opportunity.setOwner("other-sales");
+    void quotationBatchApprovalStillChecksOrganizationWithoutRequiringCreatorScope() {
+        String permission = PermissionConstants.OPPORTUNITY_QUOTATION_APPROVAL;
+        Runnable check = () -> service.checkBatchResourcePermission(permission, List.of(quotation.getId()),
+                FormKeyConstants.QUOTATION, "sales", "org");
+        try (var roles = mockPermissions()) {
+            roles.when(() -> PermissionUtils.hasPermission(permission)).thenReturn(true);
             quotation.setCreateUser("other-sales");
-            assertDoesNotThrow(() -> batch("quotation"));
+            assertDoesNotThrow(check::run);
             verifyNoInteractions(dataScope);
-            when(quotationMapper.selectByIds(List.of(quotation.getId()))).thenReturn(List.of());
-            assertThrows(GenericException.class, () -> batch("quotation"));
-        });
+            quotation.setOrganizationId("another-org");
+            assertThrows(GenericException.class, check::run);
+        }
     }
 
     @Test
