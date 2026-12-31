@@ -35,6 +35,8 @@ import cn.cordys.crm.follow.dto.request.FollowUpRecordUpdateRequest;
 import cn.cordys.crm.follow.service.FollowUpPlanResourceAccessContextProvider;
 import cn.cordys.crm.follow.service.FollowUpRecordResourceAccessContextProvider;
 import cn.cordys.crm.form.domain.CustomForm;
+import cn.cordys.crm.form.domain.CustomFormData;
+import cn.cordys.crm.form.service.CustomFormDataService;
 import cn.cordys.crm.form.service.CustomFormService;
 import cn.cordys.crm.lead.domain.Lead;
 import cn.cordys.crm.lead.dto.request.LeadTransitionCustomerRequest;
@@ -993,7 +995,19 @@ class ResourcePermissionServiceTest {
         when(logs.list(formType, resourceId, "org")).thenReturn(history);
         ChangeLogController controller = new ChangeLogController();
         ReflectionTestUtils.setField(controller, "changeLogService", logs);
-        ReflectionTestUtils.setField(controller, "resourcePermissionService", service);
+        if ("custom-form-a".equals(formType)) {
+            CustomFormDataService dataService = new CustomFormDataService();
+            @SuppressWarnings("unchecked")
+            BaseMapper<CustomFormData> dataMapper = mock(BaseMapper.class);
+            CustomFormData data = new CustomFormData();
+            data.setId(resourceId);
+            data.setCustomFormId(formType);
+            data.setOrganizationId("org");
+            when(dataMapper.selectByPrimaryKey(resourceId)).thenReturn(data);
+            ReflectionTestUtils.setField(dataService, "customFormDataMapper", dataMapper);
+            ReflectionTestUtils.setField(dataService, "resourcePermissionService", service);
+            ReflectionTestUtils.setField(controller, "customFormDataService", dataService);
+        }
         AspectJProxyFactory factory = new AspectJProxyFactory(controller);
         factory.addAspect(aspect);
         ChangeLogController endpoint = factory.getProxy();
@@ -1146,7 +1160,7 @@ class ResourcePermissionServiceTest {
         form.setOrganizationId("org");
         form.setEnable(true);
         when(formMapper.selectByPrimaryKey("form-a")).thenReturn(form);
-        Runnable check = () -> service.checkCustomFormChangeLogPermission("form-a", "record", "sales", "org");
+        Runnable check = () -> service.checkCustomFormChangeLogApproval("form-a", "record", "sales", "org");
         try (var ignored = mockPermissions()) {
             ApprovalInstance instance = bindInitiatedChangeLog("form-a");
             assertThrows(GenericException.class, check::run);
@@ -1180,16 +1194,6 @@ class ResourcePermissionServiceTest {
         return instance;
     }
 
-    @Test
-    void customFormChangeLogKeepsOrdinaryReadPermissionWithoutApproval() {
-        try (var roles = mockPermissions()) {
-            assertThrows(GenericException.class,
-                    () -> service.checkCustomFormChangeLogPermission("form-a", "record", "sales", "org"));
-            roles.when(() -> PermissionUtils.hasPermission(PermissionConstants.CUSTOM_FORM_READ)).thenReturn(true);
-            assertDoesNotThrow(() -> service.checkCustomFormChangeLogPermission("form-a", "record", "sales", "org"));
-        }
-    }
-
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void customFormChangeLogRequiresMatchingFormUserAndOrganization(boolean taskGrant) {
@@ -1207,14 +1211,14 @@ class ResourcePermissionServiceTest {
 
         try (var ignored = mockPermissions()) {
             assertThrows(GenericException.class,
-                    () -> service.checkCustomFormChangeLogPermission("form-b", "record", "sales", "org"));
+                    () -> service.checkCustomFormChangeLogApproval("form-b", "record", "sales", "org"));
             assertThrows(GenericException.class,
-                    () -> service.checkCustomFormChangeLogPermission("form-a", "record", "another-user", "org"));
+                    () -> service.checkCustomFormChangeLogApproval("form-a", "record", "another-user", "org"));
             assertThrows(GenericException.class,
-                    () -> service.checkCustomFormChangeLogPermission("form-a", "record", "sales", "another-org"));
+                    () -> service.checkCustomFormChangeLogApproval("form-a", "record", "sales", "another-org"));
             instance.setType(FormKeyConstants.LEAD);
             assertThrows(GenericException.class,
-                    () -> service.checkCustomFormChangeLogPermission(FormKeyConstants.LEAD, "record", "sales", "org"));
+                    () -> service.checkCustomFormChangeLogApproval(FormKeyConstants.LEAD, "record", "sales", "org"));
         }
     }
 
