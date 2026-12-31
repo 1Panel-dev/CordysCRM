@@ -32,9 +32,6 @@ public class AgentModelResponse {
     @Schema(description = "全局每日调用限制")
     private BigDecimal globalDailyLimit;
 
-    @Schema(description = "模型参数")
-    private String modelParams;
-
     @Schema(description = "创建人")
     private String createUser;
 

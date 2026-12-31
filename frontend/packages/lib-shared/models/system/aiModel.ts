@@ -8,7 +8,6 @@ export interface AiModelSaveParams {
   enable: boolean;
   globalDailyLimit?: number;
   userDailyLimit?: number;
-  modelParams?: string;
 }
 
 export interface AiModelItem extends AiModelSaveParams {

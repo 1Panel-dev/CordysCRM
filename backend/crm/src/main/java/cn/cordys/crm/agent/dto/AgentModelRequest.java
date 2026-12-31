@@ -44,7 +44,4 @@ public class AgentModelRequest {
 
     @Schema(description = "全局每日调用限制")
     private BigDecimal globalDailyLimit;
-
-    @Schema(description = "模型参数")
-    private String modelParams;
 }

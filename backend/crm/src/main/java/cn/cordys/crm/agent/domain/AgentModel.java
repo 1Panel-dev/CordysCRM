@@ -51,10 +51,6 @@ public class AgentModel extends BaseModel {
     @JsonAlias("global_daily_limit")
     private BigDecimal globalDailyLimit;
 
-    @Schema(description = "模型参数")
-    @JsonAlias("model_params")
-    private String modelParams;
-
     @Schema(description = "组织ID")
     @JsonAlias("organization_id")
     private String organizationId;

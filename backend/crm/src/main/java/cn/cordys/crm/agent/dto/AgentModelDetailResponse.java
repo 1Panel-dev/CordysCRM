@@ -10,7 +10,7 @@ import java.math.BigDecimal;
 public record AgentModelDetailResponse(
         String id, String displayName, String modelName, String provider, String apiUrl,
         @Schema(description = "已脱敏的 API Key") String apiKey, boolean enable,
-        BigDecimal userDailyLimit, BigDecimal globalDailyLimit, String modelParams,
+        BigDecimal userDailyLimit, BigDecimal globalDailyLimit,
         String organizationId, String scope, String userId, String createUser, String updateUser,
         Long createTime, Long updateTime) {
 }

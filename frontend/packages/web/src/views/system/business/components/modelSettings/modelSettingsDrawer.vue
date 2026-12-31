@@ -167,7 +167,6 @@
       enable: model.enable ?? defaultForm.enable,
       globalDailyLimit: model.globalDailyLimit,
       userDailyLimit: model.userDailyLimit,
-      modelParams: model.modelParams,
     };
   }
 
