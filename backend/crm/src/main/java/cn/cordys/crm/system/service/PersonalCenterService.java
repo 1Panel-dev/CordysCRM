@@ -12,11 +12,14 @@ import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
+import cn.cordys.common.permission.PermissionCache;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.CodingUtils;
 import cn.cordys.common.util.Translator;
+import cn.cordys.crm.follow.constants.FollowUpPlanStatusType;
 import cn.cordys.crm.follow.dto.request.FollowUpPlanPageRequest;
 import cn.cordys.crm.follow.dto.response.FollowUpPlanListResponse;
+import cn.cordys.crm.follow.dto.response.FollowUpPlanStatisticResponse;
 import cn.cordys.crm.follow.mapper.ExtFollowUpPlanMapper;
 import cn.cordys.crm.follow.service.FollowUpPlanService;
 import cn.cordys.crm.system.constants.NotificationConstants;
@@ -28,7 +31,6 @@ import cn.cordys.crm.system.dto.request.SendEmailDTO;
 import cn.cordys.crm.system.dto.response.UserResponse;
 import cn.cordys.crm.system.mapper.ExtOrganizationUserMapper;
 import cn.cordys.crm.system.mapper.ExtUserMapper;
-import cn.cordys.crm.system.mapper.ExtUserRoleMapper;
 import cn.cordys.crm.system.utils.MailSender;
 import cn.cordys.mybatis.BaseMapper;
 import cn.cordys.mybatis.lambda.LambdaQueryWrapper;
@@ -42,11 +44,15 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 import static cn.cordys.security.SessionUtils.kickOutUser;
 
@@ -54,6 +60,7 @@ import static cn.cordys.security.SessionUtils.kickOutUser;
 public class PersonalCenterService {
 
     private static final String PREFIX = "personal_email_code:"; // Redis 存储前缀
+    private static final ZoneId PLAN_ZONE = ZoneId.of("Asia/Shanghai");
     @Resource
     private StringRedisTemplate stringRedisTemplate;
     @Resource
@@ -69,7 +76,7 @@ public class PersonalCenterService {
     @Resource
     private BaseMapper<User> userBaseMapper;
     @Resource
-    private ExtUserRoleMapper extUserRoleMapper;
+    private PermissionCache permissionCache;
     @Resource
     private BaseMapper<Module> moduleMapper;
     @Resource
@@ -202,11 +209,54 @@ public class PersonalCenterService {
             FollowUpPlanPageRequest request,
             String userId,
             String organizationId) {
-        // 1. 获取用户权限和模块信息
-        List<String> permissions = extUserRoleMapper.selectPermissionsByUserId(userId);
-        boolean isAdmin = Strings.CI.equals(userId, InternalUser.ADMIN.getValue());
+        List<String> resourceTypeList = getAccessiblePlanTypes(userId, organizationId);
+        if (CollectionUtils.isEmpty(resourceTypeList)) {
+            // 不执行列表查询时不能启动 PageHelper，避免分页条件留给下一次查询。
+            Page<Object> page = new Page<>(request.getCurrent(), request.getPageSize());
+            return PageUtils.setPageInfoWithOption(page, new ArrayList<>(), new HashMap<>());
+        }
+        Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
+        List<FollowUpPlanListResponse> planList = extFollowUpPlanMapper.selectList(request, userId, organizationId,
+                null, null, resourceTypeList);
 
-        // 2. 查询已启用的模块
+        List<FollowUpPlanListResponse> enrichedList = followUpPlanService.buildListData(planList, organizationId);
+        Map<String, List<FormOptionDTO>> optionMap = followUpPlanService.buildOptionMap(organizationId, planList,
+                enrichedList);
+
+        return PageUtils.setPageInfoWithOption(page, enrichedList, optionMap);
+    }
+
+    /**
+     * 仅统计当前组织内本人待执行的计划，复用个人中心的可见范围，无须分页或加载明细。
+     */
+    public FollowUpPlanStatisticResponse getPlanStatistic(String userId, String organizationId) {
+        List<String> resourceTypes = getAccessiblePlanTypes(userId, organizationId);
+        if (resourceTypes.isEmpty()) {
+            return new FollowUpPlanStatisticResponse();
+        }
+        FollowUpPlanPageRequest request = new FollowUpPlanPageRequest();
+        request.setMyPlan(true);
+        request.setStatus(FollowUpPlanStatusType.PREPARED.name());
+
+        // 用同一时刻计算上海自然日和逾期界限，避免跨午夜时两项统计使用不同基准。
+        Instant now = Instant.now();
+        LocalDate today = LocalDate.ofInstant(now, PLAN_ZONE);
+        return extFollowUpPlanMapper.selectPersonalPlanStatistic(request, userId, organizationId, resourceTypes,
+                today.atStartOfDay(PLAN_ZONE).toInstant().toEpochMilli(),
+                today.plusDays(1).atStartOfDay(PLAN_ZONE).toInstant().toEpochMilli(),
+                now.minus(Duration.ofHours(48)).toEpochMilli());
+    }
+
+    /**
+     * 个人中心列表和统计在查询计划前均须检查读取权限，管理员也仅能查看当前组织启用的模块。
+     */
+    private List<String> getAccessiblePlanTypes(String userId, String organizationId) {
+        if (StringUtils.isAnyBlank(userId, organizationId)) {
+            return List.of();
+        }
+        boolean isAdmin = Strings.CI.equals(userId, InternalUser.ADMIN.getValue());
+        // 同一用户在其他组织的角色不能授予当前组织的计划读取权限。
+        Set<String> permissions = isAdmin ? Set.of() : permissionCache.getPermissionIds(userId, organizationId);
         List<String> enabledModules = moduleMapper.selectListByLambda(
                 new LambdaQueryWrapper<Module>()
                         .eq(Module::getOrganizationId, organizationId)
@@ -214,32 +264,13 @@ public class PersonalCenterService {
                 .stream()
                 .map(Module::getModuleKey)
                 .toList();
-
-        // 3. 构建可访问的资源类型列表
-        List<String> resourceTypeList = buildAccessibleResourceTypes(permissions, isAdmin, enabledModules);
-
-        // 4. 初始化分页
-        Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
-        // 5. 查询跟进计划基础数据
-        if (CollectionUtils.isEmpty(resourceTypeList)) {
-            return PageUtils.setPageInfoWithOption(page, new ArrayList<>(), new HashMap<>());
-        }
-        List<FollowUpPlanListResponse> planList = extFollowUpPlanMapper.selectList(request, userId, organizationId,
-                null, null, resourceTypeList);
-
-        // 6. 构建完整数据和选项映射
-        List<FollowUpPlanListResponse> enrichedList = followUpPlanService.buildListData(planList, organizationId);
-        Map<String, List<FormOptionDTO>> optionMap = followUpPlanService.buildOptionMap(organizationId, planList,
-                enrichedList);
-
-        // 7. 返回分页结果
-        return PageUtils.setPageInfoWithOption(page, enrichedList, optionMap);
+        return buildAccessibleResourceTypes(permissions, isAdmin, enabledModules);
     }
 
     /**
      * 构建用户可访问的资源类型列表
      */
-    private List<String> buildAccessibleResourceTypes(List<String> permissions,
+    private List<String> buildAccessibleResourceTypes(Set<String> permissions,
             boolean isAdmin,
             List<String> enabledModules) {
         List<String> resourceTypes = new ArrayList<>();

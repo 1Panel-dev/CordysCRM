@@ -56,15 +56,15 @@
         fup.comment_count,
         ctc.phone,
         if (fup.type = 'CLUE', c.pool_id, cu.pool_id) as poolId
-        FROM
-        follow_up_plan fup
-        LEFT JOIN clue c ON c.id = fup.clue_id
+        FROM follow_up_plan fup
         LEFT JOIN customer cu ON cu.id = fup.customer_id
         LEFT JOIN customer_contact ctc on ctc.id = fup.contact_id
-        WHERE fup.organization_id =#{orgId}
-          AND (c.transition_type is null or c.transition_type != 'CUSTOMER')
+        <include refid="planListScope"/>
         <if test="resourceType == 'CUSTOMER'">
             AND fup.customer_id = #{request.sourceId}
+            <include refid="cn.cordys.crm.customer.mapper.ExtCustomerMapper.customerTabOwnerScope">
+                <property name="ownerColumn" value="fup.owner"/>
+            </include>
         </if>
         <if test="resourceType == 'CLUE'">
             AND fup.clue_id = #{request.sourceId}
@@ -75,9 +75,24 @@
         <if test="type != null and type != ''">
             AND fup.type = #{type}
         </if>
-        <if test="orgId != null and orgId != ''">
-            AND fup.organization_id = #{orgId}
-        </if>
+        ORDER BY fup.estimated_time DESC, fup.create_time DESC
+    </select>
+
+    <select id="selectPersonalPlanStatistic" resultType="cn.cordys.crm.follow.dto.response.FollowUpPlanStatisticResponse">
+        SELECT COUNT(*) AS total,
+               COUNT(fup.estimated_time) AS scanned,
+               COUNT(CASE WHEN fup.estimated_time &gt;= #{todayStart}
+                            AND fup.estimated_time &lt; #{tomorrowStart} THEN 1 END) AS today,
+               COUNT(CASE WHEN fup.estimated_time &lt; #{overdueBefore} THEN 1 END) AS overdue48h
+        FROM follow_up_plan fup
+        <include refid="planListScope"/>
+    </select>
+
+    <!-- 个人中心列表与统计共用可见范围，排除已转客户的线索。详情页的来源和协作条件只在列表追加。 -->
+    <sql id="planListScope">
+        LEFT JOIN clue c ON c.id = fup.clue_id
+        WHERE fup.organization_id = #{orgId}
+          AND (c.transition_type is null or c.transition_type != 'CUSTOMER')
         <if test="request.keyword != null and request.keyword != ''">
             AND fup.content like concat('%', #{request.keyword},'%')
         </if>
@@ -87,41 +102,33 @@
         <if test="request.status != null and request.status != '' and request.status != 'ALL'">
             AND fup.status = #{request.status}
         </if>
-        <if test="resourceType == 'CUSTOMER'">
-            <include refid="cn.cordys.crm.customer.mapper.ExtCustomerMapper.customerTabOwnerScope">
-                <property name="ownerColumn" value="fup.owner"/>
-            </include>
-        </if>
-
-        <if test="resourceTypeList!=null and resourceTypeList.size()>0">
+        <if test="resourceTypeList != null and resourceTypeList.size() > 0">
+            <!-- 商机关联计划按 CUSTOMER 类型存储，须同时限制关联资源列。 -->
             AND fup.type in
-            <foreach collection="resourceTypeList" item="type" open="(" close=")" separator=",">
+            <foreach collection="resourceTypeList" item="planType" open="(" close=")" separator=",">
                 <choose>
-                    <when test="type == 'OPPORTUNITY'">
+                    <when test="planType == 'OPPORTUNITY'">
                         'CUSTOMER'
                     </when>
                     <otherwise>
-                        #{type}
+                        #{planType}
                     </otherwise>
                 </choose>
             </foreach>
-        and
-            <foreach collection="resourceTypeList" item="type" open="(" close=")" separator="or">
-                <if test="type == 'CUSTOMER'">
+            AND
+            <foreach collection="resourceTypeList" item="planType" open="(" close=")" separator="or">
+                <if test="planType == 'CUSTOMER'">
                     fup.customer_id is not null
                 </if>
-                <if test="type == 'OPPORTUNITY'">
+                <if test="planType == 'OPPORTUNITY'">
                     fup.opportunity_id is not null
                 </if>
-                <if test="type == 'CLUE'">
+                <if test="planType == 'CLUE'">
                     fup.clue_id is not null
                 </if>
-
             </foreach>
         </if>
-
-        ORDER BY fup.estimated_time DESC, fup.create_time DESC
-    </select>
+    </sql>
 
     <select id="selectTotalList" resultType="cn.cordys.crm.follow.dto.response.FollowUpPlanListResponse">
         SELECT

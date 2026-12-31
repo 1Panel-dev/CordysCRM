@@ -34,6 +34,8 @@ import org.apache.commons.lang3.Strings;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -47,6 +49,9 @@ import java.util.concurrent.Future;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * 按调用方已核定的数据权限和统计周期汇总首页线索与商机。
+ */
 @Service
 @Transactional(rollbackFor = Exception.class)
 @Slf4j
@@ -78,7 +83,7 @@ public class HomeStatisticService {
                         deptDataPermission, orgId, userId);
 
                 // 多线程执行
-                Future<HomeStatisticSearchResponse> getNewLeadStatistic = executor
+                Future<HomeStatisticSearchResponse<Long>> getNewLeadStatistic = executor
                         .submit(() -> getStatisticSearchResponse(wrapperRequest, this::getNewLeadCount));
 
                 switch (statisticPeriod) {
@@ -109,9 +114,9 @@ public class HomeStatisticService {
             }
 
             // 多线程执行
-            Future<HomeStatisticSearchResponse> getNewOpportunityStatistic = executor
+            Future<HomeStatisticSearchResponse<Long>> getNewOpportunityStatistic = executor
                     .submit(() -> getStatisticSearchResponse(wrapperRequest, this::getOpportunityCount));
-            Future<HomeStatisticSearchResponse> getNewOpportunityTotalAmount = executor
+            Future<HomeStatisticSearchResponse<BigDecimal>> getNewOpportunityTotalAmount = executor
                     .submit(() -> getStatisticSearchResponse(wrapperRequest, this::getOpportunityAmount));
             try {
                 switch (statisticPeriod) {
@@ -155,34 +160,34 @@ public class HomeStatisticService {
      * 获取商机数量
      */
     public Long getOpportunityCount(HomeStatisticSearchWrapperRequest request) {
-        return extOpportunityMapper.selectOpportunityCount(request, false);
+        return extOpportunityMapper.selectOpportunityCount(request);
     }
 
     /**
-     * 获取商机总额数量
+     * 获取商机总额，空集按零展示。
      */
-    public Long getOpportunityAmount(HomeStatisticSearchWrapperRequest request) {
-        return Optional.ofNullable(extOpportunityMapper.selectOpportunityCount(request, true)).orElse(0L);
+    public BigDecimal getOpportunityAmount(HomeStatisticSearchWrapperRequest request) {
+        return Optional.ofNullable(extOpportunityMapper.selectOpportunityAmount(request)).orElse(BigDecimal.ZERO);
     }
 
     /**
-     * 获取统计数量和较上期对比率的通用方法
+     * 本期和上期使用同一统计函数，上期查询只修改副本的时间范围。
      */
-    public HomeStatisticSearchResponse getStatisticSearchResponse(HomeStatisticSearchWrapperRequest request,
-            Function<HomeStatisticSearchWrapperRequest, Long> statisticFunction) {
-        HomeStatisticSearchResponse response = new HomeStatisticSearchResponse();
-        Future<Long> getCount = executor.submit(() -> statisticFunction.apply(request));
+    public <T extends Number> HomeStatisticSearchResponse<T> getStatisticSearchResponse(
+            HomeStatisticSearchWrapperRequest request,
+            Function<HomeStatisticSearchWrapperRequest, T> statisticFunction) {
+        HomeStatisticSearchResponse<T> response = new HomeStatisticSearchResponse<>();
+        Future<T> current = executor.submit(() -> statisticFunction.apply(request));
         try {
-            Long count = getCount.get();
-            response.setValue(count);
+            T value = current.get();
+            response.setValue(value);
 
             if (request.comparePeriod()) {
                 HomeStatisticSearchWrapperRequest periodRequest = copyHomeStatisticSearchWrapperRequest(request);
                 periodRequest.setStartTime(periodRequest.getPeriodStartTime());
                 periodRequest.setEndTime(periodRequest.getPeriodEndTime());
-                Future<Long> getPeriodCount = executor.submit(() -> statisticFunction.apply(periodRequest));
-                Long periodCount = getPeriodCount.get();
-                response.setPriorPeriodCompareRate(getPriorPeriodCompareRate(count, periodCount));
+                Future<T> previous = executor.submit(() -> statisticFunction.apply(periodRequest));
+                response.setPriorPeriodCompareRate(getPriorPeriodCompareRate(value, previous.get()));
             }
         } catch (Exception e) {
             log.error(e.getMessage(), e);
@@ -190,8 +195,16 @@ public class HomeStatisticService {
         return response;
     }
 
-    private Double getPriorPeriodCompareRate(Long count, Long periodCount) {
-        return periodCount == null || periodCount == 0 ? null : (count - periodCount) * 100.0 / periodCount;
+    /**
+     * 上期为零时没有可比基数。先按十进制求差，避免大额商机间的分差在计算比率前丢失。
+     */
+    private Double getPriorPeriodCompareRate(Number value, Number periodValue) {
+        if (value == null || periodValue == null) {
+            return null;
+        }
+        BigDecimal previous = new BigDecimal(periodValue.toString());
+        return previous.signum() == 0 ? null : new BigDecimal(value.toString()).subtract(previous)
+                .movePointRight(2).divide(previous, MathContext.DECIMAL128).doubleValue();
     }
 
     /**

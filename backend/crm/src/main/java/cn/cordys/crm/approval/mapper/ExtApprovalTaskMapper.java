@@ -55,10 +55,10 @@ public interface ExtApprovalTaskMapper {
             @Param("keyword") String keyword);
 
     /**
-     * 统计待我审批任务按资源类型分组（含自定义表单类型），用于在应用侧汇总各类型数量。
+     * 按资源类型统计当前组织内待指定用户审批的实例数，包含自定义表单。
      */
-    java.util.List<ApprovalTodoTypeCount> countPendingGroupByType(@Param("approverId") String approverId,
-            @Param("pendingStatus") String pendingStatus);
+    List<ApprovalTodoTypeCount> countPendingGroupByType(@Param("approverId") String approverId,
+            @Param("pendingStatus") String pendingStatus, @Param("organizationId") String organizationId);
 
     void updateTaskById(@Param("approvalTask") ApprovalTask approvalTask);
 

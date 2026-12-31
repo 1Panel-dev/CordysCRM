@@ -10,11 +10,11 @@ import lombok.Data;
 @Schema(name = "HomeClueStatistic")
 public class HomeLeadStatistic {
     @Schema(description = "本年度新增线索")
-    private HomeStatisticSearchResponse thisYearClue;
+    private HomeStatisticSearchResponse<Long> thisYearClue;
     @Schema(description = "本月新增线索")
-    private HomeStatisticSearchResponse thisMonthClue;
+    private HomeStatisticSearchResponse<Long> thisMonthClue;
     @Schema(description = "本周新增线索")
-    private HomeStatisticSearchResponse thisWeekClue;
+    private HomeStatisticSearchResponse<Long> thisWeekClue;
     @Schema(description = "本日新增线索")
-    private HomeStatisticSearchResponse todayClue;
+    private HomeStatisticSearchResponse<Long> todayClue;
 }

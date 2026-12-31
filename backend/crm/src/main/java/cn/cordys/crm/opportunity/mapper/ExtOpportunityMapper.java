@@ -21,6 +21,7 @@ import cn.cordys.crm.search.response.advanced.OpportunityRepeatResponse;
 import cn.cordys.crm.search.response.global.GlobalOpportunityResponse;
 import org.apache.ibatis.annotations.Param;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public interface ExtOpportunityMapper extends StatisticSqlMapper, ListStatisticMapper {
@@ -51,8 +52,9 @@ public interface ExtOpportunityMapper extends StatisticSqlMapper, ListStatisticM
     List<OpportunityListResponse> getListByIds(@Param("ids") List<String> ids, @Param("userId") String userId,
             @Param("orgId") String orgId, @Param("dataPermission") DeptDataPermissionDTO deptDataPermission);
 
-    Long selectOpportunityCount(@Param("request") HomeStatisticSearchWrapperRequest request,
-            @Param("amount") boolean amount);
+    Long selectOpportunityCount(@Param("request") HomeStatisticSearchWrapperRequest request);
+
+    BigDecimal selectOpportunityAmount(@Param("request") HomeStatisticSearchWrapperRequest request);
 
     List<AdvancedOpportunityResponse> advancedSearchList(@Param("request") OpportunityPageRequest request,
             @Param("orgId") String orgId);
