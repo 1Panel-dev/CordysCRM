@@ -24,9 +24,9 @@ public interface ResourceAccessContextProvider {
     }
 
     /**
-     * 批量操作是否校验负责人数据范围，默认沿用单条资源策略。
+     * 批量操作默认沿用单条资源的数据范围，允许按权限码区分特定操作。
      */
-    default boolean requiresBatchOwner() {
+    default boolean requiresBatchOwner(String permission) {
         return requiresOwner();
     }
 

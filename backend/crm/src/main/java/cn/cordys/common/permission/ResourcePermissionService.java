@@ -387,7 +387,7 @@ public class ResourcePermissionService {
 
         if (StringUtils.isNotBlank(formType) && CollectionUtils.isNotEmpty(resourceIds)) {
             ResourceAccessContextProvider provider = getProvider(formType);
-            if (!provider.requiresBatchOwner()) {
+            if (!provider.requiresBatchOwner(permission)) {
                 var existingIds = provider.batchGetResourceIds(resourceIds, orgId);
                 if (existingIds == null || resourceIds.stream()
                         .anyMatch(id -> StringUtils.isBlank(id) || !existingIds.contains(id))) {
