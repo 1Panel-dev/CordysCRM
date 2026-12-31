@@ -9,6 +9,7 @@ import cn.cordys.crm.lead.dto.request.LeadPageRequest;
 import cn.cordys.crm.lead.dto.response.LeadListResponse;
 import cn.cordys.crm.lead.mapper.ExtLeadMapper;
 import cn.cordys.crm.lead.utils.PoolLeadFieldUtils;
+import cn.cordys.crm.system.constants.ExportConstants;
 import cn.cordys.crm.system.excel.domain.MergeResult;
 import com.github.pagehelper.PageHelper;
 import jakarta.annotation.Resource;
@@ -61,7 +62,9 @@ public class LeadExportService extends BaseExportService {
         var deptDataPermission = exportParam.getDeptDataPermission();
         List<LeadListResponse> exportList;
         if (CollectionUtils.isNotEmpty(exportParam.getSelectIds())) {
-            exportList = extLeadMapper.getListByIds(exportParam.getSelectIds());
+            boolean pool = ExportConstants.ExportType.CLUE_POOL.name().equals(exportParam.getExportType());
+            exportList = extLeadMapper.getListByIds(exportParam.getSelectIds(), orgId, pool,
+                    (String[]) exportParam.getExtraParams().get("poolIds"));
         } else {
             var request = (LeadPageRequest) exportParam.getPageRequest();
             PageHelper.startPage(request.getCurrent(), request.getPageSize(), false);
