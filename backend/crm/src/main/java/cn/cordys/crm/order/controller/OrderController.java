@@ -1,6 +1,7 @@
 package cn.cordys.crm.order.controller;
 
 import cn.cordys.aspectj.constants.LogModule;
+import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.InternalUserView;
@@ -12,6 +13,7 @@ import cn.cordys.common.dto.stage.StageSortRequest;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsBatchPermission;
 import cn.cordys.common.permission.CsPermission;
+import cn.cordys.common.permission.ParentResourcePermissionService;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
@@ -63,6 +65,8 @@ import java.util.List;
 @RequestMapping("/order")
 public class OrderController {
     @Resource
+    private ParentResourcePermissionService parentPermissions;
+    @Resource
     private OrderService orderService;
     @Resource
     private DataScopeService dataScopeService;
@@ -86,6 +90,8 @@ public class OrderController {
     @CsPermission(PermissionConstants.ORDER_ADD)
     @Operation(summary = "创建")
     public Order add(@Validated @RequestBody OrderAddRequest request) {
+        parentPermissions.checkParent(BusinessModuleField.ORDER_CUSTOMER, null, request.getCustomerId());
+        parentPermissions.checkParent(BusinessModuleField.ORDER_CONTRACT, null, request.getContractId());
         return orderService.add(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 
@@ -93,6 +99,8 @@ public class OrderController {
     @CsPermission(value = PermissionConstants.ORDER_UPDATE, resourceId = "{#request.id}", formType = FormKeyConstants.ORDER)
     @Operation(summary = "更新")
     public Order update(@Validated @RequestBody OrderUpdateRequest request) {
+        parentPermissions.checkParent(BusinessModuleField.ORDER_CUSTOMER, request.getId(), request.getCustomerId());
+        parentPermissions.checkParent(BusinessModuleField.ORDER_CONTRACT, request.getId(), request.getContractId());
         return orderService.update(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 

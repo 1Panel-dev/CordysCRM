@@ -11,6 +11,7 @@ import cn.cordys.common.dto.ResourceTabEnableDTO;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsBatchPermission;
 import cn.cordys.common.permission.CsPermission;
+import cn.cordys.common.permission.ParentResourcePermissionService;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.service.DataScopeService;
@@ -55,6 +56,8 @@ import java.util.List;
 @RestController
 @RequestMapping("/invoice")
 public class ContractInvoiceController {
+    @Resource
+    private ParentResourcePermissionService parentPermissions;
     @Resource
     private ContractInvoiceService contractInvoiceService;
     @Resource
@@ -115,6 +118,7 @@ public class ContractInvoiceController {
     @CsPermission(PermissionConstants.CONTRACT_INVOICE_ADD)
     @Operation(summary = "创建")
     public ContractInvoice add(@Validated @RequestBody ContractInvoiceAddRequest request) {
+        parentPermissions.checkContractField(FormKey.INVOICE, null, request.getModuleFields());
         return contractInvoiceService.add(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 
@@ -122,6 +126,7 @@ public class ContractInvoiceController {
     @CsPermission(value = PermissionConstants.CONTRACT_INVOICE_UPDATE, resourceId = "{#request.id}", formType = FormKeyConstants.INVOICE)
     @Operation(summary = "更新")
     public ContractInvoice update(@Validated @RequestBody ContractInvoiceUpdateRequest request) {
+        parentPermissions.checkContractField(FormKey.INVOICE, request.getId(), request.getModuleFields());
         return contractInvoiceService.update(request, SessionUtils.getUserId(),
                 OrganizationContext.getOrganizationId());
     }

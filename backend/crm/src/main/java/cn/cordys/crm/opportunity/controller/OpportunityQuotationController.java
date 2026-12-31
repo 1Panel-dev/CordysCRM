@@ -1,5 +1,6 @@
 package cn.cordys.crm.opportunity.controller;
 
+import cn.cordys.common.constants.BusinessModuleField;
 import cn.cordys.common.constants.FormKey;
 import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.PermissionConstants;
@@ -9,6 +10,7 @@ import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.permission.CsBatchPermission;
 import cn.cordys.common.permission.CsPermission;
+import cn.cordys.common.permission.ParentResourcePermissionService;
 import cn.cordys.common.permission.PermissionUtils;
 import cn.cordys.common.permission.RelatedResourcePermissionService;
 import cn.cordys.common.response.result.CrmHttpResultCode;
@@ -49,6 +51,8 @@ import java.util.List;
 @RestController
 @RequestMapping("/opportunity/quotation")
 public class OpportunityQuotationController {
+    @Resource
+    private ParentResourcePermissionService parentPermissions;
 
     @Resource
     private OpportunityQuotationService opportunityQuotationService;
@@ -105,6 +109,7 @@ public class OpportunityQuotationController {
     @CsPermission(PermissionConstants.OPPORTUNITY_QUOTATION_ADD)
     @Operation(summary = "新增报价单")
     public OpportunityQuotation add(@Validated @RequestBody OpportunityQuotationAddRequest request) {
+        parentPermissions.checkParent(BusinessModuleField.QUOTATION_OPPORTUNITY, null, request.getOpportunityId());
         return opportunityQuotationService.add(request, OrganizationContext.getOrganizationId(),
                 SessionUtils.getUserId());
     }
@@ -114,6 +119,8 @@ public class OpportunityQuotationController {
     @CsPermission(value = PermissionConstants.OPPORTUNITY_QUOTATION_UPDATE, resourceId = "{#request.id}", formType = FormKeyConstants.QUOTATION)
     @Operation(summary = "更新报价单")
     public OpportunityQuotation update(@Validated @RequestBody OpportunityQuotationEditRequest request) {
+        parentPermissions.checkParent(BusinessModuleField.QUOTATION_OPPORTUNITY, request.getId(),
+                request.getOpportunityId());
         return opportunityQuotationService.update(request, SessionUtils.getUserId(),
                 OrganizationContext.getOrganizationId());
     }

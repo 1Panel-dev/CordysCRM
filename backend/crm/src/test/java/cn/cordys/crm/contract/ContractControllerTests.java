@@ -106,7 +106,8 @@ public class ContractControllerTests extends BaseTest {
         Assertions.assertEquals(request.getOwner(), addContract.getOwner());
 
         // 校验权限
-        requestPostPermissionTest(PermissionConstants.CONTRACT_ADD, DEFAULT_ADD, request);
+        requestPostPermissionsTest(List.of(PermissionConstants.CONTRACT_ADD,
+                PermissionConstants.CUSTOMER_MANAGEMENT_READ), DEFAULT_ADD, request);
     }
 
     @Test
