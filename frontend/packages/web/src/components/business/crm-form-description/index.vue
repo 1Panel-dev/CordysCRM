@@ -46,7 +46,7 @@
           >
             {{ item.label }}
           </div>
-          <div v-if="item.value" class="break-all" v-html="item.value?.toString().replace(/\n/g, '<br />')"></div>
+          <div v-if="item.value" class="whitespace-pre-line break-all">{{ item.value.toString() }}</div>
           <div v-else>-</div>
         </div>
       </template>
