@@ -2,7 +2,6 @@ package cn.cordys.crm.dashboard.controller;
 
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.BasePageRequest;
-import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.Pager;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.dashboard.domain.Dashboard;
@@ -15,8 +14,6 @@ import cn.cordys.crm.dashboard.dto.response.DashboardDetailResponse;
 import cn.cordys.crm.dashboard.dto.response.DashboardPageResponse;
 import cn.cordys.crm.dashboard.service.DashboardService;
 import cn.cordys.security.SessionUtils;
-import com.github.pagehelper.Page;
-import com.github.pagehelper.PageHelper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -51,7 +48,8 @@ public class DashboardController {
     @Operation(summary = "仪表板-详情")
     @RequiresPermissions(PermissionConstants.DASHBOARD_READ)
     public DashboardDetailResponse getDashboardDetail(@PathVariable String id) {
-        return dashboardService.getDashboardDetail(id);
+        return dashboardService.getDashboardDetail(id, SessionUtils.getUserId(),
+                OrganizationContext.getOrganizationId());
     }
 
     @PostMapping("/update")
@@ -72,7 +70,7 @@ public class DashboardController {
     @RequiresPermissions(PermissionConstants.DASHBOARD_DELETE)
     @Operation(summary = "仪表板-删除")
     public void delete(@PathVariable String id) {
-        dashboardService.delete(id);
+        dashboardService.delete(id, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 
     @PostMapping("/page")
@@ -86,7 +84,7 @@ public class DashboardController {
     @RequiresPermissions(PermissionConstants.DASHBOARD_READ)
     @Operation(summary = "仪表板收藏")
     public void collect(@PathVariable String id) {
-        dashboardService.collect(id, SessionUtils.getUserId());
+        dashboardService.collect(id, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 
     @GetMapping("/un-collect/{id}")
@@ -100,9 +98,7 @@ public class DashboardController {
     @RequiresPermissions(PermissionConstants.DASHBOARD_READ)
     @Operation(summary = "仪表板收藏列表")
     public Pager<List<DashboardPageResponse>> collectPage(@Validated @RequestBody BasePageRequest request) {
-        Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
-        return PageUtils.setPageInfo(page, dashboardService.collectList(request, SessionUtils.getUserId(),
-                OrganizationContext.getOrganizationId()));
+        return dashboardService.collectList(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId());
     }
 
     @PostMapping("/edit/pos")

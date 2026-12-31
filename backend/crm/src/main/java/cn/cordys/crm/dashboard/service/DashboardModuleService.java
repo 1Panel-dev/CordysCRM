@@ -10,6 +10,7 @@ import cn.cordys.common.constants.InternalUser;
 import cn.cordys.common.dto.BaseTreeNode;
 import cn.cordys.common.dto.NodeSortDTO;
 import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.service.UserQueryService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.BeanUtils;
 import cn.cordys.common.util.NodeSortUtils;
@@ -22,7 +23,6 @@ import cn.cordys.crm.dashboard.mapper.ExtDashboardCollectionMapper;
 import cn.cordys.crm.dashboard.mapper.ExtDashboardMapper;
 import cn.cordys.crm.dashboard.mapper.ExtDashboardModuleMapper;
 import cn.cordys.crm.system.dto.request.NodeMoveRequest;
-import cn.cordys.crm.system.mapper.ExtOrganizationUserMapper;
 import cn.cordys.crm.system.service.DepartmentService;
 import cn.cordys.crm.system.service.LogService;
 import cn.cordys.crm.system.service.MoveNodeService;
@@ -58,7 +58,7 @@ public class DashboardModuleService extends MoveNodeService {
     @Resource
     private ExtDashboardCollectionMapper extDashboardCollectionMapper;
     @Resource
-    private ExtOrganizationUserMapper extOrganizationUserMapper;
+    private UserQueryService userQueryService;
     @Resource
     private DepartmentService departmentService;
 
@@ -197,10 +197,13 @@ public class DashboardModuleService extends MoveNodeService {
         return DashboardTreeNode.buildTree(dashboardNode);
     }
 
-    private List<String> getDepartmentIds(String userId, String orgId) {
+    /**
+     * 按当前组织解析仪表板共享范围，包含成员所在部门和上级部门。
+     */
+    List<String> getDepartmentIds(String userId, String orgId) {
         List<String> departmentIds = new ArrayList<>();
         if (!Strings.CI.equals(userId, InternalUser.ADMIN.getValue())) {
-            String departmentId = extOrganizationUserMapper.getDepartmentByUserId(userId);
+            String departmentId = userQueryService.getDeptIdByUserId(userId, orgId);
             List<BaseTreeNode> departmentTree = departmentService.getTree(orgId);
             departmentIds = getParentIds(departmentTree, departmentId);
         }
@@ -251,8 +254,8 @@ public class DashboardModuleService extends MoveNodeService {
         }
 
         //我的收藏
-        int myCollect = extDashboardCollectionMapper.countMyCollect(userId);
-        countMap.put("myCollect", (long) myCollect);
+        long myCollect = extDashboardCollectionMapper.countMyCollect(userId, orgId, departmentIds);
+        countMap.put("myCollect", myCollect);
         return countMap;
     }
 
