@@ -9,13 +9,14 @@ import java.util.List;
 public interface ExtDashboardCollectionMapper {
 
     List<DashboardPageResponse> collectList(@Param("request") BasePageRequest request, @Param("userId") String userId,
-            @Param("orgId") String orgId);
+            @Param("orgId") String orgId, @Param("departmentIds") List<String> departmentIds);
 
     void deleteByDashboardId(@Param("dashboardId") String dashboardId);
 
     void unCollect(@Param("dashboardId") String dashboardId, @Param("userId") String userId);
 
-    int countMyCollect(@Param("userId") String userId);
+    int countMyCollect(@Param("userId") String userId, @Param("orgId") String orgId,
+            @Param("departmentIds") List<String> departmentIds);
 
     List<String> getByUserId(@Param("userId") String userId);
 

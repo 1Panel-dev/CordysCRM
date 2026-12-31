@@ -21,9 +21,9 @@
         FROM
             dashboard_collection dc
                 INNER JOIN dashboard d ON dc.dashboard_id = d.id
-                INNER JOIN dashboard_module dm ON d.dashboard_module_id = dm.id
+                INNER JOIN dashboard_module dm ON d.dashboard_module_id = dm.id AND dm.organization_id = d.organization_id
         where dc.user_id = #{userId}
-            and d.organization_id = #{orgId}
+            and <include refid="cn.cordys.crm.dashboard.mapper.ExtDashboardMapper.visibleScope"/>
         <if test="request.keyword != null and request.keyword != ''">
             and d.name like concat('%', #{request.keyword},'%')
         </if>
@@ -64,9 +64,13 @@
         and user_id =#{userId}
     </delete>
 
-    <select id="countMyCollect" parameterType="java.lang.String" resultType="java.lang.Integer">
-        select count(id) from dashboard_collection
-        where user_id = #{userId}
+    <select id="countMyCollect" resultType="java.lang.Integer">
+        select count(dc.id)
+        from dashboard_collection dc
+        inner join dashboard d on dc.dashboard_id = d.id
+        inner join dashboard_module dm on d.dashboard_module_id = dm.id and dm.organization_id = d.organization_id
+        where dc.user_id = #{userId}
+            and <include refid="cn.cordys.crm.dashboard.mapper.ExtDashboardMapper.visibleScope"/>
     </select>
 
 

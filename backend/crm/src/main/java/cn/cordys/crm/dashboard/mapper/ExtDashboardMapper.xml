@@ -26,8 +26,8 @@
             dm.NAME as dashboardModuleName
         FROM
             dashboard d
-                INNER JOIN dashboard_module dm ON d.dashboard_module_id = dm.id
-        where d.id = #{id}
+                INNER JOIN dashboard_module dm ON d.dashboard_module_id = dm.id AND dm.organization_id = d.organization_id
+        where d.id = #{id} and d.organization_id = #{orgId}
     </select>
 
 
@@ -38,6 +38,27 @@
     </select>
 
 
+    <!-- 列表、目录树、收藏和单条操作使用同一可见范围。 -->
+    <sql id="visibleScope">
+        d.organization_id = #{orgId}
+        <if test="userId != 'admin'">
+            AND (
+                d.create_user = #{userId}
+                OR d.scope_id = '[]'
+                OR JSON_CONTAINS(d.scope_id, json_array(#{userId}))
+                <foreach collection="departmentIds" item="departmentId">
+                    OR JSON_CONTAINS(d.scope_id, json_array(#{departmentId}))
+                </foreach>
+            )
+        </if>
+    </sql>
+
+    <select id="selectVisible" resultType="cn.cordys.crm.dashboard.domain.Dashboard">
+        SELECT d.*
+        FROM dashboard d
+        WHERE d.id = #{id} AND <include refid="visibleScope"/>
+    </select>
+
     <select id="selectDashboardNode" resultType="cn.cordys.crm.dashboard.dto.DashboardTreeNode">
         SELECT
             id,
@@ -46,22 +67,9 @@
             organization_id,
             'DASHBOARD' as type,
             resource_url
-        FROM
-            dashboard
-        WHERE organization_id = #{orgId}
-        <if test="userId != null and userId != 'admin'">
-            AND ((
-            JSON_CONTAINS(`scope_id`, json_array(#{userId}))
-            or `scope_id` = '[]'
-            <foreach collection="departmentIds" item="departmentId">
-                or JSON_CONTAINS(`scope_id`, json_array(#{departmentId}))
-            </foreach>
-            )
-            or create_user = #{userId} )
-        </if>
-
+        FROM dashboard d
+        WHERE <include refid="visibleScope"/>
     </select>
-
 
     <select id="list" resultType="cn.cordys.crm.dashboard.dto.response.DashboardPageResponse">
         select
@@ -79,20 +87,8 @@
             d.update_user,
             dm.NAME as dashboardModuleName
             from dashboard d
-        INNER JOIN dashboard_module dm ON d.dashboard_module_id = dm.id
-        where d.organization_id = #{orgId}
-        <if test="userId != null and userId != 'admin'">
-            AND (
-                    (
-                    JSON_CONTAINS(d.`scope_id`, json_array(#{userId}))
-                    or d.`scope_id` = '[]'
-                <foreach collection="departmentIds" item="departmentId">
-                    or JSON_CONTAINS(d.`scope_id`, json_array(#{departmentId}))
-                </foreach>
-                    )
-                or d.create_user = #{userId}
-                )
-        </if>
+        INNER JOIN dashboard_module dm ON d.dashboard_module_id = dm.id AND dm.organization_id = d.organization_id
+        where <include refid="visibleScope"/>
         <if test="request.keyword != null and request.keyword != ''">
             and d.name like concat('%', #{request.keyword},'%')
         </if>

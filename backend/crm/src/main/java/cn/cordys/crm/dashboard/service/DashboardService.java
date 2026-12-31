@@ -5,13 +5,12 @@ import cn.cordys.aspectj.constants.LogModule;
 import cn.cordys.aspectj.constants.LogType;
 import cn.cordys.aspectj.context.OperationLogContext;
 import cn.cordys.aspectj.dto.LogContextInfo;
-import cn.cordys.common.constants.InternalUser;
 import cn.cordys.common.dto.BasePageRequest;
-import cn.cordys.common.dto.BaseTreeNode;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.exception.GenericException;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.Pager;
+import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.security.validator.SSRFValidator;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.BeanUtils;
@@ -33,9 +32,7 @@ import cn.cordys.crm.dashboard.mapper.ExtDashboardCollectionMapper;
 import cn.cordys.crm.dashboard.mapper.ExtDashboardMapper;
 import cn.cordys.crm.system.dto.ScopeNameDTO;
 import cn.cordys.crm.system.dto.request.NodeMoveRequest;
-import cn.cordys.crm.system.mapper.ExtOrganizationUserMapper;
 import cn.cordys.crm.system.mapper.ExtUserMapper;
-import cn.cordys.crm.system.service.DepartmentService;
 import cn.cordys.crm.system.service.UserExtendService;
 import cn.cordys.mybatis.BaseMapper;
 import com.github.pagehelper.Page;
@@ -59,6 +56,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * 在组织和成员共享范围内管理仪表板及个人收藏。
+ */
 @Service
 @Transactional(rollbackFor = Exception.class)
 public class DashboardService extends DashboardSortService {
@@ -80,10 +80,6 @@ public class DashboardService extends DashboardSortService {
     @Resource
     private SqlSessionFactory sqlSessionFactory;
     @Resource
-    private ExtOrganizationUserMapper extOrganizationUserMapper;
-    @Resource
-    private DepartmentService departmentService;
-    @Resource
     private SSRFValidator ssrfValidator;
 
     /**
@@ -94,7 +90,7 @@ public class DashboardService extends DashboardSortService {
         ssrfValidator.validateAgainstWhitelist(request.getResourceUrl());
 
         checkDashboardName(request.getName(), request.getDashboardModuleId(), orgId, null);
-        dashboardModuleService.checkDashboardModule(request.getDashboardModuleId());
+        checkModule(request.getDashboardModuleId(), orgId);
         String id = IDGenerator.nextStr();
         Dashboard dashboard = new Dashboard();
         dashboard.setId(id);
@@ -135,8 +131,14 @@ public class DashboardService extends DashboardSortService {
     /**
      * 仪表板详情
      */
-    public DashboardDetailResponse getDashboardDetail(String id) {
-        DashboardDetailResponse response = extDashboardMapper.getDetail(id);
+    public DashboardDetailResponse getDashboardDetail(String id, String userId, String orgId) {
+        requireVisible(id, userId, orgId);
+        return loadDetail(id, orgId);
+    }
+
+    // 编辑后可能不再共享给操作者，日志必须按同一组织读回已授权的变更结果。
+    private DashboardDetailResponse loadDetail(String id, String orgId) {
+        DashboardDetailResponse response = extDashboardMapper.getDetail(id, orgId);
         if (response != null && !StringUtils.isBlank(response.getScopeId())) {
             response.setMembers(userExtendService.getScope(JSON.parseArray(response.getScopeId(), String.class)));
         }
@@ -148,9 +150,10 @@ public class DashboardService extends DashboardSortService {
      */
     @OperationLog(module = LogModule.DASHBOARD, type = LogType.UPDATE)
     public void updateDashboard(DashboardUpdateRequest request, String orgId, String userId) {
+        Dashboard originalDashboard = requireVisible(request.getId(), userId, orgId);
+        checkModule(request.getDashboardModuleId(), orgId);
         checkDashboardName(request.getName(), request.getDashboardModuleId(), orgId, request.getId());
-        Dashboard originalDashboard = checkDashboard(request.getId());
-        DashboardLogDTO originalDetail = getLogDetail(originalDashboard.getId());
+        DashboardLogDTO originalDetail = getLogDetail(originalDashboard.getId(), orgId);
 
         Dashboard dashboard = new Dashboard();
         BeanUtils.copyBean(dashboard, request);
@@ -159,7 +162,7 @@ public class DashboardService extends DashboardSortService {
         dashboard.setUpdateUser(userId);
         dashboardMapper.update(dashboard);
 
-        DashboardLogDTO newDetail = getLogDetail(originalDashboard.getId());
+        DashboardLogDTO newDetail = getLogDetail(originalDashboard.getId(), orgId);
 
         // 添加日志上下文
         String resourceName = Optional.ofNullable(dashboard.getName()).orElse(originalDashboard.getName());
@@ -172,8 +175,8 @@ public class DashboardService extends DashboardSortService {
                         .build());
     }
 
-    private DashboardLogDTO getLogDetail(String id) {
-        DashboardDetailResponse dashboardDetail = getDashboardDetail(id);
+    private DashboardLogDTO getLogDetail(String id, String orgId) {
+        DashboardDetailResponse dashboardDetail = loadDetail(id, orgId);
         DashboardLogDTO detailDTO = new DashboardLogDTO();
         BeanUtils.copyBean(detailDTO, dashboardDetail);
         List<String> names = dashboardDetail.getMembers().stream().map(ScopeNameDTO::getName).toList();
@@ -181,12 +184,26 @@ public class DashboardService extends DashboardSortService {
         return detailDTO;
     }
 
-    private Dashboard checkDashboard(String id) {
-        Dashboard dashboard = dashboardMapper.selectByPrimaryKey(id);
+    /**
+     * 操作权限由控制器校验，具体仪表板必须在当前用户可见列表内。
+     */
+    private Dashboard requireVisible(String id, String userId, String orgId) {
+        if (StringUtils.isAnyBlank(id, userId, orgId)) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
+        Dashboard dashboard = extDashboardMapper.selectVisible(id, userId, orgId,
+                dashboardModuleService.getDepartmentIds(userId, orgId));
         if (dashboard == null) {
-            throw new GenericException(Translator.get("dashboard_blank"));
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
         }
         return dashboard;
+    }
+
+    private void checkModule(String moduleId, String orgId) {
+        if (StringUtils.isAnyBlank(orgId, moduleId)
+                || !orgId.equals(dashboardModuleService.checkDashboardModule(moduleId).getOrganizationId())) {
+            throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+        }
     }
 
     /**
@@ -194,7 +211,8 @@ public class DashboardService extends DashboardSortService {
      */
     @OperationLog(module = LogModule.DASHBOARD, type = LogType.UPDATE)
     public void rename(DashboardRenameRequest request, String userId, String orgId) {
-        Dashboard originalDashboard = checkDashboard(request.getId());
+        Dashboard originalDashboard = requireVisible(request.getId(), userId, orgId);
+        checkModule(request.getDashboardModuleId(), orgId);
         checkDashboardName(request.getName(), request.getDashboardModuleId(), orgId, request.getId());
 
         Dashboard dashboard = BeanUtils.copyBean(new Dashboard(), request);
@@ -208,7 +226,7 @@ public class DashboardService extends DashboardSortService {
         OperationLogContext.setContext(
                 LogContextInfo.builder()
                         .originalValue(originalDashboard)
-                        .modifiedValue(checkDashboard(request.getId()))
+                        .modifiedValue(requireVisible(request.getId(), userId, orgId))
                         .resourceId(request.getId())
                         .resourceName(resourceName)
                         .build());
@@ -218,8 +236,8 @@ public class DashboardService extends DashboardSortService {
      * 删除仪表板
      */
     @OperationLog(module = LogModule.DASHBOARD, type = LogType.DELETE, resourceId = "{#id}")
-    public void delete(String id) {
-        Dashboard dashboard = checkDashboard(id);
+    public void delete(String id, String userId, String orgId) {
+        Dashboard dashboard = requireVisible(id, userId, orgId);
         dashboardMapper.deleteByPrimaryKey(id);
         extDashboardCollectionMapper.deleteByDashboardId(id);
 
@@ -231,12 +249,7 @@ public class DashboardService extends DashboardSortService {
      * 列表查询
      */
     public Pager<List<DashboardPageResponse>> getList(DashboardPageRequest request, String userId, String orgId) {
-        List<String> departmentIds = new ArrayList<>();
-        if (!Strings.CI.equals(userId, InternalUser.ADMIN.getValue())) {
-            String departmentId = extOrganizationUserMapper.getDepartmentByUserId(userId);
-            List<BaseTreeNode> departmentTree = departmentService.getTree(orgId);
-            departmentIds = dashboardModuleService.getParentIds(departmentTree, departmentId);
-        }
+        List<String> departmentIds = dashboardModuleService.getDepartmentIds(userId, orgId);
 
         Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
         List<DashboardPageResponse> dashboardList = extDashboardMapper.list(request, userId, orgId, departmentIds);
@@ -278,7 +291,8 @@ public class DashboardService extends DashboardSortService {
     /**
      * 收藏仪表板
      */
-    public void collect(String id, String userId) {
+    public void collect(String id, String userId, String orgId) {
+        requireVisible(id, userId, orgId);
         checkCollect(id, userId);
         DashboardCollection dashboardCollection = new DashboardCollection();
         dashboardCollection.setId(IDGenerator.nextStr());
@@ -300,10 +314,14 @@ public class DashboardService extends DashboardSortService {
     /**
      * 我的收藏列表
      */
-    public List<DashboardPageResponse> collectList(BasePageRequest request, String userId, String orgId) {
-        List<DashboardPageResponse> dashboardList = extDashboardCollectionMapper.collectList(request, userId, orgId);
+    public Pager<List<DashboardPageResponse>> collectList(BasePageRequest request, String userId, String orgId) {
+        // 部门查询结束后再开启分页，避免分页拦截器作用于权限查询。
+        List<String> departmentIds = dashboardModuleService.getDepartmentIds(userId, orgId);
+        Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
+        List<DashboardPageResponse> dashboardList = extDashboardCollectionMapper.collectList(request, userId, orgId,
+                departmentIds);
         handleData(dashboardList, userId);
-        return dashboardList;
+        return PageUtils.setPageInfo(page, dashboardList);
     }
 
     public void unCollect(String dashboardId, String userId) {
@@ -314,9 +332,12 @@ public class DashboardService extends DashboardSortService {
      * 仪表板排序
      */
     public void editPos(DashboardEditPosRequest request, String userId, String orgId) {
-        Dashboard dashboard = checkDashboard(request.getMoveId());
+        Dashboard dashboard = requireVisible(request.getMoveId(), userId, orgId);
+        if (!Strings.CS.equals(request.getTargetId(), request.getMoveId())) {
+            requireVisible(request.getTargetId(), userId, orgId);
+        }
         if (!Strings.CS.equals(request.getDashboardModuleId(), dashboard.getDashboardModuleId())) {
-            dashboardModuleService.checkDashboardModule(request.getDashboardModuleId());
+            checkModule(request.getDashboardModuleId(), orgId);
             checkDashboardName(dashboard.getName(), request.getDashboardModuleId(), orgId, dashboard.getId());
 
             dashboard.setDashboardModuleId(request.getDashboardModuleId());
