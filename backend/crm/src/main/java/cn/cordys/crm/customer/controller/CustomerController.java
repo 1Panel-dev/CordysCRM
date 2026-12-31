@@ -139,6 +139,8 @@ public class CustomerController {
     @Operation(summary = "客户列表")
     public PagerWithOption<List<CustomerListResponse>> list(@Validated @RequestBody CustomerPageRequest request) {
         DeptDataPermissionDTO deptDataPermission = prepareList(request);
+        // 公海列表由公海入口校验成员权限，普通客户列表固定为私海。
+        request.setPoolId(null);
         return customerService.list(request, SessionUtils.getUserId(), OrganizationContext.getOrganizationId(),
                 deptDataPermission);
     }
