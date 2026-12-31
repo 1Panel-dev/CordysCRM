@@ -277,7 +277,7 @@
 
     <select id="listIdNameByIds" resultType="cn.cordys.crm.product.domain.Product">
         select id, name from product
-        where id in
+        where organization_id = #{orgId} and id in
         <foreach collection="ids" item="id" open="(" close=")" separator=",">
             #{id}
         </foreach>

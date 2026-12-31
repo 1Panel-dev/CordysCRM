@@ -10,6 +10,7 @@ import cn.cordys.common.dto.FormOptionDTO;
 import cn.cordys.common.dto.OptionDTO;
 import cn.cordys.common.dto.UserDeptDTO;
 import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.pager.Pager;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.PagerWithOption;
 import cn.cordys.common.service.BaseService;
@@ -118,7 +119,8 @@ public class AdvancedCustomerSearchService extends BaseSearchService<CustomerPag
         // 查询用户权限
         List<String> permissions = extUserRoleMapper.selectPermissionsByUserId(userId);
         // 获取商机和线索的重复数量映射
-        Map<String, String> opportunityCounts = getOpportunityCounts(permissions, isAdmin, customers, enabledModules);
+        Map<String, String> opportunityCounts = getOpportunityCounts(permissions, isAdmin, customers, enabledModules,
+                organizationId, userId);
         Map<String, String> leadCounts = getLeadCounts(permissions, isAdmin, customers, enabledModules);
 
         // 检查相关模块是否启用
@@ -255,12 +257,14 @@ public class AdvancedCustomerSearchService extends BaseSearchService<CustomerPag
      * @param isAdmin        是否是管理员
      * @param customers      客户列表
      * @param enabledModules 已启用模块列表
-     * @return 商机数量映射(客户ID - > 数量)
+     * @param orgId          当前组织
+     * @param userId         当前用户
+     * @return 客户 ID 与可读商机数量的映射
      */
     private Map<String, String> getOpportunityCounts(List<String> permissions,
             boolean isAdmin,
             List<AdvancedCustomerResponse> customers,
-            List<String> enabledModules) {
+            List<String> enabledModules, String orgId, String userId) {
         // 没有商机读取权限且不是管理员返回空map
         if (!permissions.contains(PermissionConstants.OPPORTUNITY_MANAGEMENT_READ) && !isAdmin) {
             return Collections.emptyMap();
@@ -275,7 +279,9 @@ public class AdvancedCustomerSearchService extends BaseSearchService<CustomerPag
                 .map(AdvancedCustomerResponse::getId)
                 .toList();
 
-        return extOpportunityMapper.getRepeatCountMap(customerIds).stream()
+        var scope = dataScopeService.getDeptDataPermission(userId, orgId,
+                PermissionConstants.OPPORTUNITY_MANAGEMENT_READ);
+        return extOpportunityMapper.getRepeatCountMap(customerIds, orgId, userId, scope).stream()
                 .collect(Collectors.toMap(OptionDTO::getIdAsString, OptionDTO::getName));
     }
 
@@ -352,45 +358,39 @@ public class AdvancedCustomerSearchService extends BaseSearchService<CustomerPag
     }
 
     /**
-     * 获取重复商机详情列表
-     *
-     * @param request 包含商机ID的查询请求
-     * @return 重复商机响应列表(包含产品名称信息)
+     * 客户读取权限校验通过后，分页查询当前组织中可读的关联商机。
      */
-    public List<OpportunityRepeatResponse> getRepeatOpportunityDetail(
-            RepeatCustomerDetailPageRequest request) {
-        // 1. 获取基础重复商机列表
-        List<OpportunityRepeatResponse> responses = extOpportunityMapper.getRepeatList(request.getId());
-
+    public Pager<List<OpportunityRepeatResponse>> getRepeatOpportunityDetail(
+            RepeatCustomerDetailPageRequest request, String orgId, String userId) {
+        // 数据权限计算可能访问数据库，必须先于 PageHelper，否则分页会作用在权限查询上。
+        var scope = dataScopeService.getDeptDataPermission(userId, orgId,
+                PermissionConstants.OPPORTUNITY_MANAGEMENT_READ);
+        Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
+        List<OpportunityRepeatResponse> responses = extOpportunityMapper.getRepeatList(request.getId(), orgId, userId,
+                scope);
         if (CollectionUtils.isEmpty(responses)) {
-            return responses;
+            return PageUtils.setPageInfo(page, responses);
         }
 
-        // 2. 获取所有不重复的产品ID列表
+        // 对当前页商机的产品按组织批量查询名称。
         List<String> productIds = responses.stream()
-                .flatMap(response -> response.getProducts().stream())
+                .map(OpportunityRepeatResponse::getProducts)
+                .filter(Objects::nonNull)
+                .flatMap(Collection::stream)
                 .distinct()
                 .toList();
 
-        // 3. 批量获取产品名称映射(优化数据库查询)
         Map<String, String> productNameMap = productIds.isEmpty()
                 ? Collections.emptyMap()
-                : extProductMapper.listIdNameByIds(productIds).stream()
+                : extProductMapper.listIdNameByIds(productIds, orgId).stream()
                         .collect(Collectors.toMap(
                                 Product::getId,
                                 Product::getName,
                                 (existing, replacement) -> existing)); // 处理可能的重复键
 
-        // 4. 填充每个商机的产品名称
-        responses.forEach(response -> {
-            List<String> names = response.getProducts().stream()
-                    .map(productNameMap::get)
-                    .filter(Objects::nonNull) // 过滤掉null值
-                    .toList();
-            response.setProductNames(names);
-        });
+        responses.forEach(response -> response.setProductNames(getProductNames(response.getProducts(), productNameMap)));
 
-        return responses;
+        return PageUtils.setPageInfo(page, responses);
     }
 
 }

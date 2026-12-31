@@ -41,9 +41,11 @@ public interface ExtOpportunityMapper extends StatisticSqlMapper, ListStatisticM
 
     OpportunityDetailResponse getDetail(@Param("id") String id);
 
-    List<OpportunityRepeatResponse> getRepeatList(@Param("customerId") String customerId);
+    List<OpportunityRepeatResponse> getRepeatList(@Param("customerId") String customerId, @Param("orgId") String orgId,
+            @Param("userId") String userId, @Param("dataPermission") DeptDataPermissionDTO dataPermission);
 
-    List<OptionDTO> getRepeatCountMap(@Param("customerIds") List<String> customerIds);
+    List<OptionDTO> getRepeatCountMap(@Param("customerIds") List<String> customerIds, @Param("orgId") String orgId,
+            @Param("userId") String userId, @Param("dataPermission") DeptDataPermissionDTO dataPermission);
 
     int countByOwner(@Param("owner") String owner);
 

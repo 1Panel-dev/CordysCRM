@@ -1,11 +1,13 @@
 package cn.cordys.crm.search.controller;
 
 import cn.cordys.aspectj.constants.GlobalSearchModule;
+import cn.cordys.common.constants.FormKeyConstants;
 import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.BasePageRequest;
 import cn.cordys.common.pager.PageUtils;
 import cn.cordys.common.pager.Pager;
 import cn.cordys.common.pager.PagerWithOption;
+import cn.cordys.common.permission.CsPermission;
 import cn.cordys.context.OrganizationContext;
 import cn.cordys.crm.customer.dto.request.CustomerContactPageRequest;
 import cn.cordys.crm.customer.dto.request.CustomerPageRequest;
@@ -88,10 +90,12 @@ public class AdvancedSearchController {
     @PostMapping("/opportunity/detail")
     @Operation(summary = "全局搜索商机详情")
     @RequiresPermissions(value = { PermissionConstants.OPPORTUNITY_MANAGEMENT_READ })
+    @CsPermission(value = PermissionConstants.CUSTOMER_MANAGEMENT_READ, resourceId = "{#request.id}",
+            formType = FormKeyConstants.CUSTOMER)
     public Pager<List<OpportunityRepeatResponse>> getRepeatOpportunityDetail(
             @Validated @RequestBody RepeatCustomerDetailPageRequest request) {
-        Page<Object> page = PageHelper.startPage(request.getCurrent(), request.getPageSize());
-        return PageUtils.setPageInfo(page, globalSearchCustomerService.getRepeatOpportunityDetail(request));
+        return globalSearchCustomerService.getRepeatOpportunityDetail(request, OrganizationContext.getOrganizationId(),
+                SessionUtils.getUserId());
     }
 
     @PostMapping("/opportunity")
