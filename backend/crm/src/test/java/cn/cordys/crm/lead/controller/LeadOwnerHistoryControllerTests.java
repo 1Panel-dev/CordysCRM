@@ -73,13 +73,14 @@ class LeadOwnerHistoryControllerTests extends BaseTest {
 
     @Test
     @Order(2)
-    void testBatchAdd() {
+    void testBatchAdd() throws Exception {
         LeadBatchTransferRequest transferRequest = new LeadBatchTransferRequest();
         transferRequest.setIds(List.of(addLead.getId()));
         transferRequest.setOwner(PERMISSION_USER_NAME);
         leadOwnerHistoryService.batchAdd(transferRequest, InternalUser.ADMIN.getValue());
 
-        List<LeadOwnerListResponse> list = leadOwnerHistoryService.list(addLead.getId(), DEFAULT_ORGANIZATION_ID);
+        List<LeadOwnerListResponse> list = getResultDataArray(
+                requestGetWithOkAndReturn(LIST, addLead.getId()), LeadOwnerListResponse.class);
         for (LeadOwnerListResponse leadOwner : list) {
             // 校验成功数据
             Assertions.assertEquals(leadOwner.getClueId(), addLead.getId());
@@ -110,9 +111,10 @@ class LeadOwnerHistoryControllerTests extends BaseTest {
 
     @Test
     @Order(10)
-    void batchDelete() {
+    void batchDelete() throws Exception {
         leadOwnerHistoryService.deleteByLeadIds(List.of(addLead.getId()));
-        List<LeadOwnerListResponse> list = leadOwnerHistoryService.list(addLead.getId(), DEFAULT_ORGANIZATION_ID);
+        List<LeadOwnerListResponse> list = getResultDataArray(
+                requestGetWithOkAndReturn(LIST, addLead.getId()), LeadOwnerListResponse.class);
         Assertions.assertTrue(list.isEmpty());
     }
 }

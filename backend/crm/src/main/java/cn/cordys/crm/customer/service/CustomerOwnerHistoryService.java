@@ -1,6 +1,11 @@
 package cn.cordys.crm.customer.service;
 
+import cn.cordys.common.constants.FormKey;
+import cn.cordys.common.constants.PermissionConstants;
 import cn.cordys.common.dto.UserDeptDTO;
+import cn.cordys.common.exception.GenericException;
+import cn.cordys.common.permission.ResourcePermissionService;
+import cn.cordys.common.response.result.CrmHttpResultCode;
 import cn.cordys.common.service.BaseService;
 import cn.cordys.common.uid.IDGenerator;
 import cn.cordys.common.util.BeanUtils;
@@ -18,6 +23,7 @@ import jakarta.annotation.Resource;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,7 +35,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * @author jianxing
+ * 维护客户负责人历史，按当前记录归属校验读取范围。
  */
 @Service
 @Transactional(rollbackFor = Exception.class)
@@ -44,8 +50,37 @@ public class CustomerOwnerHistoryService {
     private BaseMapper<DictConfig> dictConfigMapper;
     @Resource
     private BaseMapper<Dict> dictMapper;
+    @Resource
+    private BaseMapper<Customer> customerMapper;
+    @Lazy
+    @Resource
+    private PoolCustomerService poolCustomerService;
+    @Lazy
+    @Resource
+    private ResourcePermissionService resourcePermissionService;
 
-    public List<CustomerOwnerListResponse> list(String customerId, String orgId) {
+    /**
+     * 按客户详情权限查询历史。记录不存在或不属于当前组织时，保持空列表语义。
+     */
+    public List<CustomerOwnerListResponse> list(String customerId, String userId, String orgId) {
+        Customer customer = customerMapper.selectByPrimaryKey(customerId);
+        if (customer == null || StringUtils.isAnyBlank(userId, orgId) || !orgId.equals(customer.getOrganizationId())) {
+            return List.of();
+        }
+        if (Boolean.TRUE.equals(customer.getInSharedPool())) {
+            if (StringUtils.isBlank(customer.getPoolId())) {
+                throw new GenericException(CrmHttpResultCode.FORBIDDEN);
+            }
+            if (!resourcePermissionService.hasApprovalViewPermission(customerId, userId, orgId,
+                    FormKey.CUSTOMER.getKey())) {
+                resourcePermissionService.checkPermission(PermissionConstants.CUSTOMER_MANAGEMENT_POOL_READ);
+                poolCustomerService.checkPoolMember(customer.getPoolId(), userId, orgId);
+            }
+        } else {
+            resourcePermissionService.checkResourcePermission(PermissionConstants.CUSTOMER_MANAGEMENT_READ,
+                    customerId, FormKey.CUSTOMER.getKey(), userId, orgId);
+        }
+
         var wrapper = new LambdaQueryWrapper<CustomerOwner>();
         wrapper.eq(CustomerOwner::getCustomerId, customerId);
         wrapper.orderByDesc(CustomerOwner::getEndTime);
