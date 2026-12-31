@@ -46,6 +46,13 @@ public interface ExtFollowUpRecordMapper extends StatisticSqlMapper, ListStatist
             @Param("userId") String userId, @Param("orgId") String orgId,
             @Param("dataPermission") DeptDataPermissionDTO dataPermission);
 
+    /**
+     * 统计查询通过该映射的 BoundSql 限定可见范围，沿用跟进列表的数据权限，不做列表排序。
+     */
+    List<String> selectVisibleIds(@Param("request") RecordHomePageRequest request,
+            @Param("userId") String userId, @Param("orgId") String orgId,
+            @Param("dataPermission") DeptDataPermissionDTO dataPermission);
+
     FollowUpRecord selectRecord(@Param("customerId") String customerId, @Param("opportunityId") String opportunityId,
             @Param("leadId") String leadId, @Param("orgId") String orgId, @Param("type") String type);
 

@@ -124,7 +124,11 @@ public class AnalyticsAccessService {
 
     private static Map.Entry<String, Source> entry(String key, Class<?> entity, Class<?> mapper,
             Supplier<BasePageRequest> request, String... permissions) {
-        String method = key.equals("record") || key.equals("plan") ? ".selectTotalList" : ".list";
+        String method = switch (key) {
+            case "record" -> ".selectVisibleIds";
+            case "plan" -> ".selectTotalList";
+            default -> ".list";
+        };
         return Map.entry(key, new Source(entity, mapper.getName() + method, request, List.of(permissions)));
     }
 

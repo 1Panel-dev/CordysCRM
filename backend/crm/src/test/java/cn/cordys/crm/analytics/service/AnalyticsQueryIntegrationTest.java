@@ -11,7 +11,10 @@ import cn.cordys.crm.analytics.dto.request.AnalyticsQueryRequest.TimeRange;
 import cn.cordys.crm.analytics.dto.request.AnalyticsQueryRequest.View;
 import cn.cordys.crm.analytics.mapper.AnalyticsQueryMapper;
 import cn.cordys.crm.base.BaseTest;
+import cn.cordys.crm.system.dto.field.DatasourceField;
 import cn.cordys.crm.system.dto.field.DatasourceMultipleField;
+import cn.cordys.crm.system.dto.field.DateTimeField;
+import cn.cordys.crm.system.dto.field.InputField;
 import cn.cordys.crm.system.dto.field.InputNumberField;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
@@ -31,9 +34,11 @@ import static cn.cordys.crm.analytics.service.AnalyticsServiceTest.lineCatalog;
 import static cn.cordys.crm.analytics.service.AnalyticsServiceTest.metric;
 import static cn.cordys.crm.analytics.service.AnalyticsServiceTest.request;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** 在原有 MySQL/Redis 集成环境验证真实迁移表结构；每个用例的合成数据随事务回滚。 */
 @Transactional
@@ -159,6 +164,115 @@ class AnalyticsQueryIntegrationTest extends BaseTest {
             assertNumber("0", grouped.get("_groups"));
             assertNumber("0", grouped.get("_matched"));
             assertNull(grouped.get("_records"));
+        }
+    }
+
+    @Test
+    void followUpCountsIncludeNullGroupsAndAllMatchesBeforeTheLimit() {
+        var jdbc = new JdbcTemplate(dataSource);
+        jdbc.update("""
+                insert into follow_up_record(id, type, customer_id, organization_id, follow_time,
+                                             owner, create_time, update_time, create_user, update_user) values
+                ('analytics-r1', 'CLUE', null, ?, 1788192000000, 'a', 0, 0, 'a', 'a'),
+                ('analytics-r2', 'CUSTOMER', 'c', ?, 1788192000001, 'a', 0, 0, 'a', 'a'),
+                ('analytics-r3', 'CUSTOMER', 'c', ?, 1788192000002, 'a', 0, 0, 'a', 'a'),
+                ('analytics-r4', 'CUSTOMER', 'c', ?, 1790784000000, 'a', 0, 0, 'a', 'a'),
+                ('analytics-r5', 'CLUE', null, ?, null, 'a', 0, 0, 'a', 'a'),
+                ('analytics-r6', 'CLUE', null, 'foreign-org', 1788192000000, 'a', 0, 0, 'a', 'a')
+                """, ORG, ORG, ORG, ORG, ORG);
+        var fields = AnalyticsSchemaService.catalog("record", List.of(
+                field(new InputField(), "kind", "INPUT", "type"),
+                field(new DatasourceField(), "customer", "DATA_SOURCE", "customerId"),
+                field(new DateTimeField(), "time", "DATE_TIME", "followTime")),
+                Map.of("type", "`type`", "customerId", "`customer_id`", "followTime", "`follow_time`"));
+        var request = request();
+        request.setFormKey("record");
+        request.setMetrics(List.of(metric(Aggregate.COUNT, null, "count")));
+        request.setDimensions(List.of(dimension("type", Granularity.RAW)));
+        var range = new TimeRange();
+        range.setField("followTime");
+        range.setFrom("2026-09-01");
+        range.setToExclusive("2026-10-01");
+        request.setTimeRange(range);
+        try (var permission = AnalyticsAccessServiceTest.permitted()) {
+            var access = accessService.resolve("record", View.ALL, null, InternalUser.ADMIN.getValue(), ORG);
+            var direct = AnalyticsSqlBuilder.compile(access, fields, request);
+            String semiJoin = "a.id in (select id from analytics_visible)";
+            assertTrue(direct.sql().contains("from analytics_visible a where a.organization_id = ?"));
+            assertFalse(direct.sql().contains(semiJoin));
+            var counts = queryMapper.query(direct);
+            assertEquals(2, counts.size());
+            assertNumber("1", counts.getFirst().get("m0"));
+            assertNumber("2", counts.getLast().get("m0"));
+            assertNumber("3", counts.getFirst().get("_matched"));
+            assertNumber("0", counts.getFirst().get("_invalid_total"));
+
+            var own = accessService.resolve("record", View.SELF, null, InternalUser.ADMIN.getValue(), ORG);
+            var scoped = AnalyticsSqlBuilder.compile(own, fields, request);
+            assertTrue(scoped.sql().contains(semiJoin));
+            assertNumber("0", queryMapper.query(scoped).getFirst().get("_matched"));
+
+            // 关联客户列未在权限查询中投影，回退到按可见 ID 限定的主表。
+            request.setMetrics(List.of(metric(Aggregate.COUNT, null, "count"),
+                    metric(Aggregate.COUNT_DISTINCT, "customerId", "customers")));
+            request.setDimensions(List.of(dimension("type", Granularity.RAW),
+                    dimension("customerId", Granularity.RAW)));
+            var fallback = AnalyticsSqlBuilder.compile(access, fields, request);
+            assertTrue(fallback.sql().contains(semiJoin));
+            var groups = queryMapper.query(fallback);
+            assertEquals(2, groups.size());
+            assertEquals("CLUE", groups.getFirst().get("d0"));
+            assertNull(groups.getFirst().get("d1"));
+            assertNumber("1", groups.getFirst().get("m0"));
+            assertNumber("0", groups.getFirst().get("m1"));
+            assertEquals("CUSTOMER", groups.getLast().get("d0"));
+            assertNumber("2", groups.getLast().get("m0"));
+            assertNumber("1", groups.getLast().get("m1"));
+
+            request.setLimit(1);
+            var limited = queryMapper.query(AnalyticsSqlBuilder.compile(access, fields, request));
+            assertEquals(1, limited.size());
+            assertNumber("2", limited.getFirst().get("_groups"));
+            assertNumber("3", limited.getFirst().get("_matched"));
+            assertNumber("3", limited.getFirst().get("_matched_rows"));
+            assertNumber("0", limited.getFirst().get("_invalid_total"));
+
+            range.setFrom("2026-09-02");
+            var empty = queryMapper.query(AnalyticsSqlBuilder.compile(access, fields, request)).getFirst();
+            assertNull(empty.get("_records"));
+            assertNumber("0", empty.get("_groups"));
+            assertNumber("0", empty.get("_matched"));
+            assertNumber("0", empty.get("_matched_rows"));
+            request.setDimensions(List.of());
+            var scalar = queryMapper.query(AnalyticsSqlBuilder.compile(access, fields, request)).getFirst();
+            assertNumber("0", scalar.get("m0"));
+            assertNumber("0", scalar.get("_matched"));
+            assertNumber("0", scalar.get("_matched_rows"));
+        }
+    }
+
+    @Test
+    void nativeDateRangeKeepsVisibleInvalidTimestampsOutsideTheRange() {
+        var jdbc = seed();
+        var source = scopedAccess("product", "analytics-p2");
+        var request = request();
+        request.setFormKey("product");
+        request.setMetrics(List.of(metric(Aggregate.COUNT_DISTINCT, "id", "products")));
+        var range = new TimeRange();
+        range.setField("createTime");
+        range.setFrom("2026-09-01");
+        range.setToExclusive("2026-10-01");
+        request.setTimeRange(range);
+        var plan = AnalyticsSqlBuilder.compile(source, catalog(), request);
+
+        jdbc.update("update product set create_time = ? where id = ?", 1000000000000000L, "analytics-p2");
+        var result = queryMapper.query(plan).getFirst();
+        assertNumber("1", result.get("m0"));
+        assertNumber("1", result.get("_matched"));
+        assertNumber("0", result.get("_invalid_total"));
+        for (long invalid : List.of(-1000000000000000L, 1000000000000000L)) {
+            jdbc.update("update product set create_time = ? where id = ?", invalid, "analytics-p3");
+            assertNumber("1", queryMapper.query(plan).getFirst().get("_invalid_total"));
         }
     }
 

@@ -158,6 +158,35 @@ class AnalyticsAccessServiceTest {
     }
 
     @Test
+    void recordAnalyticsUsesNarrowProjectionAndKeepsScopedListConditions() {
+        try (var permission = permitted()) {
+            var all = service.resolve("record", View.ALL, null, "viewer", "org-a");
+            String sql = all.boundSql().getSql().replaceAll("\\s+", " ").trim();
+            assertTrue(sql.startsWith("SELECT fur.id, fur.organization_id, fur.type, fur.follow_time "
+                    + "FROM follow_up_record fur"));
+            assertEquals(Boolean.TRUE, all.boundSql().getAdditionalParameter("useTransitionSubquery"));
+            assertTrue(sql.contains("fur.organization_id = ?"));
+            assertTrue(sql.contains("NOT EXISTS"));
+            assertTrue(sql.contains("c.id = fur.clue_id AND c.transition_type = 'CUSTOMER'"));
+            assertFalse(sql.contains("JOIN customer"));
+            assertFalse(sql.contains("ORDER BY"));
+
+            var own = service.resolve("record", View.SELF, null, "viewer", "org-a");
+            assertTrue(own.boundSql().getSql().contains("fur.owner = ?"));
+            assertEquals(Boolean.FALSE, own.boundSql().getAdditionalParameter("useTransitionSubquery"));
+            var department = service.resolve("record", View.DEPARTMENT, null, "viewer", "org-a");
+            assertTrue(department.boundSql().getSql().contains("souu.department_id IN"));
+            assertEquals(Boolean.FALSE, department.boundSql().getAdditionalParameter("useTransitionSubquery"));
+            var keyword = service.resolve("record", View.ALL, null, "华东", "viewer", "org-a");
+            assertTrue(keyword.boundSql().getSql().contains("LEFT JOIN customer cu"));
+            assertTrue(keyword.boundSql().getSql().contains("cu.name like concat("));
+            assertEquals(Boolean.FALSE, keyword.boundSql().getAdditionalParameter("useTransitionSubquery"));
+            var plan = service.resolve("plan", View.ALL, null, "viewer", "org-a");
+            assertTrue(plan.statement().getId().endsWith(".selectTotalList"));
+        }
+    }
+
+    @Test
     void keywordCannotSilentlyExpandToOtherListsOrPools() {
         try (var permission = permitted()) {
             for (String form : List.of("quotation", "invoice", "contractPaymentPlan", "contractPaymentRecord",

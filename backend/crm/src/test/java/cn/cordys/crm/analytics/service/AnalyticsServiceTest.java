@@ -472,6 +472,50 @@ class AnalyticsServiceTest {
     }
 
     @Test
+    void followUpDistinctCountPrefiltersOnlySafeNativeTimeRanges() {
+        var scope = access("record", false);
+        var fields = AnalyticsSchemaService.catalog("record", List.of(
+                field(new DatasourceField(), "customer", "DATA_SOURCE", "customerId"),
+                field(new DateTimeField(), "time", "DATE_TIME", "followTime"),
+                field(new DateTimeField(), "other", "DATE_TIME", null),
+                field(new InputNumberField(), "amount", "INPUT_NUMBER", null)),
+                Map.of("customerId", "`customer_id`", "followTime", "`follow_time`"));
+        var request = request();
+        request.setFormKey("record");
+        request.setMetrics(List.of(metric(Aggregate.COUNT_DISTINCT, "customerId", "customers")));
+        var range = new TimeRange();
+        range.setField("followTime");
+        range.setFrom("2026-09-01");
+        range.setToExclusive("2026-10-01");
+        request.setTimeRange(range);
+
+        var plan = AnalyticsSqlBuilder.compile(scope, fields, request);
+        String prefilter = "a.`follow_time` >= ? and a.`follow_time` < ?";
+        assertTrue(plan.sql().contains(prefilter));
+        assertTrue(plan.sql().contains("a.id in (select id from analytics_visible)"));
+        assertTrue(plan.sql().contains("count(distinct f0) as m0"));
+        assertTrue(plan.sql().contains("coalesce(sum(g._records) over(), 0) as _matched"));
+        assertFalse(plan.sql().contains("select distinct analytics_filtered.*"));
+        assertFalse(plan.sql().contains("count(distinct id) from analytics_filtered"));
+        assertFalse(plan.sql().contains(" regexp "));
+        assertEquals(List.of("org-a", 1788192000000L, 1790784000000L, 1788192000000L, 1790784000000L, 200),
+                plan.parameters());
+
+        request.setDimensions(List.of(dimension("followTime", Granularity.MONTH)));
+        var bucketed = AnalyticsSqlBuilder.compile(scope, fields, request);
+        assertFalse(bucketed.sql().contains(prefilter));
+        assertTrue(bucketed.sql().contains("count(distinct id) from analytics_filtered"));
+        assertTrue(bucketed.sql().contains(" regexp "));
+        request.setDimensions(List.of());
+        request.setMetrics(List.of(metric(Aggregate.SUM, "amount", "total")));
+        assertFalse(AnalyticsSqlBuilder.compile(scope, fields, request).sql().contains(prefilter));
+        request.setMetrics(List.of(metric(Aggregate.COUNT, null, "count")));
+        range.setField("other");
+        assertEquals(List.of("other", "org-a", 1788192000000L, 1790784000000L, 200),
+                AnalyticsSqlBuilder.compile(scope, fields, request).parameters());
+    }
+
+    @Test
     void timeRangeUsesTimezoneAndExclusiveEndAndRejectsAmbiguity() {
         var request = request();
         var range = new TimeRange();

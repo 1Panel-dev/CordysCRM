@@ -1,5 +1,7 @@
 package cn.cordys.crm.agent.chat;
 
+import cn.cordys.common.constants.PermissionConstants;
+import cn.cordys.common.permission.ResourcePermissionService;
 import cn.cordys.common.util.JSON;
 import cn.cordys.crm.agent.client.AgentRunClient;
 import cn.cordys.crm.agent.client.AgentRunResult;
@@ -10,10 +12,12 @@ import cn.cordys.crm.agent.dto.AgentActionRequest.Registered;
 import cn.cordys.crm.agent.dto.AgentConfirmRequest;
 import cn.cordys.crm.agent.dto.AgentConfirmResponse;
 import cn.cordys.crm.agent.mapper.ExtAgentWriteActionMapper;
+import cn.cordys.crm.agent.mapper.ExtAgentWriteActionMapper.Item;
 import cn.cordys.crm.agent.mapper.ExtAgentWriteActionMapper.Receipt;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -31,6 +35,7 @@ public class AgentActionService {
     private final ExtAgentWriteActionMapper actions;
     private final AgentChatDispatchService dispatches;
     private final AgentDecisionDelivery delivery;
+    private final ResourcePermissionService permissions;
 
     private static boolean matchesPreview(AgentWriteAction action, AgentConfirmRequest request) {
         return action != null && action.writeId().equals(request.getWriteId())
@@ -39,8 +44,10 @@ public class AgentActionService {
 
     /**
      * Cockpit 允许在返回 202 前进入确认，必须先核对凭据并绑定同一运行。
+     * 同一派发的提案由请求行锁串行化。使用读已提交避免不同请求对尚不存在的提案加间隙锁，
+     * 随后同时插入时发生死锁。已有提案仍锁行核对，登记和明细在同一事务中提交。
      */
-    @Transactional(timeout = 3, rollbackFor = Exception.class)
+    @Transactional(isolation = Isolation.READ_COMMITTED, timeout = 3, rollbackFor = Exception.class)
     public Registered register(AgentActionRequest input, String token, String user, String org) {
         AgentActionProposal.validate(input, token, user, org);
         String id = UUID.randomUUID().toString().replace("-", "");
@@ -48,6 +55,7 @@ public class AgentActionService {
         String digest = DigestUtils.sha256Hex(JSON.toJSONString(input));
         var key = new Key(org, user, input.requestId());
         long seq = bindProposal(key, input, token);
+        checkLeadWritePermission(items);
         long now = System.currentTimeMillis();
         var original = actions.proposal(seq, input.proposalId());
         if (original != null) {
@@ -60,6 +68,23 @@ public class AgentActionService {
         actions.register(seq, input, id, digest, now, expires);
         actions.insertItems(id, items);
         return new Registered(id, 1, expires);
+    }
+
+    /**
+     * 派发身份校验通过后，按实际工具参数预检线索写入权限，避免只读用户收到无效确认卡。
+     * 批量修改可能拆为多条单条修改。执行时仍由业务接口重新校验功能、数据范围及审批状态。
+     */
+    private void checkLeadWritePermission(List<Item> items) {
+        items.stream()
+                .filter(item -> "LEAD".equals(item.module()))
+                .map(item -> switch (item.tool()) {
+                    case "crm_record_create" -> PermissionConstants.LEAD_MANAGEMENT_ADD;
+                    case "crm_record_update", "crm_record_batch_update" -> PermissionConstants.LEAD_MANAGEMENT_UPDATE;
+                    case "crm_record_delete" -> PermissionConstants.LEAD_MANAGEMENT_DELETE;
+                    default -> throw invalid();
+                })
+                .distinct()
+                .forEach(permissions::checkPermission);
     }
 
     private long bindProposal(Key key, AgentActionRequest input, String token) {

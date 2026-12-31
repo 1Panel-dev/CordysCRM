@@ -171,6 +171,15 @@
         </include>
     </select>
 
+    <!-- 主键放在首列。统计可直接复用原生跟进时间和类型，不读取跟进内容或排序。 -->
+    <select id="selectVisibleIds" resultType="java.lang.String">
+        SELECT fur.id, fur.organization_id, fur.type, fur.follow_time
+        <include refid="listScope">
+            <property name="list" value="false"/>
+            <property name="countQuery" value="true"/>
+        </include>
+    </select>
+
     <select id="selectTotalList_COUNT" resultType="java.lang.Long">
         SELECT COUNT(*)
         <include refid="listScope">
@@ -190,7 +199,7 @@
     </select>
 
     <sql id="listScope">
-        <!-- 无筛选的全量计数可一次生成已转客户的线索集合，减少逐行关联。 -->
+        <!-- 无筛选的全量计数和可见 ID 查询可一次生成已转客户的线索集合，减少逐行关联。 -->
         <bind name="useTransitionSubquery" value="${countQuery}
                 and (request.keyword == null or request.keyword == '')
                 and (request.filters == null or request.filters.isEmpty())
